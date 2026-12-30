@@ -12,6 +12,7 @@ import organizeApi from 'src/api/organize';
 import worksheetApi from 'src/api/worksheet';
 import processApi from 'src/pages/workflow/api/process';
 import customBtnWorkflow from 'mobile/components/socket/customBtnWorkflow';
+import { useModalMessage } from 'mobile/components/socket/modalMessage';
 import { RecordInfoModal } from 'mobile/Record';
 import MobileNewRecord from 'worksheet/common/newRecord/MobileNewRecord';
 import NewRecord from 'worksheet/common/newRecord/NewRecord';
@@ -115,6 +116,7 @@ export function ButtonList({
   themeColor,
   customPageConfig,
 }) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const [createRecordInfo, setInfo] = useState({
     visible: false,
     value: '',
@@ -139,33 +141,30 @@ export function ButtonList({
   const [currentScanBtn, setCurrentScanBtn] = useState();
   const [previewRecord, setPreviewRecord] = useState({});
   const { open: showFilteredRecords, holder: searchRecordResultHolder } = useSearchRecordResult();
+  const { open: openModalMessage, holder: modalMessageHolder } = useModalMessage();
   const isPublicShare = location.href.includes('public/page');
   const includeScanQRCode = _.find(button.buttonList, { action: 5 });
   const projectId = info.projectId || _.get(info, 'apk.projectId');
 
   useEffect(() => {
-    if (isMobile) {
-      customBtnWorkflow();
-    }
-
     const { btnItemId } = getRequest();
+    if (!btnItemId) return;
 
-    if (btnItemId) {
-      const buttonList = _.get(widget, 'button.buttonList') || [];
-      const button = _.find(buttonList, { id: btnItemId });
+    const button = _.find(widget?.button?.buttonList, { id: btnItemId });
+    if (!button) return;
 
-      const removeQueryParam = () => {
-        const url = new URL(window.location.href);
-        url.searchParams.delete('btnItemId');
-        history.replaceState(null, '', url.toString());
-      };
-
-      if (button) {
-        handleClick(button);
-        removeQueryParam();
-      }
-    }
+    // 清理来源地址，保留原历史项上的 Router 和弹层状态。
+    const url = new URL(window.location.href);
+    url.searchParams.delete('btnItemId');
+    history.replaceState(history.state, '', url.href);
+    handleClick(button);
   }, []);
+
+  useEffect(() => {
+    if (isMobile) {
+      return customBtnWorkflow(openModalMessage);
+    }
+  }, [isMobile, openModalMessage]);
 
   async function runStartProcessByPBC(item, scanQRCodeResult) {
     const { id, processId, name, config } = item;
@@ -269,7 +268,7 @@ export function ButtonList({
       const param = { visible: true, value, viewId, appId, name, sheetSwitchPermit };
 
       if (window.isMingDaoApp) {
-        const url = `/mobile/addRecord/${appId}/${value}/${viewId}`;
+        const url = `/mobile/addRecord/${appId}/${value}${viewId ? `/${viewId}` : ''}`;
         const query = new URLSearchParams({ customPageButton: '1' });
 
         if (btnId) {
@@ -347,7 +346,16 @@ export function ButtonList({
 
     if (action === 5) {
       if (window.isMingDaoApp) {
-        mdAppResponse({ type: 'scan' }).then(data => {
+        const { qrCodeIsOpen, barCodeIsOpen } = item.config || {};
+        let scanType = 'all';
+
+        if (qrCodeIsOpen && !barCodeIsOpen) {
+          scanType = 'qrCode';
+        } else if (barCodeIsOpen && !qrCodeIsOpen) {
+          scanType = 'barCode';
+        }
+
+        mdAppResponse({ type: 'scan', settings: { scanType } }).then(data => {
           const { value } = data;
 
           if (value) {
@@ -378,7 +386,7 @@ export function ButtonList({
           }
         };
 
-        const dialogConfirm = Modal.confirm({
+        const dialogConfirm = confirmModal.confirm({
           width: 480,
           title: name,
           content: (
@@ -433,7 +441,7 @@ export function ButtonList({
             onConfirm: () => runStartProcessByPBC(item),
           });
         } else {
-          Modal.confirm({
+          confirmModal.confirm({
             title: <div className="mTop10">{confirmMsg}</div>,
             focusable: { autoFocusButton: 'ok' },
             onOk: () => {
@@ -521,7 +529,7 @@ export function ButtonList({
           },
         });
       } else {
-        Modal.confirm({
+        confirmModal.confirm({
           title: <div className="mTop10">{result}</div>,
           onOk: () => {
             copy(result);
@@ -571,7 +579,9 @@ export function ButtonList({
 
   return (
     <ButtonListWrap>
+      {modalContextHolder}
       {searchRecordResultHolder}
+      {modalMessageHolder}
       <ButtonDisplay
         themeColor={themeColor}
         customPageConfig={customPageConfig}

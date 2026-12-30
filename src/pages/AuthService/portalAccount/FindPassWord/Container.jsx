@@ -2,7 +2,7 @@ import React from 'react';
 import { useSetState } from 'react-use';
 import cx from 'classnames';
 import styled from 'styled-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import externalPortalAjax from 'src/api/externalPortal';
 import { validation } from 'src/pages/AuthService/util.js';
 import { encrypt } from 'src/utils/services/security/encryption';
@@ -27,6 +27,7 @@ const Wrap = styled.div`
 const WrapCon = styled.div``;
 
 function LoginContainer(props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const { appId = '', registerMode = {} } = props;
   const [{ sending, warnList, focusDiv, dialCode, emailOrTel, verifyCode, password }, setState] = useSetState({
     sending: false, //点击登录
@@ -89,7 +90,7 @@ function LoginContainer(props) {
       );
     };
 
-    new captcha(callback);
+    openCaptcha({ callback });
   };
 
   const findPwdCallback = res => {
@@ -229,6 +230,7 @@ function LoginContainer(props) {
   return (
     <Wrap>
       <WrapCon className="mTop10">{renderCon()}</WrapCon>
+      {captchaHolder}
     </Wrap>
   );
 }

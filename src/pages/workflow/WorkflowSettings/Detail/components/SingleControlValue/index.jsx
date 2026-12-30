@@ -4,12 +4,15 @@ import _ from 'lodash';
 import moment from 'moment';
 import { CityPicker, Icon, QiniuUpload, TagTextarea } from 'ming-ui';
 import { Checkbox, DatePicker, Input, Radio, Select, Switch, TimePicker } from 'ming-ui/antd-components';
-import { dialogSelectDept, dialogSelectOrgRole, dialogSelectUser } from 'ming-ui/functions';
-import previewAttachments, { transformQiniuUrl } from 'src/components/previewAttachments/previewAttachments';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { transformQiniuUrl, usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { formatResponseData } from 'src/utils/platform/file/attachment';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { FORMAT_TEXT, NODE_TYPE } from '../../../enum';
-import PreviewAttachmentsContext from '../../../PreviewAttachmentsContext';
 import { getIcons, handleExecReturnValue, handleGlobalVariableName } from '../../../utils';
 import SelectOtherFields from '../SelectOtherFields';
 import Tag from '../Tag';
@@ -22,9 +25,7 @@ const DATE_TIME_PICKER_CONFIG = {
 const DATE_RANGE_TIME_PICKER_CONFIG = { format: 'HH:mm' };
 const DATE_PICKER_MODE = { 3: 'date', 4: 'month', 5: 'year' };
 
-export default class SingleControlValue extends Component {
-  static contextType = PreviewAttachmentsContext;
-
+class SingleControlValue extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -178,6 +179,7 @@ export default class SingleControlValue extends Component {
 
     return (
       <SelectOtherFields
+        usePopover={this.props.fieldPickerInPopover}
         showClear={this.props.showClear}
         showCurrent={this.props.showCurrent}
         disabledInterface={this.props.isBatch && item.type === 14}
@@ -218,7 +220,7 @@ export default class SingleControlValue extends Component {
    * 成员选择
    */
   selectUser(evt, item, i, unique) {
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       title: _l('选择人员'),
       showMoreInvite: false,
       SelectUserSettings: {
@@ -251,7 +253,7 @@ export default class SingleControlValue extends Component {
    * 部门选择
    */
   selectDepartment(item, i, unique) {
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId: this.props.companyId,
       selectedDepartment: [],
       unique,
@@ -285,7 +287,7 @@ export default class SingleControlValue extends Component {
    * 组织角色选择
    */
   selectRole(item, i, unique) {
-    dialogSelectOrgRole({
+    this.props.openDialogSelectOrgRole({
       projectId: this.props.companyId,
       unique,
       onSave: roles => {
@@ -396,7 +398,7 @@ export default class SingleControlValue extends Component {
    * 预览附件
    */
   previewAttachments(file) {
-    const openPreviewAttachments = this.context || previewAttachments;
+    const { openPreviewAttachments } = this.props;
 
     if (file.serverName) {
       openPreviewAttachments(
@@ -890,7 +892,17 @@ export default class SingleControlValue extends Component {
               <DatePicker
                 allowClear={false}
                 className="workflowDatePicker"
-                format={formatText}
+                format={
+                  this.props.dateDisplayFormat && formatText.includes('DD')
+                    ? value =>
+                        formatProjectDate(
+                          value,
+                          this.props.companyId,
+                          formatText.split(' ')[1] || '',
+                          this.props.dateDisplayFormat,
+                        )
+                    : formatText
+                }
                 inputReadOnly
                 needConfirm
                 picker={DATE_PICKER_MODE[showType] || 'date'}
@@ -1219,3 +1231,10 @@ export default class SingleControlValue extends Component {
     );
   }
 }
+
+export default withOpeners(SingleControlValue, {
+  openPreviewAttachments: usePreviewAttachments,
+  openDialogSelectDept: useDialogSelectDept,
+  openDialogSelectOrgRole: useDialogSelectOrgRole,
+  openDialogSelectUser: useDialogSelectUser,
+});

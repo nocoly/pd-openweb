@@ -1,9 +1,10 @@
-import { dialogSelectUser } from 'ming-ui/functions';
+import groupController from 'src/api/group';
 import { existAccountHint } from 'src/utils/services/inviteCommon';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import * as ajax from './ajax';
 import Constant from './constant';
 
-const showInviteBox = options => {
+const showInviteBox = (options, openDialogSelectUser) => {
   let param = {
     sourceId: options.sourceId,
     fromType: options.fromType,
@@ -11,6 +12,7 @@ const showInviteBox = options => {
     SelectUserSettings: {
       projectId: options.projectId,
       filterAccountIds: options.filterList || [md.global.Account.accountId],
+      selectedAccountIds: options.selectedAccountIds || [],
       callback(data) {
         if (typeof options.callback === 'function') {
           options.callback(data);
@@ -19,10 +21,10 @@ const showInviteBox = options => {
     },
   };
 
-  dialogSelectUser(param);
+  openDialogSelectUser(param);
 };
 
-export const addGroupMembers = session => {
+export const addGroupMembers = (session, openDialogSelectUser) => {
   const current = md.global.Account;
   const { id, type, projectId } = session;
 
@@ -77,20 +79,35 @@ export const addGroupMembers = session => {
   };
 
   if (type == Constant.SESSIONTYPE_GROUP) {
-    showInviteBox({
-      sourceId: id,
-      fromType: 1,
-      projectId,
-      callback,
-    });
+    return groupController
+      .getGroupEffectUsers({ groupId: id, keywords: '' }, { silent: true })
+      .then(users => {
+        showInviteBox(
+          {
+            sourceId: id,
+            fromType: 1,
+            projectId,
+            filterList: [],
+            selectedAccountIds: [current.accountId, ...users.map(user => user.accountId)],
+            callback,
+          },
+          openDialogSelectUser,
+        );
+      })
+      .catch(error => {
+        alertIfNotUnauthorized(error, _l('加载失败，请稍后重试'), 2);
+      });
   } else {
     // 个人聊天中创建聊天
-    showInviteBox({
-      sourceId: current.accountId,
-      fromType: 0,
-      callback,
-      filterUserIDs: [id, current.accountId],
-    });
+    showInviteBox(
+      {
+        sourceId: current.accountId,
+        fromType: 0,
+        callback,
+        filterUserIDs: [id, current.accountId],
+      },
+      openDialogSelectUser,
+    );
   }
 };
 
@@ -98,7 +115,7 @@ export const addGroupMembers = session => {
  * 创建讨论组
  * @param {*} accountid
  */
-export const createDiscussion = (accountid, cb) => {
+export const createDiscussion = (accountid, cb, openDialogSelectUser) => {
   const current = md.global.Account;
   const filterList = [current.accountId];
 
@@ -106,33 +123,36 @@ export const createDiscussion = (accountid, cb) => {
     filterList.push(accountid);
   }
 
-  showInviteBox({
-    sourceId: current.accountId,
-    fromType: 0,
-    filterList,
-    callback(accounts) {
-      if (accounts.length === 1 && !accountid) {
-        cb && cb(accounts, false);
-        return false;
-      }
-
-      const accountIds = [];
-      accounts.map(account => {
-        if (account.accountId !== md.global.Account.accountId || account.accountId !== accountid) {
-          accountIds.push(account.accountId);
+  showInviteBox(
+    {
+      sourceId: current.accountId,
+      fromType: 0,
+      filterList,
+      callback(accounts) {
+        if (accounts.length === 1 && !accountid) {
+          cb && cb(accounts, false);
+          return false;
         }
-      });
-      if (accountid) {
-        accountIds.push(accountid);
-      }
 
-      ajax
-        .createDiscussion({
-          accountIds,
-        })
-        .then(data => {
-          cb && cb(data, true);
+        const accountIds = [];
+        accounts.map(account => {
+          if (account.accountId !== md.global.Account.accountId || account.accountId !== accountid) {
+            accountIds.push(account.accountId);
+          }
         });
+        if (accountid) {
+          accountIds.push(accountid);
+        }
+
+        ajax
+          .createDiscussion({
+            accountIds,
+          })
+          .then(data => {
+            cb && cb(data, true);
+          });
+      },
     },
-  });
+    openDialogSelectUser,
+  );
 };

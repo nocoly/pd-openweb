@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Checkbox, Input, Tooltip } from 'ming-ui/antd-components';
 import { Popup } from 'ming-ui/antd-mobile-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import accountAjax from 'src/api/account';
 import accountSettingAjax from 'src/api/accountSetting';
 import Select from 'src/ming-ui/antd-components/Select';
@@ -120,6 +120,7 @@ const settingBtns = () => {
 };
 
 export default function VerifyPasswordInput(props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const {
     className,
     showSubTitle,
@@ -270,7 +271,7 @@ export default function VerifyPasswordInput(props) {
         });
     };
 
-    new captcha(cb);
+    openCaptcha({ callback: cb });
   };
 
   const verifyCheckBox = () => {
@@ -512,6 +513,7 @@ export default function VerifyPasswordInput(props) {
 
   return (
     <div className={className}>
+      {captchaHolder}
       {showSubTitle && <div className="Font17 bold mBottom16 verifyPasswordTitle">{_l('安全验证')}</div>}
 
       {!isMobile && (

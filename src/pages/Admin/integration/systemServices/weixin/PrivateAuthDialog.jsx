@@ -111,7 +111,7 @@ export default function PrivateAuthDialog(props) {
       </div>
       <div className="formGroup">
         {FORM_CONFIG.map(item => (
-          <Fragment>
+          <Fragment key={item.key}>
             <div className="mTop20 mBottom10 TxtLeft">
               <span className="required">*</span>
               {item.label}

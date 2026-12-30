@@ -73,7 +73,7 @@ export const loadRow = (control, getType) => (dispatch, getState) => {
   }
 
   if (_.isEmpty(rowInfo)) {
-    return worksheetAjax.getRowDetail(params).then(result => {
+    return worksheetAjax.getRowDetail({ ...params, ...base.relationMaster }).then(result => {
       if (isStaleRequest(getState, requestId)) return { stale: true };
 
       dispatch({
@@ -158,6 +158,7 @@ export const loadRowRelationRows = (relationControl, getType) => async (dispatch
   return worksheetAjax
     .getRowRelationRows({
       ...params,
+      ...base.relationMaster,
       pageIndex,
       pageSize: PAGE_SIZE,
       getWorksheet: pageIndex === 1,

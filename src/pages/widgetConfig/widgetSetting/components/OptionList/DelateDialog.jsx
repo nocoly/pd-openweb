@@ -66,7 +66,7 @@ export default function DelateDialog({ options = [], colorful, onOk, onCancel })
       <DelateDialogWrap>
         {deleteOptions.map(item => {
           return (
-            <li>
+            <li key={item.key}>
               <div className="name flex ellipsis">
                 {colorful && (
                   <div className="colorWrap" style={{ backgroundColor: item.color }}>

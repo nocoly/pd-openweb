@@ -28,11 +28,15 @@ export default class DataFilter extends Component {
   getText() {
     const { name, reportType } = this.props;
 
-    if ([reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes].includes(reportType)) {
+    if (
+      [reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes, reportTypes.WaterfallChart].includes(
+        reportType,
+      )
+    ) {
       return _l('X轴');
     }
 
-    if (reportType === reportTypes.PieChart) {
+    if ([reportTypes.PieChart, reportTypes.RoseChart, reportTypes.TreemapChart].includes(reportType)) {
       return _l('分区');
     }
 
@@ -62,7 +66,7 @@ export default class DataFilter extends Component {
     const { className } = this.props;
     const { count, showXAxisType } = this.state;
     return (
-      <div className={cx('flexRow valignWrapper mBottom16', className)}>
+      <div className={cx('flexRow valignWrapper', className)}>
         <span>{_l('显示%0', this.getText())}</span>
         <div className="valignWrapper flex mLeft5 mRight5">
           <Space.Compact>
@@ -101,8 +105,8 @@ export default class DataFilter extends Component {
                 let value = formatNumberFromInput(event.target.value);
                 let count = parseInt(value || 0);
                 count = count > 1000 ? 1000 : count;
-                this.setState({
-                  count,
+                this.setState({ count }, () => {
+                  if (this.props.changeOnInput) this.handleSaveCount();
                 });
               }}
             />

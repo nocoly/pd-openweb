@@ -7,7 +7,7 @@ import { isNumberControl, isOptionControl } from 'statistics/common/controlUtils
 import { addCalculateControlHighlight, emptyShowTypes } from 'statistics/common/reportConfigUtils';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
-import { normTypes } from '../../../enum';
+import { getNormTypes } from '../../../enum';
 import RenameModal from './RenameModal';
 import WithoutFidldItem from './WithoutFidldItem';
 
@@ -50,6 +50,7 @@ const getMenuItems = props => {
   const hideVisible = isNumberChart ? oneNumber : true;
   const emptyShowType = isNumberChart && !oneNumber && item.emptyShowType === 0 ? 1 : item.emptyShowType;
   const { enumDefault } = control;
+  const normTypes = getNormTypes();
   const normTypeItems = isNumberControl(controlType, false)
     ? normTypes.map(item => ({
         key: item.value,
@@ -100,6 +101,8 @@ const getMenuItems = props => {
       reportTypes.LineChart,
       reportTypes.DualAxes,
       reportTypes.RadarChart,
+      reportTypes.RoseChart,
+      reportTypes.WaterfallChart,
       reportTypes.FunnelChart,
       reportTypes.NumberChart,
       reportTypes.BidirectionalBarChart,
@@ -135,6 +138,7 @@ const renderSortableItem = props => {
   const isNumber = isNumberControl(item.controlType, false);
   const axis = _.find(axisControls, { controlId: item.controlId });
   const control = _.find(allControls, { controlId: item.controlId }) || {};
+  const normTypes = getNormTypes();
   const normType = _.find(normTypes, { value: item.normType }) || {};
   return (
     <SortableItemContent>
@@ -189,6 +193,41 @@ export default class YAxis extends Component {
   handleVerification = (data, isAlert = false) => {
     const { currentReport } = this.props;
     const { reportType, xaxes, split, yaxisList, rightY } = currentReport;
+
+    if (
+      [reportTypes.RoseChart, reportTypes.SankeyChart, reportTypes.TreemapChart, reportTypes.WaterfallChart].includes(
+        reportType,
+      )
+    ) {
+      if (yaxisList.length) {
+        isAlert &&
+          alert(
+            reportType === reportTypes.TreemapChart
+              ? _l('色块大小仅支持添加一个数值')
+              : reportType === reportTypes.WaterfallChart
+                ? _l('值轴仅支持添加一个数值')
+                : reportType === reportTypes.SankeyChart
+                  ? _l('节点高度仅支持添加一个数值')
+                  : _l('半径仅支持添加一个数值'),
+            2,
+          );
+        return false;
+      }
+
+      if (
+        !isNumberControl(data.type) &&
+        !(reportType === reportTypes.RoseChart && data.type === WIDGETS_TO_API_TYPE_ENUM.SCORE)
+      ) {
+        isAlert &&
+          alert(
+            reportType === reportTypes.RoseChart
+              ? _l('只允许添加记录数量、数值、公式和等级字段')
+              : _l('只允许添加记录数量、数值和公式字段'),
+            2,
+          );
+        return false;
+      }
+    }
 
     if (reportTypes.DualAxes === reportType) {
       const yList = yaxisList.concat(rightY.yaxisList);
@@ -344,6 +383,10 @@ export default class YAxis extends Component {
         reportTypes.CountryLayer,
         reportTypes.WordCloudChart,
         reportTypes.GaugeChart,
+        reportTypes.RoseChart,
+        reportTypes.SankeyChart,
+        reportTypes.TreemapChart,
+        reportTypes.WaterfallChart,
         reportTypes.ScatterChart,
         reportTypes.BidirectionalBarChart,
         reportTypes.WorldMap,
@@ -357,6 +400,7 @@ export default class YAxis extends Component {
   render() {
     const { name, currentReport, axisControls, allControls, yaxisList, inheritLastYaxis } = this.props;
     const { reportType, yaxisList: allYaxisList, style = {} } = currentReport;
+    const normTypes = getNormTypes();
     const otherProps = {
       allControls,
       axisControls,

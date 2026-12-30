@@ -3,6 +3,10 @@ import { APP_ROLE_TYPE, VIEW_DISPLAY_TYPE, VIEW_TYPE_ICON } from 'src/utils/doma
 
 // 获取应用配置列表
 export const getAppConfig = (menus, permissionType) => {
+  if (![APP_ROLE_TYPE.ADMIN_ROLE, APP_ROLE_TYPE.POSSESS_ROLE].includes(permissionType)) {
+    menus = menus.filter(item => item.type !== 'sandbox');
+  }
+
   switch (permissionType) {
     case APP_ROLE_TYPE.POSSESS_ROLE: // 拥有者
       break;

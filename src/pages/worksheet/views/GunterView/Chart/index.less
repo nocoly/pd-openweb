@@ -50,11 +50,23 @@
     }
   }
   &Scroller {
-    .weekEndDay {
-      border-right-color: rgba(0, 0, 0, 0.1) !important;
+    .timeCanvasWrapper {
+      position: relative;
+      overflow: hidden;
     }
-    .item {
-      border-right: 1px solid var(--color-border-secondary);
+    .timeCanvasLayer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .timeCanvasChunk {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      pointer-events: none;
     }
   }
 }

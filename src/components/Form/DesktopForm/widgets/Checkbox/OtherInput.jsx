@@ -1,88 +1,103 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import cx from 'classnames';
-import { Textarea } from 'ming-ui';
+import { Input } from 'ming-ui/antd-components';
 import { getCheckAndOther } from 'src/utils/domain/control/value';
 
-export default function OtherInput(props) {
-  const textRef = useRef(null);
-  const isOnCompositionRef = useRef(false);
+const TEXTAREA_STYLES = { root: { maxHeight: 400 } };
+const getInputValue = value => (getCheckAndOther(value).otherValue || '').replace(/\r\n|\n/g, ' ');
 
-  const {
-    isSubList,
-    type,
-    advancedSetting = {},
-    value,
-    options,
-    isSelect,
-    className,
-    disabled,
-    fromFilter,
-    onChange,
-    changeValue = () => {},
-  } = props;
+export default class OtherInput extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = {
+      inputValue: getInputValue(props.value),
+      valueFromProps: props.value,
+    };
+    this.isOnComposition = false;
+  }
 
-  useEffect(() => {
-    if (textRef.current) {
-      const { otherValue } = getCheckAndOther(value);
-      textRef.current.value = (otherValue || '').replace(/\r\n|\n/g, ' ');
+  static getDerivedStateFromProps(props, state) {
+    if (props.value !== state.valueFromProps) {
+      return {
+        inputValue: getInputValue(props.value),
+        valueFromProps: props.value,
+      };
     }
-  }, [value]);
 
-  const handleChange = (checkIds, value) => {
+    return null;
+  }
+
+  handleChange(checkIds, value) {
+    const { onChange, changeValue = () => {} } = this.props;
     const newValues = checkIds.map(i => (i === 'other' && value ? `other:${value}` : i));
     onChange(JSON.stringify(newValues));
     changeValue(value);
-  };
-
-  const { checkIds, otherValue } = getCheckAndOther(value);
-  if (fromFilter || (disabled && !otherValue)) return null;
-
-  const noDelOptions = options.filter(i => !i.isDeleted);
-
-  const compositionOptions = {
-    onCompositionStart: () => (isOnCompositionRef.current = true),
-    onCompositionEnd: event => {
-      if (event.type === 'compositionend') {
-        isOnCompositionRef.current = false;
-      }
-
-      // 谷歌浏览器：compositionstart onChange compositionend
-      // 火狐浏览器：compositionstart compositionend onChange
-      if (window.isChrome) {
-        handleChange(checkIds, event.target.value.trim());
-      }
-    },
-  };
-
-  if (checkIds.includes('other') && noDelOptions.find(i => i.key === 'other') && (!isSubList || type !== 10)) {
-    return (
-      <div className={className} style={isSelect || disabled ? {} : { paddingLeft: '26px' }}>
-        <Textarea
-          maxLength={200}
-          disabled={disabled}
-          className={cx('customFormControlBox customFormTextareaBox escclose', {
-            mTop10: isSelect,
-            'controlDisabled controlOtherDisabled': disabled,
-          })}
-          manualRef={ref => (textRef.current = ref)}
-          minHeight={36}
-          maxHeight={400}
-          spellCheck={false}
-          defaultValue={otherValue || ''}
-          placeholder={advancedSetting.otherhint}
-          onChange={value => {
-            if (!isOnCompositionRef.current) {
-              handleChange(checkIds, value.trim());
-            }
-          }}
-          onBlur={e => {
-            handleChange(checkIds, e.target.value.trim());
-          }}
-          {...compositionOptions}
-        />
-      </div>
-    );
   }
 
-  return null;
+  render() {
+    const {
+      isSubList,
+      type,
+      advancedSetting = {},
+      value,
+      options,
+      isSelect,
+      className,
+      disabled,
+      fromFilter,
+    } = this.props;
+    const { inputValue } = this.state;
+    const { checkIds, otherValue } = getCheckAndOther(value);
+    if (fromFilter || (disabled && !otherValue)) return null;
+
+    const noDelOptions = options.filter(i => !i.isDeleted);
+
+    const compositionOptions = {
+      onCompositionStart: () => (this.isOnComposition = true),
+      onCompositionEnd: event => {
+        if (event.type === 'compositionend') {
+          this.isOnComposition = false;
+        }
+
+        // 谷歌浏览器：compositionstart onChange compositionend
+        // 火狐浏览器：compositionstart compositionend onChange
+        if (window.isChrome) {
+          this.handleChange(checkIds, event.target.value.trim());
+        }
+      },
+    };
+
+    if (checkIds.includes('other') && noDelOptions.find(i => i.key === 'other') && (!isSubList || type !== 10)) {
+      return (
+        <div className={className} style={isSelect || disabled ? {} : { paddingLeft: '26px' }}>
+          <Input.TextArea
+            autoSize
+            maxLength={200}
+            disabled={disabled}
+            className={cx('customFormControlBox customFormTextareaBox escclose', {
+              mTop10: isSelect,
+              'controlDisabled controlOtherDisabled': disabled,
+            })}
+            spellCheck={false}
+            styles={TEXTAREA_STYLES}
+            value={inputValue}
+            placeholder={advancedSetting.otherhint}
+            onChange={event => {
+              const nextValue = event.target.value;
+              this.setState({ inputValue: nextValue });
+              if (!this.isOnComposition) {
+                this.handleChange(checkIds, nextValue.trim());
+              }
+            }}
+            onBlur={event => {
+              this.handleChange(checkIds, event.target.value.trim());
+            }}
+            {...compositionOptions}
+          />
+        </div>
+      );
+    }
+
+    return null;
+  }
 }

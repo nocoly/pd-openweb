@@ -405,7 +405,7 @@ export default function CityPicker(props) {
                 let levelIndex = index + 1;
 
                 return (
-                  <ul className="CascaderSelectWrap-List">
+                  <ul key={levelIndex} className="CascaderSelectWrap-List">
                     {list.map(item => {
                       return (
                         <li
@@ -488,6 +488,7 @@ export default function CityPicker(props) {
   if (isMobile) {
     return (
       <MobileCityPicker
+        showTitle={props.showTitle}
         data={data}
         defaultValue={defaultValue}
         select={select}
@@ -556,6 +557,7 @@ CityPicker.propTypes = {
    * 移动端属性
    */
   showConfirmBtn: PropTypes.bool,
+  showTitle: PropTypes.bool,
   /**
    * 是都需要CityPicker-input-container，默认true
    */

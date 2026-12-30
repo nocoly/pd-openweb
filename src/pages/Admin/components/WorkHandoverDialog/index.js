@@ -3,9 +3,10 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { LoadDiv, SvgIcon } from 'ming-ui';
 import { Button, Checkbox, Modal, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import appManagementAjax from 'src/api/appManagement';
 import transferAjax from 'src/pages/workflow/api/transfer';
+import AdminConfirmScope from 'src/pages/Admin/components/AdminConfirmScope';
 import './index.less';
 
 const TAB_LIST = [
@@ -122,7 +123,7 @@ const AppItem = props => {
   );
 };
 
-export default class WorkHandoverDialog extends Component {
+class WorkHandoverDialog extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -311,7 +312,7 @@ export default class WorkHandoverDialog extends Component {
       return;
     }
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromAdmin: true,
       SelectUserSettings: {
         projectId: projectId,
@@ -410,10 +411,10 @@ export default class WorkHandoverDialog extends Component {
       });
   };
 
-  openRemoveAppMember = () => {
+  openRemoveAppMember = openConfirm => {
     const { selectAppMemberData } = this.state;
 
-    Modal.confirm({
+    openConfirm({
       title: <span className="textError">{_l('确认移除')}</span>,
       content: _l('已选 %0 项，成员将会从所选应用中移除', selectAppMemberData.length),
       onOk: this.replaceAppMember,
@@ -427,7 +428,7 @@ export default class WorkHandoverDialog extends Component {
       const checked = !!_.find(selectAppMemberData, l => l.appId === item.appId);
 
       return (
-        <div className="appWrap">
+        <div className="appWrap" key={item.appId}>
           <AppItem
             key={`work-handle-over-${item.appId}`}
             className="pLeft16"
@@ -493,21 +494,27 @@ export default class WorkHandoverDialog extends Component {
         footer={showFooter ? undefined : null}
         footerLeftElement={
           showFooter && activeTab === 3 ? (
-            <Button
-              color="primary"
-              variant="link"
-              disabled={_.isEmpty(selectAppMemberData)}
-              onClick={this.openRemoveAppMember}
-            >
-              {_l('移除')}
-            </Button>
+            <AdminConfirmScope>
+              {openConfirm => (
+                <Button
+                  color="primary"
+                  variant="link"
+                  disabled={_.isEmpty(selectAppMemberData)}
+                  onClick={() => this.openRemoveAppMember(openConfirm)}
+                >
+                  {_l('移除')}
+                </Button>
+              )}
+            </AdminConfirmScope>
           ) : null
         }
       >
+        {this.props.modalContextHolder}
         <div className="flexColumn overflowHidden" style={{ height: `${windowHeight - 180}px` }}>
           <div className="tabBox flexRow">
             {TAB_LIST.map(item => (
               <div
+                key={item.tab}
                 className={cx('tabItem', { active: item.tab === activeTab })}
                 onClick={() =>
                   this.setState({
@@ -627,4 +634,16 @@ export default class WorkHandoverDialog extends Component {
       </Modal>
     );
   }
+}
+
+export default function WorkHandoverDialogWithModal(props) {
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+
+  return (
+    <WorkHandoverDialog
+      {...props}
+      openDialogSelectUser={openDialogSelectUser}
+      modalContextHolder={dialogSelectUserHolder}
+    />
+  );
 }

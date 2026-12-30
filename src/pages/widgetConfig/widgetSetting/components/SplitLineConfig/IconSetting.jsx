@@ -2,7 +2,8 @@ import React from 'react';
 import cx from 'classnames';
 import styled from 'styled-components';
 import { SvgIcon } from 'ming-ui';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const ColorBox = styled.div`
   width: 100px;
@@ -27,14 +28,21 @@ const ColorBox = styled.div`
   }
 `;
 
-export default function IconSetting(props) {
+function IconSetting(props) {
   const { projectId, iconColor, handleClick } = props;
   const { icon = '', iconUrl = '' } = safeParse(props.icon || '{}');
 
   return (
     <ColorBox
       onClick={() => {
-        dialogSelectIcon({ hideColor: true, hideInput: true, icon, iconColor, projectId, onModify: handleClick });
+        props.openDialogSelectIcon({
+          hideColor: true,
+          hideInput: true,
+          icon,
+          iconColor,
+          projectId,
+          onModify: handleClick,
+        });
       }}
     >
       <div className="flex pTop2 mLeft6">
@@ -58,3 +66,5 @@ export default function IconSetting(props) {
     </ColorBox>
   );
 }
+
+export default withOpeners(IconSetting, { openDialogSelectIcon: useDialogSelectIcon });

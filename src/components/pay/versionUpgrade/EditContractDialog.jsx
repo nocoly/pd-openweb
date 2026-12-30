@@ -134,7 +134,7 @@ export default function EditContractDialog(props) {
       {formData.map(item => {
         const { key, label, placeholder, isRequired } = item;
         return (
-          <FormGroup className="formGroup">
+          <FormGroup key={key} className="formGroup">
             <div className="label mBottom4">
               {isRequired && <span className="required">*</span>}
               {label}

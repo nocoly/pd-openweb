@@ -3,6 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import {
   ACTION_ID,
   APP_TYPE,
@@ -91,7 +92,7 @@ export default class Start extends Component {
       return (
         <div className="pLeft8 pRight8 pTop5 pBottom5">
           <div className={cx({ textSecondary: !isNew })}>
-            {_l('从 %0 开始', moment(item.executeTime).format('YYYY-MM-DD HH:mm'))}
+            {_l('从 %0 开始', formatProjectDate(moment(item.executeTime), this.props.companyId, 'HH:mm'))}
           </div>
 
           {!isNew && (

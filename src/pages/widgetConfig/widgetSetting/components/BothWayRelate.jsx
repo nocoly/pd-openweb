@@ -25,6 +25,7 @@ const getAffectedControls = (controls = [], relateControlId) => {
 const formatControlNames = controls => controls.map(control => `【${control.controlName}】`).join('、');
 
 export default function BothWayRelate(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const { data, globalSheetInfo = {}, onChange, allControls = [] } = props;
   const { sourceControl = {}, controlId } = data;
   const { controlId: sourceControlId, controlName, enumDefault = 2, advancedSetting = {} } = sourceControl;
@@ -70,7 +71,7 @@ export default function BothWayRelate(props) {
       return;
     }
 
-    Modal.confirm({
+    modal.confirm({
       width: 500,
       title: _l('开启轻量级单向关联'),
       content: (
@@ -100,6 +101,7 @@ export default function BothWayRelate(props) {
 
   return (
     <Fragment>
+      {contextHolder}
       {_.isEmpty(data.sourceControl) ? (
         <div className="textTertiary">
           <span className="textPrimary">{_l('未添加')}</span>（

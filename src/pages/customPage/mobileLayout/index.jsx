@@ -114,7 +114,7 @@ export default function MobileLayout(props) {
             {hidedComponents.map(
               item =>
                 !item.mobile.visible && (
-                  <li onClick={() => updateWidgetVisible({ widget: item, layoutType: 'mobile' })}>
+                  <li key={item.id} onClick={() => updateWidgetVisible({ widget: item, layoutType: 'mobile' })}>
                     <i className={`icon-${getIconByType(item.type)} textSecondary`}></i>
                     <div className="name overflow_ellipsis">{getComponentTitleText(item)}</div>
                     <i className="icon-add add"></i>

@@ -3,6 +3,7 @@ import qs from 'query-string';
 import kcService from '../../api/service';
 import shareAjax from 'src/api/share';
 import worksheetAjax from 'src/api/worksheet';
+import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -96,6 +97,7 @@ export function getAttachment() {
             );
             return {
               node: { ...res.attachmentDetail, projectId: res.attachmentShareModel.projectId },
+              documentWatermark: getAdvanceSetting(control, 'docwatermark')?.type === 1,
               allowDownload:
                 recordAttachmentSwitch && allowdownload === '1' && !!get(res, 'attachmentDetail.allowDown'),
             };
@@ -128,6 +130,7 @@ export function getAttachment() {
             return {
               fileId,
               attachments: res.attachments || res.attachmens,
+              documentWatermark: getAdvanceSetting(control, 'docwatermark')?.type === 1,
               allowDownload: allowdownload === '1',
             };
           }

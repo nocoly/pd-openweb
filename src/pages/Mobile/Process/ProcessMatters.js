@@ -2,10 +2,10 @@ import React, { Component, Fragment } from 'react';
 import { ActionSheet, Button, Checkbox, Popup, Tabs } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
-import styled from 'styled-components';
+import styled, { createGlobalStyle } from 'styled-components';
 import { Icon, LoadDiv, ScrollView, VerifyPasswordInput } from 'ming-ui';
-import { MobilePopup } from 'ming-ui/antd-mobile-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { MobilePopup, SearchBar } from 'ming-ui/antd-mobile-components';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
 import instanceVersion from 'src/pages/workflow/api/instanceVersion';
 import ProcessRecordInfo from 'mobile/ProcessRecord';
 import 'mobile/ProcessRecord/OtherAction/index.less';
@@ -22,6 +22,15 @@ import ProcessDelegation from './ProcessDelegation';
 import Sort from './Sort';
 import { formatQueryParam } from './utils';
 import './index.less';
+
+// 页面挂载期间，让根容器的安全区与底部导航使用相同背景色。
+const ProcessPageStyle = createGlobalStyle`
+  html:root,
+  html body,
+  html #app {
+    background: var(--color-background-primary) !important;
+  }
+`;
 
 const ModalWrap = styled(Popup)`
   .content {
@@ -109,7 +118,16 @@ const tabs = [
   },
 ];
 
-export default class ProcessMatters extends Component {
+// 单位为 CSS px；隐藏阈值较大以过滤抖动，反向恢复更灵敏。
+const FLOATING_ACTION_HIDE_DISTANCE = 20;
+const FLOATING_ACTION_SHOW_DISTANCE = 8;
+
+export class ProcessMatters extends Component {
+  scrollViewRef = React.createRef();
+  // 滚动快照和累计距离不参与渲染，仅显隐切换时更新 state。
+  lastFloatingScrollInfo = null;
+  floatingScrollDistance = 0;
+
   constructor(props) {
     super(props);
     const { tab } = props.match.params;
@@ -141,12 +159,13 @@ export default class ProcessMatters extends Component {
       filterVisible: false,
       queryParam: {},
       batchLoadingType: '',
+      floatingActionsHidden: false,
     };
   }
   componentDidMount() {
     this.getTodoList();
     this.getTodoCount();
-    verifyPassword({
+    this.props.openVerifyPassword({
       checkNeedAuth: true,
       fail: () => {
         this.setState({ showPassword: true });
@@ -155,6 +174,68 @@ export default class ProcessMatters extends Component {
 
     localStorage.removeItem('currentProcessTab');
   }
+  componentDidUpdate(prevProps, prevState) {
+    // 列表上下文变化后恢复操作入口；追加分页不重置显隐状态。
+    if (
+      prevState.topTab !== this.state.topTab ||
+      prevState.bottomTab !== this.state.bottomTab ||
+      prevState.queryParam !== this.state.queryParam ||
+      prevState.sortParam !== this.state.sortParam ||
+      prevState.batchApproval !== this.state.batchApproval ||
+      (prevState.list.length && !this.state.list.length)
+    ) {
+      this.resetFloatingActions();
+    }
+  }
+  resetFloatingActions = () => {
+    this.lastFloatingScrollInfo = this.scrollViewRef.current?.getScrollInfo();
+    this.floatingScrollDistance = 0;
+    if (this.state.floatingActionsHidden) {
+      this.setState({ floatingActionsHidden: false });
+    }
+  };
+  handleFloatingActionsScroll = () => {
+    // 使用 ScrollView 的 onScroll（现有 300ms 节流），保留 onScrollEnd 的分页处理。
+    const scrollInfo = this.scrollViewRef.current?.getScrollInfo();
+    if (!scrollInfo || scrollInfo.scrollTop === undefined) return;
+
+    const { scrollHeight, clientHeight, maxScrollTop } = scrollInfo;
+    const previous = this.lastFloatingScrollInfo;
+    this.lastFloatingScrollInfo = scrollInfo;
+    // 限制回弹范围，避免 iOS 首尾回弹被识别为反向滚动。
+    const scrollTop = Math.max(0, Math.min(scrollInfo.scrollTop, maxScrollTop));
+    const { batchApproval, sortVisible, filterVisible, previewRecord } = this.state;
+
+    if (
+      scrollTop <= 0 ||
+      this.searchFocused ||
+      batchApproval ||
+      sortVisible ||
+      filterVisible ||
+      !_.isEmpty(previewRecord)
+    ) {
+      this.resetFloatingActions();
+      return;
+    }
+
+    // 分页、删记录或视窗尺寸变化可能调整滚动位置，重新建立基准，避免误判方向。
+    if (previous && (scrollHeight !== previous.scrollHeight || clientHeight !== previous.clientHeight)) {
+      this.floatingScrollDistance = 0;
+      return;
+    }
+
+    const delta = scrollTop - Math.max(0, Math.min(previous?.scrollTop || 0, maxScrollTop));
+    if (!delta) return;
+
+    // 同向累计，转向后从本次位移重新计算，不能沿用上一个方向的距离。
+    this.floatingScrollDistance =
+      Math.sign(delta) === Math.sign(this.floatingScrollDistance) ? this.floatingScrollDistance + delta : delta;
+    if (this.floatingScrollDistance >= FLOATING_ACTION_HIDE_DISTANCE && !this.state.floatingActionsHidden) {
+      this.setState({ floatingActionsHidden: true });
+    } else if (this.floatingScrollDistance <= -FLOATING_ACTION_SHOW_DISTANCE && this.state.floatingActionsHidden) {
+      this.setState({ floatingActionsHidden: false });
+    }
+  };
   getTodoList() {
     const param = {};
     const { loading, isMore, topTab, bottomTab, searchValue, sortParam, queryParam } = this.state;
@@ -547,7 +628,7 @@ export default class ProcessMatters extends Component {
                     return;
                   }
 
-                  verifyPassword({
+                  this.props.openVerifyPassword({
                     ...verifyInfo,
                     showVerifyType: true,
                     closeImageValidation: true,
@@ -562,6 +643,7 @@ export default class ProcessMatters extends Component {
             </div>
           </div>
         </div>
+        {this.props.verifyPasswordHolder}
       </MobilePopup>
     );
   }
@@ -671,55 +753,38 @@ export default class ProcessMatters extends Component {
       }
     }
   }
+  handleSearch = searchValue => {
+    this.setState({ searchValue }, () => {
+      const { bottomTab, topTab } = this.state;
+
+      if (topTab) {
+        this.handleChangeTopTab(topTab);
+      } else {
+        this.handleChangeCompleteTab(bottomTab);
+      }
+    });
+  };
+
   renderInput() {
-    const { searchValue, sortVisible, filterVisible, bottomTab, topTab, queryParam, sortParam } = this.state;
+    const { searchValue, sortVisible, filterVisible, bottomTab, topTab, queryParam, sortParam, floatingActionsHidden } =
+      this.state;
     const currentTab = topTab ? topTab.id : bottomTab.id;
     return (
-      <div className="searchWrapper flexRow">
-        <div className="inputWrap valignWrapper flex">
-          <Icon icon="search" className="textSecondary Font20 pointer" />
-          <input
-            value={searchValue}
-            type="text"
-            placeholder={_l('搜索记录名称')}
-            onChange={e => {
-              this.setState({
-                searchValue: e.target.value,
-              });
-            }}
-            onKeyDown={event => {
-              const { bottomTab, topTab } = this.state;
-
-              if (topTab) {
-                event.which === 13 && this.handleChangeTopTab(topTab);
-              } else {
-                event.which === 13 && this.handleChangeCompleteTab(bottomTab);
-              }
-            }}
-          />
-          {searchValue && (
-            <Icon
-              icon="close"
-              className="textSecondary Font20 pointer"
-              onClick={() => {
-                this.setState(
-                  {
-                    searchValue: '',
-                  },
-                  () => {
-                    const { bottomTab, topTab } = this.state;
-
-                    if (topTab) {
-                      this.handleChangeTopTab(topTab);
-                    } else {
-                      this.handleChangeCompleteTab(bottomTab);
-                    }
-                  },
-                );
-              }}
-            />
-          )}
-        </div>
+      <div className={cx('searchWrapper processScrollAction flexRow', { isScrollHidden: floatingActionsHidden })}>
+        <SearchBar
+          value={searchValue}
+          placeholder={_l('搜索记录名称')}
+          onChange={value => this.setState({ searchValue: value })}
+          onSearch={this.handleSearch}
+          onFocus={() => {
+            this.searchFocused = true;
+            this.resetFloatingActions();
+          }}
+          onBlur={() => {
+            this.searchFocused = false;
+            this.resetFloatingActions();
+          }}
+        />
         <div className="sortWrap" onClick={() => this.setState({ sortVisible: true })}>
           <Icon icon="import_export" className={cx('Font20 textTertiary', { active: _.isBoolean(sortParam.isAsc) })} />
         </div>
@@ -785,7 +850,14 @@ export default class ProcessMatters extends Component {
   renderContent() {
     const { batchApproval, list, loading, pageIndex, filter, bottomTab, topTab, approveCards } = this.state;
     return (
-      <ScrollView className="flex" onScrollEnd={this.handleScrollEnd}>
+      <ScrollView
+        ref={this.scrollViewRef}
+        className="processListScroll flex"
+        onScroll={this.handleFloatingActionsScroll}
+        onScrollEnd={this.handleScrollEnd}
+      >
+        {/* 搜索栏覆盖在列表顶部；首屏预留空间，显隐时不改变滚动容器高度。 */}
+        <div className="processSearchSpacer" aria-hidden="true" />
         {list.map(item => (
           <div className="pLeft10 pRight10" key={item.workId}>
             <Card
@@ -839,6 +911,7 @@ export default class ProcessMatters extends Component {
       encryptType,
       rejectVisible,
       batchLoadingType,
+      floatingActionsHidden,
     } = this.state;
     const currentTabs = bottomTab.tabs;
     const allowApproveList = list.filter(c => _.get(c, 'flowNode.batchApprove'));
@@ -846,8 +919,9 @@ export default class ProcessMatters extends Component {
     const { appId } = getRequest();
     return (
       <div className="processContent flexColumn h100">
+        <ProcessPageStyle />
         <div className="flexColumn h100">
-          <div className="processTabs mBottom10">
+          <div className="processTabs mBottom10 bgPrimary" style={{ boxShadow: 'none' }}>
             <Tabs
               className="md-adm-tabs"
               activeLineMode="fixed"
@@ -860,7 +934,7 @@ export default class ProcessMatters extends Component {
               {currentTabs.map(tab => (
                 <Tabs.Tab
                   title={
-                    <span>
+                    <span className={cx('Bold', { textSecondary: tab.id !== _.get(topTab, 'id') })}>
                       {tab.name} {this.renderCount(tab)}
                     </span>
                   }
@@ -946,9 +1020,11 @@ export default class ProcessMatters extends Component {
               </div>
             </div>
           )}
-          {this.renderInput()}
-          {this.renderContent()}
-          <div className="processTabs bottomProcessTabs">
+          <div className="processListArea flexColumn flex minHeight0">
+            {this.renderInput()}
+            {this.renderContent()}
+          </div>
+          <div className={cx('processTabs bottomProcessTabs bgPrimary', { coverFloatingActions: !batchApproval })}>
             <Tabs
               className="md-adm-tabs"
               activeLineMode="fixed"
@@ -987,13 +1063,23 @@ export default class ProcessMatters extends Component {
           />
         )}
         {!batchApproval && topTab && (topTab.id === 'waitingApproval' || topTab.id === 'waitingWrite') && (
-          <ProcessDelegation topTab={topTab} className={cx({ bottom120: !list.length })} />
+          <ProcessDelegation
+            topTab={topTab}
+            className={cx('processFloatingAction processScrollAction', {
+              bottom120: !list.length,
+              isScrollHidden: floatingActionsHidden,
+            })}
+          />
         )}
         {topTab && topTab.id === 'waitingApproval' && !batchApproval && !!list.length && (
           <div
-            className={cx('processBatchOperation flexRow alignItemsCenter justifyContentCenter', {
-              bottom100: window.isMingDaoApp,
-            })}
+            className={cx(
+              'processBatchOperation processFloatingAction processScrollAction flexRow alignItemsCenter justifyContentCenter',
+              {
+                bottom100: window.isMingDaoApp,
+                isScrollHidden: floatingActionsHidden,
+              },
+            )}
             onClick={() => {
               this.setState({ batchApproval: true });
             }}
@@ -1003,6 +1089,7 @@ export default class ProcessMatters extends Component {
         )}
         <ProcessRecordInfo
           isModal
+          withWaterMark
           className="full"
           visible={!_.isEmpty(previewRecord)}
           instanceId={previewRecord.instanceId}
@@ -1022,7 +1109,16 @@ export default class ProcessMatters extends Component {
         />
         {(approveType || encryptType) && this.renderSignatureDialog()}
         {rejectVisible && this.renderRejectDialog()}
+        {!(approveType || encryptType) && this.props.verifyPasswordHolder}
       </div>
     );
   }
+}
+
+export default function ProcessMattersWithVerifyPassword(props) {
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
+
+  return (
+    <ProcessMatters {...props} openVerifyPassword={openVerifyPassword} verifyPasswordHolder={verifyPasswordHolder} />
+  );
 }

@@ -1,4 +1,4 @@
-import React, { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import GridLayout from 'react-grid-layout';
@@ -8,10 +8,12 @@ import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
 import { defaultTitleStyles, replaceTitleStyle } from 'src/pages/customPage/components/ConfigSideWrap/util';
 import { updateComponents, updatePageInfo } from 'src/pages/customPage/redux/action';
-import { getEnumType, getLayout, getMaxLayoutHeight } from 'src/utils/domain/customPage/model';
+import { getEnumType, getLayout } from 'src/utils/domain/customPage/model';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { LAYOUT_CONFIG, LayoutContent } from '../../WidgetContent';
+import DesktopGridLayout from '../../WidgetContent/DesktopGridLayout';
 import WidgetTools from '../../WidgetContent/WidgetTools';
+import { getContainerHeightRows, normalizeContainerLayouts, updateContainerLayouts } from './containerLayout';
 
 const ContentWrap = styled.div`
   &.cardWrap {
@@ -155,7 +157,7 @@ const LoadableWidgetDisplay = createLoadableWidgetDisplay(() => import('../../Wi
 
 export const Tabs = props => {
   const { ids, editable, themeColor, adjustScreen = false, isMobile, widget, setWidget, addRecord } = props;
-  const { layoutType, components, customPageConfig = {}, activeContainerInfo = {} } = props;
+  const { layoutType, components, customPageConfig = {}, activeContainerInfo = {}, updateComponents } = props;
   const { type, componentConfig = {}, config = {} } = widget;
   const { name, tabs = [], showType = 1, showBorder = true, showName = true } = componentConfig;
 
@@ -170,12 +172,29 @@ export const Tabs = props => {
   const titleStyles = customPageConfig.titleStyles || defaultTitleStyles;
   const isTabs = type === 9 || type === 'tabs';
   const isMobileLayout = isMobile || layoutType === 'mobile';
-  const tabComponents = components
-    .filter(c => c.sectionId === objectId && (isTabs ? c.tabId === currentTab : true))
-    .filter(c => (isMobileLayout ? _.get(c, 'mobile.visible') : true));
-  const displayRefs = [];
+  const Layout = isMobileLayout ? GridLayout : DesktopGridLayout;
+  const tabComponents = useMemo(
+    () =>
+      components
+        .filter(c => c.sectionId === objectId && (isTabs ? c.tabId === currentTab : true))
+        .filter(c => (isMobileLayout ? _.get(c, 'mobile.visible') : true)),
+    [components, objectId, isTabs, currentTab, isMobileLayout],
+  );
+  const displayRefs = useRef({});
   const elementRef = useRef(null);
-  const [width, setWidth] = useState(0);
+  const [{ width, height, chromeHeight }, setContainerSize] = useState({ width: 0, height: 0, chromeHeight: null });
+  const gridConfig = LAYOUT_CONFIG[layoutType];
+  // 渲染和高度回写共用压紧后的布局，避免历史空位或新增组件的 Infinity 影响计算。
+  const layout = useMemo(
+    () => normalizeContainerLayouts(getLayout(tabComponents, layoutType), gridConfig.cols),
+    [tabComponents, layoutType, gridConfig.cols],
+  );
+  const rows = Math.max(0, ...layout.map(item => item.y + item.h));
+  // 默认上下内边距与网格间距相同，共占 rows + 1 段间距。
+  const rowHeight =
+    adjustScreen && height > 0 && rows > 0
+      ? Math.max(0, (height - (rows + 1) * gridConfig.margin[1]) / rows)
+      : gridConfig.rowHeight;
   const WidgetDisplay = isMobile ? LoadableMobileWidgetDisplay : LoadableWidgetDisplay;
   const translateInfo = getTranslateInfo(ids.appId, ids.worksheetId, widget.id);
   useEffect(() => {
@@ -201,100 +220,68 @@ export const Tabs = props => {
     }
   }, [currentTab]);
   useEffect(() => {
+    const element = elementRef.current;
+    const container = element?.closest('.resizableWrap') || element?.parentElement;
+
     const handleResize = () => {
-      if (elementRef.current) {
-        setWidth(elementRef.current.offsetWidth);
-      }
+      if (!element || !container) return;
+
+      const nextWidth = element.clientWidth;
+      const nextHeight = element.clientHeight;
+      const nextChromeHeight =
+        nextWidth > 0 && container.offsetHeight > 0
+          ? Math.max(0, Math.round(container.getBoundingClientRect().height - element.getBoundingClientRect().height))
+          : null;
+
+      setContainerSize(previous =>
+        previous.width === nextWidth && previous.height === nextHeight && previous.chromeHeight === nextChromeHeight
+          ? previous
+          : { width: nextWidth, height: nextHeight, chromeHeight: nextChromeHeight },
+      );
     };
 
     const resizeObserver = new ResizeObserver(handleResize);
 
-    if (elementRef.current) {
-      resizeObserver.observe(elementRef.current);
+    if (element) {
+      resizeObserver.observe(element);
+    }
+
+    if (container) {
+      resizeObserver.observe(container);
     }
 
     return () => {
-      if (elementRef.current) {
-        resizeObserver.unobserve(elementRef.current);
-      }
+      resizeObserver.disconnect();
     };
   }, []);
+
+  const handleLayoutChange = useCallback(
+    layouts => {
+      const gridConfig = LAYOUT_CONFIG[layoutType];
+      const heightRows = getContainerHeightRows(layouts, gridConfig.rowHeight, gridConfig.margin[1], chromeHeight);
+      const nextComponents = updateContainerLayouts({
+        components,
+        widget,
+        tabComponents,
+        layouts,
+        layoutType,
+        heightRows,
+      });
+
+      if (nextComponents !== components) updateComponents(nextComponents);
+    },
+    [components, widget, tabComponents, layoutType, chromeHeight, updateComponents],
+  );
+
   useEffect(() => {
-    if (!isMobileLayout && !isTabs) {
-      handleLayoutChange(getLayout(tabComponents, layoutType));
-    }
-  }, [showName]);
+    if (chromeHeight === null) return;
 
-  const getLayoutConfig = () => {
-    const config = LAYOUT_CONFIG[layoutType];
-    const wrap = isTabs
-      ? document.querySelector(`.tabs-${objectId} .tabsBody`)
-      : document.querySelector(`.card-${objectId} .tabsBody`);
-    const data = { ...config, width: width || (wrap ? wrap.clientWidth : undefined) };
-
-    if (adjustScreen) {
-      const maxH = getMaxLayoutHeight(tabComponents);
-      if (!wrap || !maxH) return data;
-
-      return { ...data, rowHeight: (wrap.offsetHeight - 20) / maxH - 10 };
-    }
-
-    return data;
-  };
-
-  const handleLayoutChange = layouts => {
-    const res = tabComponents.map((c, index) => {
-      const data = layouts[index];
-      return { ...c, [layoutType]: { ...c[layoutType], layout: _.pick(data, ['x', 'y', 'w', 'h', 'minW', 'minH']) } };
-    });
-
-    const getThresholdValue = () => {
-      if (layoutType === 'web') {
-        if (isTabs) {
-          return 3;
-        } else {
-          return showName ? 2 : 1;
-        }
-      } else {
-        return 2;
-      }
-    };
-
-    const maxH =
-      _.max(res.map(item => _.get(item, [layoutType, 'layout'])).map(layout => layout.h + layout.y)) +
-      getThresholdValue();
-    const newComponents = components.map(c => {
-      const idKey = widget.id ? 'id' : 'uuid';
-
-      if (c[idKey] === widget[idKey] && [9, 10, 'tabs', 'card'].includes(c.type) && maxH) {
-        if (layoutType === 'web' && c.web && c.web.layout) {
-          c.web.layout.h = maxH;
-          c.web.layout.minH = maxH;
-          c.web.layout.maxH = maxH;
-        }
-
-        if (layoutType === 'mobile' && c.mobile && c.mobile.layout) {
-          c.mobile.layout.h = maxH;
-          c.mobile.layout.minH = maxH;
-          c.mobile.layout.maxH = maxH;
-        }
-      }
-
-      return (
-        _.find(
-          res,
-          n => (isTabs ? n.tabId === c.tabId : n.sectionId === c.sectionId) && (n.id || n.uuid) === (c.id || c.uuid),
-        ) || c
-      );
-    });
-    props.updateComponents(newComponents);
-  };
+    handleLayoutChange(layout);
+  }, [chromeHeight, layout, handleLayoutChange]);
 
   const renderGrid = () => {
-    const el = _.get(elementRef, 'current') ? elementRef.current.querySelector('.bodyContent') : null;
-
-    if (el) {
-      const clientWidth = el.clientWidth - 10;
+    if (width > 0) {
+      const clientWidth = width - 10;
       const cols = 48;
       const colWidth = clientWidth / cols;
       return (
@@ -322,7 +309,6 @@ export const Tabs = props => {
     }
   };
 
-  const layout = getLayout(tabComponents, layoutType);
   return (
     <ContentWrap
       className={cx('flexColumn h100', {
@@ -348,12 +334,13 @@ export const Tabs = props => {
         {tabs.length ? (
           tabs.map(tab => (
             <div
+              key={tab.id}
               className={cx('tab disableDrag Font15 bold pointer', `tab-${tab.id}`, {
                 active: tab.id === currentTab,
               })}
               onClick={() => {
                 setCurrentTab(tab.id);
-                localStorage.setItem(`${objectId}-tab-active`, tab.id);
+                safeLocalStorageSetItem(`${objectId}-tab-active`, tab.id);
               }}
             >
               {translateInfo[tab.id] || tab.name}
@@ -379,7 +366,7 @@ export const Tabs = props => {
           </div>
         )}
         <div className="bodyContent">
-          <GridLayout
+          <Layout
             className="layout"
             layout={layout}
             isDraggable={editable}
@@ -396,14 +383,16 @@ export const Tabs = props => {
                 i: oldItem.i,
               });
 
-              const getData = _.get(displayRefs[index], ['getData']);
+              const getData = _.get(displayRefs.current[index], ['getData']);
 
               if (getData && typeof getData === 'function') {
                 getData();
               }
             }}
             onLayoutChange={handleLayoutChange}
-            {...getLayoutConfig()}
+            {...gridConfig}
+            width={width}
+            rowHeight={rowHeight}
           >
             {tabComponents.map((widget, index) => {
               const { type } = widget;
@@ -418,6 +407,7 @@ export const Tabs = props => {
               return (
                 <LayoutContent
                   key={widget.id || index}
+                  data-widget-id={widget.id || widget.uuid}
                   className={cx('resizableWrap', {
                     disableDrag: !isTabs,
                   })}
@@ -432,11 +422,11 @@ export const Tabs = props => {
                     widget={widget}
                     setWidget={setWidget}
                     getChartData={() => {
-                      const { state } = displayRefs[index] || {};
+                      const { state } = displayRefs.current[index] || {};
                       return _.get(state, 'reportData') || {};
                     }}
                     setChartData={data => {
-                      const chartRef = displayRefs[index];
+                      const chartRef = displayRefs.current[index];
 
                       if (chartRef) {
                         chartRef.handleChangeReportData(data);
@@ -469,6 +459,8 @@ export const Tabs = props => {
                             pageComponents={components}
                             componentType={enumType}
                             apk={props.apk}
+                            adjustScreen={adjustScreen}
+                            updateComponents={updateComponents}
                             addRecord={addRecord}
                           />
                         </Suspense>
@@ -489,7 +481,7 @@ export const Tabs = props => {
                             layoutType={layoutType}
                             isFullscreen={false}
                             ref={el => {
-                              displayRefs[index] = el;
+                              displayRefs.current[index] = el;
                             }}
                             addRecord={addRecord}
                           />
@@ -500,7 +492,7 @@ export const Tabs = props => {
                 </LayoutContent>
               );
             })}
-          </GridLayout>
+          </Layout>
           {editable && renderGrid()}
         </div>
       </div>

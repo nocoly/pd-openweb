@@ -4,9 +4,10 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, Support, UpgradeIcon } from 'ming-ui';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { EditInfo } from 'src/pages/widgetConfig/styled';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
+import { isCustomWidget } from 'src/utils/domain/control/metadata';
 import { CUSTOM_DISPLAY, DISPLAY_MASK } from 'src/utils/domain/control/setting';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -26,12 +27,18 @@ const ViewWrap = styled.div`
     color: var(--color-text-secondary);
     border-right: 1px solid var(--color-border-primary);
   }
+  ${EditInfo} {
+    min-width: 0;
+  }
 `;
 
 export default function ControlMask(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { data = {}, encryData = [], globalSheetInfo, onChange } = props;
   const { encryId = '', type } = data;
   const { datamask, masktype } = getAdvanceSetting(data);
+  const isCustomText = type === 2 && isCustomWidget(data);
   const [visible, setVisible] = useState(false);
   const [encryptVisible, setEncryptVisible] = useState(false);
 
@@ -45,38 +52,41 @@ export default function ControlMask(props) {
 
   return (
     <Fragment>
-      <div className="labelWrap">
-        <Checkbox
-          className="customWidgetCheckbox"
-          checked={datamask === '1'}
-          onChange={event => {
-            const checked = !event.target.checked;
+      {buriedUpgradeVersionHolder}
+      {!isCustomText && (
+        <div className="labelWrap">
+          <Checkbox
+            className="customWidgetCheckbox"
+            checked={datamask === '1'}
+            onChange={event => {
+              const checked = !event.target.checked;
 
-            if (!checked) {
-              setVisible(true);
-            } else {
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  datamask: String(+!checked),
-                }),
-              );
-            }
-          }}
-          size="small"
-        >
-          <span style={{ marginRight: '4px' }}>{_l('掩码显示')}</span>
-          <Tooltip
-            placement="bottom"
-            title={_l(
-              '将字段值显示为掩码，应用管理员和有解码权限的用户可以点击后解码查看（解码权限需要在用户-角色-字段权限中配置）。',
-            )}
+              if (!checked) {
+                setVisible(true);
+              } else {
+                onChange(
+                  handleAdvancedSettingChange(data, {
+                    datamask: String(+!checked),
+                  }),
+                );
+              }
+            }}
+            size="small"
           >
-            <Icon icon="help" className="Font16 textTertiary" />
-          </Tooltip>
-        </Checkbox>
-      </div>
+            <span style={{ marginRight: '4px' }}>{_l('掩码显示')}</span>
+            <Tooltip
+              placement="bottom"
+              title={_l(
+                '将字段值显示为掩码，应用管理员和有解码权限的用户可以点击后解码查看（解码权限需要在用户-角色-字段权限中配置）。',
+              )}
+            >
+              <Icon icon="help" className="Font16 textTertiary" />
+            </Tooltip>
+          </Checkbox>
+        </div>
+      )}
 
-      {datamask === '1' && (
+      {!isCustomText && datamask === '1' && (
         <EditInfo style={{ margin: '8px 0' }} onClick={() => setVisible(true)}>
           <div className="text overflow_ellipsis textPrimary">
             <span className="Bold">{_l('掩码方式：')}</span>
@@ -91,7 +101,7 @@ export default function ControlMask(props) {
         </EditInfo>
       )}
 
-      {visible && <MaskSettingDialog {...props} onCancel={() => setVisible(false)} />}
+      {!isCustomText && visible && <MaskSettingDialog {...props} onCancel={() => setVisible(false)} />}
 
       {!_.includes([6, 8, 30], type) && (
         <div className="labelWrap">
@@ -145,7 +155,10 @@ export default function ControlMask(props) {
             }}
             className="flex Border0"
           >
-            <div className={cx('text overflow_ellipsis', isDeleteRule ? 'Red' : 'textPrimary')}>
+            <div
+              className={cx('text overflow_ellipsis', isDeleteRule ? 'Red' : 'textPrimary')}
+              title={isDeleteRule ? _l('规则已删除') : ruleName}
+            >
               {isDeleteRule ? _l('规则已删除') : ruleName}
             </div>
             <div className="edit">

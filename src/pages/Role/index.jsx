@@ -5,11 +5,14 @@ import DocumentTitle from 'react-document-title';
 import { navigateTo } from 'router/navigation/navigateTo';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
-import { Modal, WaterMark } from 'ming-ui/antd-components';
+import { WaterMark } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import AppManagementAjax from 'src/api/appManagement';
 import externalPortalAjax from 'src/api/externalPortal';
 import HomeAjax from 'src/api/homeApp';
+import DeliveryRefresh from 'src/components/Agent/host/DeliveryRefresh';
 import AppRoleCon from 'src/pages/Role/AppRoleCon';
+import { useRoleConfirm } from 'src/pages/Role/component/useRoleConfirm';
 import Portal from 'src/pages/Role/PortalCon/index';
 import * as actionsPortal from 'src/pages/Role/PortalCon/redux/actions.js';
 import { getIds } from 'src/utils/domain/app/model';
@@ -17,6 +20,7 @@ import { canEditApp, canEditData, getUserRole } from 'src/utils/domain/permissio
 import { emitter } from 'src/utils/platform/browser/dom';
 import { getAppLangDetail, getTranslateInfo } from 'src/utils/services/app';
 import { setFavicon } from 'src/utils/services/app';
+import { RoleAppWorkspaceEnv } from './component/RoleWorkspaceEnv';
 import Header from './Header';
 
 const RoleWrapper = styled.div`
@@ -166,7 +170,7 @@ class AppRole extends Component {
   handleChangePage = callback => {
     if (this.child && this.child.state.hasChange) {
       let isNew = !this.child.props.roleId || this.child.props.roleId === 'new';
-      return Modal.confirm({
+      return this.props.openConfirm({
         title: isNew ? _l('创建当前新增的角色？') : _l('保存当前角色权限配置 ？'),
         okText: isNew ? _l('创建') : _l('保存'),
         cancelText: isNew ? _l('不创建') : _l('不保存'),
@@ -192,6 +196,7 @@ class AppRole extends Component {
 
   render() {
     const { appDetail = {}, loading, editType, isOpenPortal, roleDebug } = this.state;
+    const initialRoleId = new URLSearchParams(this.props.location?.search || '').get('roleId') || '';
     const { projectId = '' } = appDetail;
     const {
       match: {
@@ -211,6 +216,7 @@ class AppRole extends Component {
       <WaterMark projectId={projectId}>
         <RoleWrapper>
           <DocumentTitle title={`${appDetail.name || ''} - ${_l('用户')}`} />
+          <RoleAppWorkspaceEnv appId={appId} appDetail={appDetail} />
           <Header
             {...this.props}
             isOpenPortal={isOpenPortal}
@@ -220,50 +226,56 @@ class AppRole extends Component {
             handleChangePage={this.handleChangePage}
             onChangeStates={(data, cb) => this.setState(data, cb)}
           />
-          {editType === 0 ? (
-            <AppRoleCon
-              {...this.props}
-              appId={appId}
-              isAdmin={isAdmin}
-              isOwner={isOwner}
-              canEditApp={editApp}
-              canEditUser={editUser}
-              projectId={projectId}
-              isOpenPortal={isOpenPortal}
-              onRef={ref => {
-                this.child = ref;
-              }}
-              appDetail={appDetail}
-              handleChangePage={this.handleChangePage}
-              editType={editType}
-            />
-          ) : (
-            <Portal
-              {...this.props}
-              onRef={ref => {
-                this.child = ref;
-              }}
-              isOwner={isOwner}
-              handleChangePage={this.handleChangePage}
-              isAdmin={isAdmin}
-              canEditApp={editApp}
-              canEditUser={editUser}
-              appDetail={appDetail}
-              projectId={projectId}
-              appId={appId}
-              editType={editType}
-              closePortal={() => {
-                externalPortalAjax.editExPortalEnable({ appId, isEnable: false }).then(res => {
-                  if (res) {
-                    navigateTo(`/app/${appId}/role`);
-                    this.setState({ isOpenPortal: false, editType: 0 });
-                  } else {
-                    alert(_l('关闭失败！'), 2);
-                  }
-                });
-              }}
-            />
-          )}
+          <DeliveryRefresh appId={appId} roleScope={editType === 1 ? 'externalPortal' : 'general'}>
+            {editType === 0 ? (
+              <AppRoleCon
+                key={initialRoleId || 'general'}
+                initialRoleId={initialRoleId}
+                {...this.props}
+                appId={appId}
+                isAdmin={isAdmin}
+                isOwner={isOwner}
+                canEditApp={editApp}
+                canEditUser={editUser}
+                projectId={projectId}
+                isOpenPortal={isOpenPortal}
+                onRef={ref => {
+                  this.child = ref;
+                }}
+                appDetail={appDetail}
+                handleChangePage={this.handleChangePage}
+                editType={editType}
+              />
+            ) : (
+              <Portal
+                key={initialRoleId || 'externalPortal'}
+                initialRoleId={initialRoleId}
+                {...this.props}
+                onRef={ref => {
+                  this.child = ref;
+                }}
+                isOwner={isOwner}
+                handleChangePage={this.handleChangePage}
+                isAdmin={isAdmin}
+                canEditApp={editApp}
+                canEditUser={editUser}
+                appDetail={appDetail}
+                projectId={projectId}
+                appId={appId}
+                editType={editType}
+                closePortal={() => {
+                  externalPortalAjax.editExPortalEnable({ appId, isEnable: false }).then(res => {
+                    if (res) {
+                      navigateTo(`/app/${appId}/role`);
+                      this.setState({ isOpenPortal: false, editType: 0 });
+                    } else {
+                      alert(_l('关闭失败！'), 2);
+                    }
+                  });
+                }}
+              />
+            )}
+          </DeliveryRefresh>
         </RoleWrapper>
       </WaterMark>
     );
@@ -274,4 +286,4 @@ const mapStateToProps = state => ({
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actionsPortal, dispatch);
 
-export default connect(mapStateToProps, mapDispatchToProps)(AppRole);
+export default connect(mapStateToProps, mapDispatchToProps)(withOpeners(AppRole, { openConfirm: useRoleConfirm }));

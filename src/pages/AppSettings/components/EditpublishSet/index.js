@@ -7,6 +7,7 @@ import { Button, Input, Modal, Switch } from 'ming-ui/antd-components';
 import homeAppAjax from 'src/api/homeApp';
 import workWeiXinAjax from 'src/api/workWeiXin';
 import { navigateTo } from 'src/router/navigation/navigateTo';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import wechatPng from '../../img/wechat_work.png';
@@ -312,6 +313,7 @@ class EditPublishSetDialog extends React.Component {
                 s = !cur ? s + 'hover' : s;
                 return (
                   <li
+                    key={o}
                     onClick={() => {
                       let curData = {};
 
@@ -340,31 +342,35 @@ class EditPublishSetDialog extends React.Component {
               })}
             </ul>
           </div>
-          <h6 className="Font15 Bold borTopLine">{_l('发布到第三方')}</h6>
-          <div className="publishAppCourse">
-            {_l('发布到')}
-            <span
-              className="hoverColorPrimaryDark"
-              onClick={() => {
-                this.getWXProjectSettingInfo();
-              }}
-            >
-              {_l('企业微信工作台')}
-              <Icon icon="launch" className="mLeft10 textTertiary" />
-            </span>
-          </div>
-          <div className="publishAppCourse">
-            {_l('发布到')}
-            <span
-              className="hoverColorPrimaryDark"
-              onClick={() => {
-                window.open(pathCompletion(`/dingAppCourse/${projectId}/${appId}`));
-              }}
-            >
-              {_l('钉钉工作台')}
-              <Icon icon="launch" className="mLeft10 textTertiary" />
-            </span>
-          </div>
+          {!isSandboxEnvironment() && (
+            <React.Fragment>
+              <h6 className="Font15 Bold borTopLine">{_l('发布到第三方')}</h6>
+              <div className="publishAppCourse">
+                {_l('发布到')}
+                <span
+                  className="hoverColorPrimaryDark"
+                  onClick={() => {
+                    this.getWXProjectSettingInfo();
+                  }}
+                >
+                  {_l('企业微信工作台')}
+                  <Icon icon="launch" className="mLeft10 textTertiary" />
+                </span>
+              </div>
+              <div className="publishAppCourse">
+                {_l('发布到')}
+                <span
+                  className="hoverColorPrimaryDark"
+                  onClick={() => {
+                    window.open(pathCompletion(`/dingAppCourse/${projectId}/${appId}`));
+                  }}
+                >
+                  {_l('钉钉工作台')}
+                  <Icon icon="launch" className="mLeft10 textTertiary" />
+                </span>
+              </div>
+            </React.Fragment>
+          )}
           <h6 className="Font15 Bold borTopLine">{_l('发布到到其他平台')}</h6>
           <p className="textSecondary mTop12 mBottom16">
             {_l(

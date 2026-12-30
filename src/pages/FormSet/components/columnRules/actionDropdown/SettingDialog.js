@@ -101,6 +101,7 @@ function SettingDialog(props) {
                 {(parentItem.type === 34 ? SUBLIST_PERMISSION_DISPLAY : RELATE_PERMISSION_DISPLAY).map(i => {
                   return (
                     <Checkbox
+                      key={i.value}
                       className="mBottom8"
                       checked={_.includes(permission, i.value)}
                       onChange={event => {
@@ -147,7 +148,7 @@ function SettingDialog(props) {
           </div>
           {(parentItem.relationControls || []).map(i => {
             return (
-              <div className="rowItem">
+              <div key={i.controlId} className="rowItem">
                 <div className="rowTitle flex">{i.controlName}</div>
                 <Checkbox
                   className="flex"

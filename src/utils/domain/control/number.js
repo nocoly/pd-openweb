@@ -1,6 +1,6 @@
 import _ from 'lodash';
 import nzh from 'nzh';
-import { ToWords } from 'to-words';
+import { ToWords } from 'to-words/en-US';
 import { getAdvanceSetting } from './advancedSetting';
 
 /**
@@ -30,9 +30,10 @@ export const formatNumberToWords = (control = {}, relateControl = {}) => {
     return (isSpecialArea ? zhTw || '' : '') + tempValue;
   } else if (currencytype === 1) {
     const toWords = new ToWords({
-      localeCode: 'en-US',
       converterOptions: {
         currency: true,
+        useAnd: true,
+        hyphenate: true,
         ignoreDecimal: false,
         ignoreZeroCurrency: false,
         doNotAddOnly: false,

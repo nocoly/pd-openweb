@@ -1,5 +1,5 @@
 import React, { Fragment } from 'react';
-import { Checkbox } from 'ming-ui/antd-components';
+import { Checkbox, Tooltip } from 'ming-ui/antd-components';
 import { switchFilterConditions } from '../../../utils';
 import Sort from '../Sort';
 import TriggerCondition from '../TriggerCondition';
@@ -18,6 +18,7 @@ export default ({
   disabledNewFilter = false,
   filterEncryptCondition = false,
   hideSort = false,
+  multipleSort = false,
 }) => {
   return (
     <Fragment>
@@ -70,7 +71,19 @@ export default ({
       {!hideSort && (
         <Fragment>
           <div className="mTop20 flexRow">
-            <div className="flex bold">{_l('排序规则')}</div>
+            <div className="flex bold">
+              {_l('排序规则')}
+              {multipleSort && (
+                <Tooltip
+                  title={_l(
+                    '多字段排序时，先按第一个字段进行排序；只有第一个字段的值相同时，才会继续按第二个字段排序，后续字段以此类推',
+                  )}
+                  placement="bottomLeft"
+                >
+                  <i className="icon-info Font16 textTertiary mLeft5 pointer" />
+                </Tooltip>
+              )}
+            </div>
             {showRandom && (
               <Checkbox
                 className="flexRow"
@@ -87,7 +100,7 @@ export default ({
           </div>
           {sortText && <div className="Font13 textSecondary mTop5">{sortText}</div>}
 
-          <Sort sorts={data.sorts} controls={data.controls} updateSource={updateSource} />
+          <Sort multiple={multipleSort} sorts={data.sorts} controls={data.controls} updateSource={updateSource} />
         </Fragment>
       )}
     </Fragment>

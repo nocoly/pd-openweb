@@ -156,6 +156,7 @@ function CloudService({ match }) {
           )}
         </div>
         <KeyListTable
+          projectId={projectId}
           list={list}
           loading={loading}
           total={total}

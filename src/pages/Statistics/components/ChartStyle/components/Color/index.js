@@ -58,7 +58,7 @@ export default class ColorEntrance extends Component {
   getColorName() {
     const { projectId } = this.props.worksheetInfo;
     const { style = {}, reportType, split } = this.props.currentReport;
-    const isBarChart = reportType === reportTypes.BarChart;
+    const isBarChart = [reportTypes.BarChart, reportTypes.RoseChart].includes(reportType);
     const defaultColorName = `${colorGroup[0].name}${_l('配色')}`;
     const isAlienationColor =
       getIsAlienationColor(this.props.currentReport) || (isBarChart && _.get(split, 'options.length'));
@@ -96,14 +96,16 @@ export default class ColorEntrance extends Component {
     }
   }
   renderBaseColorModal() {
-    const { worksheetInfo, currentReport, onChangeCurrentReport, customPageConfig } = this.props;
+    const { worksheetInfo, currentReport, onChangeCurrentReport, customPageConfig, themeColor } = this.props;
     const { chartColor, chartColorIndex = 1 } = customPageConfig;
     const { baseColorModalVisible } = this.state;
+    if (!baseColorModalVisible) return null;
     // const newStyle = chartColorIndex >= (style.chartColorIndex || 0) ? { ...style, ...chartColor } : style;
     return (
       <BaseColor
         visible={baseColorModalVisible}
         projectId={worksheetInfo.projectId}
+        themeColor={themeColor}
         currentReport={currentReport}
         // currentReport={{
         //   ...currentReport,
@@ -162,7 +164,7 @@ export default class ColorEntrance extends Component {
     const ruleVisible = this.getRuleVisible();
     const colorRules = ruleVisible ? displaySetup.colorRules : [];
     return (
-      <div className="mBottom16 flexRow valignWrapper">
+      <div className="flexRow valignWrapper">
         <EntranceWrapper
           style={{ height: 'auto', padding: '5px 10px' }}
           className="flex flexRow valignWrapper pointer"

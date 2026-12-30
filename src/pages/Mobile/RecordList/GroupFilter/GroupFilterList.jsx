@@ -4,7 +4,8 @@ import { bindActionCreators } from 'redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
-import { Breadcrumb, Input } from 'ming-ui/antd-components';
+import { Breadcrumb } from 'ming-ui/antd-components';
+import { SearchBar } from 'ming-ui/antd-mobile-components';
 import departmentAjax from 'src/api/department.js';
 import fixedDataController from 'src/api/fixedData';
 import sheetAjax from 'src/api/worksheet';
@@ -23,7 +24,6 @@ import {
   transformCountsToData,
 } from 'src/pages/worksheet/common/Sheet/GroupFilter/util';
 import * as worksheetActions from 'src/pages/worksheet/redux/actions';
-import * as navFilterActions from 'src/pages/worksheet/redux/actions/navFilter';
 import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import { getTitleTextFromControls } from 'src/utils/domain/control/display';
 import { permitList } from 'src/utils/domain/control/formEnum';
@@ -39,23 +39,30 @@ const GroupFilterList = props => {
     base = {},
     appDetail,
     controls = [],
-    navGroupCounts,
+    getNavGroupCount,
+    navGroupCounts: worksheetNavGroupCounts,
     sheetSwitchPermit,
     filters,
+    quickFilter,
+    filterControls,
+    sheetFiltersGroup,
     viewFlag,
     style = {},
     showSearch = true,
+    searchExtra,
     worksheetInfo = {},
     sliderCurrentGroup = {},
     handleClickItem = () => {},
     updateGroupFilter = () => {},
   } = props;
-  const { appId, viewId } = base;
+  const { appId, worksheetId, viewId } = base;
+  const { keyWords, requestParams } = filters || {};
   const view = _.find(views, { viewId }) || (!viewId && views[0]) || {};
   const { navshow, showallitem, allitemname, shownullitem, nullitemname, appnavtype } = getAdvanceSetting(view) || {};
   const navGroup = view.navGroup && view.navGroup.length > 0 ? view.navGroup[0] : {};
   const [searchValue, setSearchValue] = useState('');
   const [keywords, setKeywords] = useState('');
+  const [navGroupCounts, setNavGroupCounts] = useState([]);
   const [navGroupData, setGroupFilterData] = useState([]); //当前的列表数据
   const [rowIdForFilter, setRowIdForFilter] = useState(''); //当前选中的项
   const [navName, setNavName] = useState(''); //创建新纪录时，需要根据当前选中的项带到的默认值
@@ -75,7 +82,37 @@ const GroupFilterList = props => {
   const breadNavBar = useRef();
   const ajaxRequestRef = useRef();
   const apiRequestRef = useRef();
-  const debouncedSetKeywords = useRef(_.debounce(value => setKeywords(value), 300));
+
+  useEffect(() => {
+    if (!worksheetId || !navGroup.controlId) return;
+    let active = true;
+    const request = getNavGroupCount();
+    request.then(
+      data => {
+        if (active) setNavGroupCounts(data);
+      },
+      () => {
+        if (active) setNavGroupCounts([]);
+      },
+    );
+    return () => {
+      active = false;
+      request.abort?.();
+    };
+  }, [
+    appId,
+    worksheetId,
+    viewId,
+    navGroup.controlId,
+    keyWords,
+    requestParams,
+    quickFilter,
+    filterControls,
+    sheetFiltersGroup,
+    getNavGroupCount,
+    // 记录增删改仍会更新 PC 计数，以此触发按 H5 当前条件重新查询。
+    worksheetNavGroupCounts,
+  ]);
 
   useEffect(() => {
     ajaxRequestRef.current = null;
@@ -90,7 +127,6 @@ const GroupFilterList = props => {
       const apiRequest = apiRequestRef.current;
       ajaxRequestRef.current = null;
       apiRequestRef.current = null;
-      debouncedSetKeywords.current.cancel();
       ajaxRequest?.abort?.();
       apiRequest?.abort?.();
     };
@@ -116,18 +152,17 @@ const GroupFilterList = props => {
     }
   }, [keywords]);
 
+  // 弹层 visible 变化不影响查询，不能因此重载候选并清空搜索。
   useEffect(() => {
     if (!source.controlId || source.controlId !== navGroup.controlId) return;
 
     setCurrentNodeId();
-    debouncedSetKeywords.current.cancel();
     setSearchValue('');
     setKeywords('');
     fetch();
     setRowIdForFilter('');
     setNavName('');
-    props.getNavGroupCount();
-  }, [navGroup.controlId, viewId, filters, source.controlId]);
+  }, [navGroup.controlId, viewId, keyWords, requestParams, source.controlId]);
 
   useEffect(() => {
     if ([26, 27, 48, 29].includes(source.type) && navshow === '1') {
@@ -211,6 +246,13 @@ const GroupFilterList = props => {
   const setData = obj => {
     const { rowId, cb, isNext } = obj || {};
     const { navshow, navlayer } = getAdvanceSetting(view);
+    const filterByKeywords = data =>
+      keywords
+        ? data.filter(item => {
+            const name = keyStr ? _.get(safeParse(item.txt), keyStr, '') : item.txt;
+            return String(name || '').includes(keywords);
+          })
+        : data;
 
     const loadFromApi = () =>
       loadData({
@@ -244,18 +286,12 @@ const GroupFilterList = props => {
       //人员 部门 组织 显示有数据的项
       updateNavGroupData({
         filterData: navGroupData,
-        data: transformCountsToData(navGroupCounts),
+        data: filterByKeywords(transformCountsToData(navGroupCounts)),
         rowId,
         cb,
       });
     } else {
-      let data = formatData(source, navGroup, controls, view);
-
-      if (keywords) {
-        data = data.filter(o => o.txt.includes(keywords));
-      }
-
-      setGroupFilterData(data);
+      setGroupFilterData(filterByKeywords(formatData(source, navGroup, controls, view)));
       setLoading(false);
     }
   };
@@ -324,10 +360,16 @@ const GroupFilterList = props => {
           });
     }
 
-    params.langType = window.shareState.shareId ? getCurrentLangCode() : undefined;
-
-    // 默认工作表数据请求
-    return sheetAjax.getFilterRows(getFilledRequestParams(params));
+    // 筛选列表候选使用目标表/视图查询，通过主列表的工作表和视图校验来源。
+    return sheetAjax.chooseRelationRows(
+      getFilledRequestParams({
+        ...params,
+        getType: 34, // NavGroup：筛选列表统一按视图配置验证来源。
+        relationWorksheetId: base.worksheetId,
+        relationViewId: view.viewId,
+        langType: window.shareState.shareId ? getCurrentLangCode() : undefined,
+      }),
+    );
   };
 
   //处理API响应
@@ -516,7 +558,9 @@ const GroupFilterList = props => {
   const clickRightArrow = (e, item) => {
     e.stopPropagation();
     setCurrentNodeId(item.value);
-    if (!item.children) {
+    if (Array.isArray(item.children) && item.children.length) {
+      setNextData(item.children);
+    } else {
       setData({
         rowId: item.value,
         isNext: true,
@@ -790,22 +834,23 @@ const GroupFilterList = props => {
   return (
     <div className={`groupFilterContainer ${className}`} style={style}>
       {showSearch && (
-        <Input
-          className="searchBar"
-          radius
-          variant="filled"
-          prefix={<i className="icon icon-search Font17"></i>}
-          value={searchValue}
-          placeholder={_l('搜索')}
-          onChange={event => {
-            const value = event.target.value;
-            setSearchValue(value);
-            debouncedSetKeywords.current(value.trim());
-            setCurrentNodeId();
-            setGroupFilterData([]);
-            setNextData([]);
-          }}
-        />
+        <div className={cx('groupSearchBar', { hasFilter: !!searchExtra })}>
+          <SearchBar
+            key={`${viewId}-${navGroup.controlId}-${source.controlId}`}
+            value={searchValue}
+            debounceWait={300}
+            placeholder={_l('搜索')}
+            onSearch={value => {
+              if (value !== searchValue || value.trim() === keywords) return;
+              setKeywords(value.trim());
+              setCurrentNodeId();
+              setGroupFilterData([]);
+              setNextData([]);
+            }}
+            onChange={setSearchValue}
+          />
+          {searchExtra}
+        </div>
       )}
       {!keywords && navGroupData && currentNodeId && renderBreadcrumb()}
       {conRender()}
@@ -846,6 +891,8 @@ export default connect(
       'currentSheetRows',
       'filters',
       'quickFilter',
+      'filterControls',
+      'sheetFiltersGroup',
       'quickFilterWithDefault',
       'savedFilters',
       'activeSavedFilter',
@@ -855,7 +902,7 @@ export default connect(
   dispatch =>
     bindActionCreators(
       {
-        ..._.pick({ ...worksheetActions, ...actions, ...navFilterActions }, [
+        ..._.pick({ ...worksheetActions, ...actions }, [
           'fetchSheetRows',
           'getNavGroupCount',
           'changeMobielSheetLoading',

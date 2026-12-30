@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Radio, Select, Switch, Tooltip } from 'ming-ui/antd-components';
 import worksheetApi from 'src/api/worksheet';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
 
@@ -45,6 +45,8 @@ const EXPIRED_RADIO_GROUP = [
 ];
 
 export default function EditProtect(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { worksheetInfo, onChange } = props;
   const { projectId, appId, worksheetId, advancedSetting = {} } = worksheetInfo || {};
   const [lock, setLock] = useState(safeParse(advancedSetting.roweditlock) || { isopen: '0' });
@@ -72,6 +74,7 @@ export default function EditProtect(props) {
 
   return (
     <Wrapper>
+      {buriedUpgradeVersionHolder}
       <div className="flexRow alignItemsCenter">
         <div className="flex bold Font17">{_l('编辑保护')}</div>
         <Switch

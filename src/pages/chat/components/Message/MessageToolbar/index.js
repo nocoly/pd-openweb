@@ -2,8 +2,10 @@ import React, { Component } from 'react';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import moment from 'moment';
-import { Modal, Tooltip } from 'ming-ui/antd-components';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useCreateShare } from 'src/components/createShare/createShare';
+import { useShareAttachment } from 'src/components/shareAttachment/shareAttachment';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { downloadFile } from 'src/utils/platform/browser/download';
 import { getCurrentTime } from '../../../utils';
@@ -32,7 +34,7 @@ const formatMessage = (id, res) => {
     const { files } = item.msg;
     const isPicture = RegExpValidator.fileIsPicture(`.${RegExpValidator.getExtOfFileName(files.name)}`);
     const bigImg = parseInt(files.size / 1024 / 1024) >= 20;
-    const previewUrl = isPicture && (files.thumbs?.web_2 || files.url);
+    const previewUrl = isPicture && (files.thumbs?.web_2 || files.thumbs?.web_1 || files.url);
     return {
       fileid: files.id || '',
       name: files.name || '',
@@ -62,7 +64,7 @@ export const handleMessageFilePreview = function () {
     isGroup: session.isGroup,
   };
 
-  ajax
+  return ajax
     .getImageContext({
       ...params,
       msgid: id,
@@ -70,7 +72,7 @@ export const handleMessageFilePreview = function () {
     })
     .then(originalRes => {
       const { res, index } = formatMessage(id, originalRes);
-      previewAttachments(
+      this.props.openPreviewAttachments(
         {
           attachments: res,
           index,
@@ -115,7 +117,7 @@ export const handleMessageFilePreview = function () {
     });
 };
 
-export default class MessageToolbar extends Component {
+class MessageToolbar extends Component {
   constructor(props) {
     super(props);
   }
@@ -235,34 +237,33 @@ export default class MessageToolbar extends Component {
       };
     }
 
-    import('src/components/shareAttachment/shareAttachment').then(share => {
-      const params = {
-        attachmentType,
-      };
-      const isPicture = RegExpValidator.fileIsPicture(attachment.ext);
+    const params = {
+      attachmentType,
+      openCreateShare: this.props.openCreateShare,
+    };
+    const isPicture = RegExpValidator.fileIsPicture(attachment.ext);
 
-      if (attachmentType == 2) {
-        params.id = attachment.id;
-        params.name = attachment.name;
-        params.ext = '.' + attachment.ext;
-        params.size = attachment.size;
-        params.imgSrc = isPicture ? `${attachment.previewUrl.split('imageView2')[0]}imageView2/2/w/490` : undefined;
-        params.node = attachment;
-      } else {
-        params.id = attachment.id;
-        params.name = attachment.name;
-        params.ext = attachment.ext;
-        params.size = attachment.size || 0;
-        params.imgSrc = isPicture
-          ? attachment.previewUrl || `${attachment.path.split('imageView2')[0]}imageView2/2/w/490`
-          : undefined;
-        params.qiniuPath = attachment.path;
-        params.node = attachment;
-      }
+    if (attachmentType == 2) {
+      params.id = attachment.id;
+      params.name = attachment.name;
+      params.ext = '.' + attachment.ext;
+      params.size = attachment.size;
+      params.imgSrc = isPicture ? `${attachment.previewUrl.split('imageView2')[0]}imageView2/2/w/490` : undefined;
+      params.node = attachment;
+    } else {
+      params.id = attachment.id;
+      params.name = attachment.name;
+      params.ext = attachment.ext;
+      params.size = attachment.size || 0;
+      params.imgSrc = isPicture
+        ? attachment.previewUrl || `${attachment.path.split('imageView2')[0]}imageView2/2/w/490`
+        : undefined;
+      params.qiniuPath = attachment.path;
+      params.node = attachment;
+    }
 
-      share.default(params, {
-        performUpdateItem: () => {},
-      });
+    this.props.openShareAttachment(params, {
+      performUpdateItem: () => {},
     });
   }
   handleWithdraw() {
@@ -274,7 +275,7 @@ export default class MessageToolbar extends Component {
     const isFileTransfer = session.id === 'file-transfer';
 
     if (isFileTransfer) {
-      Modal.confirm({
+      this.props.modal.confirm({
         title: <span className="Red textError">{_l('是否确认删除 ?')}</span>,
         okButtonProps: {
           danger: true,
@@ -285,7 +286,7 @@ export default class MessageToolbar extends Component {
       });
     } else if (isWithdraw) {
       if (isAdmin && !isMine) {
-        Modal.confirm({
+        this.props.modal.confirm({
           title: _l('管理员消息撤回'),
           content: _l('管理员有权撤回其他成员消息，不限时间，是否确认撤回'),
           onOk: () => {
@@ -389,3 +390,8 @@ export default class MessageToolbar extends Component {
     );
   }
 }
+
+export default withOpeners(MessageToolbar, {
+  openCreateShare: useCreateShare,
+  openShareAttachment: useShareAttachment,
+});

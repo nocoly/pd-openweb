@@ -1,0 +1,27 @@
+/* Downloading stays in the attachment dialog; this viewer is for previewing. */
+#downloadButton,
+#secondaryDownload,
+#secondaryOpenFile,
+#secondaryPrint,
+#viewBookmark,
+#viewBookmarkSeparator,
+#editorModeButtons,
+#editorModeSeparator,
+html[data-show-download='false'] #printButton {
+  display: none !important;
+}
+
+#presentationMode::before {
+  -webkit-mask-image: var(--toolbarButton-presentationMode-icon);
+  mask-image: var(--toolbarButton-presentationMode-icon);
+}
+
+#pageRotateCw::before {
+  -webkit-mask-image: var(--secondaryToolbarButton-rotateCw-icon);
+  mask-image: var(--secondaryToolbarButton-rotateCw-icon);
+}
+
+#pageRotateCcw::before {
+  -webkit-mask-image: var(--secondaryToolbarButton-rotateCcw-icon);
+  mask-image: var(--secondaryToolbarButton-rotateCcw-icon);
+}

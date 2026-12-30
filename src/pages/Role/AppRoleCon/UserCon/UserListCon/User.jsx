@@ -20,6 +20,7 @@ import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 
 const SearchInputCon = styled(SearchInput)`
   width: 244px;
@@ -147,6 +148,7 @@ const getTranslatedRoleNames = (roleName = [], roleInfos = [], appId) => {
 };
 
 function User(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const ajaxRef = useRef(null);
   const {
     appRole = {},
@@ -409,7 +411,7 @@ function User(props) {
       className: 'operateTime timeTr',
       minW: 130,
       render: (text, data) => {
-        return createTimeSpan(dateConvertToUserZone(data.operateTime));
+        return formatProjectTimeSpan(dateConvertToUserZone(data.operateTime), projectId);
       },
     },
     {
@@ -485,7 +487,7 @@ function User(props) {
                     });
                   } else {
                     // 设为负责人
-                    return Modal.confirm({
+                    return modal.confirm({
                       className: '',
                       title: <span className="Font17">{_l('确认设置为角色负责人？')}</span>,
                       content: (
@@ -640,6 +642,7 @@ function User(props) {
 
   return (
     <Wrap className={cx('flex flexColumn overflowHidden', { isAllType: roleId !== 'all', conExternal: isExternal })}>
+      {contextHolder}
       <div className="bar flexRow alignItemsCenter barActionCon">
         <div className="title flex flexRow alignItemsCenter">
           <span className="Font17 Bold WordBreak overflow_ellipsis" title={props.title}>

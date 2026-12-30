@@ -29,14 +29,6 @@ export function getKcNodeDetail(nodeId, worksheetId) {
   return kcAjax.getNodeDetail({ id: nodeId, actionType: 14, worksheetId });
 }
 
-export function getPreviewLink(attachment) {
-  return attachmentAjax.getPreviewLink({
-    fileID: attachment.fileID,
-    ext: attachment.ext,
-    attachmentType: attachment.attachmentType,
-  });
-}
-
 export function getChatPreviewLink(attachment) {
   return chatController.getPreviewLink(attachment);
 }

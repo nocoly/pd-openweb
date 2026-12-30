@@ -2,10 +2,10 @@ import React, { Component, Fragment } from 'react';
 import { List } from 'antd-mobile';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { MobileSearch } from 'ming-ui';
 import { Checkbox } from 'ming-ui/antd-components';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
 import { MAX_OPTIONS_COUNT } from 'src/utils/domain/control/config';
+import PopupOtherInput from './OtherInput/PopupOtherInput';
 import './MobileCheckbox.less';
 
 const CHECKBOX_STYLES = {
@@ -19,6 +19,8 @@ export default class MobileCheckbox extends Component {
     callback: PropTypes.func,
     data: PropTypes.array,
     checked: PropTypes.array,
+    otherValue: PropTypes.string,
+    otherHint: PropTypes.string,
     renderText: PropTypes.any,
   };
 
@@ -28,17 +30,20 @@ export default class MobileCheckbox extends Component {
     callback: () => {},
     data: [],
     checked: [],
+    otherValue: '',
+    otherHint: '',
   };
 
   state = {
     visible: false,
     selectChecked: [],
+    otherValue: '',
     keywords: '',
   };
 
   onChange = key => {
     const { chooseothertype } = this.props;
-    const { selectChecked } = this.state;
+    const selectChecked = [...this.state.selectChecked];
 
     if (_.includes(selectChecked, key)) {
       _.remove(selectChecked, o => o === key);
@@ -71,14 +76,16 @@ export default class MobileCheckbox extends Component {
 
   onClear = () => {
     const { callback = () => {} } = this.props;
-    this.setState({ selectChecked: [], visible: false });
+    this.setState({ selectChecked: [], otherValue: '', visible: false });
     callback([]);
   };
 
   handleSave = selectChecked => {
     const { callback = () => {} } = this.props;
+    const otherValue = this.state.otherValue.trim();
+    const values = selectChecked.map(key => (key === 'other' && otherValue ? `other:${otherValue}` : key));
     this.setState({ visible: false });
-    callback(selectChecked);
+    callback(values);
   };
 
   render() {
@@ -93,8 +100,9 @@ export default class MobileCheckbox extends Component {
       delOptions = [],
       showselectall,
       chooseothertype,
+      otherHint,
     } = this.props;
-    const { visible, selectChecked, keywords } = this.state;
+    const { visible, selectChecked, otherValue, keywords } = this.state;
     let source = [].concat(data).filter(item => !item.isDeleted && !item.hide);
     const canAddOption = source.length < MAX_OPTIONS_COUNT;
 
@@ -106,7 +114,16 @@ export default class MobileCheckbox extends Component {
 
     return (
       <Fragment>
-        <span onClick={() => !disabled && this.setState({ visible: true, selectChecked: [].concat(checked) })}>
+        <span
+          onClick={() =>
+            !disabled &&
+            this.setState({
+              visible: true,
+              selectChecked: [].concat(checked),
+              otherValue: this.props.otherValue || '',
+            })
+          }
+        >
           {children ||
             source.map(item => {
               return (
@@ -134,7 +151,7 @@ export default class MobileCheckbox extends Component {
           onClear={this.onClear}
         >
           <div className="flexColumn h100">
-            <MobileSearch
+            <SearchBar
               placeholder={allowAdd ? _l('搜索或添加选项') : _l('搜索')}
               onSearch={keywords => this.setState({ keywords })}
             />
@@ -168,23 +185,36 @@ export default class MobileCheckbox extends Component {
                       new RegExp(keywords.trim().replace(/([,.+?:()*[\]^$|{}\\-])/g, '\\$1'), 'i'),
                     ) !== -1,
                 )
-                .map(item => (
-                  <List.Item
-                    className="mobileCheckboxListItem"
-                    key={item.key}
-                    arrowIcon={false}
-                    onClick={() => this.onChange(item.key)}
-                  >
-                    <Checkbox
-                      className="flexRow alignItemsCenter"
-                      value={item.key}
-                      checked={_.includes(selectChecked, item.key)}
-                      styles={CHECKBOX_STYLES}
+                .map(item => {
+                  const selected = _.includes(selectChecked, item.key);
+
+                  return (
+                    <List.Item
+                      className="mobileCheckboxListItem"
+                      key={item.key}
+                      arrowIcon={false}
+                      onClick={() => this.onChange(item.key)}
                     >
-                      {renderText ? renderText(item) : item.value}
-                    </Checkbox>
-                  </List.Item>
-                ))}
+                      <div className="flexColumn">
+                        <Checkbox
+                          className="flexRow alignItemsCenter"
+                          value={item.key}
+                          checked={selected}
+                          styles={CHECKBOX_STYLES}
+                        >
+                          {renderText ? renderText(item) : item.value}
+                        </Checkbox>
+                        {item.key === 'other' && selected && (
+                          <PopupOtherInput
+                            value={otherValue}
+                            placeholder={otherHint}
+                            onChange={otherValue => this.setState({ otherValue })}
+                          />
+                        )}
+                      </div>
+                    </List.Item>
+                  );
+                })}
 
               {!!keywords.length && allowAdd && !source.find(item => item.value === keywords) && canAddOption && (
                 <List.Item

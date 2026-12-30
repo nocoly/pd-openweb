@@ -91,6 +91,7 @@ export const setAttrToButtons = ({
   disableCustomButton,
   appDetail,
   openGeneratePdf,
+  openBuriedUpgradeVersionDialog,
 }) => {
   const { style, showIcon, primaryNum } = operatesButtonsStyle;
   const { view, controls, base, sheetSwitchPermit, worksheetInfo } = context;
@@ -216,6 +217,7 @@ export const setAttrToButtons = ({
               appId,
               projectId: worksheetInfo.projectId,
               openGeneratePdf,
+              openBuriedUpgradeVersionDialog,
               template: button.printItem,
               attriData: controls
                 .filter(o => o.attribute === 1)

@@ -2,8 +2,9 @@ import React, { Fragment, useEffect, useState } from 'react';
 import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
-import { Icon, LoadDiv, VerifyPasswordConfirm } from 'ming-ui';
+import { Icon, LoadDiv } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import certificationApi from 'src/api/certification';
 import { ENTERPRISE_FIELD_LABEL, SOURCE_TYPE } from '../../constant';
 import { useEditContactInfo } from './EditContactInfo';
@@ -76,6 +77,7 @@ const maskCode = (data, startCount = 5, endCount = 5) => {
     ? data.slice(0, startCount) + '*'.repeat(data.length - startCount - endCount) + data.slice(-endCount)
     : '';
 };
+
 const formatValidDate = (start = '', end = '') => {
   const startDate = moment(start).format('YYYY-MM-DD');
   const endDate = moment(end).format('YYYY-MM-DD');
@@ -83,11 +85,13 @@ const formatValidDate = (start = '', end = '') => {
 };
 
 export default function CertificationDetail(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { isHap, onRemoveSuccess, relationId } = props;
   const { certSource, projectId } = _.get(props, 'match.params') || props;
   const [loading, setLoading] = useState(true);
   const [certInfo, setCertInfo] = useState({});
   const { open: openEditContactInfo, holder: editContactInfoHolder } = useEditContactInfo();
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
   const { authType, personalInfo = {}, enterpriseInfo = {}, createTime, operatorAccount } = certInfo || {};
 
   useEffect(() => {
@@ -110,7 +114,7 @@ export default function CertificationDetail(props) {
   };
 
   const onRemoveCert = () => {
-    Modal.confirm({
+    confirmModal.confirm({
       width: 500,
       title: (
         <div className="Red textError">
@@ -132,7 +136,7 @@ export default function CertificationDetail(props) {
         danger: true,
       },
       onOk: () => {
-        VerifyPasswordConfirm.confirm({
+        openVerifyPasswordConfirm({
           onOk: () => {
             certificationApi
               .removeCertification({
@@ -159,7 +163,9 @@ export default function CertificationDetail(props) {
 
   return (
     <Wrapper>
+      {modalContextHolder}
       {editContactInfoHolder}
+      {verifyPasswordConfirmHolder}
       <div className="Font20 bold mBottom25 pLeft24 pRight24">{authType === 2 ? _l('企业认证') : _l('个人认证')}</div>
 
       <div className="detailContent">

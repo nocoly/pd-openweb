@@ -1,7 +1,7 @@
 ﻿import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
-import moment from 'moment';
 import { Radio, Tooltip } from 'ming-ui/antd-components';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Config from '../../../config';
 import './style.less';
 
@@ -203,6 +203,7 @@ export default class PortalProgress extends Component {
                 {DISPLAY_OPTIONS.map(item => {
                   return (
                     <Radio
+                      key={item.value}
                       className="mLeft32"
                       checked={payType === item.value}
                       onChange={() => handleChange('payType', item.value)}
@@ -220,6 +221,7 @@ export default class PortalProgress extends Component {
               <div className="mBottom32">
                 {subscribeTypes.map(item => (
                   <Radio
+                    key={item.value}
                     checked={externalType === item.value}
                     onChange={() => handleChange('externalType', item.value)}
                     title={item.text}
@@ -237,7 +239,10 @@ export default class PortalProgress extends Component {
             <div className="portal-ant-slider-bg" style={{ width: `${moveX}px` }}></div>
             <div className="portal-ant-slider-step" id="portal-ant-slider-step" onClick={this.handleClick}>
               {marks.map(item => (
-                <span className={cx('portal-ant-slider-dot', { active: userCount >= item.value })}></span>
+                <span
+                  key={item.value}
+                  className={cx('portal-ant-slider-dot', { active: userCount >= item.value })}
+                ></span>
               ))}
             </div>
             <Tooltip title={_l('%0人', userCount)} placement="top">
@@ -251,7 +256,10 @@ export default class PortalProgress extends Component {
               <div className="portal-ant-slider-mark">
                 {marks.map(item => {
                   return (
-                    <span className={cx('portal-ant-slider-mark-text', { InlineBlock: item.value <= userCount })}>
+                    <span
+                      key={item.value}
+                      className={cx('portal-ant-slider-mark-text', { InlineBlock: item.value <= userCount })}
+                    >
                       {item.label}
                     </span>
                   );
@@ -269,7 +277,9 @@ export default class PortalProgress extends Component {
             </div>
             <div className="mBottom16">
               <span className="textTertiary mRight18">{_l('到期时间：')}</span>
-              <span>{moment(licenseInfo.endDate).format(_l('YYYY年MM月DD日'))}</span>
+              <span>
+                {formatProjectDate(licenseInfo.endDate, Config.projectId, { fallbackFormat: _l('YYYY年MM月DD日') })}
+              </span>
               <span className="textTertiary">{_l('（计费：%0天）', licenseInfo.expireDays)}</span>
             </div>
           </Fragment>

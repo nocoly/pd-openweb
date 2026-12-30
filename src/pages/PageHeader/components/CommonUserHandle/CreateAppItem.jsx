@@ -45,8 +45,10 @@ function CreateAppItem(props) {
   }, [appId, appItem, groupId, singleRef]);
 
   const handleCreate = (type, args) => {
+    let request;
+
     if (singleRef) {
-      singleRef.dispatch(
+      request = singleRef.dispatch(
         createAppItem({
           appId,
           groupId: appItem ? appItem.parentGroupId || appItem.parentId : groupId,
@@ -57,7 +59,8 @@ function CreateAppItem(props) {
       );
     }
 
-    setCreateType('');
+    if (args.createType !== 2) setCreateType('');
+    return request;
   };
 
   const handleSwitchCreateType = type => {
@@ -136,9 +139,12 @@ function CreateAppItem(props) {
       )}
       {!!createType && (
         <CreateNew
+          appId={appId}
+          groupId={appItem ? appItem.parentGroupId || appItem.parentId : groupId}
+          projectId={projectId}
           type={createType}
-          onImportExcel={() => {
-            handleSwitchCreateType('importExcel');
+          onImportExcel={file => {
+            setDialogImportExcel(file);
             setCreateType('');
           }}
           onCreate={handleCreate}
@@ -148,6 +154,7 @@ function CreateAppItem(props) {
       {dialogImportExcel && (
         <Suspense fallback={null}>
           <LoadableDialogImportExcelCreate
+            initialFile={typeof dialogImportExcel === 'object' ? dialogImportExcel : undefined}
             projectId={projectId}
             appId={appId}
             groupId={appItem ? appItem.parentGroupId || appItem.parentId : groupId}

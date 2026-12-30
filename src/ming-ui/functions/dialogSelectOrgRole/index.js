@@ -3,6 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Checkbox, Input, Modal, Radio } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import organizeAjax from 'src/api/organize';
 import './index.less';
 
@@ -376,40 +377,41 @@ class DialogSelectOrgRole extends Component {
   }
 }
 
-export function dialogSelectOrgRole(options = {}) {
-  let modal;
-  const dialogRef = React.createRef();
-  const handlePopState = () => modal.destroy();
+const getDialogSelectOrgRoleProps = props => ({ ...props, closeFnName: 'onDestroy' });
 
-  modal = Modal.info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    className: 'dialogSelectOrgRole',
-    content: <DialogSelectOrgRole {...options} ref={dialogRef} />,
-    mask: { closable: options.overlayClosable !== false },
-    okCancel: true,
-    onCancel: () => {
-      if (_.isFunction(options.onClose)) {
-        options.onClose();
-      }
-    },
-    onOk: () => {
-      if (_.isFunction(options.onSave)) {
-        options.onSave(dialogRef.current.state.selectData);
-      }
+export function DialogSelectOrgRoleModal(props) {
+  const dialogRef = React.useRef(null);
+  const { onClose, onDestroy, onSave } = props;
 
-      if (_.isFunction(options.onClose)) {
-        options.onClose();
-      }
-    },
-    title: _l('选择组织角色'),
-    width: 480,
-    zIndex: options.zIndex,
-  });
+  React.useEffect(() => {
+    const handlePopState = () => onDestroy?.();
 
-  window.addEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
 
-  return modal;
+  const handleOk = () => {
+    onSave?.(dialogRef.current.state.selectData);
+    onClose();
+  };
+
+  return (
+    <Modal
+      open={props.visible}
+      centered
+      className="dialogSelectOrgRole"
+      mask={{ closable: props.overlayClosable !== false }}
+      onCancel={onClose}
+      onOk={handleOk}
+      title={_l('选择组织角色')}
+      width={480}
+      zIndex={props.zIndex}
+    >
+      <DialogSelectOrgRole {...props} ref={dialogRef} />
+    </Modal>
+  );
 }
 
-export default dialogSelectOrgRole;
+export function useDialogSelectOrgRole() {
+  return useFunctionWrapComponent(DialogSelectOrgRoleModal, getDialogSelectOrgRoleProps);
+}

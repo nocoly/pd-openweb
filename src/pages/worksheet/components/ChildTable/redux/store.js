@@ -6,6 +6,7 @@ import { isEmpty } from 'lodash';
 import publicWorksheetAjax from 'src/api/publicWorksheet';
 import sheetAjax from 'src/api/worksheet';
 import { setRowsFromStaticRows } from 'worksheet/components/ChildTable/redux/actions';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import { parseAdvancedSetting } from 'src/utils/domain/control/advancedSetting';
 import { formatSearchConfigs } from 'src/utils/domain/control/filters';
 import { canAsUniqueWidget } from 'src/utils/domain/control/style';
@@ -104,6 +105,15 @@ export default function generateStore(
             instanceId,
             workId,
           }));
+        if (isAppSandboxNotEnabled(worksheetInfo?.resultCode)) {
+          store.dispatch({ type: 'UPDATE_BASE', value: { control, worksheetInfo } });
+          if (isFunction(store.setLoadingInfo)) {
+            store.setLoadingInfo('loadRows_' + control.controlId, false);
+          }
+
+          return;
+        }
+
         // await new Promise(resolve => setTimeout(resolve, 5000)); // TEST: 测试子表未加载完成时的提交问题
         controls = get(worksheetInfo, 'template.controls');
         controls = handleUpdateDefsourceOfControl({
@@ -264,6 +274,7 @@ export default function generateStore(
     await store.init();
     const state = store.getState();
     const { base = {} } = state;
+    if (base.worksheetInfo && isAppSandboxNotEnabled(base.worksheetInfo.resultCode)) return;
 
     // 预取路径（编辑记录/草稿的校验前置加载）打上行加载标记，让大表单保存挂起等待行数据返回，
     // 否则 rows 未加载完时保存，行内必填校验对空 rows 空转放过

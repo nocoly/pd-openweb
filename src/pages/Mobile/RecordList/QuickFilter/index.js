@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, useMemo, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import cx from 'classnames';
@@ -14,11 +14,15 @@ import { WORKFLOW_SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
-import { formatQuickFilterValueToControlValue, validate } from 'src/utils/domain/worksheet/filterQuick';
+import {
+  formatQuickFilterValueToControlValue,
+  getQuickFilterScoreValues,
+  validate,
+} from 'src/utils/domain/worksheet/filterQuick';
 import { compatibleMDJS } from 'src/utils/services/project';
 import { formatFilterValuesToServer } from 'src/utils/services/worksheet/quickFilter';
 import FilterInput, { NumberTypes, TextTypes } from './Inputs';
-import { conditionAdapter, turnControl } from './utils';
+import { conditionAdapter, formatQuickFilter, turnControl } from './utils';
 
 const Con = styled.div`
   padding-bottom: calc(constant(safe-area-inset-bottom) - 20px);
@@ -152,17 +156,18 @@ export function QuickFilter(props) {
     pcUpdateFilters = () => {},
     updateFilterControls = () => {},
     canFilter = true,
+    onApplyFilters,
   } = props;
   const updateQuickFilter = _.includes([21], view.viewType) ? pcUpdateQuickFilter : props.updateQuickFilter;
   const width = document.documentElement.clientWidth - 60;
   const store = useRef({});
-  const [values, setValues] = useState({});
   const [requiredErrorVisible, setRequiredErrorVisible] = useState(false);
   const [filterControls, setFilterControls] = useState([]);
   const debounceUpdateQuickFilter = useRef(_.debounce(updateQuickFilter, 500));
-  const showSavedFilter = canFilter && !_.get(window, 'shareState.shareId') && base.type !== 'single';
+  const showSavedFilter = canFilter && !_.get(window, 'shareState.shareId') && (base.type !== 'single' || allowFilter);
   const [appFilterId, setAppFilterId] = useState('');
 
+  const shareId = _.get(window, 'shareState.shareId');
   const items = useMemo(() => {
     return filters
       .map(filter => {
@@ -179,15 +184,23 @@ export function QuickFilter(props) {
           filterType: newControl && newControl.encryId ? 2 : filter.filterType,
         };
       })
-      .filter(c => c.control && !(window.shareState.shareId && _.includes([26, 27, 48], c.control.type)));
-  }, [JSON.stringify(filters)]);
-  const [prevItems, setPrevItems] = useState(items);
+      .filter(c => c.control && !(shareId && _.includes([26, 27, 48], c.control.type)));
+  }, [filters, controls, view, shareId]);
+  const itemsKey = JSON.stringify(items);
+  const [filterState, setFilterState] = useState(() => ({
+    itemsKey,
+    viewId: view.viewId,
+    values: getDefaultValues(items),
+  }));
+  const inputsChanged = filterState.itemsKey !== itemsKey || filterState.viewId !== view.viewId;
+  // 当前渲染也必须使用新列表的值，避免 setState 重渲染前继续读取旧索引。
+  const values = inputsChanged ? getDefaultValues(items) : filterState.values;
+  const setValues = nextValues => setFilterState({ itemsKey, viewId: view.viewId, values: nextValues });
   const hasSavedFilters = showSavedFilter && _.some(savedFilters, filter => filter.type === 1 || filter.type === 2);
   const isEmptyFilter = !window.isMingDaoApp && !items.length && !hasSavedFilters;
 
-  if (items !== prevItems) {
-    setPrevItems(items);
-    setValues({});
+  if (inputsChanged) {
+    setValues(values);
   }
 
   const update = newValues => {
@@ -212,26 +225,17 @@ export function QuickFilter(props) {
     }
 
     setRequiredErrorVisible(false);
+    onApplyFilters?.(itemsWithValues.map(item => _.omit(item, ['control', 'isRequired'])));
     const quickFilter = itemsWithValues.filter(validate).map(conditionAdapter);
 
     if (quickFilter.length) {
-      const quickFilterDataFormat = quickFilter.map(c => {
-        let values = formatFilterValuesToServer(c.dataType, c.values);
-
-        if (values[0] === 'isEmpty') {
-          c.filterType = 7;
-          values = [];
-        }
-
-        if (c.filterType === FILTER_CONDITION_TYPE.DATE_BETWEEN && c.dateRange !== 18) {
-          c.filterType = FILTER_CONDITION_TYPE.DATEENUM;
-        }
-
-        return {
-          ...c,
-          values,
-        };
-      });
+      const quickFilterDataFormat = formatQuickFilter(quickFilter).map(c => ({
+        ...c,
+        filterType:
+          c.filterType === FILTER_CONDITION_TYPE.DATE_BETWEEN && c.dateRange !== 18
+            ? FILTER_CONDITION_TYPE.DATEENUM
+            : c.filterType,
+      }));
 
       if (_.includes(TextTypes.concat(NumberTypes), store.current.activeType)) {
         debounceUpdateQuickFilter.current(quickFilterDataFormat, view);
@@ -252,11 +256,26 @@ export function QuickFilter(props) {
 
   const handleReset = () => {
     debounceUpdateQuickFilter.current.cancel();
-    updateQuickFilterWithDefault(
-      items.map(item => ({ ...item, values: [] })),
-      view,
+    const resetItems = items.map(item => ({
+      ...item,
+      ...(item.dataType === WIDGETS_TO_API_TYPE_ENUM.SWITCH ? { filterType: 0, value: undefined } : {}),
+      ...(item.dataType === WIDGETS_TO_API_TYPE_ENUM.SCORE ? { value: '' } : {}),
+      values: [],
+    }));
+    onApplyFilters?.(
+      resetItems.map(item => ({
+        ..._.omit(item, ['control', 'isRequired', 'value', 'minValue', 'maxValue', 'dateRange', 'dateRangeType']),
+        values: [],
+      })),
     );
-    setValues({});
+    updateQuickFilterWithDefault(resetItems, view);
+    setValues(
+      _.fromPairs(
+        items.flatMap((item, i) =>
+          item.dataType === WIDGETS_TO_API_TYPE_ENUM.SWITCH ? [[i, { filterType: 0, value: undefined }]] : [],
+        ),
+      ),
+    );
     updateActiveSavedFilter({}, view);
     setFilterControls([]);
     updateFilterControls([]);
@@ -268,9 +287,6 @@ export function QuickFilter(props) {
     onHideSidebar();
   };
 
-  useEffect(() => {
-    setValues(getDefaultValues(filters));
-  }, [view.viewId]);
   const filtersData = Object.keys(values)
     .map(key => {
       const control = _.get(items[key], 'control') || {};
@@ -282,7 +298,13 @@ export function QuickFilter(props) {
             ? 10
             : control.type,
         controlId: 'fastFilter_' + _.get(items[key], 'control.controlId'),
-        value: formatQuickFilterValueToControlValue(_.get(items[key], 'control.type'), values[key]),
+        value: formatQuickFilterValueToControlValue(_.get(items[key], 'control.type'), {
+          ...values[key],
+          filterType: items[key].filterType,
+        }),
+        ...(_.get(items[key], 'control.type') === WIDGETS_TO_API_TYPE_ENUM.SCORE
+          ? { quickFilterValues: getQuickFilterScoreValues({ ...values[key], filterType: items[key].filterType }) }
+          : {}),
         filterValue: _.includes(
           [
             WIDGETS_TO_API_TYPE_ENUM.DATE, // 日期  * 类型无法转换成控件值
@@ -433,6 +455,7 @@ export function QuickFilter(props) {
                 projectId={props.projectId}
                 appId={props.appId}
                 worksheetId={props.worksheetId}
+                relationViewId={view.viewId}
                 filterText={props.filterText}
                 onChange={(change = {}) => {
                   store.current.activeType = item.control.type;
@@ -440,15 +463,17 @@ export function QuickFilter(props) {
                   setValues(newValues);
                 }}
                 onRemove={() => {
-                  values[i] = {
-                    ...values[i],
-                    dateRange: 0,
-                    minValue: undefined,
-                    maxValue: undefined,
-                    value: undefined,
-                  };
-                  const newValues = { ...values };
-                  setValues(newValues);
+                  setValues({
+                    ...values,
+                    [i]: {
+                      ...values[i],
+                      ...(item.dataType === WIDGETS_TO_API_TYPE_ENUM.SWITCH ? { filterType: 0 } : {}),
+                      dateRange: 0,
+                      minValue: undefined,
+                      maxValue: undefined,
+                      value: undefined,
+                    },
+                  });
                 }}
               />
             </Item>

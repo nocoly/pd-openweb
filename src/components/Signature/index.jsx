@@ -19,9 +19,19 @@ const SignatureBox = styled.div`
     display: flex;
     align-items: center;
     justify-content: center;
+    canvas {
+      width: 100%;
+      height: 100%;
+    }
     img {
       max-width: 100%;
       max-height: 100%;
+    }
+    [data-theme='dark'] & {
+      canvas,
+      img {
+        filter: brightness(0) invert(1);
+      }
     }
   }
   .flexRow {
@@ -143,13 +153,9 @@ export default class Signature extends Component {
 
     return (
       <SignatureBox>
-        {signature ? (
-          <div className="signatureCanvas">
-            <img src={signature} className="w100 h100" />
-          </div>
-        ) : (
-          <canvas id="signatureCanvas" className="signatureCanvas" style={canvasStyle} />
-        )}
+        <div className="signatureCanvas" style={signature ? undefined : canvasStyle}>
+          {signature ? <img src={signature} className="w100 h100" /> : <canvas id="signatureCanvas" />}
+        </div>
 
         {showButton && (
           <div className="flexRow mTop10" style={{ minHeight: 20 }}>

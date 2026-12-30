@@ -312,11 +312,12 @@ function MingoContent(props, ref) {
       // 信用点：usage.price 是本轮到当前为止的累计值（后一条模型消息从前一条的终值起算），直接取最大值展示，
       // 不能再按消息求和。流里拿不到最后一次模型调用的费用，结束后由 syncTurnPrice 用落库值校准
       const price = get(messageData, 'usage.price') || 0;
+      // 附件回答可能整轮都不下发流式费用，收到模型消息后仍须在结束时校准。
+      cache.current.needSyncPrice = true;
 
       if (price > 0) {
         const totalPrice = Math.max(cache.current.streamPrice || 0, price);
         cache.current.streamPrice = totalPrice;
-        cache.current.needSyncPrice = true;
 
         setMessages(prev => {
           const targetIndex = findStreamMessageIndex(prev);
@@ -477,6 +478,7 @@ function MingoContent(props, ref) {
           return prev.map((item, i) => (i === index ? { ...item, price: savedPrice } : item));
         });
       },
+      () => {},
     );
   };
 
@@ -692,6 +694,7 @@ function MingoContent(props, ref) {
         showTokenUsage={isTest}
         showCredits
         showTime
+        dateProjectId={projectId}
         foldWorkPhase
         showFeedback={!isTest && !showMessagesOnly}
         // 分享页匿名访问，附件预览与下载都要打登录态接口，点开只会报服务异常，这里直接禁掉交互
@@ -895,7 +898,9 @@ function MingoContent(props, ref) {
   );
 }
 
-MingoContent.propTypes = {
+const ForwardedMingoContent = forwardRef(MingoContent);
+
+ForwardedMingoContent.propTypes = {
   className: PropTypes.string,
   maxWidth: PropTypes.number,
   updateIsChatting: PropTypes.func.isRequired,
@@ -903,4 +908,4 @@ MingoContent.propTypes = {
   onConversationUnavailable: PropTypes.func,
 };
 
-export default forwardRef(MingoContent);
+export default ForwardedMingoContent;

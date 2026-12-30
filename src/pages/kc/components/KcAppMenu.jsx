@@ -1,5 +1,5 @@
 /* 更多操作下拉项*/
-import React from 'react';
+import React, { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { Icon } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
@@ -7,6 +7,7 @@ import { NODE_OPERATOR_TYPE, NODE_STATUS, NODE_TYPE, NODE_VIEW_TYPE } from '../c
 import UploadNewVersion from './UploadNewVersion';
 
 const KcAppMenu = props => {
+  const uploadRef = useRef();
   const { children, item, isCreateUser, isList = false, onOpenChange, open } = props;
   const isFolder = item.type === NODE_TYPE.FOLDER;
   const isUrl = item.viewType === NODE_VIEW_TYPE.LINK;
@@ -53,14 +54,8 @@ const KcAppMenu = props => {
       !isUrl &&
       (isAdmin || canEdit) && {
         key: 'uploadNewVersion',
-        className: 'kcUploadNewVersionMenuItem',
         icon: <Icon icon="attachment" />,
-        label: (
-          <>
-            {_l('上传新版本')}
-            <UploadNewVersion item={item} callback={props.updateNodeItem} />
-          </>
-        ),
+        label: _l('上传新版本'),
       },
     canEdit && {
       key: 'move',
@@ -90,15 +85,25 @@ const KcAppMenu = props => {
   ].filter(Boolean);
 
   return (
-    <Dropdown
-      trigger={['click']}
-      open={open}
-      placement="bottomRight"
-      menu={{ items, style: { minWidth: 180 }, onClick: () => onOpenChange(false) }}
-      onOpenChange={onOpenChange}
-    >
-      <span>{children}</span>
-    </Dropdown>
+    <>
+      <UploadNewVersion ref={uploadRef} />
+      <Dropdown
+        trigger={['click']}
+        open={open}
+        placement="bottomRight"
+        menu={{
+          items,
+          style: { minWidth: 180 },
+          onClick: ({ key }) => {
+            if (key === 'uploadNewVersion') uploadRef.current?.open(item, props.updateNodeItem);
+            onOpenChange(false);
+          },
+        }}
+        onOpenChange={onOpenChange}
+      >
+        <span>{children}</span>
+      </Dropdown>
+    </>
   );
 };
 

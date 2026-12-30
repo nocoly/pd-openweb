@@ -5,8 +5,9 @@ import _ from 'lodash';
 import nzh from 'nzh';
 import { arrayOf, bool, func, shape, string } from 'prop-types';
 import styled from 'styled-components';
-import { Icon, LoadDiv, MobileSearch } from 'ming-ui';
+import { Icon, LoadDiv } from 'ming-ui';
 import { Radio } from 'ming-ui/antd-components';
+import { SearchBar } from 'ming-ui/antd-mobile-components';
 import sheetAjax from 'src/api/worksheet';
 import { renderText as renderCellText } from 'src/utils/domain/control/display';
 import { sortPathsBySearchKeyword } from 'src/utils/domain/control/searchPath';
@@ -86,8 +87,8 @@ export default class Cascader extends Component {
     }
   }
   loadData = (rowId = '') => {
-    const { control = {} } = this.props;
-    const { dataSource, viewId } = control;
+    const { control = {}, worksheetId, relationViewId, pageId, filterGroupId } = this.props;
+    const { controlId, dataSource, viewId } = control;
     const { options, layersName } = this.state;
     const keywords = this.getKeywords();
 
@@ -98,9 +99,16 @@ export default class Cascader extends Component {
     this.setState({
       loading: true,
     });
-    this.ajax = sheetAjax.getFilterRows({
+    this.ajax = sheetAjax.chooseRelationRows({
+      // 级联候选数据所在的目标工作表和视图。
       worksheetId: dataSource,
       viewId,
+      // 取来源字段 ID，自定义页面外层的 controlId 是筛选项 ID。
+      controlId,
+      relationWorksheetId: worksheetId,
+      relationViewId,
+      // 自定义页面筛选组件通过页面和筛选组件 ID 校验来源。
+      ...(pageId ? { pageId, filterGroupId } : {}),
       kanbanKey: rowId,
       pageIndex: 1,
       pageSize: 10000,
@@ -529,7 +537,7 @@ export default class Cascader extends Component {
             }}
           >
             {this.renderH5Header()}
-            <MobileSearch ref={this.searchRef} onSearch={this.handleSearch} />
+            <SearchBar ref={this.searchRef} onSearch={this.handleSearch} />
             <div style={{ height: 280, overflowY: 'auto' }}>{loading ? <LoadDiv /> : this.renderH5Content()}</div>
           </Popup>
         )}
@@ -539,6 +547,10 @@ export default class Cascader extends Component {
 }
 
 Cascader.propTypes = {
+  worksheetId: string,
+  relationViewId: string,
+  pageId: string,
+  filterGroupId: string,
   values: arrayOf(string),
   control: shape({}),
   advancedSetting: shape({}),

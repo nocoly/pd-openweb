@@ -136,7 +136,7 @@ export default function DialogMapping(props) {
         </div>
         {list.map(item => {
           return (
-            <Fragment>
+            <Fragment key={item.controlId}>
               {renderItem(item)}
               {item.child && item.child.map(c => renderItem(c))}
             </Fragment>

@@ -1,8 +1,8 @@
 import React, { forwardRef, Fragment, memo, useImperativeHandle } from 'react';
 import { useSetState } from 'react-use';
 import _ from 'lodash';
-import { MobileSearch, ScrollView } from 'ming-ui';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import { ScrollView } from 'ming-ui';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
 import RecordCard from 'mobile/RecordList/RecordCard';
 import { getFormateView } from '../../util';
 import EmptyStatus from '../EmptyStatus';
@@ -62,7 +62,7 @@ const DailySchedule = forwardRef((props, ref) => {
         headerType="withIcon"
       >
         <div className="h100 flexColumn">
-          <MobileSearch placeholder={_l('搜索记录')} onSearch={searchResult} />
+          <SearchBar placeholder={_l('搜索记录')} onSearch={searchResult} />
           <ScrollView className="flex pLeft8 pRight8">
             {filterData.length > 0 ? (
               <div className="weeklyCalendarContentList">

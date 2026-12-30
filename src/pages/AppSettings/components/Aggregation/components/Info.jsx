@@ -30,8 +30,8 @@ import SourceCon from './SourceCon';
 import { Header, Wrap } from './style';
 import './style.less';
 
-const renderErrerDialog = errorMsgList => {
-  return Modal.confirm({
+const renderErrorDialog = (openConfirm, errorMsgList) => {
+  return openConfirm({
     title: _l('报错信息'),
     className: 'connectorErrorDialog',
     content: (
@@ -61,6 +61,8 @@ const renderErrerDialog = errorMsgList => {
 };
 
 export default function Info(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const renderErrerDialog = errorMsgList => renderErrorDialog(confirmModal.confirm, errorMsgList);
   const scrollDivRef = useRef(null);
   const { onClose, projectId, appId, id } = props;
   const [
@@ -390,6 +392,7 @@ export default function Info(props) {
   const aggregateDt = getNodeInfo(flowData, 'AGGREGATE');
   return (
     <Wrap className="flexColumn h100">
+      {modalContextHolder}
       <DocumentTitle
         title={
           props.appName

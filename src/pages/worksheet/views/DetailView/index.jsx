@@ -258,6 +258,7 @@ function DetailView(props) {
           return (
             <DetailItem
               {...props}
+              key={item.rowid}
               itemData={item}
               currentRecordId={currentRecord.rowid}
               onClick={() => {

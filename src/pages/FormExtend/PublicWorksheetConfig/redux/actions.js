@@ -31,7 +31,7 @@ export const updateSettings =
         worksheetInfo: { worksheetId, projectId },
       },
     } = getState();
-    publicWorksheetAjax
+    return publicWorksheetAjax
       .saveSetting({
         projectId,
         worksheetId,
@@ -39,13 +39,15 @@ export const updateSettings =
       })
       .then(data => {
         if (data) {
-          cb(true);
-          console.log('save success');
           dispatch({ type: 'PUBLICWORKSHEET_UPDATE_SETTINGS', value });
         }
+
+        cb(Boolean(data));
+        return Boolean(data);
       })
       .catch(() => {
         cb(false);
+        return false;
       });
   };
 
@@ -59,7 +61,7 @@ function updateBaseConfig(dispatch, getState, value, cb) {
   const params = {
     ...serverValue,
   };
-  publicWorksheetAjax
+  return publicWorksheetAjax
     .saveWorksheet({
       projectId,
       worksheetId,
@@ -69,9 +71,12 @@ function updateBaseConfig(dispatch, getState, value, cb) {
       if (_.isFunction(cb)) {
         cb(worksheetId);
       }
+
+      return true;
     })
     .catch(_requestError => {
       alertIfNotUnauthorized(_requestError, _l('保存失败'), 3);
+      return false;
     });
 }
 
@@ -103,15 +108,15 @@ export function addWorksheetControl(controlName, cb = () => {}) {
         worksheetInfo: { worksheetId },
       },
     } = state;
-    formAjax
+    return formAjax
       .addTextControl({
         worksheetId,
         name: controlName,
       })
-      .then(data => {
+      .then(async data => {
         dispatch({ type: 'PUBLICWORKSHEET_ADD_CONTROL', control: data });
-        dispatch(hideControl(data.controlId));
-        cb(data);
+        await dispatch(hideControl(data.controlId));
+        await cb(data);
       })
       .catch(_requestError3 => {
         alertIfNotUnauthorized(_requestError3, _l('添加文本字段失败'), 3);
@@ -234,9 +239,10 @@ export const hideControl = controlId => (dispatch, getState) => {
   const newHidedControlIds = _.uniqBy(hidedControlIds.concat(controlId).concat(disabledControlIds));
   const newControls = controls.filter(item => !_.includes(newHidedControlIds, item.controlId));
 
-  updateBaseConfig(dispatch, getState, { hidedControlIds: newHidedControlIds, controls: newControls });
+  const saving = updateBaseConfig(dispatch, getState, { hidedControlIds: newHidedControlIds, controls: newControls });
   dispatch({ type: 'WORKSHEET_HIDE_CONTROL', controlId });
   dispatch({ type: 'PUBLICWORKSHEET_UPDATE_CONTROLS', controls: newControls });
+  return saving;
 };
 
 export function showControl(showControls = []) {

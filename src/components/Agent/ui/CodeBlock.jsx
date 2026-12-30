@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
-import { EMBED_LANGUAGE_PREFIX, resolveEmbed } from './embed';
-import { ChartSkeleton } from './embed/Chart';
+import { CodeBlockCard, hasInlineSkeleton, InlineCodeBlockCard } from '../blocks/BlockView';
+import { resolveEmbed, typeOfLanguage } from './embed';
 import { IconCopy } from './icons';
 import { MermaidBlock } from './MermaidBlock';
 import { colors, radii, spacing, transitions, typography } from './tokens';
 
 // 图表围栏语言（mingo_embed_data_chart）：流式半包 JSON 时用它判断「确定是 chart」，先占位
-const CHART_EMBED_LANGUAGE = `${EMBED_LANGUAGE_PREFIX}chart`;
 
 const Root = styled.div`
   margin: ${spacing.md} 0;
@@ -93,20 +92,20 @@ export function CodeBlock({ code, language, isStreaming, showCopyButton = true, 
 
   if (language === 'mermaid') return <MermaidBlock code={code} isStreaming={isStreaming} />;
 
-  // mingo_embed_data_<suffix> 代码块：按后缀分发到对应卡片组件渲染结构化数据；
-  // 未登记后缀 / JSON 残缺时 resolveEmbed 返回 null，自然回退成下方的普通代码块。
+  // mingo_embed_data_<suffix> / mingo_embed_card_<name> 代码块：按类型分发到对应卡片组件渲染结构化数据（id、状态、回传取自消息级上下文）；
+  // 未登记后缀 / JSON 残缺 / 结构校验不通过时 resolveEmbed 返回 null，自然回退成下方的普通代码块。
   const embed = resolveEmbed(language, code);
 
   if (embed) {
-    const { Component, data } = embed;
-
-    return <Component data={data} isStreaming={isStreaming} />;
+    return <InlineCodeBlockCard type={embed.suffix} data={embed.data} code={code} isStreaming={isStreaming} />;
   }
 
-  // 流式期间已确定是 chart 围栏，但 JSON 还没流完（resolveEmbed 因半包返回 null）：
-  // 先展示图表占位 loading，避免裸 JSON 代码块闪现。非流式（最终仍解析失败）则照常回退普通代码块。
-  if (isStreaming && (language || '').trim() === CHART_EMBED_LANGUAGE) {
-    return <ChartSkeleton />;
+  // 流式期间已确定是带内联骨架的卡片围栏（如图表），但 JSON 还没流完（resolveEmbed 因半包返回 null）：
+  // 先展示卡片占位 loading，避免裸 JSON 代码块闪现。非流式（最终仍解析失败）则照常回退普通代码块。
+  const fenceType = typeOfLanguage(language);
+
+  if (isStreaming && fenceType && hasInlineSkeleton(fenceType)) {
+    return <CodeBlockCard type={fenceType} skeleton />;
   }
 
   async function handleCopy() {

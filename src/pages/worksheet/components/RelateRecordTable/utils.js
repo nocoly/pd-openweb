@@ -1,5 +1,11 @@
 import { find, get, identity } from 'lodash';
 
+export function hasWorkflowRelationPermissions({ control, recordId, instanceId, workId }) {
+  return (
+    control?.type === 29 && !!recordId && !!((instanceId && workId) || get(window, 'shareState.isPublicWorkflowRecord'))
+  );
+}
+
 /**
  * 关联表格是否可编辑。
  * store 初始化与 index.js 里 allowEdit 变化时的 UPDATE_BASE 必须共用这里，
@@ -20,6 +26,14 @@ function overrideControls(control, controls) {
     const resetControl = find(control.relationControls, { controlId: c.controlId });
 
     if (resetControl) {
+      if (c.controlId === 'ownerid') {
+        return {
+          ...c,
+          required: resetControl.required,
+          fieldPermission: resetControl.fieldPermission || c.fieldPermission,
+        };
+      }
+
       c.required = resetControl.required;
       c.fieldPermission = resetControl.fieldPermission;
     }

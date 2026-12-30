@@ -3,13 +3,16 @@ import { useSetState } from 'react-use';
 import styled from 'styled-components';
 import { LoadDiv, SvgIcon, UserHead } from 'ming-ui';
 import { Checkbox, ConfigProvider, Select } from 'ming-ui/antd-components';
-import { dialogSelectApp, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 import processAjax from 'src/pages/workflow/api/process.js';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import { TableWrap } from 'src/pages/integration/apiIntegration/style';
 import Member from 'src/pages/workflow/WorkflowSettings/Detail/components/Member/index.jsx';
 import { NODE_TYPE, USER_TYPE } from 'src/pages/workflow/WorkflowSettings/enum.js';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const TRIGGER_TYPE = {
   ALLOW: 0,
@@ -238,7 +241,11 @@ function AuthorizeToApp(props) {
       title: _l('创建时间'),
       dataIndex: 'createDate',
       render: (text, record) => {
-        return <div className="textSecondary">{record.createDate}</div>;
+        return (
+          <div className="textSecondary">
+            {formatProjectDate(record.createDate, projectId, { timeFormat: 'HH:mm:ss' })}
+          </div>
+        );
       },
     },
     {
@@ -347,11 +354,13 @@ function AuthorizeToApp(props) {
   };
 
   const onAddApp = () => {
-    dialogSelectApp({
+    props.openDialogSelectApp({
       projectId: projectId,
       ajaxFun: 'getManagerApps',
       ajaxParam: { projectId: projectId },
       title: _l('选择授权应用'),
+      useProjectDateFormat: true,
+      timeFormat: 'HH:mm:ss',
       onOk: selectedList => {
         authorizeApp(
           selectedList.map(o => o.appId),
@@ -367,7 +376,7 @@ function AuthorizeToApp(props) {
   const addMembers = evt => {
     evt.stopPropagation();
 
-    dialogSelectUser({
+    props.openDialogSelectUser({
       title: _l('选择人员'),
       showMoreInvite: false,
       SelectUserSettings: {
@@ -479,4 +488,7 @@ function AuthorizeToApp(props) {
   );
 }
 
-export default AuthorizeToApp;
+export default withOpeners(AuthorizeToApp, {
+  openDialogSelectApp: useDialogSelectApp,
+  openDialogSelectUser: useDialogSelectUser,
+});

@@ -3,6 +3,7 @@ import moment from 'moment';
 import { redefineComplexControl } from 'src/utils/domain/control/normalization';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { DATE_RANGE_TYPE, FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
+import { formatQuickFilterScoreValues } from 'src/utils/domain/worksheet/filterQuick';
 import { getRequest } from 'src/utils/platform/browser/device';
 
 /** 将服务端筛选值转换为快速筛选组件值。 */
@@ -16,6 +17,8 @@ export function formatFilterValues(controlType, values = []) {
   }
 
   switch (controlType) {
+    case WIDGETS_TO_API_TYPE_ENUM.SCORE: // 等级
+      return formatQuickFilterScoreValues(values);
     case WIDGETS_TO_API_TYPE_ENUM.USER_PICKER: // 人员
       return values.map(value => parse(value)).map(c => ({ accountId: c.id, fullname: c.name, avatar: c.avatar }));
     case WIDGETS_TO_API_TYPE_ENUM.ORG_ROLE: // 角色
@@ -36,6 +39,10 @@ export function formatFilterValues(controlType, values = []) {
 
 /** 将快速筛选组件值转换为服务端筛选值。 */
 export function formatFilterValuesToServer(controlType, values = []) {
+  if (controlType === WIDGETS_TO_API_TYPE_ENUM.SCORE) {
+    return formatQuickFilterScoreValues(values);
+  }
+
   values = values.filter(_.identity);
   switch (controlType) {
     case WIDGETS_TO_API_TYPE_ENUM.USER_PICKER: // 人员
@@ -70,6 +77,13 @@ function parseUrlValue({ value, control, filterType, dateRangeType } = {}) {
     )
   ) {
     return { values: [value] };
+  } else if (control.type === WIDGETS_TO_API_TYPE_ENUM.SCORE) {
+    const score = Number(value);
+    return Number.isFinite(score) && score > 0
+      ? [FILTER_CONDITION_TYPE.GTE, FILTER_CONDITION_TYPE.LTE].includes(filterType)
+        ? { value: String(score), values: [] }
+        : { values: [String(score)], value: '' }
+      : {};
   } else if (includes([WIDGETS_TO_API_TYPE_ENUM.NUMBER, WIDGETS_TO_API_TYPE_ENUM.MONEY], control.type)) {
     if (filterType === FILTER_CONDITION_TYPE.BETWEEN) {
       const [min, max] = value.split('-');
@@ -161,7 +175,7 @@ export function handleConditionsDefault(conditions, controls) {
       }
     }
 
-    const values = condition.values;
+    const values = condition.values || [];
 
     if (values[0] === 'isEmpty') {
       condition.filterType = 7;

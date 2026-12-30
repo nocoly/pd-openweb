@@ -37,6 +37,7 @@ export default function NavigationConfig(props) {
       <Fragment>
         {list.map((item, index) => (
           <Checkbox
+            key={`level-${index}`}
             className={cx('mLeft0 mRight10', { hide: !item.show })}
             checked={displayIcon.split('')[index] === '1'}
             onChange={e => {

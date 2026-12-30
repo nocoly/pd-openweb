@@ -1,12 +1,13 @@
 import React from 'react';
 import _ from 'lodash';
 import { Icon, LoadDiv, SortableList, Support, UpgradeIcon } from 'ming-ui';
-import { Button, Drawer } from 'ming-ui/antd-components';
+import { Button, Drawer, Flex } from 'ming-ui/antd-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import systemIntegrationAjax from 'src/api/systemIntegration';
 import sheetAjax from 'src/api/worksheet';
 import { usePrintQrBarCode } from 'worksheet/common/PrintQrBarCode';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { MingoCreationInput as CreationInput } from 'src/components/Agent/host';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PRINT_TYPE } from 'src/pages/Print/core/config';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -179,6 +180,8 @@ class Print extends React.Component {
   };
 
   addDrawerPrintTemp = fileType => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     if (this.checkedPrintTempCount()) return;
 
     const { worksheetInfo } = this.props;
@@ -264,7 +267,7 @@ class Print extends React.Component {
   };
 
   addKuaiMaiPrintTemp = async () => {
-    const { worksheetInfo = {}, worksheetId } = this.props;
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog, worksheetInfo = {}, worksheetId } = this.props;
     if (this.checkingCloudPrint) return;
 
     const featureType = getFeatureStatus(worksheetInfo.projectId, VersionProductType.wordPrintTemplate);
@@ -350,6 +353,8 @@ class Print extends React.Component {
   };
 
   openPrintCountUpgradeDialog = () => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { worksheetInfo = {} } = this.props;
     buriedUpgradeVersionDialog(worksheetInfo.projectId, VersionProductType.printCountLimit);
   };
@@ -476,7 +481,7 @@ class Print extends React.Component {
                 onChange={this.props.onChange}
               />
             </div>
-            <div className="topBoxText">
+            <Flex className="topBoxText" align="start" gap={16}>
               <div className="textCon">
                 <h5 className="formName textPrimary Font15 Bold">{_l('模版列表')}</h5>
                 <p className="desc mTop8">
@@ -486,6 +491,15 @@ class Print extends React.Component {
                   <Support type={3} text={_l('帮助')} href="https://help.mingdao.com/worksheet/print-template" />
                 </p>
               </div>
+              <CreationInput
+                appId={worksheetInfo.appId}
+                projectId={worksheetInfo.projectId}
+                worksheetId={worksheetInfo.worksheetId}
+                worksheetName={worksheetInfo.name}
+                objectType="print_template"
+                existingObjects={printData}
+                constraints={{ supportedTemplateTypes: ['word', 'excel'] }}
+              />
               <Button
                 type="primary"
                 shape="round"
@@ -494,11 +508,10 @@ class Print extends React.Component {
               >
                 {_l('新建模板')}
               </Button>
-            </div>
+            </Flex>
             {printData.length <= 0 ? (
               <p className="noData">
                 <Icon icon="print" className="icon" />
-                <br />
                 {_l('暂无打印模板')}
               </p>
             ) : (
@@ -603,6 +616,7 @@ class Print extends React.Component {
 }
 
 export default withOpeners(Print, {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
   openPrintQrBarCode: usePrintQrBarCode,
   openBindKuaiMaiDialog: useBindKuaiMaiDialog,
 });

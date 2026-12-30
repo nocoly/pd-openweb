@@ -25,6 +25,7 @@ const ContentWrap = styled.div`
 `;
 
 export default function AppAccess(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { projectId, onClose = () => {} } = props;
   const [state, setState] = useSetState({
     loading: false,
@@ -246,7 +247,7 @@ export default function AppAccess(props) {
 
   const handleDelete = record => {
     setState({ actionId: false });
-    Modal.confirm({
+    confirmModal.confirm({
       title: <span className="textError">{_l('确认删除策略“%0”', record.name)}</span>,
       content: <div>{_l('删除后无法恢复，请谨慎操作')}</div>,
       okText: _l('删除'),
@@ -291,6 +292,7 @@ export default function AppAccess(props) {
 
   return (
     <div className="orgManagementWrap">
+      {modalContextHolder}
       <div className="orgManagementHeader">
         <div className="flexRow alignItemsCenter">
           <Icon icon="backspace" className="Font22 hoverColorPrimary pointer" onClick={onClose} />

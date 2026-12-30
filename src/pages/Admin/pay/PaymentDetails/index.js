@@ -2,7 +2,10 @@ import React, { Component } from 'react';
 import _ from 'lodash';
 import paymentAjax from 'src/api/payment';
 import PageTableCon from 'src/pages/Admin/components/PageTableCon';
-import { PAY_STATUS } from '../config';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
+import { getPayMethods, PAY_CHANNEL_TYPE, PAY_STATUS } from '../config';
+import { formatCurrencyAmount, loadCurrencySymbols } from '../currencyAmount';
 
 export default class PaymentDetails extends Component {
   constructor(props) {
@@ -21,7 +24,12 @@ export default class PaymentDetails extends Component {
           return <span title={text}>{text}</span>;
         },
       },
-      { title: _l('支付金额'), dataIndex: 'amount', width: 160 },
+      {
+        title: _l('支付金额'),
+        dataIndex: 'amount',
+        width: 160,
+        render: (text, record) => formatCurrencyAmount(text, record),
+      },
       {
         title: _l('支付状态'),
         dataIndex: 'payOrderType',
@@ -36,7 +44,13 @@ export default class PaymentDetails extends Component {
         dataIndex: 'payOrderType',
         width: 160,
         render: (text, record) => {
-          return record.payOrderType === 0 ? _l('支付宝') : _l('微信');
+          if (props.orderInfo.merchantPaymentChannel === PAY_CHANNEL_TYPE.STRIPE) {
+            const paymentMethodType = record.stripePaymentInfo?.paymentMethodType;
+            if (!paymentMethodType) return '-';
+            return getPayMethods().find(item => item.type === paymentMethodType)?.label || 'Other';
+          }
+
+          return (_.find(getPayMethods(), item => item.value === record.payOrderType) || {}).label || '-';
         },
       },
       // {
@@ -74,7 +88,11 @@ export default class PaymentDetails extends Component {
         width: 200,
         render: (text, record) => {
           const { status } = record;
-          return _.includes([2, 6, 7], status) ? '-' : text;
+          return _.includes([2, 6, 7], status)
+            ? '-'
+            : getCurrentProject(this.props.projectId).dateFormat
+              ? formatProjectDate(text, this.props.projectId, 'HH:mm:ss')
+              : text;
         },
       },
     ];
@@ -84,18 +102,27 @@ export default class PaymentDetails extends Component {
     this.getList();
   }
 
+  componentWillUnmount() {
+    this.listPromise = null;
+  }
+
   getList = () => {
     this.setState({ loading: true });
     const { orderInfo, projectId } = this.props;
-    paymentAjax
-      .getPayOrderDetailList({
-        projectId,
-        orderId: orderInfo.orderId,
-      })
-      .then(({ payOrderDetails = [], dataCount }) => {
+    const promise = paymentAjax.getPayOrderDetailList({
+      projectId,
+      orderId: orderInfo.orderId,
+    });
+    this.listPromise = promise;
+
+    promise
+      .then(async ({ payOrderDetails = [], dataCount }) => {
+        await loadCurrencySymbols(payOrderDetails);
+        if (promise !== this.listPromise) return;
         this.setState({ loading: false, list: payOrderDetails, count: dataCount });
       })
       .catch(() => {
+        if (promise !== this.listPromise) return;
         this.setState({ loading: false });
       });
   };

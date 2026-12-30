@@ -21,3 +21,20 @@ export const setRecordDragging = dragging => {
 };
 
 export const isRecordDragging = () => state.recordDragging;
+
+export const getPeriodScrollOffset = (previous, next) => {
+  const nextOffsets = new Map();
+  let nextOffset = 0;
+  next.forEach(period => {
+    nextOffsets.set(period.time, nextOffset);
+    nextOffset += period.width;
+  });
+  let previousOffset = 0;
+
+  for (const period of previous) {
+    if (nextOffsets.has(period.time)) return previousOffset - nextOffsets.get(period.time);
+    previousOffset += period.width;
+  }
+
+  return 0;
+};

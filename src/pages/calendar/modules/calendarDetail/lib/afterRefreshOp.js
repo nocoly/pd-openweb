@@ -1,9 +1,9 @@
 import React from 'react';
-import { Button, Modal } from 'ming-ui/antd-components';
+import { Button } from 'ming-ui/antd-components';
 import './css/reInvite.less';
 
 // 更新日程后操作 是否弹出提示层 发送私信重新确认
-export default function (confirmCallback, closeCallback) {
+export default function (confirmCallback, closeCallback, openConfirm) {
   const dialogId = 'calendarReInviteDialog';
   let modal;
 
@@ -12,7 +12,7 @@ export default function (confirmCallback, closeCallback) {
     confirmCallback(shouldInvite, true);
   };
 
-  modal = Modal.confirm({
+  modal = openConfirm({
     wrapClassName: dialogId,
     width: 458,
     title: _l('提示'),

@@ -1,18 +1,24 @@
 import React, { useCallback, useMemo } from 'react';
 import { navigateTo } from 'router/navigation/navigateTo';
-import { Icon, VerifyPasswordConfirm } from 'ming-ui';
+import { Icon } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import account from 'src/api/account';
 import projectAjax from 'src/api/project';
 import roleAjax from 'src/api/role';
-import { purchaseMethodFunc } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
+import { usePurchaseMethod } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import ExitDialog from './ExitDialog';
-import ValidPassword from './ValidPassword';
+import { useTransferAdminProjectDialog } from './TransferAdminProjectDialog';
+import { useValidPassword } from './ValidPassword';
 
 const noop = () => {};
 
 export default function useEnterpriseCardActions({ card, getData = noop, onEdit = noop, onOpenReportRelation = noop }) {
+  const [modalApi, contextHolder] = Modal.useModal();
+  const { open: openValidPassword, holder: validPasswordHolder } = useValidPassword();
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
+  const { open: openPurchaseMethod, holder: purchaseMethodHolder } = usePurchaseMethod();
+  const { open: openTransferAdminProject, holder: transferAdminProjectHolder } = useTransferAdminProjectDialog();
   const handleEdit = useCallback(item => onEdit(item), [onEdit]);
 
   const exitProject = useCallback(projectId => {
@@ -34,7 +40,7 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
       }
 
       if (isClose) {
-        VerifyPasswordConfirm.confirm({
+        openVerifyPasswordConfirm({
           onOk: () => {
             exitProject(item.projectId);
             getData();
@@ -47,47 +53,25 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
         card.effectiveUserCount > 1 ? `/admin/sysroles/${item.projectId}` : `/admin/sysinfo/${item.projectId}`,
       );
     },
-    [card.effectiveUserCount, exitProject, getData],
+    [card.effectiveUserCount, exitProject, getData, openVerifyPasswordConfirm],
   );
 
   const transferAdminProject = useCallback(
-    function openTransferModal(projectId, companyName, password, type) {
-      const needTransfer = type === 3;
-      let modal;
-
-      modal = Modal.info({
-        centered: true,
-        className: 'dialogBoxTransferAdminProject',
-        closable: true,
-        content: (
-          <ExitDialog
-            needTransfer={needTransfer}
-            companyName={companyName}
-            projectId={projectId}
-            password={password}
-            closeDialog={() => modal.destroy()}
-            transferAdminProject={openTransferModal}
-            getData={getData}
-          />
-        ),
-        footer: null,
-        title: needTransfer ? _l('您是组织：%0 中唯一一个管理员', companyName) : _l('退出组织：%0', companyName),
-      });
-
-      return modal;
+    (projectId, companyName, password, type) => {
+      return openTransferAdminProject({ projectId, companyName, password, type, getData });
     },
-    [getData],
+    [getData, openTransferAdminProject],
   );
 
   const handleNormalUserExit = useCallback(
     item => {
-      ValidPassword.confirm({
+      openValidPassword({
         projectId: item.projectId,
         companyName: item.companyName,
         transferAdminProject,
       });
     },
-    [transferAdminProject],
+    [openValidPassword, transferAdminProject],
   );
 
   const handleExit = useCallback(
@@ -112,7 +96,7 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
 
       let modal;
 
-      modal = Modal.confirm({
+      modal = modalApi.confirm({
         title: isLastSuperAdmin
           ? _l('您是组织：%0  中唯一一个超级管理员', item.companyName)
           : _l('退出组织：%0', item.companyName),
@@ -141,7 +125,7 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
 
       return modal;
     },
-    [card.effectiveUserCount, handleNormalUserExit, onCancelExit, onOkExit],
+    [card.effectiveUserCount, handleNormalUserExit, modalApi, onCancelExit, onOkExit],
   );
 
   const handleRelation = useCallback(
@@ -157,7 +141,7 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
 
   const cancelApplication = useCallback(
     item => {
-      Modal.confirm({
+      modalApi.confirm({
         title: _l('取消申请'),
         onOk: () => {
           account.revokedJoinProject({ projectId: item.projectId }).then(res => {
@@ -171,12 +155,15 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
         },
       });
     },
-    [getData],
+    [getData, modalApi],
   );
 
-  const handleOpenCard = useCallback(item => {
-    purchaseMethodFunc({ projectId: item.projectId });
-  }, []);
+  const handleOpenCard = useCallback(
+    item => {
+      openPurchaseMethod({ projectId: item.projectId });
+    },
+    [openPurchaseMethod],
+  );
 
   const handleReview = useCallback(item => {
     account
@@ -196,7 +183,7 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
 
   const handleRecover = useCallback(
     item => {
-      Modal.confirm({
+      modalApi.confirm({
         title: _l('恢复组织：%0', item.companyName),
         okText: _l('恢复组织'),
         content: (
@@ -216,10 +203,10 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
         },
       });
     },
-    [getData],
+    [getData, modalApi],
   );
 
-  return useMemo(
+  const actions = useMemo(
     () => ({
       cancelApplication,
       handleEdit,
@@ -243,4 +230,17 @@ export default function useEnterpriseCardActions({ card, getData = noop, onEdit 
       transferAdminProject,
     ],
   );
+
+  return {
+    actions,
+    holder: (
+      <React.Fragment>
+        {contextHolder}
+        {validPasswordHolder}
+        {verifyPasswordConfirmHolder}
+        {purchaseMethodHolder}
+        {transferAdminProjectHolder}
+      </React.Fragment>
+    ),
+  };
 }

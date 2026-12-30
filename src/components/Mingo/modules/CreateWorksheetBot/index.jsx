@@ -662,13 +662,15 @@ function MingoContent(props, ref) {
   );
 }
 
-MingoContent.propTypes = {
+const ForwardedMingoContent = forwardRef(MingoContent);
+
+ForwardedMingoContent.propTypes = {
   className: PropTypes.string,
   maxWidth: PropTypes.number,
   updateIsChatting: PropTypes.func.isRequired,
 };
 
-export default forwardRef(MingoContent);
+export default ForwardedMingoContent;
 
 /**
  * 打开 mingo 创建工作表

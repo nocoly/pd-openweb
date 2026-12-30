@@ -1,7 +1,8 @@
 import React, { Component } from 'react';
-import { VerifyPasswordConfirm } from 'ming-ui';
 import { Input, Modal } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import SecretKey from '../SecretKey';
 
@@ -98,7 +99,7 @@ let MoreOption = class MoreOption extends Component {
   };
   renderCancelAndDeleteDialog = () => {
     const { type } = this.state;
-    VerifyPasswordConfirm.confirm({
+    this.props.openVerifyPasswordConfirm({
       title:
         type === 'cancel' ? (
           <div>{_l('关闭授权')}</div>
@@ -197,4 +198,4 @@ let MoreOption = class MoreOption extends Component {
   }
 };
 MoreOption = ClickAway.wrap(MoreOption);
-export default MoreOption;
+export default withOpeners(MoreOption, { openVerifyPasswordConfirm: useVerifyPasswordConfirm });

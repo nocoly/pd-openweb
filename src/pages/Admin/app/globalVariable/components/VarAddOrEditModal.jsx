@@ -4,8 +4,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Button, Checkbox, Drawer, Input, Radio, Select, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
 import variableApi from 'src/api/variable';
-import { useSelectAppDialog } from 'src/ming-ui/functions/dialogSelectApp';
 import AuthAppList from 'src/pages/Admin/components/AuthAppList';
 import { getIconByType } from 'src/utils/domain/control/metadata';
 import { ALLOW_UPDATE_RADIOS, AUTH_SCOPE_RADIOS, REFRESH_TYPE } from '../constant';
@@ -135,6 +135,7 @@ const getInitialAuthApps = defaultFormValue =>
   (defaultFormValue?.apps || []).filter(item => _.includes(defaultFormValue.appIds, item.appId));
 
 export default function VarAddOrEditModal(props) {
+  const { open: openDialogSelectApp, holder: dialogSelectAppHolder } = useDialogSelectApp();
   const { visible, onClose, isEdit, projectId, appId, defaultFormValue = {}, onRefreshVarList } = props;
   const [formData, setFormData] = useSetState(getInitialFormData(defaultFormValue));
   const [authApps, setAuthApps] = useState(() => getInitialAuthApps(defaultFormValue));
@@ -142,7 +143,6 @@ export default function VarAddOrEditModal(props) {
   const inputRef = useRef(null);
   const requestPending = useRef(false);
   const [submitting, setSubmitting] = useState(false);
-  const { open: openSelectApp, holder: selectAppHolder } = useSelectAppDialog();
 
   useEffect(() => {
     if (inputRef.current) {
@@ -250,7 +250,7 @@ export default function VarAddOrEditModal(props) {
       closeIcon={<i className="icon-close Font18" />}
       onClose={onCloseAndClearData}
     >
-      {selectAppHolder}
+      {dialogSelectAppHolder}
       <div className="formContent">
         <FormItem>
           <div className="labelText">
@@ -378,6 +378,7 @@ export default function VarAddOrEditModal(props) {
             {ALLOW_UPDATE_RADIOS.map(item => {
               return (
                 <Radio
+                  key={item.value}
                   checked={item.value === formData.allowEdit}
                   onChange={() =>
                     setFormData({
@@ -402,6 +403,7 @@ export default function VarAddOrEditModal(props) {
                 {AUTH_SCOPE_RADIOS.map(item => {
                   return (
                     <Radio
+                      key={item.value}
                       checked={item.value === formData.scope}
                       onChange={() =>
                         setFormData({
@@ -419,8 +421,9 @@ export default function VarAddOrEditModal(props) {
                   <div
                     className="colorPrimary Hand"
                     onClick={() => {
-                      openSelectApp({
+                      openDialogSelectApp({
                         projectId,
+                        useProjectDateFormat: true,
                         title: _l('添加应用'),
                         onOk: selectedApps => {
                           const newAuthApps = _.uniqBy(authApps.concat(selectedApps), 'appId');
@@ -436,7 +439,11 @@ export default function VarAddOrEditModal(props) {
               </div>
             </FormItem>
             {formData.scope === 2 && (
-              <AuthAppList authApps={authApps} onRemove={id => setAuthApps(authApps.filter(app => app.appId !== id))} />
+              <AuthAppList
+                projectId={projectId}
+                authApps={authApps}
+                onRemove={id => setAuthApps(authApps.filter(app => app.appId !== id))}
+              />
             )}
           </React.Fragment>
         )}

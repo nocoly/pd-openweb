@@ -18,6 +18,7 @@ import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
 import { VIEW_DISPLAY_TYPE } from 'src/utils/domain/worksheet/constants';
 import { needHideViewFilters } from 'src/utils/domain/worksheet/filter';
 import { emitter as globalEmitter } from 'src/utils/platform/browser/dom';
+import { useProvideWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { setSysWorkflowTimeControlFormat } from 'src/utils/services/worksheet/calendar';
 import { getSheetFilterIdFromUrl } from '../WorkSheetFilter/urlState';
@@ -181,6 +182,7 @@ function Sheet(props) {
     o => o.controlId === _.get(view, 'navGroup[0].controlId'),
   );
   const worksheetName = getTranslateInfo(appId, null, worksheetId).name || worksheetInfo.name || '';
+  const appName = getTranslateInfo(appPkg.id, null, appPkg.id).name || appPkg.name;
   const hasGroupFilter =
     !_.isEmpty(view.navGroup) &&
     view.navGroup.length > 0 &&
@@ -355,6 +357,17 @@ function Sheet(props) {
       isCharge,
     });
   }, [worksheetInfo, isCharge]);
+  // 工作空间环境：只贡献「视图」维度，应用项维度由 WorkSheet 按 wsType 统一贡献。
+  // type === 'single' 是嵌入式单表（如关联记录里的子表），不代表用户所在位置，不贡献。
+  useProvideWorkspaceEnv(
+    type === 'single'
+      ? null
+      : {
+          viewId: view.viewId,
+          // 视图名与视图列表同口径先走多语言替换
+          viewName: (view.viewId && getTranslateInfo(appId, worksheetId, view.viewId).name) || view.name,
+        },
+  );
   useEffect(() => {
     window.openViewConfig = () => {
       setViewConfigVisible(true);
@@ -389,11 +402,7 @@ function Sheet(props) {
     >
       <Con className="worksheetSheet">
         {addRecordHolder}
-        {type === 'common' && worksheetName && (
-          <DocumentTitle
-            title={`${worksheetName || ''} - ${(window.appInfo && window.appInfo.showName) || _l('应用')}`}
-          />
-        )}
+        {type === 'common' && worksheetName && <DocumentTitle title={`${worksheetName} - ${appName || _l('应用')}`} />}
         {loading ? (
           <Loading>
             <Skeleton

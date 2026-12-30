@@ -1,18 +1,20 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
-import { Checkbox, Modal } from 'ming-ui/antd-components';
+import { Checkbox } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useWorkflowConfirm } from 'src/pages/workflow/components/useWorkflowConfirm';
 import { SelectNodeObject } from '../components';
 
 /**
  * 删除记录
  */
-export default class DeleteNodeObj extends Component {
+class DeleteNodeObj extends Component {
   onChange = selectNodeId => {
     const { data, SelectNodeObjectChange } = this.props;
     const selectNodeObj = _.find(data.flowNodeList, item => item.nodeId === selectNodeId);
 
     if (data.selectNodeObj.appId && data.selectNodeObj.appId !== selectNodeObj.appId) {
-      Modal.confirm({
+      this.props.openConfirm({
         title: (
           <span
             style={{
@@ -46,6 +48,8 @@ export default class DeleteNodeObj extends Component {
           appList={data.flowNodeList}
           selectNodeId={data.selectNodeId}
           selectNodeObj={data.selectNodeObj}
+          sandboxAppId={data.appId}
+          sandboxAppType={data.appType}
           onChange={this.onChange}
         />
 
@@ -67,3 +71,5 @@ export default class DeleteNodeObj extends Component {
     );
   }
 }
+
+export default withOpeners(DeleteNodeObj, { openConfirm: useWorkflowConfirm });

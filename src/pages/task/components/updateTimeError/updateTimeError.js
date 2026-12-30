@@ -1,6 +1,6 @@
-﻿import React from 'react';
+import React, { useState } from 'react';
 import moment from 'moment';
-import { Modal } from 'ming-ui/antd-components';
+import { Radio } from 'ming-ui/antd-components';
 import './updateTimeError.less';
 
 const errorMessage = startTime => {
@@ -16,16 +16,35 @@ const errorMessage = startTime => {
   ];
 };
 
+function TimeErrorOptions({ updateTypes, message, onChange }) {
+  const [value, setValue] = useState(updateTypes[0]);
+  return (
+    <Radio.Group
+      value={value}
+      onChange={event => {
+        setValue(event.target.value);
+        onChange(event.target.value);
+      }}
+    >
+      {updateTypes.map(type => (
+        <div className="tanttRadio" key={type}>
+          <Radio value={type}>{message[type]}</Radio>
+        </div>
+      ))}
+    </Radio.Group>
+  );
+}
+
 /**
  * 修改时间一个错误的提示
  * @param  {string} startTime
  * @param  {array} updateTypes
  * @param  {func} callback
  */
-const singleErrorDialog = (startTime, updateTypes, callback) => {
+const singleErrorDialog = (startTime, updateTypes, callback, openConfirm) => {
   const message = errorMessage(startTime);
 
-  Modal.confirm({
+  openConfirm({
     closable: false,
     title: message[updateTypes[0]],
     okText: _l('确定'),
@@ -41,34 +60,22 @@ const singleErrorDialog = (startTime, updateTypes, callback) => {
  * @param  {array} updateTypes
  * @param  {func} callback
  */
-const moreErrorDialog = (startTime, updateTypes, callback) => {
+const moreErrorDialog = (startTime, updateTypes, callback, openConfirm) => {
   const message = errorMessage(startTime);
   let updateType = updateTypes[0];
 
-  Modal.confirm({
+  openConfirm({
     closable: false,
     wrapClassName: 'moreErrorDialog',
     title: _l('修改后的母任务开始时间晚于子任务的开始时间。'),
     content: (
-      <React.Fragment>
-        {updateTypes.map((item, i) => (
-          <div className="tanttRadio" data-type={item}>
-            <span
-              className="tanttRadioItem"
-              onClick={e => {
-                $('.moreErrorDialog .tanttRadioChcked').removeClass('tanttRadioChcked');
-                $(e.target).find('.tanttRadioIcon').addClass('tanttRadioChcked');
-                updateType = $(e.target).closest('.tanttRadio').data('type');
-              }}
-            >
-              <span className={`tanttRadioIcon borderColorPrimary ${i === 0 ? 'tanttRadioChcked' : ''}`}>
-                <i className="bgColorPrimary"></i>
-              </span>
-              {message[item]}
-            </span>
-          </div>
-        ))}
-      </React.Fragment>
+      <TimeErrorOptions
+        updateTypes={updateTypes}
+        message={message}
+        onChange={value => {
+          updateType = value;
+        }}
+      />
     ),
     onOk: () => {
       callback(updateType);
@@ -82,12 +89,12 @@ const moreErrorDialog = (startTime, updateTypes, callback) => {
  * @param  {string} startTime
  * @param  {func} callback
  */
-export const updateTimeErrorDialog = (source, startTime, callback) => {
+export const updateTimeErrorDialog = (source, startTime, callback, openConfirm) => {
   // 错误需二次确认修改
   if (source.data.updateTypes.length === 1) {
-    singleErrorDialog(startTime, source.data.updateTypes, callback);
+    singleErrorDialog(startTime, source.data.updateTypes, callback, openConfirm);
   } else {
-    moreErrorDialog(startTime, source.data.updateTypes, callback);
+    moreErrorDialog(startTime, source.data.updateTypes, callback, openConfirm);
   }
 };
 
@@ -113,12 +120,12 @@ export const updateTimeError = source => {
 /**
  * 修改任务状态二次确认
  */
-export const updateTaskErrorDialog = callback => {
-  Modal.confirm({
+export const updateTaskErrorDialog = (callback, openConfirm) => {
+  openConfirm({
     closable: false,
     title: _l('任务还未开始，是否仍要完成此任务？'),
     content: (
-      <span style="font-size: 12px;color: var(--color-text-secondary);">
+      <span className="Font12 textSecondary">
         {_l('开始时间不可以晚于结束时间，如果您仍要完成任务，开始时间将被置空')}
       </span>
     ),

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
 import Agent from 'src/components/Agent';
-import { AGENT_HEADER_EVENT, HELP_AGENT_NAME } from 'src/components/Agent/agentService';
+import { AGENT_HEADER_EVENT } from 'src/components/Agent/agentService';
 import MingoWelcome from 'src/components/Mingo/ChatBot/components/MingoWelcome';
 import { emitter } from 'src/utils/platform/browser/dom';
 import {
@@ -139,21 +139,14 @@ export default function HelpPage() {
   return (
     <Con>
       <Agent
+        // 匿名、钉住 help-agent、不提供转人工、不恢复上次通用会话：见场景 embedHelp
+        scene="embedHelp"
         runtime={{
-          agentName: HELP_AGENT_NAME,
-          helpMode: true,
-          anonymous: true,
-          enableHumanSupport: false,
-          enableMention: false,
-          autoFocus: true,
           // 匿名会话 id 由服务端签发，不自生成
           initialSessionId: sessionId,
-          // 匿名页不恢复「上次通用会话」（那是登录态 localStorage 逻辑）
-          disableSessionRestore: true,
           // autoLoadInitialSession 保持默认 true：刷新/重开时按 initialSessionId 拉历史回填；
           // 从首页带首条提问进入时 ChatPanel 自身会跳过恢复直接发送
           onAnonSessionInvalid: handleAnonSessionInvalid,
-          promptPlaceholder: _l('有什么可以帮助您'),
         }}
       />
     </Con>

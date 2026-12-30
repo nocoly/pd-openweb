@@ -38,7 +38,7 @@ const getSettingComponent = typeName => {
 
 // 高级设置
 export default function WidgetBase(props) {
-  const { data = {}, widgets = [], setWidgets, setActiveWidget, ...rest } = props;
+  const { data = {}, widgets = [], setWidgets, setActiveWidget, batchMode, ...rest } = props;
   const { type, options = [], controlId } = data;
   const ENUM_TYPE = enumWidgetType[type];
   const SettingComponent = getSettingComponent(ENUM_TYPE);
@@ -49,6 +49,12 @@ export default function WidgetBase(props) {
   };
 
   if (_.isEmpty(data)) return null;
+
+  if (batchMode) {
+    return SettingComponent ? (
+      <Suspense fallback={<LoadDiv className="mTop10" />}>{React.createElement(SettingComponent, props)}</Suspense>
+    ) : null;
+  }
 
   return (
     <Fragment>

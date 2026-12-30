@@ -18,36 +18,40 @@ const OPTIONS_DISPLAY = [
 ];
 
 export default function MultiSelect(props) {
-  const { data, onChange, globalSheetInfo, fromPortal, fromExcel } = props;
+  const { data, onChange, globalSheetInfo, fromPortal, fromExcel, capabilities } = props;
   const { checktype = '0', readonlyshowall } = getAdvanceSetting(data);
+  const has = capability => !capabilities || capabilities.includes(capability);
 
   return (
     <Fragment>
-      <SettingItem $hide={isCustomWidget(data)}>
-        <div className="settingItemTitle">{_l('显示方式')}</div>
-        <Radio.Group
-          size="middle"
-          value={checktype}
-          options={(OPTIONS_DISPLAY || []).map(({ text, ...option }) => ({ ...option, label: text }))}
-          onChange={event => {
-            const type = event.target.value;
+      {has('optionShowType') && (
+        <SettingItem $hide={isCustomWidget(data)}>
+          <div className="settingItemTitle">{_l('显示方式')}</div>
+          <Radio.Group
+            size="middle"
+            value={checktype}
+            options={(OPTIONS_DISPLAY || []).map(({ text, ...option }) => ({ ...option, label: text }))}
+            onChange={event => {
+              const type = event.target.value;
 
-            if (type !== checktype) {
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  checktype: type,
-                  allowadd: '0',
-                  readonlyshowall: type === '1' ? '' : readonlyshowall,
-                }),
-              );
-            }
-          }}
-        />
-      </SettingItem>
+              if (type !== checktype) {
+                onChange(
+                  handleAdvancedSettingChange(data, {
+                    checktype: type,
+                    allowadd: '0',
+                    readonlyshowall: type === '1' ? '' : readonlyshowall,
+                  }),
+                  'optionShowType',
+                );
+              }
+            }}
+          />
+        </SettingItem>
+      )}
 
       {checktype !== '1' && <DisplayOptions {...props} />}
 
-      {!fromExcel && (
+      {!capabilities && !fromExcel && (
         <SelectOptions data={data} globalSheetInfo={globalSheetInfo} onChange={onChange} fromPortal={fromPortal} />
       )}
     </Fragment>

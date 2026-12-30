@@ -46,6 +46,17 @@ function parseJsFilenameMaps(runtimeCode) {
       });
     }
 
+    const numericHashMapReg = new RegExp(
+      `${variableName}\\s*\\+\\s*["']\\.["']\\s*\\+\\s*\\{([\\s\\S]*?)\\}\\[${variableName}\\]\\s*\\+\\s*["']\\.chunk\\.js["']`,
+    );
+    const numericHashMapMatch = expression.match(numericHashMapReg);
+
+    if (numericHashMapMatch) {
+      parseObjectEntries(numericHashMapMatch[1]).forEach((chunkHash, chunkId) => {
+        entries.set(chunkId, `${chunkId}.${chunkHash}.chunk.js`);
+      });
+    }
+
     maps.push(entries);
   }
 
@@ -54,7 +65,8 @@ function parseJsFilenameMaps(runtimeCode) {
 
 function parseCssFilenameMap(runtimeCode) {
   const maps = [];
-  const reg = /\.miniCssF\s*=\s*([a-zA-Z_$][\w$]*)\s*=>\s*["']{2}\s*\+\s*\{([\s\S]*?)\}\[\1\]\s*\+\s*["']\.css["']/g;
+  const reg =
+    /\.miniCssF\s*=\s*([a-zA-Z_$][\w$]*)\s*=>\s*(?:["']{2}\s*\+\s*)?\(?\{([\s\S]*?)\}\)?\[\1\]\s*\+\s*["']\.css["']/g;
   let match;
 
   while ((match = reg.exec(runtimeCode))) {
@@ -127,6 +139,10 @@ function verifyRuntime(runtimePath) {
   const jsFilenameMap = mergeFilenameMaps(jsFilenameMaps, runtimePath, 'js', duplicateMappings);
   const cssFilenameMap = mergeFilenameMaps(cssFilenameMaps, runtimePath, 'css', duplicateMappings);
   const cssChunkMap = mergeChunkMaps(cssChunkMaps);
+
+  if (jsFilenameMaps.length && !jsFilenameMap.size) {
+    missingMappings.push(`${runtimePath}: found js filename function but no recognized chunk mapping`);
+  }
 
   jsFilenameMap.forEach((jsFile, chunkId) => {
     const jsPath = path.join(packDir, jsFile);

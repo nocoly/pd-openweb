@@ -1,6 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import useFunctionWrapComponent, { openFunctionWrapComponent } from 'ming-ui/hooks/useFunctionWrapComponent';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const LoadableNewRecord = lazy(() => import('./NewRecord'));
 
@@ -16,8 +15,4 @@ const getNewRecordProps = props => ({ ...props, closeFnName: 'hideNewRecord' });
 
 export function useAddRecord() {
   return useFunctionWrapComponent(NewRecordLoader, getNewRecordProps);
-}
-
-export function openGlobalAddRecord(props) {
-  openFunctionWrapComponent(functionWrap, NewRecordLoader, props, getNewRecordProps);
 }

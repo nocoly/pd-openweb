@@ -80,7 +80,7 @@ const actionTypes = [
 ];
 
 function ActionCon(props) {
-  const { onDel, setPublish, id, projectId, view } = props;
+  const { onDel, setPublish, id, projectId, view, openConfirm } = props;
   const hasPluginAuth =
     hasFeaturePermission(projectId, FEATURE_PERMISSION.PLUGIN) ||
     checkPermission(projectId, PERMISSION_ENUM.MANAGE_PLUGINS);
@@ -95,7 +95,7 @@ function ActionCon(props) {
     domEvent.stopPropagation();
 
     if (key === 'delete') {
-      Modal.confirm({
+      openConfirm({
         className: '',
         okButtonProps: {
           danger: true,
@@ -145,6 +145,7 @@ const renderText = (content, renderTxt) => {
 };
 
 export default function SubmitConfig(params) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { view = {}, onChangeView, appId, updateCurrentViewState, projectId } = params;
   const [{ pageIndex, loading, isMore, list, CommitId, configuration, publishVersion }, setState] = useSetState({
     pageIndex: 0,
@@ -240,6 +241,7 @@ export default function SubmitConfig(params) {
 
   return (
     <Wrap className="flexColumn">
+      {modalContextHolder}
       <ScrollView className="submitCon flex" onScrollEnd={() => handleScroll(pageIndex + 1)}>
         <div className="submitContent">
           <div className="viewSetTitle">{_l('提交')}</div>
@@ -277,7 +279,7 @@ export default function SubmitConfig(params) {
             <div className="con mTop10 flex">
               {list.map(o => {
                 return (
-                  <div className="flexRow conLi alignItemsCenter">
+                  <div key={o.id} className="flexRow conLi alignItemsCenter">
                     <Radio
                       className=""
                       checked={o.id === CommitId}
@@ -324,6 +326,7 @@ export default function SubmitConfig(params) {
                         projectId={projectId}
                       />
                       <ActionCon
+                        openConfirm={confirmModal.confirm}
                         {...o}
                         projectId={projectId}
                         view={view}
@@ -348,6 +351,7 @@ export default function SubmitConfig(params) {
       </ScrollView>
       {!!publishVersion && (
         <PublishVersion
+          projectId={projectId}
           latestVersion={_.get(view, 'pluginInfo.latestVersion')}
           pluginId={_.get(view, 'pluginInfo.id')}
           commitId={publishVersion}

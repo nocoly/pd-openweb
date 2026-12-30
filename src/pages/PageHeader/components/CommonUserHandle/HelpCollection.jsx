@@ -9,7 +9,6 @@ import HapAiDialog from './HapAiDialog';
 import hapAI from './images/hapAI.png';
 
 const collections = () => {
-  const lang = window.getCurrentLang();
   const { isOverseas } = window.platformENV;
   const supportItems = isOverseas
     ? [
@@ -43,7 +42,7 @@ const collections = () => {
       id: 'api',
       text: _l('API文档'),
       icon: 'worksheet_API',
-      href: `${md.global.Config.OpenApiDocUrl}/organization/${lang === 'zh-Hans' ? 'zh-Hans' : 'en'}/`,
+      href: `${md.global.Config.OpenApiDocUrl.replace(/\/+$/, '')}/docs?version=v2&auth=org&lang=${encodeURIComponent(window.getCurrentLang())}`,
     },
   ];
   const buyItems = [

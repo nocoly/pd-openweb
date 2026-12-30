@@ -53,6 +53,10 @@ const RecordCardCellRelateRecord = styled.div`
   padding: 0 10px;
   border-radius: 3px;
   margin-right: 6px;
+
+  &.mobileRelateRecordWrap {
+    padding: 5px 8px;
+  }
 `;
 class RelateRecord extends React.Component {
   static contextType = SheetContext;
@@ -63,7 +67,7 @@ class RelateRecord extends React.Component {
     editable: PropTypes.bool,
     isediting: PropTypes.bool,
     popupContainer: PropTypes.any,
-    cell: PropTypes.shape({ value: PropTypes.string }),
+    cell: PropTypes.shape({ value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]) }),
     updateCell: PropTypes.func,
     updateFailedFlag: PropTypes.number,
     updateEditingStatus: PropTypes.func,
@@ -271,6 +275,7 @@ class RelateRecord extends React.Component {
 
         return (
           <ViewHoverRelateRecordCard
+            key={record.sid}
             record={record.sourcevalue ? JSON.parse(record.sourcevalue) : record}
             control={cell}
             {...this.props}
@@ -583,7 +588,7 @@ class RelateRecord extends React.Component {
             // 二来编辑态若按内容撑开（width: auto），没有关联记录时整个输入区只剩搜索框那几个像素。
             selectedStyle={{
               '--hap-relate-record-tag-background':
-                allowlink === '1' ? 'var(--color-primary-transparent)' : 'var(--color-background-overlay-light)',
+                allowlink === '1' ? 'var(--color-primary-transparent)' : 'var(--hap-cell-tag-neutral-background)',
               width: isMultiple && !singleLine ? 'calc(100% - 10px)' : '100%',
               // 编辑态撑满单元格：大行高下 Select 只有一行控件高，激活边框会框不住整个单元格
               minHeight: isediting ? style.height : undefined,
@@ -621,7 +626,7 @@ class RelateRecord extends React.Component {
                 item: {
                   '--color-link': 'var(--hap-select-color)',
                   '--hap-select-multi-item-background':
-                    allowlink === '1' ? 'var(--color-primary-transparent)' : 'var(--color-background-overlay-light)',
+                    allowlink === '1' ? 'var(--color-primary-transparent)' : 'var(--hap-cell-tag-neutral-background)',
                 },
                 content: {
                   '--color-link': 'var(--hap-select-color)',

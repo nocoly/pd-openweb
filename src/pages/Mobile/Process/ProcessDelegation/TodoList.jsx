@@ -161,6 +161,7 @@ function TodoList(props) {
         <ProcessRecordInfo
           visible
           isModal
+          withWaterMark
           instanceId={selectCard.id}
           workId={selectCard.workId}
           onClose={() => setSelectCard(null)}

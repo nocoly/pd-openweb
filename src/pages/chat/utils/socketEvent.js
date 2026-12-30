@@ -9,7 +9,7 @@ export const socketInitEvent = function () {
   $(sessionNewMsgAudio).appendTo('html > body');
   $(systemNewMsgAudio).appendTo('html > body');
 
-  stateInit.call(this);
+  const cleanupSocketState = stateInit.call(this);
 
   userInit.call(this);
 
@@ -28,6 +28,8 @@ export const socketInitEvent = function () {
       }, 200);
     }
   });
+
+  return cleanupSocketState;
 };
 
 export const groupInit = function () {
@@ -134,84 +136,82 @@ export const notifyInit = function () {
 };
 
 export const stateInit = function () {
+  const socket = IM.socket;
+  const manager = socket.io;
   const reconnectDelayTime = 10000;
-  let disconnectTime = 0;
-  let isOpen = true;
-  let reconnectCount = 1;
-
-  const reconnectFn = () => {
-    this.props.dispatch(actions.setSocketState(0));
-    IM.socket.off('reconnect', reconnectFn);
-    IM.socket.off('reconnect_failed', reconnectFailedFn);
-  };
-
-  const reconnectFailedFn = () => {
-    this.props.dispatch(actions.setSocketState(2));
-    IM.socket.off('reconnect', reconnectFn);
-    IM.socket.off('reconnect_failed', reconnectFailedFn);
-  };
-
-  const notificationInit = () => {
-    this.props.dispatch(actions.setSocketState(1));
-    IM.socket.on('reconnect', reconnectFn);
-    IM.socket.on('reconnect_failed', reconnectFailedFn);
-  };
-
+  let needsRefresh = false;
   let reconnectTime = null;
 
-  window.addEventListener('online', () => {
-    if (!IM.socket.connected) {
-      IM.socket.connect();
+  const updateDisconnectedState = () => {
+    // 鉴权拒绝或服务端主动断开时 active 为 false，不会自动重试。
+    this.props.dispatch(actions.setSocketState(socket.active && navigator.onLine ? 1 : 2));
+  };
+
+  const handleOnline = () => {
+    if (!socket.connected) {
+      socket.connect();
+      updateDisconnectedState();
     }
-  });
+  };
 
-  IM.socket.on('error', error => {
-    if (error && error.code === 'parser error') {
-      return;
+  const handleConnectError = () => {
+    needsRefresh = true;
+    updateDisconnectedState();
+  };
+
+  const handleDisconnect = () => {
+    needsRefresh = true;
+    updateDisconnectedState();
+    clearTimeout(reconnectTime);
+    reconnectTime = setTimeout(() => removeFlashTitle('', []), reconnectDelayTime);
+  };
+
+  const handleReconnectAttempt = () => {
+    needsRefresh = true;
+    updateDisconnectedState();
+
+    if (window.localStorage.getItem('websocket') === 'polling') {
+      manager.opts.transports = ['polling'];
     }
+  };
 
-    if (isOpen) {
-      isOpen = false;
-      notificationInit();
-    }
-  });
+  const handleReconnectFailed = () => {
+    this.props.dispatch(actions.setSocketState(2));
+  };
 
-  IM.socket.on('disconnect', () => {
-    disconnectTime = Date.now();
-    reconnectTime = setTimeout(() => {
-      if (isOpen) {
-        isOpen = false;
-        notificationInit();
-      }
+  const handleConnect = () => {
+    clearTimeout(reconnectTime);
+    this.props.dispatch(actions.setSocketState(0));
 
-      removeFlashTitle('', []);
-    }, reconnectDelayTime);
-  });
-
-  IM.socket.on('reconnecting', () => {
-    if (reconnectCount <= 1) {
-      reconnectCount++;
-    }
-
-    this.props.dispatch(actions.setSocketState(navigator.onLine ? 1 : 2));
-
-    if (window.localStorage.getItem('websocket') == 'polling') {
-      IM.socket.io.opts.transports = ['polling'];
-    }
-  });
-
-  IM.socket.on('reconnect', () => {
-    if (Date.now() - disconnectTime < reconnectDelayTime) {
-      clearTimeout(reconnectTime);
-    }
-
-    if (reconnectCount > 1) {
-      isOpen = true;
+    if (needsRefresh) {
+      needsRefresh = false;
       this.props.dispatch(actions.refresh());
     }
+  };
 
+  window.addEventListener('online', handleOnline);
+  socket.on('connect_error', handleConnectError);
+  socket.on('disconnect', handleDisconnect);
+  // 4.x 的重连事件属于 Manager；业务恢复须等待 Socket 完成鉴权。
+  manager.on('reconnect_attempt', handleReconnectAttempt);
+  manager.on('reconnect_failed', handleReconnectFailed);
+  socket.on('connect', handleConnect);
+
+  if (socket.connected) {
     this.props.dispatch(actions.setSocketState(0));
-  });
+  } else {
+    updateDisconnectedState();
+  }
+
+  return () => {
+    clearTimeout(reconnectTime);
+    window.removeEventListener('online', handleOnline);
+    socket.off('connect_error', handleConnectError);
+    socket.off('disconnect', handleDisconnect);
+    socket.off('connect', handleConnect);
+    manager.off('reconnect_attempt', handleReconnectAttempt);
+    manager.off('reconnect_failed', handleReconnectFailed);
+  };
 };
 
 export const sync = function () {
@@ -232,6 +232,11 @@ export const sync = function () {
 
   // 操作状态更改时，在Chat上操作
   IM.socket.on('operate', status => {
+    // 独立聊天页不跟随其他页面打开、切换或关闭会话。
+    if (/\/windowChat\/?$/.test(location.pathname)) {
+      return;
+    }
+
     this.props.dispatch(actions.operate(status));
   });
 

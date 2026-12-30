@@ -10,6 +10,21 @@
     </head>
     <body>
         <script>
+            // 静态登出页不加载业务模块，可信域名规则与 utils/services/auth/sso.js 的 checkOriginUrl 一致。
+            function checkOriginUrl(encodedUrl) {
+                try {
+                    var value = decodeURIComponent(encodedUrl);
+                    if (!value.trim() || /[\x00-\x1f\x7f]/.test(value)) return '';
+
+                    var target = new URL(value, location.href);
+                    var isMingdaoDomain = target.hostname === 'mingdao.com' || target.hostname.endsWith('.mingdao.com');
+                    var isTrusted = target.origin === location.origin || isMingdaoDomain;
+                    return /^https?:$/.test(target.protocol) && isTrusted ? target.href : '';
+                } catch (err) {
+                    return '';
+                }
+            }
+
             if (/theportal\.cn$/.test(location.host)) {
                 window.__api_server__.main = '/api/';
             }
@@ -27,16 +42,21 @@
                         if (resp && resp.data) {
                             window.localStorage.removeItem('LoginCheckList');
 
-                            if (resp.data.redirectUrl) {
-                                location.href = resp.data.redirectUrl;
-                            } else if (location.href.indexOf('?RedirectUrl') > -1) {
-                                location.href = decodeURIComponent(location.search.replace('?RedirectUrl=', ''));
+                            // 接口地址可跨域。旧链接将首参数 RedirectUrl 后的全部内容作为目标，保留其中的 + 和 &。
+                            var redirectUrl = resp.data.redirectUrl;
+                            var prefix = '?RedirectUrl=';
+                            if (!redirectUrl && location.search.indexOf(prefix) === 0) {
+                                redirectUrl = checkOriginUrl(location.search.slice(prefix.length));
+                            }
+
+                            if (redirectUrl) {
+                                location.href = redirectUrl;
                             } else if (localStorage.getItem('loginFrom') === '2') {
                                 location.href = (window.subPath || window.__customSubPath__ || '') + '/network';
                             } else {
                                 var loginUrl = (window.subPath || window.__customSubPath__ || '') + '/login';
 
-                                if (location.href.indexOf('?ReturnUrl') > -1) {
+                                if (location.search.indexOf('?ReturnUrl=') === 0) {
                                     location.href = loginUrl + location.search;
                                 } else {
                                     location.href = loginUrl;

@@ -3,11 +3,14 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, SvgIcon } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VIEW_DISPLAY_TYPE, VIEW_TYPE_ICON } from 'src/utils/domain/worksheet/constants';
 import { getTranslateInfo } from 'src/utils/services/app';
 import getViewSettingMenuItems from './SettingMenu';
 
 export default function HideItem(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const {
     appId,
     item = {},
@@ -32,6 +35,7 @@ export default function HideItem(props) {
 
   const getSettingMenuItems = () =>
     getViewSettingMenuItems({
+      openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
       ...props,
       editName: true,
       clickEditName,
@@ -66,7 +70,9 @@ export default function HideItem(props) {
     nameRef && nameRef.current && nameRef.current.select();
   }, 500);
 
-  const clickHandle = () => {
+  const clickHandle = event => {
+    if (!event.currentTarget.contains(event.target)) return;
+
     if (_.isFunction(toView)) {
       toView();
     }
@@ -84,6 +90,7 @@ export default function HideItem(props) {
       })}
       onClick={clickHandle}
     >
+      {buriedUpgradeVersionHolder}
       {!isSimple && <Icon icon="drag" className="Font16" style={isCharge ? {} : { opacity: 0 }} />}
       {isCustomize ? (
         <SvgIcon
@@ -100,6 +107,7 @@ export default function HideItem(props) {
           ref={nameRef}
           className="viewName sideEditName"
           defaultValue={item.name}
+          onClick={event => event.stopPropagation()}
           onBlur={handleSaveName}
           onKeyDown={event => {
             if (event.which === 13) {
@@ -136,7 +144,7 @@ export default function HideItem(props) {
             style: { minWidth: 220 },
           }}
         >
-          <Icon className="Font20 textTertiary more" icon="more_horiz" />
+          <Icon className="Font20 textTertiary more" icon="more_horiz" onClick={event => event.stopPropagation()} />
         </Dropdown>
       )}
       {isSimple && (

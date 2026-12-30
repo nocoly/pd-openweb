@@ -6,6 +6,8 @@ import './Discussion.less';
 const ClickAwayable = ClickAway;
 const clickAwayExceptions = [
   '.Discussion',
+  '.hap-dropdown',
+  '.hap-popover',
   '.folderSelectDialog',
   '.addLinkFileDialog',
   '#attachemntsPreviewContainer',

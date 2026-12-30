@@ -1,30 +1,114 @@
-﻿import React, { Component, Fragment } from 'react';
+import React, { Component, createRef, Fragment, lazy, Suspense } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { func, string } from 'prop-types';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Flex, Input, Modal, Segmented, Tooltip } from 'ming-ui/antd-components';
 import agentApi from 'src/api/agent';
-import { openMingoCreateWorksheet } from 'src/components/Mingo/modules/CreateWorksheetBot';
-import { canUseMingoOtherAssistant } from 'src/components/Mingo/permission';
+import { MingoCreationInput as CreationInput } from 'src/components/Agent/host';
+import ComputeWebsiteCreate from 'src/components/ComputeWebsiteCreate';
+import { canBuildAppWithMingo, canUseMingoOtherAssistant } from 'src/components/Mingo/permission';
 import CreateAIDialog from 'src/pages/worksheet/components/CreateAIDialog';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
+import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
+import { isComputeEnabled } from 'src/utils/platform/runtime/config';
 import { genBotSessionId } from 'src/utils/platform/session/agentSession';
 import { generateAppOrWorksheetDescription } from 'src/utils/services/app';
+import { getFeatureStatus } from 'src/utils/services/project';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import ExternalLink from './ExternalLink';
 
+const LEGACY_CREATION_MODAL_STYLES = { footer: { marginTop: 28 } };
+const CREATION_MODAL_STYLES = {
+  container: { padding: '24px 24px 20px', minHeight: 395, borderRadius: 8, boxShadow: 'none' },
+  header: { marginBottom: 26 },
+  title: { fontSize: 18, lineHeight: '26px', fontWeight: 700 },
+  footer: { marginTop: 46 },
+  mask: { backgroundColor: 'rgb(0 0 0 / 70%)' },
+};
+const CREATION_AI_MODAL_STYLES = {
+  ...CREATION_MODAL_STYLES,
+  container: { ...CREATION_MODAL_STYLES.container, padding: '24px 24px 28px' },
+};
+const CREATION_PAGE_CONFIG_MODAL_STYLES = {
+  ...CREATION_MODAL_STYLES,
+  container: {
+    ...CREATION_MODAL_STYLES.container,
+    minHeight: 688,
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  body: { flex: 1 },
+  footer: { marginTop: 24 },
+};
+const LazyUploadFile = lazy(
+  () => import('src/pages/worksheet/components/DialogImportExcelCreate/DialogUpload/UploadFile'),
+);
+const EXCEL_UPLOAD_STYLE = { height: 239, borderRadius: 8, borderColor: 'var(--creation-upload-border)' };
 const REMARK_TEXTAREA_AUTO_SIZE = { minRows: 1, maxRows: 10 };
+const CREATION_METHODS_STYLES = { label: { fontWeight: 'inherit' } };
 
 const CreateNewContent = styled.div`
+  .creationExcelUpload {
+    --creation-upload-border: var(--color-border-primary);
+    .icon-upload_file {
+      color: var(--color-text-secondary);
+    }
+    &:hover {
+      --creation-upload-border: var(--color-primary);
+      .icon-upload_file {
+        color: var(--color-primary);
+      }
+    }
+  }
+  .creationNameInput {
+    height: 36px;
+    padding-inline: 12px;
+    border-radius: 6px;
+  }
+  .creationRemarkInput {
+    min-height: 36px;
+    padding: 7px 12px;
+    line-height: 20px;
+    border-radius: 6px;
+  }
+  .creationRemarkLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    .icon-info_outline {
+      line-height: 1;
+      font-weight: 400;
+    }
+  }
+  .creationPageName {
+    margin-block-end: 24px;
+  }
+  .creationWebsiteHint {
+    margin-block-end: 24px;
+    color: var(--color-text-secondary);
+    line-height: 18px;
+  }
+  .creationBlankForm {
+    .mBottom10 {
+      font-weight: 700;
+      line-height: 20px;
+    }
+    .mBottom20 {
+      margin-bottom: 24px;
+    }
+  }
+
   .withdraw,
-  .active {
+  .creationRemarkGenerate {
     padding: 2px 5px;
     border-radius: 3px;
   }
   .withdraw:hover {
     background: var(--color-background-secondary);
   }
-  .active {
+  .creationRemarkGenerate {
     cursor: pointer;
     color: var(--color-mingo-light);
     &:hover {
@@ -36,38 +120,26 @@ const CreateNewContent = styled.div`
       color: var(--color-error);
     }
   }
-  .aiCreate,
-  .importExcelCreate {
-    border: 1px solid var(--color-border-tertiary);
+  .creationMethods {
+    margin-block-end: 24px;
     border-radius: 6px;
-    padding: 10px;
-    cursor: pointer;
-    &:hover {
-      background: var(--color-background-hover);
-    }
-  }
-  .aiCreate {
-    .icon-auto_awesome {
-      color: var(--color-mingo-light);
-    }
-  }
-  .importExcelCreate {
-    .icon-new_excel {
-      color: var(--color-primary);
+    .hap-segmented-item-label {
+      min-height: 32px;
+      line-height: 32px;
     }
   }
 `;
 
 const remarkMaxLength = 150;
 
-const createSheetOrCustomPageConfig = {
+const getCreateSheetOrCustomPageConfig = () => ({
   customPage: {
     headerText: _l('新建自定义页面'),
-    placeholder: _l('例如: 首页、仪表盘'),
+    placeholder: _l('例如：首页、仪表盘'),
     text: _l('名称'),
   },
-  worksheet: { headerText: _l('新建工作表'), placeholder: _l('例如: 订单、客户'), text: _l('名称') },
-};
+  worksheet: { headerText: _l('新建工作表'), placeholder: _l('例如：订单、客户'), text: _l('名称') },
+});
 
 const pickAppItemInfo = item => ({
   name: item.workSheetName || '',
@@ -133,8 +205,33 @@ class CreateSheetOrPage extends Component {
     loading: false,
     sourceAi: false,
     customPageArgs: {},
+    isComputePage: false,
+    creationMethod: 'ai',
+    recommending: false,
+    visitedBlank: false,
+    excelUploading: false,
+    modalOpened: false,
+    saving: false,
   };
+  nameInputRef = createRef();
+
+  componentDidMount() {
+    this.unmounted = false;
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
+  }
+
+  componentDidUpdate(prevProps, prevState) {
+    if (this.state.modalOpened && (!prevState.modalOpened || prevState.creationMethod !== this.state.creationMethod)) {
+      this.nameInputRef.current?.focus({ preventScroll: true });
+    }
+  }
+  handleRecommendBusyChange = recommending => this.setState({ recommending });
   handleCreateAi = () => {
+    if (isSandboxEnvironment()) return;
+
     const { value, remark } = this.state;
     this.setState({ loading: true, remark: '' });
     generateAppOrWorksheetDescription({
@@ -157,11 +254,17 @@ class CreateSheetOrPage extends Component {
   };
   handleOk = () => {
     const { type, onCreate } = this.props;
-    const { remark, customPageArgs, loading } = this.state;
+    const { remark, loading, recommending, creationMethod } = this.state;
+    const isComputePage = this.props.hideHeader ? this.state.isComputePage : creationMethod === 'compute';
+    const customPageArgs =
+      type === 'customPage' && !this.props.hideHeader && !['external', 'compute'].includes(creationMethod)
+        ? {}
+        : this.state.customPageArgs;
+    if (recommending || this.pendingCreate) return;
     const name = this.state.value.trim().slice(0, 100);
     const { configuration = {}, urlTemplate } = customPageArgs;
 
-    if (loading) {
+    if (loading || (type === 'customPage' && isComputePage && !customPageArgs.computeId)) {
       return;
     }
 
@@ -170,39 +273,53 @@ class CreateSheetOrPage extends Component {
       return;
     }
 
-    if (type === 'worksheet' && remark.length > remarkMaxLength) {
+    if (remark.length > remarkMaxLength) {
       alert(_l('备注文字超出上限'), 2);
       return;
     }
 
     const protocolReg = /^https?:\/\/.+$/;
 
-    if (configuration.customPageType === '2' && !protocolReg.test(urlTemplate)) {
+    if (!isComputePage && configuration.customPageType === '2' && !protocolReg.test(urlTemplate)) {
       alert(_l('请输入正确的url'), 3);
       return;
     }
 
-    onCreate(type, {
+    const args = {
       name,
-      ...(type === 'worksheet' ? { remark } : {}),
+      ...(type === 'worksheet' || !this.props.hideHeader ? { remark } : {}),
       ...customPageArgs,
-    });
+    };
+
+    if (type === 'customPage' && isComputePage) {
+      return this.handleCreateCompute(args);
+    }
+
+    onCreate(type, args);
   };
-  handleAiCreateSheet = () => {
-    const { onCancel } = this.props;
-    const { value, remark } = this.state;
-    onCancel();
-    openMingoCreateWorksheet(
-      value.trim()
-        ? {
-            worksheetName: value,
-            worksheetDescription: remark,
-          }
-        : {},
-    );
+  handleCreateCompute = async args => {
+    this.pendingCreate = true;
+    this.setState({ saving: true });
+    try {
+      const result = await this.props.onCreate('customPage', args);
+      if (this.unmounted) return;
+      if (result?.pageId) {
+        this.props.onCancel();
+      } else {
+        alert(_l('创建失败'), 2);
+      }
+    } catch (error) {
+      if (!this.unmounted) alertIfNotUnauthorized(error, _l('创建失败'), 2);
+    } finally {
+      this.pendingCreate = false;
+      if (!this.unmounted) this.setState({ saving: false });
+    }
   };
   handleExternalLinkChange = data => {
-    this.setState({ customPageArgs: data.configuration.customPageType === '2' ? data : {} });
+    this.setState({
+      isComputePage: data.createType === 2,
+      customPageArgs: data.configuration.customPageType === '2' ? data : {},
+    });
   };
   renderState() {
     const { value, loading, sourceAi, remark, lastRemark } = this.state;
@@ -233,11 +350,9 @@ class CreateSheetOrPage extends Component {
       );
     }
 
-    if (!value) return null;
-
     return (
       <div
-        className={cx('flexRow alignItemsCenter', { active: value, textTertiary: !value })}
+        className={cx('flexRow alignItemsCenter creationRemarkGenerate', { Visibility: !value })}
         onClick={value && this.handleCreateAi}
       >
         <span className="mRight4 bold">{_l('AI 生成')}</span>
@@ -246,106 +361,207 @@ class CreateSheetOrPage extends Component {
     );
   }
   render() {
-    const { hideHeader = false, type, onCancel, onImportExcel } = this.props;
-    const { value, loading, remark } = this.state;
-    const { headerText, text, placeholder } = createSheetOrCustomPageConfig[type];
+    const { hideHeader = false, type, onCancel, onImportExcel, projectId, appId, groupId } = this.props;
+    const { value, loading, remark, creationMethod, recommending, visitedBlank, excelUploading, saving } = this.state;
+    const { headerText, text, placeholder } = getCreateSheetOrCustomPageConfig()[type];
     const isError = remark.length > remarkMaxLength;
+    const showMethods = !hideHeader;
+    const canCreateWithAi =
+      showMethods &&
+      !!appId &&
+      !!projectId &&
+      !isSandboxEnvironment() &&
+      canUseMingoOtherAssistant(projectId) &&
+      canBuildAppWithMingo(projectId);
+    const isComputePage = hideHeader ? this.state.isComputePage : creationMethod === 'compute';
+    const showCompute =
+      type === 'customPage' &&
+      isComputeEnabled() &&
+      !isSandboxEnvironment() &&
+      getFeatureStatus(projectId, VersionProductType.compute) === '1';
+    const aiSelected = canCreateWithAi && creationMethod === 'ai';
+    const excelSelected = type === 'worksheet' && !!onImportExcel && creationMethod === 'excel';
+    const busy = recommending || excelUploading || saving;
+    const methods = [
+      ...(canCreateWithAi ? [{ label: _l('AI 创建'), value: 'ai' }] : []),
+      ...(showCompute ? [{ label: _l('网站应用'), value: 'compute' }] : []),
+      { label: type === 'customPage' ? _l('空白画布') : _l('空白工作表'), value: 'blank' },
+      ...(type === 'customPage' ? [{ label: _l('外部链接'), value: 'external' }] : []),
+      ...(type === 'worksheet' && onImportExcel ? [{ label: _l('Excel 导入'), value: 'excel' }] : []),
+    ];
+    const creationModalStyles = hideHeader
+      ? LEGACY_CREATION_MODAL_STYLES
+      : aiSelected
+        ? CREATION_AI_MODAL_STYLES
+        : type === 'customPage' && ['external', 'compute'].includes(creationMethod)
+          ? CREATION_PAGE_CONFIG_MODAL_STYLES
+          : CREATION_MODAL_STYLES;
     return (
       <Modal
         open
+        className="mingoCreationDialog"
+        afterOpenChange={modalOpened => this.setState({ modalOpened })}
+        closeIcon={<Icon icon="close" className="Font24 textSecondary" />}
         title={headerText}
+        styles={creationModalStyles}
         width={640}
+        footer={aiSelected || excelSelected ? null : undefined}
         okText={_l('新建')}
-        mask={{ closable: true }}
-        keyboard
+        okButtonProps={{
+          loading: saving,
+          disabled:
+            saving ||
+            (type === 'customPage' && isComputePage && (!value.trim() || !this.state.customPageArgs.computeId)),
+        }}
+        mask={{ closable: !busy }}
+        keyboard={!busy}
         onOk={this.handleOk}
-        onCancel={onCancel}
+        onCancel={() => !busy && onCancel()}
       >
         <CreateNewContent>
-          {type === 'worksheet' && (
-            <Fragment>
-              {!hideHeader && (
+          {showMethods && (
+            <Segmented
+              className="creationMethods"
+              styles={CREATION_METHODS_STYLES}
+              style={excelSelected ? { marginBlockEnd: 24 } : undefined}
+              block
+              options={methods}
+              value={
+                aiSelected
+                  ? 'ai'
+                  : excelSelected
+                    ? 'excel'
+                    : type === 'customPage' && ['external', 'compute'].includes(creationMethod)
+                      ? creationMethod
+                      : 'blank'
+              }
+              disabled={busy}
+              onChange={method => {
+                if (busy) return;
+                this.setState({
+                  creationMethod: method,
+                  customPageArgs: {},
+                  visitedBlank: visitedBlank || method === 'blank',
+                });
+              }}
+            />
+          )}
+          {canCreateWithAi && (
+            <div hidden={!aiSelected}>
+              <CreationInput
+                autoFocus={this.state.modalOpened && aiSelected}
+                inline
+                expanded
+                appId={appId}
+                groupId={groupId}
+                projectId={projectId}
+                objectType={type === 'worksheet' ? 'worksheet' : 'custom_page'}
+                onSent={onCancel}
+                onBusyChange={this.handleRecommendBusyChange}
+              />
+            </div>
+          )}
+          {excelSelected && (
+            <div className="creationExcelUpload">
+              <Suspense fallback={<LoadDiv />}>
+                <LazyUploadFile
+                  style={EXCEL_UPLOAD_STYLE}
+                  onFilesAdded={() => this.setState({ excelUploading: true })}
+                  onError={() => this.setState({ excelUploading: false })}
+                  fileUploaded={file => {
+                    this.setState({ excelUploading: false });
+                    onImportExcel(file);
+                  }}
+                />
+              </Suspense>
+            </div>
+          )}
+          {(visitedBlank || (!aiSelected && !excelSelected)) && (
+            <div className="creationBlankForm" hidden={aiSelected || excelSelected}>
+              {showMethods && showCompute && isComputePage && (
+                <Flex className="creationWebsiteHint" justify="space-between" align="center" gap={8}>
+                  <span>{_l('选择用代码开发并部署在 Compute 上的网站应用，作为当前应用的自定义页面使用')}</span>
+                  <ComputeWebsiteCreate projectId={projectId} disabled={saving} onCancel={onCancel} />
+                </Flex>
+              )}
+              {type === 'worksheet' && (
                 <Fragment>
-                  <div className="flexRow alignItemsCenter mTop4 mBottom24">
-                    {canUseMingoOtherAssistant() && (
-                      <div
-                        className="flex aiCreate flexRow alignItemsCenter mRight10"
-                        onClick={this.handleAiCreateSheet}
-                      >
-                        <Icon icon="auto_awesome" className="Font24" />
-                        <div className="flexColumn mLeft10">
-                          <span className="bold mBottom5 Font14">{_l('使用 AI 创建')}</span>
-                          <span className="textTertiary">{_l('描述业务需求，智能生成工作表')}</span>
-                        </div>
-                      </div>
-                    )}
-                    <div
-                      className="flex importExcelCreate flexRow alignItemsCenter"
-                      onClick={() => {
-                        onImportExcel();
-                      }}
-                    >
-                      <Icon icon="new_excel" className="Font24" />
-                      <div className="flexColumn mLeft10">
-                        <span className="bold mBottom5 Font14">{_l('从 Excel 导入创建')}</span>
-                        <span className="textTertiary">{_l('上传文件，自动生成工作表')}</span>
-                      </div>
-                    </div>
+                  <div className="mBottom20">
+                    <div className="mBottom10">{text}</div>
+                    <Input
+                      ref={!aiSelected && !excelSelected ? this.nameInputRef : undefined}
+                      className="w100 creationNameInput"
+                      disabled={saving}
+                      value={value}
+                      onChange={event => this.setState({ value: event.target.value })}
+                      placeholder={placeholder}
+                    />
                   </div>
-                  <div className="bold mBottom10 Font15">{_l('从空白开始创建')}</div>
                 </Fragment>
               )}
-              <div className="mBottom20">
-                <div className="mBottom10">{text}</div>
-                <Input
-                  autoFocus
-                  className="w100"
-                  value={value}
-                  onChange={event => this.setState({ value: event.target.value })}
-                  placeholder={placeholder}
+              {type === 'customPage' && (
+                <Fragment>
+                  <div className={hideHeader ? undefined : 'creationPageName'}>
+                    <div className="mBottom10">{text}</div>
+                    <Input
+                      ref={!aiSelected && !excelSelected ? this.nameInputRef : undefined}
+                      className="w100 creationNameInput"
+                      disabled={saving}
+                      value={value}
+                      onChange={event => this.setState({ value: event.target.value })}
+                      placeholder={placeholder}
+                    />
+                  </div>
+                </Fragment>
+              )}
+              {(type === 'worksheet' || !hideHeader) && (
+                <Fragment>
+                  <div className="mBottom10 flexRow alignItemsCenter justifyContentBetween">
+                    <div className="flexRow alignItemsCenter">
+                      <Tooltip title={_l('备注用途和业务背景，便于AI正确理解和使用。备注内容不会直接展示给普通用户。')}>
+                        <span className="creationRemarkLabel">
+                          <span>{_l('描述')}</span>
+                          <Icon icon="info_outline" className="Font16 textSecondary" />
+                        </span>
+                      </Tooltip>
+                    </div>
+                    {type === 'worksheet' &&
+                      !isSandboxEnvironment() &&
+                      !md.global.SysSettings.hideAIBasicFun &&
+                      this.renderState()}
+                  </div>
+                  <div className={cx('w100', { error: isError })}>
+                    <Input.TextArea
+                      autoSize={REMARK_TEXTAREA_AUTO_SIZE}
+                      className="w100 creationRemarkInput"
+                      disabled={loading || saving}
+                      status={isError ? 'error' : undefined}
+                      placeholder={
+                        loading
+                          ? _l('AI 生成中...')
+                          : type === 'customPage'
+                            ? _l('例如：创建一个订单的仪表盘')
+                            : _l('例如：记录和管理订单信息的工作表')
+                      }
+                      value={remark}
+                      onChange={event => this.setState({ remark: event.target.value, lastRemark: event.target.value })}
+                    />
+                    <div className="TxtRight">{isError ? `${remark.length} / ${remarkMaxLength}` : ''}</div>
+                  </div>
+                </Fragment>
+              )}
+              {type === 'customPage' && (
+                <ExternalLink
+                  projectId={projectId}
+                  disabled={saving}
+                  pageType={
+                    hideHeader ? undefined : creationMethod === 'external' ? '2' : isComputePage ? 'compute' : '1'
+                  }
+                  allowCompute={showCompute}
+                  onChange={this.handleExternalLinkChange}
                 />
-              </div>
-            </Fragment>
-          )}
-          {type === 'customPage' && (
-            <Fragment>
-              <div>
-                <div className="mBottom10">{text}</div>
-                <Input
-                  autoFocus
-                  className="w100"
-                  value={value}
-                  onChange={event => this.setState({ value: event.target.value })}
-                  placeholder={placeholder}
-                />
-              </div>
-              <ExternalLink onChange={this.handleExternalLinkChange} />
-            </Fragment>
-          )}
-          {type === 'worksheet' && (
-            <Fragment>
-              <div className="mBottom10 flexRow alignItemsCenter justifyContentBetween">
-                <div className="flexRow alignItemsCenter">
-                  <span>{_l('备注')}</span>
-                  <Tooltip title={_l('备注用途和业务背景，便于AI正确理解和使用。备注内容不会直接展示给普通用户。')}>
-                    <Icon icon="info_outline" className="textTertiary Font15 pointer mLeft5" />
-                  </Tooltip>
-                </div>
-                {!md.global.SysSettings.hideAIBasicFun && this.renderState()}
-              </div>
-              <div className={cx('w100', { error: isError })}>
-                <Input.TextArea
-                  autoSize={REMARK_TEXTAREA_AUTO_SIZE}
-                  className="w100"
-                  disabled={loading}
-                  status={isError ? 'error' : undefined}
-                  placeholder={loading ? _l('AI 生成中...') : _l('例如：记录和管理订单信息的工作表')}
-                  value={remark}
-                  onChange={event => this.setState({ remark: event.target.value, lastRemark: event.target.value })}
-                />
-                <div className="TxtRight">{isError ? `${remark.length} / ${remarkMaxLength}` : ''}</div>
-              </div>
-            </Fragment>
+              )}
+            </div>
           )}
         </CreateNewContent>
       </Modal>
@@ -471,7 +687,7 @@ export default props => {
   const { type } = props;
 
   if (['customPage', 'worksheet'].includes(type)) {
-    return <CreateSheetOrPage {...props} />;
+    return <CreateSheetOrPage key={props.projectId} {...props} />;
   }
 
   return <CreateChatbot {...props} />;

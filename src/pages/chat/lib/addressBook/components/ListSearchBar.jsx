@@ -3,16 +3,16 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Input, Tooltip } from 'ming-ui/antd-components';
 import Icon from 'ming-ui/components/Icon';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import InviteController from 'src/api/invitation';
-import addFriends from 'src/components/addFriends';
-import AddFriends from 'src/components/addFriends';
-import createGroup from 'src/pages/Group/createGroup/load';
+import { useAddFriends } from 'src/components/addFriends';
+import { useCreateGroup } from 'src/pages/Group/createGroup/load';
 import { existAccountHint } from 'src/utils/services/inviteCommon';
 
 const SEARCH_INPUT_STYLE = { borderRadius: 17 };
 
-export default class SearchBar extends React.Component {
+class SearchBar extends React.Component {
   constructor(props) {
     super();
     this.state = {
@@ -52,13 +52,13 @@ export default class SearchBar extends React.Component {
 
     switch (type) {
       case 'contacts':
-        addFriends({ selectProject: true });
+        this.props.openAddFriends({ selectProject: true });
         break;
       case 'friends':
-        AddFriends({ projectId, fromType: 0 });
+        this.props.openAddFriends({ projectId, fromType: 0 });
         break;
       case 'projectContacts':
-        dialogSelectUser({
+        this.props.openDialogSelectUser({
           SelectUserSettings: {
             filterAccountIds: [md.global.Account.accountId],
             filterProjectId: projectId,
@@ -75,7 +75,7 @@ export default class SearchBar extends React.Component {
         });
         break;
       case 'groups':
-        createGroup({ projectId });
+        this.props.openCreateGroup({ projectId });
         break;
       default:
         break;
@@ -114,4 +114,20 @@ export default class SearchBar extends React.Component {
       </div>
     );
   }
+}
+
+const SearchBarWithOpeners = withOpeners(SearchBar, {
+  openCreateGroup: useCreateGroup,
+  openDialogSelectUser: useDialogSelectUser,
+});
+
+export default function SearchBarWithAddFriends(props) {
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
+
+  return (
+    <>
+      {addFriendsHolder}
+      <SearchBarWithOpeners {...props} openAddFriends={openAddFriends} />
+    </>
+  );
 }

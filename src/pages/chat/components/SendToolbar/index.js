@@ -6,7 +6,8 @@ import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import chatAjax from 'src/api/chat';
 import { SOURCE_TYPE } from 'src/components/comment/config';
 import Emotion from 'src/components/emotion';
-import MentionsInput from 'src/components/MentionsInput';
+import { useFolderSelectDialog } from 'src/components/kc/folderSelectDialog/folderSelectDialog';
+import { useMentionsInput } from 'src/components/MentionsInput';
 import bindUploadErrors from 'src/library/plupload/uploadErrors';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { setCaretPosition } from 'src/utils/platform/browser/dom';
@@ -14,48 +15,10 @@ import { getToken } from 'src/utils/services/request/authenticated';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import * as utils from '../../utils';
 import Constant from '../../utils/constant';
-import fileConfirm from '../fileConfirm/fileConfirm';
+import { useFileConfirmDialog } from '../fileConfirm/fileConfirm';
 import './index.less';
 
-const recurShowFileConfirm = (up, files, i, length, cb) => {
-  if (i >= length) {
-    // 最后一次调用时启动重新开始上传
-    up.start();
-    return false;
-  }
-
-  const file = files[i];
-
-  fileConfirm(file, {
-    yesFn() {
-      if (i < length) {
-        // 防止快速点击上传
-        const timer = setTimeout(() => {
-          recurShowFileConfirm(up, files, ++i, length, cb);
-          clearTimeout(timer);
-        }, 300);
-      }
-
-      const message = {
-        type: Constant.MSGTYPE_FILE,
-        file,
-      };
-      cb && cb(message);
-    },
-    noFn() {
-      up.removeFile(file);
-      if (i < length) {
-        // 防止快速点击上传
-        var timer = setTimeout(() => {
-          recurShowFileConfirm(up, files, ++i, length, cb);
-          clearTimeout(timer);
-        }, 100);
-      }
-    },
-  });
-};
-
-export default class SendToolbar extends Component {
+export class SendToolbar extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -73,11 +36,36 @@ export default class SendToolbar extends Component {
     isGroup && this.initKeyAT();
   }
   componentWillUnmount() {
+    this.unmounted = true;
+    clearTimeout(this.fileConfirmTimer);
     clearTimeout(this.initUploadTimer);
     const { session } = this.props;
     const textarea = $(`#ChatPanel-${session.id}`).find('.ChatPanel-textarea textarea').get(0);
     textarea && textarea.destroy && textarea.destroy();
   }
+  showFileConfirm = (up, files, index = 0) => {
+    if (this.unmounted) return;
+    if (index >= files.length) {
+      up.start();
+      return;
+    }
+
+    const file = files[index];
+    this.props.openFileConfirmDialog({
+      file,
+      onRequestTextareaFocus: this.props.onRequestTextareaFocus,
+      callback: {
+        yesFn: () => {
+          this.fileConfirmTimer = setTimeout(() => this.showFileConfirm(up, files, index + 1), 300);
+          this.props.onPrepareUpload({ type: Constant.MSGTYPE_FILE, file });
+        },
+        noFn: () => {
+          up.removeFile(file);
+          this.fileConfirmTimer = setTimeout(() => this.showFileConfirm(up, files, index + 1), 100);
+        },
+      },
+    });
+  };
   handleEmotionSelect = ({ code, src, text, type }) => {
     if (type !== 'sticker') {
       this.props.onSendEmotionTextMsg(text || code);
@@ -170,7 +158,7 @@ export default class SendToolbar extends Component {
               item.serverName = res[i].serverName;
               item.fileName = res[i].fileName;
             });
-            recurShowFileConfirm(uploader, files, 0, files.length, _this.props.onPrepareUpload.bind(this));
+            _this.showFileConfirm(uploader, files);
           });
         },
         BeforeUpload(uploader, file) {
@@ -266,7 +254,7 @@ export default class SendToolbar extends Component {
   initKeyAT() {
     const { session } = this.props;
     const textarea = $(`#ChatPanel-${session.id}`).find('.ChatPanel-textarea textarea');
-    MentionsInput({
+    this.props.openMentionsInput({
       input: textarea.get(0),
       sourceType: SOURCE_TYPE.CHAT,
       isAddressBookSelect: false,
@@ -311,23 +299,21 @@ export default class SendToolbar extends Component {
       return;
     }
 
-    import('src/components/kc/folderSelectDialog/folderSelectDialog').then(selectNode => {
-      selectNode
-        .default({
-          isFolderNode: 2,
-          reRootName: true,
-          dialogTitle: _l('选择路径'),
-        })
-        .then(result => {
-          if (!result || !result.node) {
-            throw new Error();
-          }
+    this.props
+      .openFolderSelectDialog({
+        isFolderNode: 2,
+        reRootName: true,
+        dialogTitle: _l('选择路径'),
+      })
+      .then(result => {
+        if (!result || !result.node) {
+          throw new Error();
+        }
 
-          result.node.forEach(item => {
-            this.handleSendCardToChat(item);
-          });
+        result.node.forEach(item => {
+          this.handleSendCardToChat(item);
         });
-    });
+      });
     this.setState({ visible: false });
   }
   handleLocalFile() {
@@ -468,4 +454,24 @@ export default class SendToolbar extends Component {
       </div>
     );
   }
+}
+
+export default function SendToolbarWithMentionsInput(props) {
+  const { open: openFileConfirmDialog, holder: fileConfirmHolder } = useFileConfirmDialog();
+  const { open: openMentionsInput, holder: mentionsInputHolder } = useMentionsInput();
+  const { open: openFolderSelectDialog, holder: folderSelectDialogHolder } = useFolderSelectDialog();
+
+  return (
+    <>
+      {fileConfirmHolder}
+      {mentionsInputHolder}
+      {folderSelectDialogHolder}
+      <SendToolbar
+        {...props}
+        openFileConfirmDialog={openFileConfirmDialog}
+        openFolderSelectDialog={openFolderSelectDialog}
+        openMentionsInput={openMentionsInput}
+      />
+    </>
+  );
 }

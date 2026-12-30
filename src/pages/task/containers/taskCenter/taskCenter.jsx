@@ -1,7 +1,10 @@
-﻿import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment } from 'react';
 import { connect } from 'react-redux';
 import _ from 'lodash';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ErrorState from 'src/components/errorPage/errorState';
+import TaskCreationScope from 'src/pages/task/components/TaskCreationScope';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import config from '../../config/config';
 import {
   clearFolderSettings,
@@ -75,11 +78,22 @@ class TaskCenter extends Component {
 
           // 状态修改  检查是否有子任务  阶段和列表都在这里触发
           if (isMask) {
-            checkTaskSubTask(taskId, ($li, status, isAll) => {
-              that.props.dispatch(
-                editTaskStatus(taskId, status, isAll, '', source => afterUpdateTaskStatus(source, status, isAll, $li)),
-              );
-            });
+            checkTaskSubTask(
+              taskId,
+              ($li, status, isAll) => {
+                that.props.dispatch(
+                  editTaskStatus(
+                    taskId,
+                    status,
+                    isAll,
+                    '',
+                    source => afterUpdateTaskStatus(source, status, isAll, $li),
+                    that.props.openConfirm,
+                  ),
+                );
+              },
+              that.props.openConfirm,
+            );
           } else {
             alert(_l('您无权操作'), 3);
           }
@@ -312,33 +326,37 @@ class TaskCenter extends Component {
     const { folderSettings, hideNavigation } = this.props;
 
     return (
-      <div className="taskMainBox flexRow borderContainer">
-        {hideNavigation ? null : (
-          <Fragment>
-            <div className="Fixed bgTertiary leftNavHairGlass" />
-            <TaskNavigation />
-          </Fragment>
-        )}
-        <div id="tasks" className="flex flexColumn" data-pid={projectId} data-fid={folderId}>
-          {taskFilter !== 9 && <TaskToolbar hideNavigation={hideNavigation} />}
-
-          {folderId && searchKeyWords && this.renderFolderSearchBar()}
-
-          {folderId && !_.isEmpty(folderSettings) && folderSettings.code ? (
-            this.renderErrorPage()
-          ) : (
-            <div className="taskContent flex animatedBorderFast minHeight0">
-              {taskFilter !== 9 && !folderId && <TaskList emitter={this.props.emitter} />}
-              {taskFilter === 9 && <Subordinate />}
-              {this.props.folderId && this.props.folderId !== folderId
-                ? null
-                : ((folderId && !_.isEmpty(folderSettings) && folderId === folderSettings.folderID) ||
-                    folderId === 1) &&
-                  this.renderFolderContainers()}
-            </div>
+      <TaskCreationScope>
+        <div className="taskMainBox flexRow borderContainer">
+          {hideNavigation ? null : (
+            <Fragment>
+              <div className="Fixed bgTertiary leftNavHairGlass" />
+              <TaskNavigation />
+            </Fragment>
           )}
+          <div id="tasks" className="flex flexColumn" data-pid={projectId} data-fid={folderId}>
+            {taskFilter !== 9 && <TaskToolbar hideNavigation={hideNavigation} />}
+
+            {folderId && searchKeyWords && this.renderFolderSearchBar()}
+
+            {folderId && !_.isEmpty(folderSettings) && folderSettings.code ? (
+              this.renderErrorPage()
+            ) : (
+              <div className="taskContent flex animatedBorderFast minHeight0">
+                {taskFilter !== 9 && !folderId && (
+                  <TaskList emitter={this.props.emitter} openBatchConfirm={this.props.openConfirm} />
+                )}
+                {taskFilter === 9 && <Subordinate />}
+                {this.props.folderId && this.props.folderId !== folderId
+                  ? null
+                  : ((folderId && !_.isEmpty(folderSettings) && folderId === folderSettings.folderID) ||
+                      folderId === 1) &&
+                    this.renderFolderContainers()}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </TaskCreationScope>
     );
   }
 
@@ -351,12 +369,12 @@ class TaskCenter extends Component {
 
     // 列表
     if (viewType === config.folderViewType.treeView) {
-      return <TaskTree emitter={emitter} />;
+      return <TaskTree emitter={emitter} openBatchConfirm={this.props.openConfirm} />;
     }
 
     // 看板
     if (viewType === config.folderViewType.stageView) {
-      return <TaskStage emitter={emitter} />;
+      return <TaskStage emitter={emitter} openBatchConfirm={this.props.openConfirm} />;
     }
 
     // 时间
@@ -407,7 +425,12 @@ class TaskCenter extends Component {
     if (code === 300020101) {
       return (
         <div className="errorFolderBox">
-          <ErrorState text={_l('您的权限不足，无法查看此项目')} showBtn callback={() => joinProjectPrompt(folderId)} />;
+          <ErrorState
+            text={_l('您的权限不足，无法查看此项目')}
+            showBtn
+            callback={() => joinProjectPrompt(folderId, this.props.openConfirm)}
+          />
+          ;
         </div>
       );
     }
@@ -433,4 +456,4 @@ class TaskCenter extends Component {
   }
 }
 
-export default connect(state => state.task)(TaskCenter);
+export default withOpeners(connect(state => state.task)(TaskCenter), { openConfirm: useTaskConfirm });

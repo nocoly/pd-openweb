@@ -7,6 +7,7 @@ import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { addSuccess } from '../../../redux/postActions';
 import PostBody from '../post/postBody';
 import PostCard from '../post/postCard';
+import PostCreationProvider from '../PostCreationProvider';
 import '../../app/feed.css';
 import '../../app/style.css';
 import './detailStyle.css';
@@ -90,11 +91,13 @@ class PostDetails extends React.Component {
 
     return (
       <Provider store={store}>
-        <div>
-          <PostCard>
-            <PostBody postItem={this.state.postItem} isPostDetail />
-          </PostCard>
-        </div>
+        <PostCreationProvider>
+          <div>
+            <PostCard>
+              <PostBody postItem={this.state.postItem} isPostDetail />
+            </PostCard>
+          </div>
+        </PostCreationProvider>
       </Provider>
     );
   }

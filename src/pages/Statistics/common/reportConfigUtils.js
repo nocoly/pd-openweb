@@ -2,12 +2,26 @@ import _ from 'lodash';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { isLightThemeColor as isLightColor } from 'src/utils/domain/project/colors';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
-import { defaultNumberChartStyle, defaultPivotTableStyle, normTypes } from '../enum';
+import { getRoseConfig } from '../Charts/RoseChart/config';
+import {
+  filterSankeySorts,
+  getSankeyLevels,
+  getSankeyStyle,
+  normalizeSankeyReport,
+} from '../Charts/SankeyChart/config';
+import { normalizeTreemapReport } from '../Charts/TreemapChart/config';
+import { getWaterfallStyle } from '../Charts/WaterfallChart/config';
+import { defaultPivotTableStyle, getDefaultNumberChartStyle, getNormTypes } from '../enum';
 import { isAreaControl, isNumberControl, isTimeControl } from './controlUtils';
 import { defaultDropdownScopeData } from './timeUtils';
 
-export function initConfigDetail(id, data, currentReport, customPageConfig) {
-  const { controls, ...result } = data;
+export function initConfigDetail(id, data, currentReport = {}, customPageConfig = {}) {
+  if (data.reportType === reportTypes.SankeyChart) data = normalizeSankeyReport(data);
+  const { controls = [], ...result } = _.cloneDeep(data);
+  const defaultNumberChartStyle = getDefaultNumberChartStyle();
+  const normTypes = getNormTypes();
+
+  currentReport = _.cloneDeep(currentReport);
   const { xaxes, displaySetup, summary, yaxisList, rightY, reportType, formulas } = result;
 
   // 图表 axis 需要的 controls
@@ -35,6 +49,16 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
     return item;
   });
 
+  if (reportType === reportTypes.SankeyChart) {
+    result.sankey = {
+      ...result.sankey,
+      levels: getSankeyLevels(result).map(level => {
+        const control = axisControls.find(item => item.controlId === level.controlId);
+        return { ...level, controlName: control?.controlName, controlType: control?.type };
+      }),
+    };
+  }
+
   // 兼容双轴排序
   if (reportType === reportTypes.DualAxes && result.sorts.length > 1) {
     result.sorts = result.sorts.map((item, index) => {
@@ -58,7 +82,16 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
     result.style = {};
   }
 
-  const isConfigAll = [reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes].includes(result.reportType);
+  const isConfigAll = [
+    reportTypes.BarChart,
+    reportTypes.LineChart,
+    reportTypes.DualAxes,
+    reportTypes.NumberChart,
+  ].includes(result.reportType);
+
+  if (reportType === reportTypes.NumberChart && summary) {
+    summary.controlList = summary.controlList ?? [];
+  }
 
   if (id) {
     if (xaxes.controlId) {
@@ -69,8 +102,16 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
 
     yaxisList.forEach(item => {
       const control = _.find(axisControls.concat(formulas), { controlId: item.controlId }) || {};
-      item.controlName = control.controlName;
-      item.controlType = control.type;
+      item.controlName = control.controlName || (reportType === reportTypes.SankeyChart ? item.controlName : undefined);
+      item.controlType = control.type ?? (reportType === reportTypes.SankeyChart ? item.controlType : undefined);
+      if (
+        [reportTypes.SankeyChart, reportTypes.TreemapChart, reportTypes.WaterfallChart].includes(reportType) &&
+        item.controlId === 'record_count'
+      ) {
+        item.controlName = _l('记录数量');
+        item.controlType = 10000000;
+      }
+
       if (isNumberControl(control.type)) {
         item.dot = control ? control.dot : 0;
       }
@@ -128,7 +169,7 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
       }
     }
 
-    if (isConfigAll && !('all' in summary)) {
+    if (reportType !== reportTypes.NumberChart && isConfigAll && !('all' in summary)) {
       const data = {
         ...summary,
         type: 1,
@@ -243,6 +284,12 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
   }
 
   if (!_.isEmpty(_.omit(currentReport, ['country']))) {
+    if (currentReport.reportType === reportTypes.SankeyChart && reportType !== reportTypes.SankeyChart) {
+      const levels = getSankeyLevels(currentReport);
+      currentReport.xaxes = levels[0] || {};
+      currentReport.split = levels[1] || {};
+    }
+
     result.name = currentReport.name;
     result.filter = currentReport.filter;
     result.formulas = currentReport.formulas;
@@ -264,7 +311,11 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
     ).map(data => {
       return {
         ...data,
-        normType: isNumberControl(data.controlType) ? 1 : 5,
+        normType: [reportTypes.SankeyChart, reportTypes.TreemapChart, reportTypes.WaterfallChart].includes(reportType)
+          ? data.normType
+          : isNumberControl(data.controlType)
+            ? 1
+            : 5,
       };
     });
 
@@ -284,6 +335,30 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
         max: null,
         targetList: [],
       };
+    }
+
+    if (reportTypes.RoseChart === reportType) {
+      result.yaxisList = currentReport.yaxisList
+        .filter(item => isNumberControl(item.controlType) || item.controlType === WIDGETS_TO_API_TYPE_ENUM.SCORE)
+        .slice(0, 1);
+    }
+
+    if ([reportTypes.TreemapChart, reportTypes.WaterfallChart].includes(reportType)) {
+      result.yaxisList = currentReport.yaxisList.filter(item => isNumberControl(item.controlType)).slice(0, 1);
+      result.split = {};
+    }
+
+    if (reportType === reportTypes.SankeyChart) {
+      const levels =
+        currentReport.reportType === reportType
+          ? getSankeyLevels(currentReport)
+          : currentReport.reportType === reportTypes.PivotTable
+            ? [...(currentReport.pivotTable?.lines || []), ...(currentReport.pivotTable?.columns || [])]
+            : [currentReport.xaxes, currentReport.split].filter(axis => axis?.controlId);
+      result.sankey = { levels: _.uniqBy(levels, 'controlId').slice(0, 4) };
+      result.yaxisList = currentReport.yaxisList.filter(item => isNumberControl(item.controlType)).slice(0, 1);
+      result.xaxes = {};
+      result.split = {};
     }
 
     if (reportTypes.ScatterChart === reportType) {
@@ -400,7 +475,12 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
       result.displaySetup.colorRules = [];
       result.displaySetup.contrastType = 0;
       result.displaySetup.contrast = false;
-      result.displaySetup.showXAxisCount = 0;
+      if (
+        ![reportTypes.TreemapChart, reportTypes.WaterfallChart].includes(reportType) ||
+        currentReport.reportType !== reportType
+      ) {
+        result.displaySetup.showXAxisCount = 0;
+      }
     }
 
     if (result.country) {
@@ -410,6 +490,50 @@ export function initConfigDetail(id, data, currentReport, customPageConfig) {
 
   if (_.isNull(result.style)) {
     result.style = {};
+  }
+
+  if (reportType === reportTypes.WaterfallChart) {
+    result.split = {};
+    result.splitId = null;
+    result.yaxisList = result.yaxisList.slice(0, 1);
+    result.style = { ...result.style, ...getWaterfallStyle(result.style) };
+    result.displaySetup = {
+      ...result.displaySetup,
+      isPile: false,
+      isPerPile: false,
+      isAccumulate: false,
+      contrastType: 0,
+      contrast: false,
+    };
+  }
+
+  if (reportType === reportTypes.RoseChart) {
+    result.displaySetup = { ...result.displaySetup, isPile: result.displaySetup?.isPile === true };
+    result.style = { ...result.style, rose: getRoseConfig(result.style?.rose) };
+  }
+
+  if (reportType === reportTypes.TreemapChart) {
+    const useDefaultLabels = currentReport.reportType ? currentReport.reportType !== reportType : !id;
+    result.displaySetup = {
+      ...result.displaySetup,
+      showNumber: useDefaultLabels ? false : (result.displaySetup?.showNumber ?? false),
+      mobileShowNumber: useDefaultLabels
+        ? false
+        : (result.displaySetup?.mobileShowNumber ?? result.displaySetup?.showNumber ?? false),
+      percent: {
+        dot: 2,
+        dotFormat: '1',
+        roundType: 2,
+        ...result.displaySetup?.percent,
+        enable: useDefaultLabels ? true : (result.displaySetup?.percent?.enable ?? true),
+      },
+    };
+    Object.assign(result, normalizeTreemapReport(result));
+  }
+
+  if (reportType === reportTypes.SankeyChart) {
+    result.style = { ...result.style, sankey: getSankeyStyle(result.style.sankey) };
+    result.sorts = filterSankeySorts(result);
   }
 
   return {
@@ -422,8 +546,11 @@ export const version = '6.5';
 
 export const getNewReport = ({ currentReport, worksheetInfo, base }) => {
   const { isPublic, sourceType, report = {} } = base;
-  const newCurrentReport = _.cloneDeep(currentReport);
+  const newCurrentReport = _.cloneDeep(
+    currentReport.reportType === reportTypes.TreemapChart ? normalizeTreemapReport(currentReport) : currentReport,
+  );
   const { rightY } = newCurrentReport;
+  const normTypes = getNormTypes();
 
   if (newCurrentReport.summary && _.isEmpty(newCurrentReport.summary.name)) {
     newCurrentReport.summary.name = _.find(normTypes, { value: newCurrentReport.summary.type }).text;
@@ -447,6 +574,17 @@ export const getNewReport = ({ currentReport, worksheetInfo, base }) => {
   // 来自自定义页面
   if (sourceType) {
     newCurrentReport.sourceType = sourceType;
+  }
+
+  if (newCurrentReport.reportType === reportTypes.SankeyChart) {
+    // xaxes / split 只用于兼容编辑器公共面板，不进入桑基图的接口契约。
+    delete newCurrentReport.xaxes;
+    delete newCurrentReport.split;
+    delete newCurrentReport.splitId;
+    delete newCurrentReport.rightY;
+    delete newCurrentReport.pivotTable;
+    newCurrentReport.sorts = filterSankeySorts(newCurrentReport);
+    newCurrentReport.style.sankey = getSankeyStyle(newCurrentReport.style.sankey);
   }
 
   return Object.assign(newCurrentReport, {
@@ -686,6 +824,22 @@ export const isCustomSort = control => {
 export const getAxisText = (reportType, showChartType) => {
   const isBarChart = reportType === reportTypes.BarChart && showChartType === 2;
 
+  if (reportType === reportTypes.WaterfallChart) {
+    return { x: _l('类别轴(维度)'), y: _l('值轴(数值)') };
+  }
+
+  if (reportType === reportTypes.TreemapChart) {
+    return { x: _l('色块标签(维度)'), y: _l('色块大小(数值)') };
+  }
+
+  if (reportType === reportTypes.SankeyChart) {
+    return { x: _l('节点类别(维度)'), y: _l('节点高度(数值)') };
+  }
+
+  if (reportType === reportTypes.RoseChart) {
+    return { x: _l('角度(维度)'), y: _l('半径(数值)') };
+  }
+
   if (
     !reportType ||
     [
@@ -780,7 +934,9 @@ export const getAlreadySelectControlId = currentReport => {
   const rightSplitId = rightY ? rightY.split.controlId : null;
   let alreadySelectControlId = yaxisList.map(item => item.controlId);
 
-  if (reportType === reportTypes.PivotTable) {
+  if (reportType === reportTypes.SankeyChart) {
+    alreadySelectControlId.push(...getSankeyLevels(currentReport).map(level => level.controlId));
+  } else if (reportType === reportTypes.PivotTable) {
     alreadySelectControlId.push(
       ...pivotTable.lines.map(item => item.controlId),
       ...pivotTable.columns.map(item => item.controlId),

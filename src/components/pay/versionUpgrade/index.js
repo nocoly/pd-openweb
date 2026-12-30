@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
-import { Button, Slider, Tooltip } from 'ming-ui/antd-components';
+import { Button, Flex, Slider, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import orderController from 'src/api/order';
 import upgradeController from 'src/api/upgrade';
 import preall from 'src/common/entries/preall';
@@ -11,7 +12,7 @@ import { hasBackStageAdminAuth } from 'src/components/checkPermission';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { addToken } from 'src/utils/platform/browser/download';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import { payDialogFunc } from '../payDialog';
+import { usePayDialog } from '../payDialog';
 import PayHeader from '../payHeader';
 import { featureDataList, payMethodList, versionIntroduction } from './config';
 import EditContractDialog from './EditContractDialog';
@@ -25,13 +26,14 @@ const getVersionUpgradePayReturnUrl = projectId => {
   return pathCompletion('/dashboard');
 };
 
-export default class VersionUpgrade extends Component {
+class VersionUpgrade extends Component {
   constructor(props) {
     super(props);
     this.state = {
       activeVersion: 2,
       selectYear: 1,
       amount: 9900,
+      priceReady: false,
       contractInfo: {},
       userCount: 30,
       orderId: null,
@@ -39,6 +41,7 @@ export default class VersionUpgrade extends Component {
     };
     this.timer = null;
     this.requestPending = false;
+    this.priceRequestId = 0;
   }
   componentDidMount() {
     this.getUnPaidOrder();
@@ -86,6 +89,8 @@ export default class VersionUpgrade extends Component {
   getProductPrice = () => {
     const { projectId } = getRequest(location.search);
     const { userCount, selectYear, activeVersion } = this.state;
+    const requestId = ++this.priceRequestId;
+    this.setState({ priceReady: false });
 
     orderController
       .getAuthorizeOrderPrice({
@@ -96,8 +101,12 @@ export default class VersionUpgrade extends Component {
         unLimited: userCount > 750,
       })
       .then(res => {
-        const { totalPrice } = res;
-        this.setState({ totalPrice });
+        // 只有最新询价的有效报价才能更新金额并恢复支付。
+        if (requestId !== this.priceRequestId || res?.totalPrice == null) return;
+        this.setState({ totalPrice: res.totalPrice, priceReady: true });
+      })
+      .catch(() => {
+        // 请求层已处理错误提示，报价仍不可用，可重新选择版本询价。
       });
   };
 
@@ -111,7 +120,7 @@ export default class VersionUpgrade extends Component {
     clearTimeout(this.timer);
     return new Promise(resolve => {
       this.timer = setTimeout(() => {
-        payDialogFunc({ url: getVersionUpgradePayReturnUrl(projectId) });
+        this.props.openPayDialog({ url: getVersionUpgradePayReturnUrl(projectId) });
         resolve();
       }, 1000);
     });
@@ -229,14 +238,14 @@ export default class VersionUpgrade extends Component {
     return (
       <div className="payOrder">
         <h3 className="titleUpgrade textPrimary Font18 Normal">{_l('您正在购买付费产品，请完成支付！')}</h3>
-        <div className="mTop20 LineHeight40">
-          <span className="Width70 InlineBlock">{_l('支付总计:')}</span>
-          <span className="newColor Font20 bold500 mLeft10 colorPrimary">{totalPrice}</span>
-          <span className="mLeft10">{_l('元(人民币)')} </span>
-        </div>
-        <div className="flexRow">
-          <span className="LineHeight20 Font12 Width70 InlineBlock">{_l('支付方式:')}</span>
-          <div className="payMethod mTop0">
+        <div className="payOrderInfo">
+          <span className="payOrderLabel">{_l('支付总计:')}</span>
+          <Flex className="payOrderAmount" align="baseline" gap={10}>
+            <span className="newColor Font20 bold500 colorPrimary">{totalPrice}</span>
+            <span>{_l('元(人民币)')}</span>
+          </Flex>
+          <span className="payOrderLabel">{_l('支付方式:')}</span>
+          <div className="payMethod">
             {payMethodList.map(item => {
               return (
                 <div
@@ -276,7 +285,7 @@ export default class VersionUpgrade extends Component {
       ele.scrollIntoView();
     }
 
-    this.setState({ activeVersion: version });
+    this.setState({ activeVersion: version }, this.getProductPrice);
   };
 
   renderFeatureDetail = () => {
@@ -287,7 +296,10 @@ export default class VersionUpgrade extends Component {
         <div className="fixedInfo">
           {featureDataList.map(item => {
             return (
-              <div className={cx('flex', { 'flexRow alignItemsCenter justifyContentCenter': item.version === 2 })}>
+              <div
+                key={item.version}
+                className={cx('flex', { 'flexRow alignItemsCenter justifyContentCenter': item.version === 2 })}
+              >
                 {item.versionName}
                 {item.version === 2 && <span className="introduce">{_l('推荐')}</span>}
               </div>
@@ -300,6 +312,7 @@ export default class VersionUpgrade extends Component {
 
           return (
             <div
+              key={version}
               className={cx('col flex', {
                 activeVersion: activeVersion === version,
                 featureDescription: version === -1,
@@ -316,7 +329,7 @@ export default class VersionUpgrade extends Component {
                 {v.featureData.map(item => {
                   if (item.subTitle) {
                     return (
-                      <div className={`item bold Font14 ${item.className}`}>
+                      <div key={item.subTitle} className={`item bold Font14 ${item.className}`}>
                         {v.version === -1 ? item.subTitle : ''}
                       </div>
                     );
@@ -325,11 +338,12 @@ export default class VersionUpgrade extends Component {
                   let content = item[`value${version}`];
 
                   if (_.isObject(content)) {
-                    content = Object.keys(content).map(i => <div>{content[i]}</div>);
+                    content = Object.keys(content).map(i => <div key={i}>{content[i]}</div>);
                   }
 
                   return (
                     <div
+                      key={item.name}
                       className={cx(`item ${item.className}`, {
                         [content]: _.includes(['basicPng', 'basicNo'], content),
                         flexColumn: _.isObject(item[`value${version}`]),
@@ -386,6 +400,7 @@ export default class VersionUpgrade extends Component {
     const {
       selectYear,
       totalPrice,
+      priceReady,
       userCount,
       bugMethod,
       contractInfo = {},
@@ -420,7 +435,7 @@ export default class VersionUpgrade extends Component {
               <div className="versionInfo">
                 {versionIntroduction.map(item => {
                   return (
-                    <div className="versionInfoItem">
+                    <div key={item.version} className="versionInfoItem">
                       <div className="versionName">{item.versionName}</div>
                       <div className="versionDes">*{_l('赠送%0人用户包', item.sendUserPackageNum)}</div>
                       <div className="priceDes">
@@ -569,7 +584,7 @@ export default class VersionUpgrade extends Component {
                   })}
                 </div>
                 {userCount <= 750 ? (
-                  <Button type="primary" size="large" onClick={this.handlePay}>
+                  <Button type="primary" size="large" disabled={!priceReady} onClick={this.handlePay}>
                     {_l('在线支付')}
                   </Button>
                 ) : (
@@ -593,7 +608,8 @@ export default class VersionUpgrade extends Component {
   }
 }
 
-const WrappedComp = preall(VersionUpgrade, { allowNotLogin: false });
+const VersionUpgradeWithOpeners = withOpeners(VersionUpgrade, { openPayDialog: usePayDialog });
+const WrappedComp = preall(VersionUpgradeWithOpeners, { allowNotLogin: false });
 const root = createRoot(document.querySelector('#app'));
 
 root.render(<WrappedComp />);

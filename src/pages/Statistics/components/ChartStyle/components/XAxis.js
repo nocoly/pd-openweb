@@ -1,7 +1,8 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import { Icon } from 'ming-ui';
-import { Checkbox, Input, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Flex, Input, Tooltip } from 'ming-ui/antd-components';
+import { getWaterfallStyle, getWaterfallTotalName } from 'statistics/Charts/WaterfallChart/config';
 import { formatNumberFromInput } from 'src/utils/domain/control/number';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 
@@ -16,7 +17,11 @@ export default class XAxis extends Component {
     const isBarChart = reportType === reportTypes.BarChart && displaySetup.showChartType === 2;
     return (
       <Fragment>
-        <div className="flexRow valignWrapper mLeft0 mBottom16">
+        <div
+          className={cx('flexRow valignWrapper mLeft0', {
+            mBottom16: reportType !== reportTypes.BidirectionalBarChart || xdisplay.showDial,
+          })}
+        >
           <Checkbox
             checked={xdisplay.showDial}
             onChange={() => {
@@ -30,7 +35,11 @@ export default class XAxis extends Component {
           </Checkbox>
         </div>
         {![reportTypes.ScatterChart].includes(reportType) && xdisplay.showDial && (
-          <div className="flexRow valignWrapper mBottom16 mLeft25">
+          <div
+            className={cx('flexRow valignWrapper mLeft25', {
+              mBottom16: reportType !== reportTypes.BidirectionalBarChart,
+            })}
+          >
             <Checkbox
               className="mLeft0"
               checked={!!displaySetup.fontStyle}
@@ -65,7 +74,7 @@ export default class XAxis extends Component {
           </div>
         )}
         {![reportTypes.BidirectionalBarChart].includes(reportType) && (
-          <div className={cx('flexRow valignWrapper mLeft0 mBottom16')}>
+          <div className={cx('flexRow valignWrapper mLeft0', { mBottom16: reportType === reportTypes.ScatterChart })}>
             <Checkbox
               checked={xdisplay.showTitle}
               onChange={() => {
@@ -96,7 +105,7 @@ export default class XAxis extends Component {
                 }}
               />
             </div>
-            <div className="mBottom16 maxWrapper">
+            <div className="maxWrapper">
               <div className="mBottom8">{_l('最大值')}</div>
               <Input
                 placeholder={_l('自动')}
@@ -112,6 +121,33 @@ export default class XAxis extends Component {
               />
             </div>
           </Fragment>
+        )}
+        {reportType === reportTypes.WaterfallChart && (
+          <Flex vertical gap={8} style={{ paddingBlockStart: 16 }}>
+            <Checkbox
+              checked={getWaterfallStyle(style).showTotal}
+              onChange={event => onChangeStyle({ showTotal: event.target.checked })}
+            >
+              {_l('显示累计值')}
+            </Checkbox>
+            {getWaterfallStyle(style).showTotal && (
+              <Input
+                key={style?.totalName || ''}
+                defaultValue={style?.totalName || ''}
+                placeholder={getWaterfallTotalName(style)}
+                maxLength={100}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                  }
+                }}
+                onBlur={event => {
+                  onChangeStyle({ totalName: event.target.value.trim() });
+                }}
+              />
+            )}
+          </Flex>
         )}
       </Fragment>
     );

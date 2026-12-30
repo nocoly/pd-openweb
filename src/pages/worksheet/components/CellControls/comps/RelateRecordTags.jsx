@@ -79,7 +79,7 @@ const Tag = styled.div`
   position: relative;
   display: inline-block;
   line-height: 21px;
-  background-color: var(--color-background-overlay-light);
+  background-color: var(--hap-cell-tag-neutral-background);
   border-radius: 3px;
   padding: 0 10px;
   margin: 6px 0 0 6px;

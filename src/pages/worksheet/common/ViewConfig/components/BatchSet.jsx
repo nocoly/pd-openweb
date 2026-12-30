@@ -178,7 +178,7 @@ export default function BatchSetDialog(props) {
                 _.includes([10010, 33, 45, 47, 25], o.type) || (o.type === 30 && o.strDefault === '10');
 
               return (
-                <div className="flexRow mTop8 alignItemsCenter">
+                <div key={o.controlId} className="flexRow mTop8 alignItemsCenter">
                   <div className="flex flex-shrink-0 flexRow alignItemsCenter">
                     <Icon type={getIconByType(o.type)} className="textSecondary flex-shrink-0" />
                     <span className="mLeft5 WordBreak overflow_ellipsis flex" title={o.controlName}>

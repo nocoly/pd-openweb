@@ -3,9 +3,20 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
 import { SortableList } from 'ming-ui';
-import { Checkbox, Input, Modal, Radio, Tooltip } from 'ming-ui/antd-components';
+import { Button, Checkbox, Flex, Input, Modal, Radio, Tooltip } from 'ming-ui/antd-components';
 
 const OPINION_TEXTAREA_AUTO_SIZE = { minRows: 1, maxRows: 5 };
+
+const ClearDefaultButton = styled(Button)`
+  && {
+    visibility: ${props => (props.$visible ? 'visible' : 'hidden')};
+    padding-inline: 0;
+    color: var(--color-text-secondary);
+    &:hover {
+      color: var(--color-primary);
+    }
+  }
+`;
 
 const SortableItemBox = styled.div`
   padding: 1px 0;
@@ -39,7 +50,9 @@ const Btn = styled.div`
 
 export default ({ title, description, keys, opinionTemplate, onSave, onClose }) => {
   const [inputType, setType] = useState(opinionTemplate.inputType);
-  const [data, setData] = useState(opinionTemplate.opinions);
+  const [data, setData] = useState(() =>
+    _.mapValues(opinionTemplate.opinions, items => (items || []).map(item => ({ ...item, uniqId: uuidv4() }))),
+  );
 
   const checkOKDisabled = () => {
     let hasTemplate = false;
@@ -70,7 +83,7 @@ export default ({ title, description, keys, opinionTemplate, onSave, onClose }) 
               Object.assign({}, data, {
                 [sourceKey]: items.map((o, i) => {
                   if (i === index) {
-                    o.value = event.target.value;
+                    return { ...o, value: event.target.value };
                   }
 
                   return o;
@@ -89,8 +102,7 @@ export default ({ title, description, keys, opinionTemplate, onSave, onClose }) 
                 setData(
                   Object.assign({}, data, {
                     [sourceKey]: items.map((o, i) => {
-                      o.selected = i === index ? !item.selected : false;
-                      return o;
+                      return { ...o, selected: i === index ? !item.selected : false };
                     }),
                   }),
                 )
@@ -130,13 +142,19 @@ export default ({ title, description, keys, opinionTemplate, onSave, onClose }) 
         const newOpinions = {};
 
         keys.forEach(({ key }) => {
-          newOpinions[key] = (data[key] || [])
-            .map(item => {
-              item.value = item.value.trim();
-              delete item.uniqId;
-              return item;
-            })
-            .filter(item => !!item.value);
+          const unique = new Map();
+          (data[key] || []).forEach(source => {
+            const item = _.omit(source, 'uniqId');
+            const value = item.value.trim();
+            if (!value) return;
+            if (unique.has(value)) {
+              const existing = unique.get(value);
+              unique.set(value, { ...existing, selected: !!existing.selected || !!item.selected });
+            } else {
+              unique.set(value, { ...item, value });
+            }
+          });
+          newOpinions[key] = Array.from(unique.values());
         });
 
         onSave({ inputType, opinions: newOpinions });
@@ -155,15 +173,29 @@ export default ({ title, description, keys, opinionTemplate, onSave, onClose }) 
         </Checkbox>
       </div>
 
-      {keys.map((item, index) => {
+      {keys.map(item => {
         return (
-          <Fragment key={index}>
-            <div className="mTop25 bold">{item.text}</div>
+          <Fragment key={item.key}>
+            <Flex className="mTop25" align="center" justify="space-between">
+              <span className="bold">{item.text}</span>
+              <ClearDefaultButton
+                $visible={(data[item.key] || []).some(opinion => opinion.selected)}
+                type="link"
+                onClick={() =>
+                  setData(previous => ({
+                    ...previous,
+                    [item.key]: (previous[item.key] || []).map(opinion => ({ ...opinion, selected: false })),
+                  }))
+                }
+              >
+                {_l('清除默认')}
+              </ClearDefaultButton>
+            </Flex>
             {data[item.key] && !!data[item.key].length && (
               <SortableList
                 renderBody
                 useDragHandle
-                items={data[item.key].map(o => ({ ...o, uniqId: o.uniqId || uuidv4() }))}
+                items={data[item.key]}
                 itemKey="uniqId"
                 renderItem={options => renderItem({ ...options, sourceKey: item.key })}
                 onSortEnd={newItems => {
@@ -176,7 +208,7 @@ export default ({ title, description, keys, opinionTemplate, onSave, onClose }) 
                 onClick={() =>
                   setData(
                     Object.assign({}, data, {
-                      [item.key]: (data[item.key] || []).concat({ selected: false, value: '' }),
+                      [item.key]: (data[item.key] || []).concat({ selected: false, value: '', uniqId: uuidv4() }),
                     }),
                   )
                 }

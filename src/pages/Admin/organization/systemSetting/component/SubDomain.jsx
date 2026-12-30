@@ -98,8 +98,10 @@ export default class SubDomain extends Component {
   handleSubmit() {
     if (this.requestPending) return;
 
+    const { subDomain, domainName } = this.state;
     this.requestPending = true;
-    if (this.state.subDomain) {
+    // 已设置的二级域名只能保存背景图，组织别名修改后仍需提交。
+    if (subDomain && (window.platformENV.isHap || subDomain === domainName)) {
       return this.handleHomeImageSubmit()
         .then(images => {
           if (images) {
@@ -272,7 +274,12 @@ export default class SubDomain extends Component {
                           : _l('可通过设置组织别名来实现更多的使用场景（如：LDAP 登录时指定组织）。')}
                       </span>
                     )}
-                    <Button color="primary" variant="link" onClick={this.updateVisible.bind(this, true)}>
+                    <Button
+                      color="primary"
+                      variant="link"
+                      className="adminLinkBtn mLeft8"
+                      onClick={this.updateVisible.bind(this, true)}
+                    >
                       {domainName ? _l('修改') : _l('设置')}
                     </Button>
                   </div>

@@ -5,7 +5,6 @@ import { navigateTo } from 'router/navigation/navigateTo';
 import { LoadDiv } from 'ming-ui';
 import { WaterMark } from 'ming-ui/antd-components';
 import withoutPermission from 'src/pages/worksheet/assets/withoutPermission.png';
-import { isSandboxEnvironment, isSandboxFeatureEnvironment } from 'src/utils/domain/app/sandbox';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { addSubPathOfRoute } from 'src/utils/platform/navigation/path';
 import { getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
@@ -19,6 +18,9 @@ import MyRole from './organization/roleAuth/myRole';
 import { menuList } from './router.config.js';
 import { allPlatformsHidden } from './util';
 import './index.less';
+
+// 明细 Tab 更新路由时保持账务页挂载，避免余额重复请求及显隐状态重置。
+const Billing = lazy(() => import('./organization/billing'));
 
 const getComponent = component => lazy(component);
 
@@ -56,11 +58,6 @@ export default class AdminEntryPoint extends PureComponent {
   };
 
   componentDidMount() {
-    if (isSandboxEnvironment()) {
-      navigateTo('/dashboard', true);
-      return;
-    }
-
     if (_.isNull(localStorage.getItem('adminList_isUp'))) {
       safeLocalStorageSetItem('adminList_isUp', true);
     }
@@ -177,6 +174,21 @@ export default class AdminEntryPoint extends PureComponent {
             <div id="mainContainer" className="Relative">
               <Switch>
                 {childRoutes.map(({ path, exact, component }) => {
+                  if (path === '/admin/billing/:projectId/:tab?/:detailTab?') {
+                    return (
+                      <Route
+                        key={path}
+                        exact={exact}
+                        path={addSubPathOfRoute(path)}
+                        render={props => (
+                          <Suspense fallback={<LoadDiv className="mTop10" />}>
+                            <Billing {...props} authority={authority} />
+                          </Suspense>
+                        )}
+                      />
+                    );
+                  }
+
                   return (
                     <Route
                       key={path}
@@ -198,10 +210,9 @@ export default class AdminEntryPoint extends PureComponent {
 
   renderRoutes() {
     const { routeKeys, authority = [] } = this.state; // 根据权限控制模块展示
-    const visibleMenuList = menuList.filter(({ key }) => key !== 'sandbox' || isSandboxFeatureEnvironment());
 
     const routesWithAuthority = _.reduce(
-      visibleMenuList,
+      menuList,
       (result, { title, subMenuList = [], key, icon }) => {
         let item = {
           title,

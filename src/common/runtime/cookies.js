@@ -1,5 +1,6 @@
 ﻿import { get } from 'lodash';
 import moment from 'moment';
+import { matchCookieLang } from 'src/utils/platform/i18n/langConfig';
 
 function isSameOriginWithTop() {
   try {
@@ -54,6 +55,11 @@ window.setCookie = function setCookie(name, value, expire) {
   document.cookie = `${name}=${escape(value)};${secure}${cookieString}`;
 };
 
+function readCookie(name) {
+  const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]*)(;|$)`));
+  return match ? decodeURIComponent(match[2]) : null;
+}
+
 /**
  * Cookies 读取
  * @param {string} name - Cookie名称
@@ -64,17 +70,20 @@ window.getCookie = function getCookie(name) {
     return localStorage.getItem(name) || null;
   }
 
-  const isEmbeddedLanguage = window.top !== window.self && name === 'i18n_langtag';
+  if (name !== 'i18n_langtag') return readCookie(name);
 
-  if (isEmbeddedLanguage && !isSameOriginWithTop()) {
-    return localStorage.getItem(name) || null;
-  }
+  const embedded = window.top !== window.self;
+  let value = embedded && !isSameOriginWithTop() ? null : readCookie(name);
+  if (embedded && !value) value = localStorage.getItem(name) || null;
+  if (!value) return value;
 
-  const cookieRegex = new RegExp(`(^| )${name}=([^;]*)(;|$)`);
-  const cookieMatch = document.cookie.match(cookieRegex);
-  const cookieValue = cookieMatch ? decodeURIComponent(cookieMatch[2]) : null;
+  const lang = matchCookieLang(value);
+  if (lang) return lang;
 
-  return isEmbeddedLanguage ? cookieValue || localStorage.getItem(name) || null : cookieValue;
+  // 未知语言等全局配置返回后再取系统默认值，避免提前使用占位语言。
+  const settings = window.md?.global?.SysSettings;
+  if (!settings || (!window.config && settings.defaultLang == null)) return null;
+  return window.getDefaultLangKey?.() || null;
 };
 
 /**

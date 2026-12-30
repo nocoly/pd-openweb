@@ -4,7 +4,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -25,12 +25,15 @@ const PermissionListWrapper = styled.div`
 `;
 
 export default function PermissionList(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { permissions, selectedIds = [], onChangePermission, canEdit = true, projectId } = props;
   const [foldedId, setFoldedId] = useState([]);
   const featureType = getFeatureStatus(projectId, VersionProductType.PAY);
+  const computeFeatureType = getFeatureStatus(projectId, VersionProductType.compute);
   const visiblePermissions = useMemo(
-    () => filterVisiblePermissions(permissions, featureType),
-    [featureType, permissions],
+    () => filterVisiblePermissions(permissions, featureType, computeFeatureType),
+    [computeFeatureType, featureType, permissions],
   );
 
   const getAllChildIds = permission => {
@@ -69,6 +72,7 @@ export default function PermissionList(props) {
       const isFolded = foldedId.includes(item.permissionId);
       const hasChildren = !!(item.subPermission || []).length;
       const checked = selectedIds.includes(item.permissionId);
+      const permissionName = item.permissionId === PERMISSION_ENUM.OAUTH_APP ? _l('OAuth 应用') : item.permissionName;
 
       const onCheck = () => {
         const parents = findParentsByPermissionId(visiblePermissions, item.permissionId);
@@ -136,10 +140,10 @@ export default function PermissionList(props) {
                 checked={checked}
                 onChange={event => onCheck(!event.target.checked, undefined, event)}
               >
-                {item.permissionName}
+                {permissionName}
               </Checkbox>
             ) : (
-              <span className={cx({ 'Font15 bold': deep === 1 })}>{item.permissionName}</span>
+              <span className={cx({ 'Font15 bold': deep === 1 })}>{permissionName}</span>
             )}
 
             {item.description && (
@@ -159,5 +163,10 @@ export default function PermissionList(props) {
     });
   };
 
-  return <PermissionListWrapper>{renderPermissions(visiblePermissions)}</PermissionListWrapper>;
+  return (
+    <PermissionListWrapper>
+      {buriedUpgradeVersionHolder}
+      {renderPermissions(visiblePermissions)}
+    </PermissionListWrapper>
+  );
 }

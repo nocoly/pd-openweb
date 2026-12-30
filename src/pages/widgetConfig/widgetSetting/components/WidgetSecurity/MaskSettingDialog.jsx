@@ -244,7 +244,7 @@ export default function MaskSettingDialog(props) {
                 const dropValue = detail[dropdownKey] || '0';
                 const inputValue = detail[inputKey];
                 return (
-                  <div className="flexCenter mTop12">
+                  <div key={dropdownKey} className="flexCenter mTop12">
                     <span className="InlineBlock Width100 mRight10">{text}</span>
                     <Select
                       className="Width200"

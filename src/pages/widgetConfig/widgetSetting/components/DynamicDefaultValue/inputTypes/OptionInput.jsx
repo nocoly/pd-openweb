@@ -216,7 +216,7 @@ export default function DefaultOptions(props) {
                   const checked = includes(checkedValue, key);
                   const isEmpty = key === 'isEmpty' && from === DYNAMIC_FROM_MODE.FAST_FILTER;
                   return (
-                    <>
+                    <React.Fragment key={key}>
                       {isEmpty && <div className="emptyOption" />}
                       <div className={cx('optionItem', { checked })} key={key} onClick={() => switchChecked(key)}>
                         {colorful && color && <div className="colorWrap" style={{ backgroundColor: color }}></div>}
@@ -224,7 +224,7 @@ export default function DefaultOptions(props) {
                         {checked && <i className="icon-done"></i>}
                       </div>
                       {isEmpty && <div className="emptyOption" />}
-                    </>
+                    </React.Fragment>
                   );
                 })}
               </DefaultOptionsMenu>
@@ -235,6 +235,7 @@ export default function DefaultOptions(props) {
                 if (cid) {
                   return (
                     <OtherField
+                      key={JSON.stringify([rcid, cid])}
                       {...props}
                       item={{ cid, rcid }}
                       className={cx({ singleOption: includes([9, 11], type) })}
@@ -245,7 +246,10 @@ export default function DefaultOptions(props) {
                 if (staticValue) {
                   const option = find(options, item => item.key === staticValue) || {};
                   return (
-                    <OptionControl className={cx('option pointer overflow_ellipsis', { isDeleted: isEmpty(option) })}>
+                    <OptionControl
+                      key={staticValue}
+                      className={cx('option pointer overflow_ellipsis', { isDeleted: isEmpty(option) })}
+                    >
                       {colorful && option.color && (
                         <div className="colorWrap" style={{ backgroundColor: option.color }}></div>
                       )}

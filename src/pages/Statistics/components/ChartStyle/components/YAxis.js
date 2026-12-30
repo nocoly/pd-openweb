@@ -1,7 +1,7 @@
 import React, { Component, Fragment } from 'react';
-import cx from 'classnames';
 import { Icon } from 'ming-ui';
-import { Checkbox, Input, Segmented, Select, Switch } from 'ming-ui/antd-components';
+import { Checkbox, Input, Segmented, Select } from 'ming-ui/antd-components';
+import { getChartTypeConfig } from 'statistics/common/chartTypeConfig';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 
 class YAxis extends Component {
@@ -9,8 +9,18 @@ class YAxis extends Component {
     super(props);
   }
   render() {
-    const { ydisplay, onChangeDisplayValue, onChangeCurrentReport, isRight, reportType, yreportType, isDualAxes } =
-      this.props;
+    const {
+      ydisplay,
+      onChangeDisplayValue,
+      onChangeCurrentReport,
+      isRight,
+      reportType,
+      yreportType,
+      isDualAxes,
+      displaySetup,
+    } = this.props;
+    const showChartType = displaySetup?.showChartType;
+    const lineChartTypeConfig = getChartTypeConfig(reportTypes.LineChart);
     return (
       <Fragment>
         {isDualAxes && !isRight && (
@@ -31,6 +41,20 @@ class YAxis extends Component {
                   },
                   true,
                 );
+              }}
+            />
+          </div>
+        )}
+        {isDualAxes && !isRight && yreportType === reportTypes.LineChart && (
+          <div className="mBottom16">
+            <div className="mBottom8">{lineChartTypeConfig.title}</div>
+            <Segmented
+              block
+              className="bgDisabled"
+              value={lineChartTypeConfig.items.find(item => item.value === showChartType)?.value ?? 1}
+              options={lineChartTypeConfig.items.map(({ name, value }) => ({ label: name, value }))}
+              onChange={value => {
+                onChangeCurrentReport({ displaySetup: { ...displaySetup, showChartType: value } });
               }}
             />
           </div>
@@ -128,7 +152,7 @@ class YAxis extends Component {
               }}
             />
           </div>
-          <div className="mBottom16 maxWrapper">
+          <div className="maxWrapper">
             <div className="mBottom8">{_l('最大值')}</div>
             <Input
               placeholder={_l('自动')}
@@ -166,7 +190,6 @@ export function bidirectionalBarChartYAxisPanelGenerator(props) {
   return {
     key: 'bidirectionalBarChartYAxis',
     label: _l('测量轴'),
-    className: cx({ yAxisCollapsible: false }),
     children: (
       <div>
         <div className="flexRow valignWrapper">
@@ -220,7 +243,7 @@ export function bidirectionalBarChartYAxisPanelGenerator(props) {
           onChangeCurrentReport={changeCurrentReport}
           onChangeDisplayValue={onChangeDisplayValue}
         />
-        <div className="mBottom10 textSecondary">{_l('方向2(数值)')}</div>
+        <div className="mTop16 mBottom10 textSecondary">{_l('方向2(数值)')}</div>
         <YAxis
           isRight={true}
           reportType={reportType}
@@ -248,38 +271,13 @@ export default function yAxisPanelGenerator(props) {
   const isDualAxes = reportType === reportTypes.DualAxes;
   const isBarChart = reportType === reportTypes.BarChart;
   const isVertical = isBarChart && displaySetup.showChartType === 2;
-  const switchChecked = displaySetup.ydisplay.showDial || displaySetup.ydisplay.showTitle;
-  const rightYSwitchChecked = isDualAxes
-    ? rightY.display.ydisplay.showDial || rightY.display.ydisplay.showTitle
-    : false;
   return [
     {
       key: 'yAxis',
       label: isDualAxes ? _l('Y轴') : isVertical ? _l('X轴') : _l('Y轴'),
-      className: cx({ yAxisCollapsible: !switchChecked }),
-      extra: (
-        <Switch
-          size="small"
-          checked={switchChecked}
-          onClick={(checked, event) => {
-            event.stopPropagation();
-          }}
-          onChange={checked => {
-            changeCurrentReport({
-              displaySetup: {
-                ...displaySetup,
-                ydisplay: {
-                  ...displaySetup.ydisplay,
-                  showDial: checked,
-                  showTitle: checked,
-                },
-              },
-            });
-          }}
-        />
-      ),
       children: (
         <YAxis
+          displaySetup={displaySetup}
           yreportType={yreportType}
           reportType={reportType}
           isDualAxes={isDualAxes}
@@ -299,31 +297,6 @@ export default function yAxisPanelGenerator(props) {
     isDualAxes && {
       key: 'rightyAxis',
       label: isDualAxes ? _l('辅助Y轴') : _l('数值(2)'),
-      className: cx({ yAxisCollapsible: !rightYSwitchChecked }),
-      extra: (
-        <Switch
-          size="small"
-          checked={rightYSwitchChecked}
-          onClick={(checked, event) => {
-            event.stopPropagation();
-          }}
-          onChange={checked => {
-            changeCurrentReport({
-              rightY: {
-                ...rightY,
-                display: {
-                  ...rightY.display,
-                  ydisplay: {
-                    ...rightY.display.ydisplay,
-                    showDial: checked,
-                    showTitle: checked,
-                  },
-                },
-              },
-            });
-          }}
-        />
-      ),
       children: (
         <YAxis
           isRight={true}

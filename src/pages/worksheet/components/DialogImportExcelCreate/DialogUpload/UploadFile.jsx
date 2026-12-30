@@ -40,6 +40,9 @@ export default class UploadFile extends Component {
   componentDidMount() {
     this.initUpload();
   }
+  componentWillUnmount() {
+    this.uploader?.destroy();
+  }
 
   initUpload() {
     const { fileUploaded = () => {}, onFilesAdded = () => {}, type = 8, getTokenParam } = this.props;
@@ -58,10 +61,8 @@ export default class UploadFile extends Component {
       init: {
         Error: (up, err) => {
           this.setState({ file: undefined });
-          const {
-            file: { name },
-            code,
-          } = err;
+          this.props.onError?.(err);
+          const { file: { name = '' } = {}, code } = err;
 
           if (
             RegExpValidator.getExtOfFileName(name) != 'xlsx' &&

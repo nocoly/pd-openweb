@@ -48,6 +48,7 @@ function EventOptions(props) {
    * eventKey: 'filters' | 'actions'
    */
   const handleOk = (newValue, isDelete) => {
+    const nextValue = { ...newValue, renderKey: getData().renderKey };
     const newCustomEvent = customEvent.map(i => {
       if (i.eventId === eventId) {
         return update(i, {
@@ -60,7 +61,7 @@ function EventOptions(props) {
               };
               const newItem = update(originItem, {
                 [eventKey]: {
-                  $splice: isDelete ? [[childIndex, 1]] : [[childIndex, 1, newValue]],
+                  $splice: isDelete ? [[childIndex, 1]] : [[childIndex, 1, nextValue]],
                 },
               });
 

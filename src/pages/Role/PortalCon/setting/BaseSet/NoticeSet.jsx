@@ -1,8 +1,13 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { useSetState } from 'react-use';
-import { Switch } from 'ming-ui/antd-components';
+import { Modal, Switch } from 'ming-ui/antd-components';
 import externalPortalAjax from 'src/api/externalPortal';
-import WorkflowDialog from 'src/pages/workflow/components/WorkflowDialog';
+
+const WorkflowSettings = lazy(() => import('src/pages/workflow/WorkflowSettings'));
+const WORKFLOW_MODAL_STYLES = {
+  container: { padding: 0, overflow: 'hidden' },
+  body: { padding: 0 },
+};
 
 let ajaxRequest = null;
 
@@ -129,15 +134,19 @@ export default function (props) {
         </div>
       )}
       {showWorkflowDialog && (
-        <WorkflowDialog
-          flowId={epDiscussWorkFlow.workFlowId}
-          onBack={value => {
-            setCommonState({ showWorkflowDialog: false });
-            onChangePortalSet({
-              epDiscussWorkFlow: { ...epDiscussWorkFlow, isEnable: value },
-            });
-          }}
-        />
+        <Suspense fallback={null}>
+          <Modal open fullScreen closable={false} styles={WORKFLOW_MODAL_STYLES}>
+            <WorkflowSettings
+              match={{ params: { flowId: epDiscussWorkFlow.workFlowId } }}
+              onBack={value => {
+                setCommonState({ showWorkflowDialog: false });
+                onChangePortalSet({
+                  epDiscussWorkFlow: { ...epDiscussWorkFlow, isEnable: value },
+                });
+              }}
+            />
+          </Modal>
+        </Suspense>
       )}
     </>
   );

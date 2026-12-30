@@ -8,6 +8,7 @@ import accountSettingApi from 'src/api/accountSetting';
 import appManagementApi from 'src/api/appManagement';
 import fixedDataApi from 'src/api/fixedData';
 import homeApi from 'src/api/homeApp';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
 import { getSystemLangKey } from 'src/utils/platform/i18n/langConfig';
 
@@ -201,7 +202,7 @@ export default function MoreAction(props) {
           </div>
         </div>
         <div className="actionContent">
-          {!window.isPublicApp && (
+          {!isSandboxEnvironment() && !window.isPublicApp && (
             <div className="flexCenter" onClick={() => dealMarked(!detail.isMarked)}>
               <Icon
                 icon="star_3"

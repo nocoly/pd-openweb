@@ -48,6 +48,7 @@ export default function ProcessDelegation(props) {
   return (
     <div
       className={cx(`processDelegation ${className}`, {
+        bottom100: window.isMingDaoApp && topTab.id === 'waitingWrite',
         bottom124: !window.isMingDaoApp && isWaitingApproval,
         bottom160: window.isMingDaoApp && isWaitingApproval,
       })}

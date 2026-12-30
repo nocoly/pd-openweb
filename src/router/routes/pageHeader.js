@@ -4,6 +4,10 @@ import { addSubPathOfRoutes } from 'src/utils/platform/navigation/path';
 const loadEmptyHeader = () => Promise.resolve({ default: () => null });
 
 export const PAGE_HEADER_ROUTE_CONFIG = addSubPathOfRoutes({
+  compute: {
+    path: '/compute',
+    component: () => import('src/pages/PageHeader/WorkspaceModuleHeader'),
+  },
   home: {
     path: ['/dashboard', '/app/my/(group|owned)?/:projectId?/:groupType?/:groupId?', '/favorite', '/app/lib/'],
     component: () => (isSandboxEnvironment() ? loadEmptyHeader() : import('src/pages/PageHeader/AppCenterHeader')),
@@ -106,11 +110,11 @@ export const PAGE_HEADER_ROUTE_CONFIG = addSubPathOfRoutes({
   },
   integration: {
     path: '/integration',
-    component: () => import('src/pages/PageHeader/HubAndPluginHeader'),
+    component: () => import('src/pages/PageHeader/WorkspaceModuleHeader'),
   },
   plugin: {
     path: '/plugin',
-    component: () => import('src/pages/PageHeader/HubAndPluginHeader'),
+    component: () => import('src/pages/PageHeader/WorkspaceModuleHeader'),
   },
   app: {
     path: '/app/?',

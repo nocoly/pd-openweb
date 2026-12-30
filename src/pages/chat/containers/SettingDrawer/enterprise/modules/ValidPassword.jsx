@@ -3,8 +3,8 @@ import _ from 'lodash';
 import { navigateTo } from 'router/navigation/navigateTo';
 import { VerifyPasswordInput } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import account from 'src/api/account';
 import { encrypt } from 'src/utils/services/security/encryption';
 import './index.less';
@@ -68,12 +68,12 @@ export default class ValidPassWord extends Component {
       { leading: true },
     );
 
-    new captcha(throttled);
+    this.props.openCaptcha({ callback: throttled });
   }
 
   render() {
     const { disabled } = this.state;
-    const { closeDialog = () => {}, modalContextHolder, visible } = this.props;
+    const { captchaHolder, closeDialog = () => {}, modalContextHolder, visible } = this.props;
 
     return (
       <Modal
@@ -91,6 +91,7 @@ export default class ValidPassWord extends Component {
         }}
       >
         {modalContextHolder}
+        {captchaHolder}
         <div className="TxtLeft">
           <VerifyPasswordInput autoFocus onChange={({ password }) => this.setState({ password })} />
         </div>
@@ -101,8 +102,21 @@ export default class ValidPassWord extends Component {
 
 function ValidPassWordWithModal(props) {
   const [modal, modalContextHolder] = Modal.useModal();
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
 
-  return <ValidPassWord {...props} modal={modal} modalContextHolder={modalContextHolder} />;
+  return (
+    <ValidPassWord
+      {...props}
+      modal={modal}
+      modalContextHolder={modalContextHolder}
+      openCaptcha={openCaptcha}
+      captchaHolder={captchaHolder}
+    />
+  );
 }
 
-ValidPassWord.confirm = props => functionWrap(ValidPassWordWithModal, { ...props, closeFnName: 'closeDialog' });
+const getValidPasswordProps = props => ({ ...props, closeFnName: 'closeDialog' });
+
+export function useValidPassword() {
+  return useFunctionWrapComponent(ValidPassWordWithModal, getValidPasswordProps);
+}

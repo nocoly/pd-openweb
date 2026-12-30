@@ -218,6 +218,7 @@ const SearchRecord = props => {
       trigger={['click']}
       open={visible}
       placement="bottomRight"
+      transitionName={isMobile ? '' : undefined}
       onOpenChange={visible => {
         setVisible(visible);
         if (visible) {

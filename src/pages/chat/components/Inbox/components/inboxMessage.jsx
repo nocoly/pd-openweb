@@ -28,7 +28,7 @@ export default function InboxMessage(_props) {
     case MSGTYPES.WorkFlowUserTaskMessage:
     case MSGTYPES.WorkFlowSendTaskMessage:
     case MSGTYPES.WorkFlowSendMessage:
-      return <SystemMessage {...props} />;
+      return <SystemMessage {...props} openImportErrorModal={_props.openImportErrorModal} />;
     // 各种动态 回复我的 或者 回复我的回复
     case MSGTYPES.PostReply:
       return <PostReply {...props} />;

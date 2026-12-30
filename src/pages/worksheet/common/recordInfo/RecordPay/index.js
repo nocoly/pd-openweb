@@ -4,7 +4,8 @@ import styled from 'styled-components';
 import { Tooltip } from 'ming-ui/antd-components';
 import { handleShare } from 'worksheet/common/recordInfo/handleRecordShare';
 import { useShareDialog } from 'worksheet/components/Share';
-import { handlePrePayOrder } from 'src/pages/Admin/pay/PrePayorder';
+import { useCurrencyAmount } from 'src/pages/Admin/pay/currencyAmount';
+import { usePrePayOrder } from 'src/pages/Admin/pay/PrePayorder';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
@@ -62,6 +63,8 @@ export default function RecordPay(props) {
   const isPayShare = location.search.includes('payshare=true');
   const isMobile = browserIsMobile();
   const { open: openShareDialog, holder: shareDialogHolder } = useShareDialog();
+  const { open: openPrePayOrder, holder: prePayOrderHolder } = usePrePayOrder();
+  const formatAmount = useCurrencyAmount(payConfig.isShowPay ? payConfig.currency : undefined);
 
   const handlePayShare = () => {
     if (isRecordLock) {
@@ -92,7 +95,7 @@ export default function RecordPay(props) {
     if (payConfig.orderId) {
       location.href = `${md.global.Config.WebUrl}orderpay/${payConfig.orderId}`;
     } else {
-      handlePrePayOrder({
+      openPrePayOrder({
         worksheetId,
         rowId,
         paymentModule: md.global.Account.isPortal ? 3 : 2,
@@ -109,19 +112,23 @@ export default function RecordPay(props) {
 
   if (isMobile) {
     return (
-      <div className="payWrap flexRow alignItemsCenter Bold" onClick={handlePay}>
-        <div className="flex ellipsis mRight10 Font15">{payConfig.payDescription}</div>
-        <div className="Font15 mRight10"> {_l('%0 元', formatNumberThousand(payConfig.payAmount))}</div>
-        <div className="payBtn Font15">{_l('付款')}</div>
-      </div>
+      <React.Fragment>
+        {prePayOrderHolder}
+        <div className="payWrap flexRow alignItemsCenter Bold" onClick={handlePay}>
+          <div className="flex ellipsis mRight10 Font15">{payConfig.payDescription}</div>
+          <div className="Font15 mRight10">{formatAmount(formatNumberThousand(payConfig.payAmount))}</div>
+          <div className="payBtn Font15">{_l('付款')}</div>
+        </div>
+      </React.Fragment>
     );
   }
 
   return (
     <PayWrap className="flexRow alignItemsCenter">
       {shareDialogHolder}
+      {prePayOrderHolder}
       <div className="flex Bold Font14 ellipsis">{_l('支付内容：%0', payConfig.payDescription)}</div>
-      <span className="mLeft25 Font17 Bold">{_l('%0 元', formatNumberThousand(payConfig.payAmount))}</span>
+      <span className="mLeft25 Font17 Bold">{formatAmount(formatNumberThousand(payConfig.payAmount))}</span>
       <PayButton
         className="mLeft25 Bold Hand"
         onClick={() => {
@@ -130,7 +137,7 @@ export default function RecordPay(props) {
             return;
           }
 
-          handlePrePayOrder({
+          openPrePayOrder({
             worksheetId,
             rowId,
             paymentModule: md.global.Account.isPortal ? 3 : 2,

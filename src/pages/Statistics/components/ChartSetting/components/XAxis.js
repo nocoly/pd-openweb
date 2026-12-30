@@ -1,5 +1,6 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
+import moment from 'moment';
 import { Icon } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import { isAreaControl, isOptionControl, isTimeControl } from 'statistics/common/controlUtils';
@@ -14,15 +15,20 @@ import {
   filterTimeData,
   filterTimeGatherParticle,
   formatTimeFormats,
+  getTimeGroupingFormat,
   timeDataParticle,
   timeFormats,
   timeGatherParticle,
   timeParticleSizeDropdownData,
 } from 'statistics/common/timeUtils';
 import { ShowFormatDialog } from 'src/pages/widgetConfig/widgetSetting/components/WidgetHighSetting/ControlSetting/DateConfig';
+import { getDateToEn, getShowFormat, withSystemDateFormat } from 'src/utils/domain/control/date';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
+import { getCurrentProject } from 'src/utils/services/project';
 import RenameModal from './RenameModal';
 import WithoutFidldItem from './WithoutFidldItem';
+
+const DATE_SHOW_TYPE_BY_PARTICLE = { 1: '3', 3: '4', 6: '2', 7: '1', 13: '6' };
 
 const emptyTypes = [
   {
@@ -87,6 +93,7 @@ const getIsEmptyType = (reportType, { isTime, isOption }) => {
       reportTypes.LineChart,
       reportTypes.DualAxes,
       reportTypes.RadarChart,
+      reportTypes.RoseChart,
       reportTypes.NumberChart,
     ].includes(reportType) &&
     (isTime || isOption)
@@ -113,13 +120,14 @@ export default class XAxis extends Component {
   }
   handleUpdateTimeParticleSizeType = value => {
     const { xaxes, sorts } = this.props.currentReport;
+    const { dateFormat } = getCurrentProject(this.props.projectId);
     const id = xaxes.particleSizeType ? `${xaxes.controlId}-${xaxes.particleSizeType}` : xaxes.controlId;
     this.props.onChangeCurrentReport(
       {
         xaxes: {
           ...xaxes,
           particleSizeType: value,
-          showFormat: '0',
+          showFormat: getTimeGroupingFormat(value, dateFormat),
         },
         sorts: sorts.filter(item => _.findKey(item) !== id),
       },
@@ -221,7 +229,7 @@ export default class XAxis extends Component {
     );
   }
   getMenuItems(axis) {
-    const { disableParticleSizeTypes } = this.props;
+    const { disableParticleSizeTypes, projectId } = this.props;
     const { xaxes, reportType } = this.props.currentReport;
     const isOption = isOptionControl(xaxes.controlType);
     const isTime = isTimeControl(xaxes.controlType);
@@ -234,6 +242,20 @@ export default class XAxis extends Component {
       controlType: xaxes.controlType,
     });
     const areaParticleSizeDropdownData = filterAreaParticleSizeDropdownData(axis);
+    const displayControl = withSystemDateFormat(axis, getCurrentProject(projectId).dateFormat);
+
+    const getTimePreview = item => {
+      const showtype = DATE_SHOW_TYPE_BY_PARTICLE[item.value];
+
+      if (displayControl === axis || !showtype) return item.getTime(xaxes.showFormat);
+
+      const control = {
+        ...displayControl,
+        advancedSetting: { ...displayControl.advancedSetting, showtype },
+      };
+      const text = getDateToEn(getShowFormat(control), moment(), control.advancedSetting.showformat);
+      return item.value === 6 ? text + _l('时') : text;
+    };
 
     if (!isLineChart && xaxes.emptyType === 3) {
       xaxes.emptyType = 2;
@@ -271,7 +293,7 @@ export default class XAxis extends Component {
             key: 'time',
             type: 'group',
             label: _l('时间'),
-            children: timeDataList.map(item => getParticleItem(item, data => data.getTime(xaxes.showFormat))),
+            children: timeDataList.map(item => getParticleItem(item, getTimePreview)),
           },
           !!timeGatherParticleList.length && {
             key: 'timeGatherDivider',
@@ -311,7 +333,10 @@ export default class XAxis extends Component {
               },
               label: <div className="flex">{_l('自定义')}</div>,
               onClick: () => {
-                this.setState({ showFormatDialogVisible: true });
+                this.setState({
+                  showFormat: _.find(timeFormats, { value: xaxes.showFormat }) ? '' : xaxes.showFormat,
+                  showFormatDialogVisible: true,
+                });
               },
             },
           ],

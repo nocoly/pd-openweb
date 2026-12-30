@@ -114,8 +114,21 @@ export const getFormData = (controls, data) => {
   }));
 };
 
+// 返回文件生成结果供后台提交等待，同时保留预览和下载入口的回调调用方式。
 export const getDownLoadUrl = async (downLoadUrl, data, callback) => {
-  const { worksheetId, rowId, printId, projectId, appId, viewId, fileTypeNum, download = 0, rowIds = [] } = data;
+  const {
+    worksheetId,
+    rowId,
+    printId,
+    projectId,
+    appId,
+    viewId,
+    fileTypeNum,
+    download = 0,
+    rowIds = [],
+    filterRows,
+    backgroundJobId,
+  } = data;
   //功能模块 token枚举，3 = 导出excel，4 = 导入excel生成表，5= word打印
   const token = await appManagementAjax.getToken({ worksheetId, viewId, tokenType: 5 });
   let payload = {
@@ -129,23 +142,28 @@ export const getDownLoadUrl = async (downLoadUrl, data, callback) => {
     viewId,
     token,
     download,
+    ...(filterRows ? { filterRows } : {}),
+    ...(backgroundJobId ? { backgroundJobId } : {}),
   };
 
-  window
+  return window
     .mdyAPI('', '', payload, {
       ajaxOptions: { url: downLoadUrl + (fileTypeNum === 5 ? '/ExportXlsx/GetXlsxPath' : '/ExportWord/GetWordPath') },
       customParseResponse: true,
     })
     .then(r => {
       if (r.message) {
-        alert(r.message, 2);
-        callback('error');
-        return;
+        alert(r.message, r.status === 1 ? 1 : 2);
+        // 转入后台作业属于成功；预览和下载回调仍停止取文件，避免使用空链接。
+        callback?.('error');
+        return r.status === 1 ? r.data : 'error';
       }
 
-      callback(r.data);
+      callback?.(r.data);
+      return r.data;
     })
     .catch(() => {
-      callback('error');
+      callback?.('error');
+      return 'error';
     });
 };

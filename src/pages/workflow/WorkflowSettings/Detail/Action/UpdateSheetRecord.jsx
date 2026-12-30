@@ -4,7 +4,7 @@ import { SelectNodeObject, UpdateFields } from '../components';
 
 export default class UpdateSheetRecord extends Component {
   render() {
-    const { data, SelectNodeObjectChange, isApproval } = this.props;
+    const { data, SelectNodeObjectChange } = this.props;
 
     return (
       <Fragment>
@@ -18,10 +18,11 @@ export default class UpdateSheetRecord extends Component {
             </div>
 
             <SelectNodeObject
-              disabled={isApproval}
               appList={data.flowNodeList}
               selectNodeId={data.selectNodeId}
               selectNodeObj={data.selectNodeObj}
+              sandboxAppId={data.appId}
+              sandboxAppType={data.appType}
               onChange={selectNodeId => SelectNodeObjectChange(selectNodeId, true)}
             />
 

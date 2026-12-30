@@ -290,6 +290,7 @@ class ColorPicker extends Component {
       <div className={cx('commonColors', { hide: !expand })}>
         {list.map((colorItem, index) => (
           <div
+            key={isTheme ? THEME_COLOR_VALUE[index] : colorItem}
             className="commonColorItem"
             style={{ background: colorItem }}
             onClick={() => {
@@ -417,6 +418,7 @@ class ColorPicker extends Component {
                 <div className="rgbInputWrap">
                   {['r', 'g', 'b'].map(key => (
                     <InputNumber
+                      key={key}
                       className="rgbInput"
                       size="small"
                       step="1"

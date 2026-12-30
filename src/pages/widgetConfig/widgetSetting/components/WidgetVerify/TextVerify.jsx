@@ -315,6 +315,7 @@ export default function TextVerify(props) {
             <ul className="list">
               {FORMAT_CONFIG.map(item => (
                 <li
+                  key={item.value}
                   onClick={() =>
                     setData({ ...itemData, name: item.text, err: _l('请输入%0', item.text), value: item.regExp })
                   }

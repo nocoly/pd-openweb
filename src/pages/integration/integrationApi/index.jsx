@@ -16,7 +16,7 @@ const Wrap = styled.div`
     }
   }
 `;
-export default class IntegrationApi extends React.Component {
+class IntegrationApi extends React.Component {
   constructor(props) {
     super(props);
   }
@@ -45,7 +45,7 @@ export default class IntegrationApi extends React.Component {
         },
         { isIntegration: true },
       );
-      Modal.confirm({
+      this.props.modal.confirm({
         title: (
           <span className="Red textError">
             {cite.length > 0 ? <Icon type="warning" className="mRight8" /> : ''}
@@ -104,3 +104,14 @@ export default class IntegrationApi extends React.Component {
     );
   }
 }
+
+export default React.forwardRef(function IntegrationApiWithModal(props, ref) {
+  const [modal, modalContextHolder] = Modal.useModal();
+
+  return (
+    <React.Fragment>
+      {modalContextHolder}
+      <IntegrationApi {...props} ref={ref} modal={modal} />
+    </React.Fragment>
+  );
+});

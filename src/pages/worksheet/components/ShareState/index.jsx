@@ -3,7 +3,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Button, Form, Input } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 
 const VerificationPassWrap = styled.div`
   .hap-form {
@@ -47,6 +47,7 @@ export const ShareState = props => {
 };
 
 export const VerificationPass = props => {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const { validatorPassPromise } = props;
   const [loading, setLoading] = useState(false);
   const [fromFields, setFromFields] = useState([]);
@@ -101,7 +102,7 @@ export const VerificationPass = props => {
                       }
                     };
 
-                    new captcha(callback);
+                    openCaptcha({ callback });
                   });
                 },
               }),
@@ -127,6 +128,7 @@ export const VerificationPass = props => {
             </Button>
           </Form.Item>
         </Form>
+        {captchaHolder}
       </div>
     </VerificationPassWrap>
   );

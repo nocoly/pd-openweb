@@ -64,6 +64,7 @@ export default function Header({
   onBack = () => {},
   onClose = () => {},
 }) {
+  const [modal, contextHolder] = Modal.useModal();
   const cache = useRef({});
 
   const renderRecordTitle = () => {
@@ -83,6 +84,7 @@ export default function Header({
 
   return (
     <Con>
+      {contextHolder}
       <div className="header">
         <div className="t-flex t-items-center overflowHidden">
           {mode === MODE.CHAT && !isTest && (
@@ -116,7 +118,7 @@ export default function Header({
                 ) {
                   handleClearConversation();
                 } else {
-                  Modal.confirm({
+                  modal.confirm({
                     title: <span className="textError">{_l('清空当前会话')}</span>,
                     content: (
                       <>
@@ -141,7 +143,7 @@ export default function Header({
                     onOk: () => {
                       handleClearConversation();
                       if (cache.current.aiActionDisableClearConfirm) {
-                        localStorage.setItem(
+                        safeLocalStorageSetItem(
                           `aiActionDisableClearConfirm-${get(md, 'global.Account.accountId')}`,
                           'true',
                         );

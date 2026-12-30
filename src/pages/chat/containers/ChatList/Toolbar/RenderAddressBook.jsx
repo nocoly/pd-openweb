@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import _ from 'lodash';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { useKeyboardShortcutsDialog } from 'src/pages/chat/components/KeyboardShortcuts';
 import * as actions from 'src/pages/chat/redux/actions';
@@ -9,6 +10,7 @@ import Constant from 'src/pages/chat/utils/constant';
 import { createDiscussion } from 'src/pages/chat/utils/group';
 import * as socket from 'src/pages/chat/utils/socket';
 import GlobalSearch from 'src/pages/PageHeader/components/GlobalSearch/index';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { getPathWithoutSubPath } from 'src/utils/platform/navigation/path';
 
 const LoadableAddressBook = lazy(() => import('src/pages/chat/lib/addressBook'));
@@ -27,24 +29,31 @@ const RenderAddressBook = props => {
           document.querySelector('.toolbarWrap .sessionList')?.click();
           break;
         case 113:
-          createDiscussion(undefined, (result, isGroup) => {
-            if (!isGroup) {
-              const { accountId, avatar, fullname } = result[0];
-              const msg = {
-                logo: avatar,
-                uname: fullname,
-                sysType: 1,
-              };
-              props.addUserSession(accountId, msg);
-            }
-          });
+          if (isSandboxEnvironment()) break;
+          createDiscussion(
+            undefined,
+            (result, isGroup) => {
+              if (!isGroup) {
+                const { accountId, avatar, fullname } = result[0];
+                const msg = {
+                  logo: avatar,
+                  uname: fullname,
+                  sysType: 1,
+                };
+                props.addUserSession(accountId, msg);
+              }
+            },
+            props.openDialogSelectUser,
+          );
           break;
         case 101:
         case 69:
+          if (isSandboxEnvironment()) break;
           props.setShowAddressBook(true);
           break;
         case 109:
         case 77:
+          if (isSandboxEnvironment()) break;
           document.querySelector('.ChatList-wrapper .mingo')?.click();
           break;
         case 70:
@@ -197,5 +206,6 @@ export default withOpeners(
   )(RenderAddressBook),
   {
     openKeyboardShortcutsDialog: useKeyboardShortcutsDialog,
+    openDialogSelectUser: useDialogSelectUser,
   },
 );

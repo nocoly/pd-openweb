@@ -5,14 +5,16 @@ import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, SvgIcon, UserHead } from 'ming-ui';
 import { Button, Segmented, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import downloadAjax from 'src/api/download';
-import checkIsAppAdmin from 'src/components/checkIsAppAdmin';
+import { useCheckIsAppAdmin } from 'src/components/checkIsAppAdmin';
 import CustomSelectDate from 'src/pages/Admin/components/CustomSelectDate';
 import CustomTableCom from 'src/pages/Admin/components/CustomTableCom';
 import Search from 'src/pages/workflow/components/Search';
 import { formatFileSize } from 'src/utils/core/file';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
 import { formatter, getDayRangeByDateValue, USE_ANALYTICS_HIDDEN_DATE_VALUES } from '../../util';
 
 const ByAppWrap = styled.div`
@@ -97,7 +99,7 @@ const getTabOptions = () => [
   { value: 2, label: _l('使用情况') },
 ];
 
-export default class ByApp extends Component {
+export class ByApp extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -153,7 +155,7 @@ export default class ByApp extends Component {
                 </div>
                 <div
                   className={cx('flex nameBox ellipsis Font14 Hand', { unable: !item.status })}
-                  onClick={() => checkIsAppAdmin({ appId: item.appId, appName: item.name })}
+                  onClick={() => this.props.openCheckIsAppAdmin({ appId: item.appId, appName: item.name })}
                 >
                   {item.name}
                 </div>
@@ -218,7 +220,7 @@ export default class ByApp extends Component {
                 className="chartIcon Font20"
                 onClick={() => {
                   this.setState({ currentAppInfo: { ...item, iconUrl: item.icon } }, () => {
-                    checkIsAppAdmin({
+                    this.props.openCheckIsAppAdmin({
                       appId: item.appId,
                       appName: item.name,
                       callback: () => {
@@ -278,7 +280,7 @@ export default class ByApp extends Component {
                 </div>
                 <div
                   className="flex nameBox ellipsis Font14"
-                  onClick={() => checkIsAppAdmin({ appId: item.id, appName: app.name })}
+                  onClick={() => this.props.openCheckIsAppAdmin({ appId: item.id, appName: app.name })}
                 >
                   {app.name}
                 </div>
@@ -381,7 +383,7 @@ export default class ByApp extends Component {
                 className="chartIcon Font20"
                 onClick={() => {
                   this.setState({ currentAppInfo: { ...app, appId: item.id } }, () => {
-                    checkIsAppAdmin({
+                    this.props.openCheckIsAppAdmin({
                       appId: item.id,
                       appName: app.name,
                       callback: () => {
@@ -477,7 +479,9 @@ export default class ByApp extends Component {
     this.ajaxRequst
       .then(({ list, allCount }) => {
         this.setState({
-          list,
+          list: Array.isArray(list)
+            ? list.map(item => ({ ...item, renderKey: item.appId || _.uniqueId('deleted-app-') }))
+            : list,
           total: allCount,
           loading: false,
           disabledExportBtn: _.isEmpty(list),
@@ -607,6 +611,7 @@ export default class ByApp extends Component {
             {currentTab === 2 && (
               <div className="dateFilter">
                 <CustomSelectDate
+                  dateFormat={getCurrentProject(this.props.projectId).dateFormat}
                   className="w100"
                   hiddenDateValues={USE_ANALYTICS_HIDDEN_DATE_VALUES}
                   dateInfo={dateInfo}
@@ -646,6 +651,7 @@ export default class ByApp extends Component {
         {currentTab === 1 && (
           <div className="summary flex flexColumn overflowHidden">
             <CustomTableCom
+              rowKey="renderKey"
               dataSource={list}
               columns={this.columns}
               loading={loading}
@@ -674,3 +680,5 @@ export default class ByApp extends Component {
     );
   }
 }
+
+export default withOpeners(ByApp, { openCheckIsAppAdmin: useCheckIsAppAdmin });

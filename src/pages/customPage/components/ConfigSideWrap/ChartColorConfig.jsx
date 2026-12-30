@@ -3,7 +3,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { ColorPicker, Icon } from 'ming-ui';
-import { InputNumber, Segmented, Select, Tooltip } from 'ming-ui/antd-components';
+import { Flex, InputNumber, Segmented, Select, Tooltip } from 'ming-ui/antd-components';
+import { getThemeCoordinatedColors } from 'statistics/common/themeColors';
 import BaseColor from 'statistics/components/ChartStyle/components/Color/BaseColor';
 import { replaceColor } from 'src/utils/domain/customPage/model';
 import { getProjectChartColors } from 'src/utils/services/project';
@@ -72,6 +73,13 @@ export default props => {
         showColors: personColor.colors,
       };
     } else if (colorGroupId === 'adaptThemeColor') {
+      const coordinatedColors =
+        colorType === 1 && chartColor.useThemeCoordinatedColors === true && getThemeCoordinatedColors(iconColor);
+
+      if (coordinatedColors) {
+        return { name: _l('适应主题'), showColors: coordinatedColors };
+      }
+
       const adaptThemeColors = chartColors.filter(item => (item.themeColors || []).includes(iconColor));
 
       if (adaptThemeColors.length) {
@@ -339,18 +347,25 @@ export default props => {
       <div className="flexRow alignItemsCenter mBottom15">
         <div className="textSecondary Font13 bold mRight10 label">{_l('图表配色')}</div>
         <div className="flexRow alignItemsCenter flex">
-          <div
-            className="selectChartColor flexRow alignItemsCenter pointer flex"
+          <Select
+            className="w100"
+            style={{ '--hap-select-height': '40px' }}
+            open={false}
+            value={name}
             onClick={() => setSelectChartColorVisible(true)}
-          >
-            <div className="flexRow alignItemsCenter flex">
-              {showColors.map((color, index) => (
-                <div key={index} style={{ background: color }} className="colorBlock" />
-              ))}
-              <div className="colorName ellipsis">{name}</div>
-            </div>
-            <Icon icon="arrow-down-border" className="textTertiary Font18" />
-          </div>
+            labelRender={() => (
+              <Flex align="center" gap={7}>
+                {!!showColors.length && (
+                  <Flex>
+                    {showColors.map((color, index) => (
+                      <div key={index} style={{ background: color, width: 24, height: 24 }} />
+                    ))}
+                  </Flex>
+                )}
+                <div className="ellipsis">{name}</div>
+              </Flex>
+            )}
+          />
           {/*
         <div className="colorSpacingLine" />
         <Tooltip title={_l('使用图表颜色')} placement="bottom">
@@ -372,9 +387,9 @@ export default props => {
         <div className="textSecondary Font13 bold mRight10 label">{_l('标题栏样式')}</div>
         <div className="flexRow alignItemsCenter flex">
           <Select
-            className="selectTitleSelect w100"
+            className="w100"
+            style={{ '--hap-select-height': '40px' }}
             value={config.titleStyle || 0}
-            suffixIcon={<Icon icon="expand_more" className="textTertiary Font20" />}
             options={titleStyles.map(data => ({
               value: data.value,
               label: (
@@ -408,22 +423,25 @@ export default props => {
       {renderTitleStylesConfig()}
       {renderNumberColorConfig()}
       {renderPivoTableColorConfig()}
-      <BaseColor
-        visible={selectChartColorVisible}
-        projectId={appPkg.projectId}
-        currentReport={{
-          style: chartColor,
-        }}
-        onChange={data => {
-          const { chartColorIndex = 1 } = config;
-          handleChangeConfig({
-            chartColor: data.style,
-            chartColorIndex: chartColorIndex + 1,
-          });
-          setSelectChartColorVisible(false);
-        }}
-        onCancel={() => setSelectChartColorVisible(false)}
-      />
+      {selectChartColorVisible && (
+        <BaseColor
+          visible={selectChartColorVisible}
+          projectId={appPkg.projectId}
+          themeColor={iconColor}
+          currentReport={{
+            style: chartColor,
+          }}
+          onChange={data => {
+            const { chartColorIndex = 1 } = config;
+            handleChangeConfig({
+              chartColor: data.style,
+              chartColorIndex: chartColorIndex + 1,
+            });
+            setSelectChartColorVisible(false);
+          }}
+          onCancel={() => setSelectChartColorVisible(false)}
+        />
+      )}
     </Fragment>
   );
 };

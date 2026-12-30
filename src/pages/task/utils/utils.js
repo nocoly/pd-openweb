@@ -1,7 +1,6 @@
 import React from 'react';
 import _ from 'lodash';
 import moment from 'moment';
-import { Modal } from 'ming-ui/antd-components';
 import config from '../config/config';
 
 // 请求错误处理
@@ -366,11 +365,11 @@ export const buildMyTaskIcon = (type, isBatch) => {
 };
 
 // 修改任务状态为未完成时出现弹层
-export const taskStatusDialog = (status, callback) => {
+export const taskStatusDialog = (status, callback, openConfirm) => {
   if (status) {
     callback();
   } else {
-    Modal.confirm({
+    openConfirm({
       title: _l('将任务设为未完成'),
       content: (
         <div

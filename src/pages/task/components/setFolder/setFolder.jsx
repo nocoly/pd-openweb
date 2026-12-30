@@ -1,6 +1,7 @@
-﻿import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment } from 'react';
 import { Modal, Radio, Tooltip } from 'ming-ui/antd-components';
 import ajaxRequest from 'src/api/taskCenter';
+import TaskConfirmScope from 'src/pages/task/components/TaskConfirmScope';
 import './less/setFolder.less';
 
 export default class SetFolder extends Component {
@@ -30,15 +31,15 @@ export default class SetFolder extends Component {
    * 项目下字段义字段，判断是否出现Dialog层
    * @param  {boolean} templateScope
    */
-  templateScopeDialog(templateScope) {
+  templateScopeDialog(templateScope, openConfirm) {
     // 模板作用域， false： 全部使用 true：顶层任务使用 ，逻辑默认值设定为true ，数据库历史原因，可以避免刷数据
     if (templateScope) {
-      Modal.confirm({
+      openConfirm({
         width: 490,
         closable: false,
         wrapClassName: 'setFolderComfirm',
         title: <span className="textError">{_l('您确定切换到只在项目下1级任务显示自定义任务内容？')}</span>,
-        content: <span class="Font13">{_l('切换后1级以下任务中的自定义任务内容所有数据将被删除，无法恢复')}</span>,
+        content: <span className="Font13">{_l('切换后1级以下任务中的自定义任务内容所有数据将被删除，无法恢复')}</span>,
         onCancel: () => {
           this.setState({
             templateScope: !templateScope,
@@ -96,15 +97,15 @@ export default class SetFolder extends Component {
    * @param  {number} auth
    * @param  {number} originalAuth
    */
-  folderAuthVisibleDialog(auth, originalAuth) {
+  folderAuthVisibleDialog(auth, originalAuth, openConfirm) {
     if (auth < originalAuth) {
-      Modal.confirm({
+      openConfirm({
         wrapClassName: 'setFolderComfirm',
         width: 490,
         closable: false,
         title: _l('注意：'),
         content: (
-          <span class="Font13">
+          <span className="Font13">
             {_l('这将导致成员能看到此项目下其当前不可见的任务，请确认其中的信息可以对成员公开。')}
           </span>
         ),
@@ -141,7 +142,7 @@ export default class SetFolder extends Component {
       });
   }
 
-  render() {
+  renderSettings(openConfirm) {
     const stageAuthSetting = {
       options: [
         {
@@ -180,7 +181,7 @@ export default class SetFolder extends Component {
         const value = event.target.value;
 
         this.setState({ templateScope: value });
-        this.templateScopeDialog(value);
+        this.templateScopeDialog(value, openConfirm);
       },
     };
 
@@ -206,20 +207,12 @@ export default class SetFolder extends Component {
         const originalAuth = this.state.folderAuthVisible;
 
         this.setState({ folderAuthVisible: value });
-        this.folderAuthVisibleDialog(value, originalAuth);
+        this.folderAuthVisibleDialog(value, originalAuth, openConfirm);
       },
     };
 
     return (
-      <Modal
-        open
-        rootClassName="setFolder"
-        mask={{ closable: true }}
-        keyboard
-        title={_l('项目配置')}
-        footer={null}
-        onCancel={this.props.onClose}
-      >
+      <Fragment>
         {this.state.data ? (
           <div>
             <div className="Font13 mBottom20">
@@ -261,6 +254,21 @@ export default class SetFolder extends Component {
         ) : (
           ''
         )}
+      </Fragment>
+    );
+  }
+  render() {
+    return (
+      <Modal
+        open
+        rootClassName="setFolder"
+        mask={{ closable: true }}
+        keyboard
+        title={_l('项目配置')}
+        footer={null}
+        onCancel={this.props.onClose}
+      >
+        <TaskConfirmScope>{openConfirm => this.renderSettings(openConfirm)}</TaskConfirmScope>
       </Modal>
     );
   }

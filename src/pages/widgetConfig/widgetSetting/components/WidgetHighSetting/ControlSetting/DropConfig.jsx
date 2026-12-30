@@ -5,21 +5,30 @@ import { handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSe
 import AssignValue from '../../OptionList/AssignValue';
 
 export default function DropConfig(props) {
-  const { data, onChange, fromPortal } = props;
+  const { data, onChange, fromPortal, capabilities, getCheckboxStatus, batchMode } = props;
   const [visible, setVisible] = useState(false);
-  const {
-    type,
-    dataSource,
-    advancedSetting: { showtype, allowadd, checktype, readonlyshowall, showselectall } = {},
-    options = [],
-    enumDefault,
-  } = data;
+  const { type, dataSource, advancedSetting: { showtype, checktype } = {}, options = [], enumDefault } = data;
 
   const hasScore = _.find(options, (i = {}) => _.isNumber(i.score));
+  const has = capability => !capabilities || capabilities.includes(capability);
+  const getState = (capability, isChecked) =>
+    getCheckboxStatus ? getCheckboxStatus(capability, isChecked) : { checked: isChecked(data), indeterminate: false };
+  const readonlyState = getState(
+    'readonlyshowall',
+    control => _.get(control, 'advancedSetting.readonlyshowall') === '1',
+  );
+  const allowAddState = getState('allowadd', control => _.get(control, 'advancedSetting.allowadd') === '1');
+  const selectAllState = getState('showselectall', control => _.get(control, 'advancedSetting.showselectall') === '1');
+  const handleCheckboxChange = (capability, checked, key) =>
+    onChange(
+      handleAdvancedSettingChange(data, { [key]: String(+checked) }),
+      capability,
+      getCheckboxStatus ? { sourceData: handleAdvancedSettingChange(data, { [key]: String(+!checked) }) } : undefined,
+    );
 
   return (
     <Fragment>
-      {!dataSource && !fromPortal && (
+      {!dataSource && !fromPortal && has('optionScore') && (
         <div className="labelWrap" style={{ justifyContent: 'space-between' }}>
           <Checkbox
             checked={!!enumDefault}
@@ -46,7 +55,7 @@ export default function DropConfig(props) {
           )}
         </div>
       )}
-      {visible && (
+      {has('optionScore') && visible && (
         <AssignValue
           options={options}
           enableScore={enumDefault === 1}
@@ -57,34 +66,24 @@ export default function DropConfig(props) {
           onCancel={() => setVisible(false)}
         />
       )}
-      {(type === 9 || (type === 10 && checktype !== '1')) && (
+      {(type === 9 || (type === 10 && checktype !== '1')) && has('readonlyshowall') && (
         <div className="labelWrap">
           <Checkbox
-            checked={readonlyshowall === '1'}
-            onChange={event =>
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  readonlyshowall: !event.target.checked ? '0' : '1',
-                }),
-              )
-            }
+            checked={readonlyState.checked}
+            indeterminate={readonlyState.indeterminate}
+            onChange={event => handleCheckboxChange('readonlyshowall', event.target.checked, 'readonlyshowall')}
             size="small"
           >
             <span>{_l('只读时显示全部选项')}</span>
           </Checkbox>
         </div>
       )}
-      {((type === 11 && showtype !== '2') || (type === 10 && checktype === '1')) && (
+      {has('allowadd') && (batchMode || (type === 11 && showtype !== '2') || (type === 10 && checktype === '1')) && (
         <div className="labelWrap">
           <Checkbox
-            checked={allowadd === '1'}
-            onChange={event =>
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  allowadd: !event.target.checked ? '0' : '1',
-                }),
-              )
-            }
+            checked={allowAddState.checked}
+            indeterminate={allowAddState.indeterminate}
+            onChange={event => handleCheckboxChange('allowadd', event.target.checked, 'allowadd')}
             size="small"
           >
             <span>{_l('允许用户增加选项')}</span>
@@ -99,17 +98,12 @@ export default function DropConfig(props) {
           </Checkbox>
         </div>
       )}
-      {type === 10 && (
+      {type === 10 && has('showselectall') && (
         <div className="labelWrap">
           <Checkbox
-            checked={showselectall === '1'}
-            onChange={event =>
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  showselectall: !event.target.checked ? '0' : '1',
-                }),
-              )
-            }
+            checked={selectAllState.checked}
+            indeterminate={selectAllState.indeterminate}
+            onChange={event => handleCheckboxChange('showselectall', event.target.checked, 'showselectall')}
             size="small"
           >
             <span>{_l('显示全选操作')}</span>

@@ -30,7 +30,7 @@
 }
 
 .mobileMyStatusModal {
-  .adm-popup-body {
+  .popupContentBox {
     display: flex;
     flex-direction: column;
     padding: 0 16px;
@@ -91,6 +91,9 @@
       }
     }
   }
+  .statusRemarkInput {
+    border-radius: 8px;
+  }
   .durationWrap {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
@@ -102,7 +105,7 @@
     line-height: 36px;
     text-align: center;
     background: var(--color-background-tertiary);
-    border-radius: 3px;
+    border-radius: 8px;
     &.active {
       background: var(--color-primary-transparent);
       color: var(--color-link-hover);
@@ -115,6 +118,7 @@
     height: 36px;
     padding: 0 10px;
     border: 1px solid var(--color-border-secondary);
+    border-radius: 8px;
   }
   .Input.error {
     border-color: var(--color-error);

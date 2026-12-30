@@ -27,11 +27,12 @@ const SELECT_STYLES = {
   popup: { root: { minWidth: 160 } },
 };
 
+const DISPLAY_MAP = { en: 'EN', 'zh-Hans': 'CN', 'zh-Hant': 'TC', ja: 'JP', th: 'TH', ms: 'MS', es: 'ES', ko: 'KO' };
+
 export default props => {
-  const displayMap = { en: 'EN', 'zh-Hans': 'CN', 'zh-Hant': 'TC', ja: 'JP', th: 'TH', ms: 'MS' };
   const DATA = window
     .getAllowLangConfig()
-    .map(item => ({ label: item.value, value: item.key, display: displayMap[item.key] }));
+    .map(item => ({ label: item.value, value: item.key, display: DISPLAY_MAP[item.key] }));
   const currentValue = getCookie('i18n_langtag') || window.getDefaultLangKey();
 
   return (

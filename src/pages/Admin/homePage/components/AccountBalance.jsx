@@ -7,6 +7,7 @@ import agentAjax from 'src/api/agent.js';
 import certificationApi from 'src/api/certification.js';
 import projectSettingAjax from 'src/api/projectSetting';
 import PurchaseExpandPack from 'src/pages/Admin/components/PurchaseExpandPack.jsx';
+import { getAIWelfarePointTip } from 'src/pages/Admin/organization/billing/config';
 import { useSelectCertification } from 'src/pages/certification/components/SelectCertification';
 import { useEarlyWarningDialog } from 'src/pages/workflow/WorkflowList/components/WorkflowMonitor/EarlyWarningDialog';
 import { navigateTo } from 'src/router/navigation/navigateTo';
@@ -57,6 +58,7 @@ const PRIMARY_ROUND_BUTTON_PROPS = { type: 'primary', shape: 'round' };
 
 // 组织管理首页-账户信用点卡片
 export default function AccountBalance(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { projectId, data, authority, isTrial, isFree, trialAuthenticate, refreshFlag, updateData = () => {} } = props;
   const isSaas = !window.platformENV.isLocal;
   const [agentBillingFreeQuota, setAgentBillingFreeQuota] = useState({});
@@ -170,7 +172,7 @@ export default function AccountBalance(props) {
 
   // 身份认证
   const handleAuthenticate = () => {
-    Modal.confirm({
+    confirmModal.confirm({
       title: _l('请先完成组织身份认证'),
       content: _l('需要完成组织身份认证后才能进行信用点充值'),
       okText: _l('前往认证'),
@@ -213,6 +215,7 @@ export default function AccountBalance(props) {
 
   return (
     <div className="infoCard">
+      {modalContextHolder}
       {selectCertificationHolder}
       {earlyWarningDialogHolder}
       <div>
@@ -226,14 +229,10 @@ export default function AccountBalance(props) {
                     <Fragment>
                       <div>
                         {_l(
-                          '「信用点」用于系统中Mingo AI功能、发送邮件、短信等计费服务自动扣费。为避免系统功能不可用，请确保账户信用点余额充足。',
+                          '「信用点」用于系统中 Mingo AI 功能、Compute、发送邮件、短信等计费服务自动扣费。为避免系统功能不可用，请确保账户信用点余额充足。',
                         )}
                       </div>
-                      <div className="mTop12">
-                        {_l(
-                          '其中「AI 福利点」为平台赠送额度（1福利点=1个信用点），仅抵扣 Mingo AI功能费用；使用时会优先消耗 AI 福利点，额度用尽后再从通用信用点扣费。',
-                        )}
-                      </div>
+                      <div className="mTop12">{getAIWelfarePointTip()}</div>
                     </Fragment>
                   ) : (
                     <div>
@@ -303,7 +302,7 @@ export default function AccountBalance(props) {
               ))}
             {hasBalance && (
               <Fragment>
-                <Button shape="round" onClick={() => navigateTo(`/admin/billinfo/${projectId}/recharge`)}>
+                <Button shape="round" onClick={() => navigateTo(`/admin/billing/${projectId}/details/credit`)}>
                   {_l('使用明细')}
                 </Button>
                 {isSaas && (

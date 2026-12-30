@@ -5,6 +5,7 @@ import styled from 'styled-components';
 import { Input } from 'ming-ui/antd-components';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import paymentAjax from 'src/api/payment';
+import { useCurrencyAmount } from '../currencyAmount';
 
 const Wrap = styled(Popup)`
   .popupContent {
@@ -17,12 +18,13 @@ const Wrap = styled(Popup)`
 function AgreeOrRefuseRefund(props) {
   const { visible, status, amount, onClose = () => {}, onOk = () => {} } = props;
   const isRefund = status === 4;
+  const formatAmount = useCurrencyAmount(props.currency);
 
   return (
     <Wrap bodyClassName="popupContent" visible={visible} onClose={onClose}>
       <div className="Font17 bold mBottom16">{isRefund ? _l('是否拒绝退款?') : _l('是否同意退款?')}</div>
       <div className="Font12 textTertiary mBottom24">
-        {isRefund ? '' : _l('同意退款后，申请的退款金额 ¥%0 将原路退回到用户账户中', amount)}
+        {isRefund ? '' : _l('同意退款后，申请的退款金额 %0 将原路退回到用户账户中', formatAmount(amount))}
       </div>
       <div className="flexRow">
         <Button className="flex mRight5 Font14 bold textSecondary" onClick={onClose}>
@@ -63,6 +65,7 @@ function RefundConfirm(props) {
     refundSuccuss = () => {},
   } = props;
   const [amount, setAmount] = useState(props.amount);
+  const formatAmount = useCurrencyAmount(props.currency);
   const [isFocus, setIsFocus] = useState(false);
   const inputRef = useRef();
 
@@ -100,7 +103,7 @@ function RefundConfirm(props) {
     }
 
     if (Number(amount) <= 0) {
-      alert(_l('至少退款0.01元'), 2);
+      alert(_l('至少退款%0', formatAmount(0.01)), 2);
       return;
     }
 
@@ -139,8 +142,8 @@ function RefundConfirm(props) {
       <Input
         ref={inputRef}
         className="w100 mBottom24"
-        value={!isFocus && (amount || amount === 0) ? _l('%0元', amount) : amount}
-        placeholder={isFocus ? undefined : _l('最多可退款%0元', max)}
+        value={!isFocus && (amount || amount === 0) ? formatAmount(amount) : amount}
+        placeholder={isFocus ? undefined : _l('最多可退款%0', formatAmount(max))}
         suffix={
           <div className="Hand colorPrimary Hover_51 Font14" onClick={() => setAmount(max > 0 ? max : 0)}>
             {_l('全部退款')}

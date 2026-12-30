@@ -3,8 +3,10 @@ import { connect } from 'react-redux';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentController from 'src/api/department';
 import { DirectoryTree } from 'src/ming-ui/antd-components/AsyncAntd';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { updateCursor } from '../../actions/current';
 import {
   departmentUpdate,
@@ -284,6 +286,7 @@ class DepartmentTree extends React.Component {
                 <div className="flex ellipsis">{item.departmentName}</div>
               </Tooltip>
               <DiaActionTree
+                openConfirm={this.props.openConfirm}
                 item={item}
                 parentData={parentData}
                 open={showAction && item.departmentId === this.props.cursor}
@@ -455,4 +458,4 @@ const ConnectedNode = connect(mapStateToProps, {
   sortDepartmentsFn,
 })(DepartmentTree);
 
-export default ConnectedNode;
+export default withOpeners(ConnectedNode, { openConfirm: useAdminConfirm });

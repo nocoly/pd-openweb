@@ -6,7 +6,6 @@ import { Icon } from 'ming-ui';
 import { getRequest } from 'src/utils/platform/browser/device';
 import Date from './Date';
 import OperationType from './OperationType';
-import SelectAllAppProcess from './SelectAllAppProcess';
 import SelectAppProcess from './SelectAppProcess';
 import SelectProject from './SelectProject';
 import Status from './Status';
@@ -97,18 +96,6 @@ export default props => {
     );
   };
 
-  const renderSelectAllAppProcess = () => {
-    return (
-      <SelectAllAppProcess
-        visible={visible}
-        requestAppId={requestAppId}
-        apkId={queryParam.apkId}
-        processId={queryParam.processId}
-        onChange={data => onChangeQueryParam({ ...queryParam, ...data })}
-      />
-    );
-  };
-
   const renderOperationType = () => {
     return (
       <OperationType
@@ -145,7 +132,7 @@ export default props => {
           {renderDate()}
           {['completeDispose'].includes(tab) && renderOperationType()}
           {['completeMySponsor'].includes(tab) && renderStatus()}
-          {isProcessed && renderSelectAllAppProcess()}
+          {isProcessed && renderSelectAppProcess()}
         </div>
         <div className="footer flexRow valignWrapper">
           <div

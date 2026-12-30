@@ -2,7 +2,8 @@
 import { connect } from 'react-redux';
 import _ from 'lodash';
 import { Button, Dropdown, Tooltip } from 'ming-ui/antd-components';
-import createTask from 'src/components/createTask/load';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useTaskCreation } from 'src/pages/task/components/TaskCreationScope';
 import GanttDialog from '../../component/ganttDialog';
 import config from '../../config/config';
 import {
@@ -97,7 +98,7 @@ class FolderToolbar extends Component {
    * 创建任务
    */
   createTask() {
-    createTask();
+    this.props.openCreateTask();
   }
 
   /**
@@ -227,7 +228,7 @@ class FolderToolbar extends Component {
   }
 }
 
-export default connect(state => {
+const ConnectedFolderToolbar = connect(state => {
   const { stateConfig, taskConfig } = state.task;
 
   return {
@@ -235,3 +236,5 @@ export default connect(state => {
     taskConfig,
   };
 })(FolderToolbar);
+
+export default withOpeners(ConnectedFolderToolbar, { openCreateTask: useTaskCreation });

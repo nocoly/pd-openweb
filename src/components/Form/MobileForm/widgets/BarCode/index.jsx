@@ -1,9 +1,9 @@
-import React, { memo, useContext, useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { BarCode, Qr } from 'ming-ui';
-import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
-import previewAttachments, { transformQiniuUrl } from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { transformQiniuUrl, usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import emptyCover from 'src/pages/worksheet/assets/emptyCover.png';
 import { getBarCodeValue } from 'src/utils/domain/control/barCode';
 import { parseDataSource } from 'src/utils/domain/control/metadata';
@@ -37,7 +37,7 @@ const EmptyTag = styled.div`
 `;
 
 const BarCodeWidget = props => {
-  const { openPreviewAttachments = previewAttachments } = useContext(RecordInfoContext) || props;
+  const { openPreviewAttachments } = props;
   const {
     from,
     formData,
@@ -144,4 +144,4 @@ BarCodeWidget.propTypes = {
   className: PropTypes.string,
 };
 
-export default memo(BarCodeWidget);
+export default withOpeners(memo(BarCodeWidget), { openPreviewAttachments: usePreviewAttachments });

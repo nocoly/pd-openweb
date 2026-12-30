@@ -1,6 +1,5 @@
 ﻿import React from 'react';
 import Agent from 'src/components/Agent';
-// import CustomBot from './modules/CustomBot';
 import MingoWelcome from './ChatBot/components/MingoWelcome';
 import { MINGO_TASK_TYPE } from './ChatBot/enum';
 import HelpAgentChat from './HelpAgentChat';
@@ -10,12 +9,12 @@ import CreateRecordBot from './modules/CreateRecordBot';
 import CreateWorksheetBot from './modules/CreateWorksheetBot';
 import CreateWorksheetDataBot from './modules/CreateWorksheetDataBot';
 
-const agentRuntime = { autoFocus: true };
-
 export default function MingoEntry({
   taskType,
   sheetList,
   base,
+  drawerSessionScope,
+  computeEntry,
   updateIsChatting = () => {},
   setTitle = () => {},
   onUpdateTaskType = () => {},
@@ -27,6 +26,8 @@ export default function MingoEntry({
     // 点击首页建议/输入提交时切到对应任务（如 CREATE_APP_ASSIGNMENT 走新 agent）。
     return (
       <MingoWelcome
+        drawerSessionScope={drawerSessionScope}
+        computeEntry={computeEntry}
         onStartTask={task => {
           updateIsChatting(true);
           onUpdateTaskType(task.type);
@@ -57,7 +58,8 @@ export default function MingoEntry({
     // 帮助中心（智能客服）：钉住 help-agent 的单会话帮助对话，详见 HelpAgentChat
     return <HelpAgentChat updateIsChatting={updateIsChatting} />;
   } else if (taskType === MINGO_TASK_TYPE.CREATE_APP_ASSIGNMENT) {
-    return <Agent runtime={agentRuntime} />;
+    // 应用内抽屉：挂载位固定（重新打开 / 固定切换接上同一会话），用户主动关闭后转入后台继续运行
+    return <Agent scene="drawer" runtime={{ drawerSessionScope, scopeKey: `drawer:${drawerSessionScope}` }} />;
   }
 
   return null;

@@ -3,7 +3,7 @@ import _ from 'lodash';
 import { Icon, LoadDiv, Support } from 'ming-ui';
 import { Drawer, Input, Radio, Tooltip } from 'ming-ui/antd-components';
 import { getDefaultCountry } from 'ming-ui/components/PhoneNumberInput/util';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import importUserController from 'src/api/importUser';
 import userAjax from 'src/api/user';
@@ -18,7 +18,7 @@ import EditUser from '../EditUser';
 import TextInput from '../TextInput';
 import './index.less';
 
-class AddUser extends Component {
+export class AddUser extends Component {
   constructor(props) {
     super(props);
     const { dialCode } = getControlledPhoneValue('', getDefaultCountry());
@@ -47,7 +47,7 @@ class AddUser extends Component {
   dialogSelectUserHandler = () => {
     const { projectId } = this.props;
     const _this = this;
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromAdmin: true,
       SelectUserSettings: {
         filterProjectId: projectId,
@@ -198,6 +198,7 @@ class AddUser extends Component {
 
     this.setState({ isClickSubmit: true, errors });
     if (isUploading) return false;
+
     let check = !_.isEmpty(user)
       ? false
       : inviteType === 'mobile'
@@ -566,6 +567,7 @@ class AddUser extends Component {
           mask={{ closable: false }}
           closable={false}
         >
+          {this.props.modalContextHolder}
           <div className="addEditUserInfoWrap" key="addEditUserInfo">
             <div className="headerInfo">
               <div className="Font17 Bold flex">{_l('添加人员')}</div>
@@ -664,6 +666,16 @@ class AddUser extends Component {
   }
 }
 
-export default withOpeners(AddUser, {
-  openAddUserFeedback: useAddUserFeedback,
-});
+const AddUserWithOpeners = withOpeners(AddUser, { openAddUserFeedback: useAddUserFeedback });
+
+export default function AddUserWithModal(props) {
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+
+  return (
+    <AddUserWithOpeners
+      {...props}
+      openDialogSelectUser={openDialogSelectUser}
+      modalContextHolder={dialogSelectUserHolder}
+    />
+  );
+}

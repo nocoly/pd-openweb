@@ -1,13 +1,18 @@
 import React, { Component } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
-import { Button, Checkbox, DatePicker, Modal, Select, Switch } from 'ming-ui/antd-components';
+import { Button, Checkbox, DatePicker, Flex, Select, Switch } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/externalPortal';
 import projectAjax from 'src/api/project';
 import projectSetting from 'src/api/projectSetting';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import Search from 'src/pages/workflow/components/Search';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate, formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import PaginationWrap from '../../components/PaginationWrap';
 import PurchaseExpandPack from '../../components/PurchaseExpandPack';
 import './index.less';
@@ -35,7 +40,7 @@ const getValue = (value, type) => {
   return value ? `${value} 23:59` : value;
 };
 
-export default class PortalList extends Component {
+class PortalList extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -179,8 +184,8 @@ export default class PortalList extends Component {
   setAutoOrderStatus = () => {
     const { projectId, autoPurchaseExternalUserExtPack } = this.state;
 
-    Modal.confirm({
-      width: autoPurchaseExternalUserExtPack ? 480 : 800,
+    this.props.openConfirm({
+      width: autoPurchaseExternalUserExtPack ? 480 : 560,
       title: autoPurchaseExternalUserExtPack ? _l('确认关闭自动订购？') : _l('是否开启自动订购？'),
       okButtonProps: {
         danger: (autoPurchaseExternalUserExtPack ? 'danger' : 'primary') === 'danger',
@@ -188,7 +193,7 @@ export default class PortalList extends Component {
       content: autoPurchaseExternalUserExtPack ? null : (
         <div>
           {_l('开启后，当外部用户额度剩余不足20人时，自动购买')}
-          <span class="Bold textPrimary mLeft3 mRight3">{_l('500信用点/100人')}</span>
+          <span className="Bold textPrimary mLeft3 mRight3">{_l('500信用点/100人')}</span>
           {_l('的外部用户额度，从账户信用点中扣款')}
         </div>
       ),
@@ -262,8 +267,12 @@ export default class PortalList extends Component {
         <div className="w150 ellipsis">{item.mobilePhone}</div>
         <div className="w150 ellipsis">{item.email}</div>
         <div className="columnWidth ellipsis">{item.appName}</div>
-        <div className="columnWidth ellipsis">{item.createTime ? createTimeSpan(item.createTime) : ''}</div>
-        <div className="columnWidth ellipsis">{item.lastTime ? createTimeSpan(item.lastTime) : ''}</div>
+        <div className="columnWidth ellipsis">
+          {item.createTime ? formatProjectTimeSpan(item.createTime, this.props.projectId) : ''}
+        </div>
+        <div className="columnWidth ellipsis">
+          {item.lastTime ? formatProjectTimeSpan(item.lastTime, this.props.projectId) : ''}
+        </div>
         <div className="w60 mRight20 TxtCenter">
           <span className="Hand deleteBtn" onClick={() => this.handleDelete([item.accountId])}>
             {_l('删除')}
@@ -288,7 +297,7 @@ export default class PortalList extends Component {
    * 删除
    */
   handleDelete(ids) {
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="Red Font17 textError">{_l('删除用户')}</span>,
       content: _l('删除后用户需要重新注册才可访问所在的应用'),
       onOk: () => {
@@ -380,9 +389,8 @@ export default class PortalList extends Component {
               projectId={this.props.projectId}
             />
           )}
-          <div className="flex"></div>
           {window.platformENV.isHap && (
-            <div className="flexRow alignItemsCenter">
+            <Flex className="flex nowrap" align="center" justify="end" gap={8}>
               <Switch
                 size="small"
                 checked={autoPurchaseExternalUserExtPack}
@@ -391,8 +399,8 @@ export default class PortalList extends Component {
                   return this.setAutoOrderStatus(!checked, event);
                 }}
               />
-              <span className="textSecondary Hand mLeft5">{_l('自动订购')}</span>
-            </div>
+              <span className="textSecondary Hand">{_l('自动订购')}</span>
+            </Flex>
           )}
         </div>
 
@@ -419,7 +427,14 @@ export default class PortalList extends Component {
               const [startDateKey, endDateKey] = item.key;
               const startDate = this.state[startDateKey];
               const endDate = this.state[endDateKey];
-              const rangeText = startDate && endDate ? _l('%0 至 %1', startDate, endDate) : undefined;
+              const rangeText =
+                startDate && endDate
+                  ? _l(
+                      '%0 至 %1',
+                      formatProjectDate(startDate, this.props.projectId),
+                      formatProjectDate(endDate, this.props.projectId),
+                    )
+                  : undefined;
 
               return (
                 <div key={item.id} className="w200 mLeft12 Relative">
@@ -448,7 +463,8 @@ export default class PortalList extends Component {
                   {openDateRangePicker === item.id && (
                     <DatePicker.RangePicker
                       allowClear={false}
-                      format="YYYY-MM-DD"
+                      format={(getCurrentProject(this.props.projectId).dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')}
+                      locale={getCurrentProject(this.props.projectId).dateFormat?.includes('#EN#') ? en_US : undefined}
                       open
                       style={RANGE_PICKER_TRIGGER_STYLE}
                       value={startDate && endDate ? [moment(startDate), moment(endDate)] : null}
@@ -525,7 +541,7 @@ export default class PortalList extends Component {
           <div className="w60 mRight20">{_l('操作')}</div>
         </div>
 
-        <div className="flex flexColumn mTop16 overflowHidden">
+        <div className="flex flexColumn overflowHidden">
           {loading ? <LoadDiv className="mTop15" /> : this.renderList()}
         </div>
         <PaginationWrap total={total} pageIndex={pageIndex} pageSize={this.state.pageSize} onChange={this.changPage} />
@@ -533,3 +549,5 @@ export default class PortalList extends Component {
     );
   }
 }
+
+export default withOpeners(PortalList, { openConfirm: useAdminConfirm });

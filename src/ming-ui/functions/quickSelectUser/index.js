@@ -1,12 +1,11 @@
 import React, { forwardRef, Fragment, useEffect, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
 import { useClickAway } from 'react-use';
 import _ from 'lodash';
 import { any, arrayOf, bool, func, number, object, shape, string } from 'prop-types';
 import { LoadDiv } from 'ming-ui';
 import { Popover } from 'ming-ui/antd-components';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { useManageOftenUserDialog } from 'ming-ui/functions/dialogSelectUser/GeneralSelect/ManageOftenUserDialog';
 import { createControllableOpenHandler, getMergedTriggerEventHandlers } from 'src/utils/platform/react/interaction';
 import { Con, Content, Search, Tabs, UserList } from './Comps';
 import { getAccounts, getUsers } from './util';
@@ -39,6 +38,7 @@ export function UserSelector(props) {
     onSelect = () => {}, // 选中回调
   } = props;
   const conRef = useRef();
+  const nestedDialogOpenRef = useRef(false);
   const scrollRef = useRef();
   const loadedRequestRef = useRef();
   const loadListRef = useRef();
@@ -56,6 +56,38 @@ export function UserSelector(props) {
   const [list, setList] = useState([]);
   const [hadShowMore, setHadShowMore] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const { holder: dialogSelectUserHolder, open: openDialogSelectUser } = useDialogSelectUser();
+  const { holder: manageOftenUserDialogHolder, open: openManageOftenUserDialog } = useManageOftenUserDialog();
+
+  const closeAfterNestedDialog = React.useCallback(() => {
+    nestedDialogOpenRef.current = false;
+    setTimeout(() => onClose(true));
+  }, [onClose]);
+
+  const handleOpenDialogSelectUser = React.useCallback(
+    options => {
+      nestedDialogOpenRef.current = true;
+      openDialogSelectUser({
+        ...options,
+        onCancel: (...args) => {
+          options.onCancel?.(...args);
+          closeAfterNestedDialog();
+        },
+      });
+    },
+    [closeAfterNestedDialog, openDialogSelectUser],
+  );
+
+  const handleOpenManageOftenUserDialog = React.useCallback(
+    options => {
+      nestedDialogOpenRef.current = true;
+      openManageOftenUserDialog({
+        ...options,
+        onClose: closeAfterNestedDialog,
+      });
+    },
+    [closeAfterNestedDialog, openManageOftenUserDialog],
+  );
   const isStatic =
     !_.isEmpty(staticAccounts) && !(staticAccounts.length === 1 && _.get(staticAccounts, '0.accountId') === 'isEmpty');
   const resolvedProjectId = projectId || _.get(props, 'SelectUserSettings.projectId');
@@ -181,6 +213,8 @@ export function UserSelector(props) {
   }
 
   useClickAway(conRef, e => {
+    if (nestedDialogOpenRef.current) return;
+
     if (e.target instanceof Element && e.target.closest('.cellUsers, .userCardSite')) {
       return;
     }
@@ -221,167 +255,176 @@ export function UserSelector(props) {
     type,
   ]);
   return (
-    <Con
-      ref={conRef}
-      className="selectUserBox"
-      onClick={() => {
-        if (conRef.current && conRef.current.querySelector('input')) {
-          conRef.current.querySelector('input').focus();
-        }
-      }}
-    >
-      {tabType === 3 && (
-        <Tabs
-          active={activeTab}
-          onActive={value => {
-            const newType = selectRangeOptions ? 'range' : value === 1 ? 'external' : 'normal';
-            setType(newType);
-            setActiveTab(value);
-            setKeywords('');
-          }}
-        />
-      )}
-      <Search
-        isHidAddUser={isHidAddUser || isStatic}
-        type={type}
-        keywords={keywords}
-        parentProps={props}
-        setKeywords={value => {
-          setLoading(true);
-          setPageIndex(1);
-          setKeywords(value);
-          debounceLoadList({ type, keywords: value });
-        }}
-        onKeyDown={e => {
-          if (!_.includes(['Escape', 'Tab'], e.key)) {
-            e.stopPropagation();
-          }
-
-          let newIndex;
-          let selected;
-
-          switch (e.key) {
-            case 'ArrowUp':
-              newIndex = activeIndex - 1;
-              break;
-            case 'ArrowDown':
-              newIndex = activeIndex + 1;
-              break;
-            case 'Enter':
-              selected = prefixUsers
-                .slice(0, hadShowMore ? prefixUsers.length : prefixUsers.length < 2 ? prefixUsers.length : 2)
-                .concat(usersForUserList)[activeIndex];
-              if (selected) {
-                handleSelect(selected);
-              }
-
-              break;
-            case 'Escape':
-              onClose(true);
-              break;
-            default:
-              break;
-          }
-
-          if (newIndex < 0) {
-            newIndex = 0;
-          }
-
-          if (!scrollRef.current) {
-            return;
-          }
-
-          const listLength = scrollRef.current.querySelectorAll('.userItem').length;
-
-          if (newIndex >= listLength) {
-            newIndex = listLength - 1;
-          }
-
-          if (!_.isUndefined(newIndex)) {
-            setActiveIndex(newIndex);
-            const scrollContent = scrollRef.current;
-            const item = scrollContent.querySelectorAll(`.userItem`)[newIndex];
-
-            if (!item) return;
-
-            if (newIndex > activeIndex) {
-              if (item.offsetTop > scrollContent.offsetHeight + scrollContent.scrollTop) {
-                scrollContent.scrollTop = scrollContent.scrollTop + 44;
-              }
-            } else if (item.offsetTop - 44 < scrollContent.scrollTop) {
-              scrollContent.scrollTop = scrollContent.scrollTop - 44;
-            }
-          }
-        }}
-        onSelect={onSelect}
-        onClose={onClose}
-      />
-      <Content
-        ref={scrollRef}
-        style={{ minHeight }}
-        onWheel={e => {
-          if (loading || type !== 'external' || loadOuted) {
-            return;
-          }
-
-          const isDown = e.deltaY > 0;
-          const $container = scrollRef.current;
-
-          if (!$container) {
-            return;
-          }
-
-          const containerHeight = $container.offsetHeight;
-          const containerScrollHeight = $container.scrollHeight;
-          const containerScrollTop = $container.scrollTop;
-          const offsetBottom = containerScrollHeight - containerScrollTop - containerHeight;
-
-          if (isDown && offsetBottom < 80) {
-            setPageIndex(pageIndex + 1);
-            setLoading(true);
-            debounceLoadList({ type, clear: false, keywords, pageIndex: pageIndex + 1 });
+    <React.Fragment>
+      {dialogSelectUserHolder}
+      {manageOftenUserDialogHolder}
+      <Con
+        ref={conRef}
+        className="selectUserBox"
+        onClick={() => {
+          if (conRef.current && conRef.current.querySelector('input')) {
+            conRef.current.querySelector('input').focus();
           }
         }}
       >
-        {!!prefixUsers.length && (
-          <Fragment>
+        {tabType === 3 && (
+          <Tabs
+            active={activeTab}
+            onActive={value => {
+              const newType = selectRangeOptions ? 'range' : value === 1 ? 'external' : 'normal';
+              setType(newType);
+              setActiveTab(value);
+              setKeywords('');
+            }}
+          />
+        )}
+        <Search
+          isHidAddUser={isHidAddUser || isStatic}
+          type={type}
+          keywords={keywords}
+          parentProps={props}
+          setKeywords={value => {
+            setLoading(true);
+            setPageIndex(1);
+            setKeywords(value);
+            debounceLoadList({ type, keywords: value });
+          }}
+          onKeyDown={e => {
+            if (!_.includes(['Escape', 'Tab'], e.key)) {
+              e.stopPropagation();
+            }
+
+            let newIndex;
+            let selected;
+
+            switch (e.key) {
+              case 'ArrowUp':
+                newIndex = activeIndex - 1;
+                break;
+              case 'ArrowDown':
+                newIndex = activeIndex + 1;
+                break;
+              case 'Enter':
+                selected = prefixUsers
+                  .slice(0, hadShowMore ? prefixUsers.length : prefixUsers.length < 2 ? prefixUsers.length : 2)
+                  .concat(usersForUserList)[activeIndex];
+                if (selected) {
+                  handleSelect(selected);
+                }
+
+                break;
+              case 'Escape':
+                onClose(true);
+                break;
+              default:
+                break;
+            }
+
+            if (newIndex < 0) {
+              newIndex = 0;
+            }
+
+            if (!scrollRef.current) {
+              return;
+            }
+
+            const listLength = scrollRef.current.querySelectorAll('.userItem').length;
+
+            if (newIndex >= listLength) {
+              newIndex = listLength - 1;
+            }
+
+            if (!_.isUndefined(newIndex)) {
+              setActiveIndex(newIndex);
+              const scrollContent = scrollRef.current;
+              const item = scrollContent.querySelectorAll(`.userItem`)[newIndex];
+
+              if (!item) return;
+
+              if (newIndex > activeIndex) {
+                if (item.offsetTop > scrollContent.offsetHeight + scrollContent.scrollTop) {
+                  scrollContent.scrollTop = scrollContent.scrollTop + 44;
+                }
+              } else if (item.offsetTop - 44 < scrollContent.scrollTop) {
+                scrollContent.scrollTop = scrollContent.scrollTop - 44;
+              }
+            }
+          }}
+          onSelect={onSelect}
+          openDialogSelectUser={handleOpenDialogSelectUser}
+          onClose={onClose}
+        />
+        <Content
+          ref={scrollRef}
+          style={{ minHeight }}
+          onWheel={e => {
+            if (loading || type !== 'external' || loadOuted) {
+              return;
+            }
+
+            const isDown = e.deltaY > 0;
+            const $container = scrollRef.current;
+
+            if (!$container) {
+              return;
+            }
+
+            const containerHeight = $container.offsetHeight;
+            const containerScrollHeight = $container.scrollHeight;
+            const containerScrollTop = $container.scrollTop;
+            const offsetBottom = containerScrollHeight - containerScrollTop - containerHeight;
+
+            if (isDown && offsetBottom < 80) {
+              setPageIndex(pageIndex + 1);
+              setLoading(true);
+              debounceLoadList({ type, clear: false, keywords, pageIndex: pageIndex + 1 });
+            }
+          }}
+        >
+          {!!prefixUsers.length && (
+            <Fragment>
+              <UserList
+                showMore
+                notShowCurrentUserName
+                type={type}
+                activeIndex={activeIndex}
+                list={prefixUsers}
+                onSelect={handleSelect}
+                onShowMore={() => setHadShowMore(true)}
+                openDialogSelectUser={handleOpenDialogSelectUser}
+                openManageOftenUserDialog={handleOpenManageOftenUserDialog}
+                projectId={baseArgs.projectId}
+                selectedAccountIds={selectedAccountIds}
+              />
+              <hr />
+            </Fragment>
+          )}
+          {!isStatic && type === 'normal' && !keywords && activeTab !== 1 && (
+            <div className="moduleName">{_l('最常协作')}</div>
+          )}
+          {
             <UserList
-              showMore
-              notShowCurrentUserName
               type={type}
-              activeIndex={activeIndex}
-              list={prefixUsers}
-              onSelect={handleSelect}
-              onShowMore={() => setHadShowMore(true)}
+              appId={appId}
+              loading={loading}
+              keywords={keywords}
+              showManageBtn={!isStatic && type === 'normal' && activeTab !== 1}
+              activeIndex={
+                activeIndex - (hadShowMore ? prefixUsers.length : prefixUsers.length < 2 ? prefixUsers.length : 2)
+              }
+              list={usersForUserList}
+              openDialogSelectUser={handleOpenDialogSelectUser}
+              openManageOftenUserDialog={handleOpenManageOftenUserDialog}
               projectId={baseArgs.projectId}
               selectedAccountIds={selectedAccountIds}
+              onClose={onClose}
+              onSelect={handleSelect}
             />
-            <hr />
-          </Fragment>
-        )}
-        {!isStatic && type === 'normal' && !keywords && activeTab !== 1 && (
-          <div className="moduleName">{_l('最常协作')}</div>
-        )}
-        {
-          <UserList
-            type={type}
-            appId={appId}
-            loading={loading}
-            keywords={keywords}
-            showManageBtn={!isStatic && type === 'normal' && activeTab !== 1}
-            activeIndex={
-              activeIndex - (hadShowMore ? prefixUsers.length : prefixUsers.length < 2 ? prefixUsers.length : 2)
-            }
-            list={usersForUserList}
-            projectId={baseArgs.projectId}
-            selectedAccountIds={selectedAccountIds}
-            onClose={onClose}
-            onSelect={handleSelect}
-          />
-        }
-        {!isStatic && loading && <LoadDiv />}
-      </Content>
-    </Con>
+          }
+          {!isStatic && loading && <LoadDiv />}
+        </Content>
+      </Con>
+    </React.Fragment>
   );
 }
 
@@ -514,70 +557,84 @@ UserSelectPopover.propTypes = {
   zIndex: number,
 };
 
-export default function quickSelectUser(target, props = {}) {
-  const $con = document.createElement('div');
-  let destroyed = false;
+function QuickSelectUserHolder({ config, onClose }) {
+  const { target, props } = config;
+  const [position, setPosition] = useState({ left: 0, top: 0 });
 
-  function setPosition() {
-    if (_.isFunction(_.get(target, 'getBoundingClientRect'))) {
+  useEffect(() => {
+    const updatePosition = () => {
+      if (!_.isFunction(_.get(target, 'getBoundingClientRect'))) return;
+
       const rect = target.getBoundingClientRect();
-      $con.style.left = `${rect.left}px`;
-      $con.style.top = `${rect.bottom}px`;
-    }
-  }
+      setPosition({ left: rect.left, top: rect.bottom });
+    };
 
-  $con.style.position = 'fixed';
-  $con.style.width = '0';
-  $con.style.height = '0';
-  $con.style.pointerEvents = 'none';
-  setPosition();
-  document.body.appendChild($con);
-  window.addEventListener('resize', setPosition);
-  window.addEventListener('scroll', setPosition, true);
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
 
-  const root = createRoot($con);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [target]);
 
-  function destory() {
-    if (destroyed) return;
-
-    destroyed = true;
-    window.removeEventListener('resize', setPosition);
-    window.removeEventListener('scroll', setPosition, true);
-    root.unmount();
-    if ($con.parentNode) {
-      $con.parentNode.removeChild($con);
-    }
-  }
-
-  function close() {
-    if (destroyed) return;
-
-    if (_.isFunction(props.onClose)) {
-      props.onClose();
-    }
-
-    destory();
-  }
-
-  root.render(
-    <AntdConfigProvider>
-      <BrowserRouter>
-        <UserSelectPopover
-          {...props}
-          open
-          trigger={[]}
-          onOpenChange={visible => {
-            if (!visible) close();
-          }}
-          onClose={close}
-        >
-          <span style={{ display: 'block', width: 0, height: 0 }} />
-        </UserSelectPopover>
-      </BrowserRouter>
-    </AntdConfigProvider>,
+  return (
+    <span
+      style={{
+        display: 'block',
+        position: 'fixed',
+        left: position.left,
+        top: position.top,
+        width: 0,
+        height: 0,
+        pointerEvents: 'none',
+      }}
+    >
+      <UserSelectPopover
+        {...props}
+        open
+        trigger={[]}
+        onOpenChange={visible => {
+          if (!visible) onClose();
+        }}
+        onClose={onClose}
+      >
+        <span style={{ display: 'block', width: 0, height: 0 }} />
+      </UserSelectPopover>
+    </span>
   );
+}
 
-  return {
-    destory,
-  };
+export function useQuickSelectUser() {
+  const sequenceRef = useRef(0);
+  const configRef = useRef(null);
+  const [config, setConfig] = useState(null);
+  const close = React.useCallback(id => {
+    const current = configRef.current;
+    if (!current || current.id !== id) return;
+
+    configRef.current = null;
+    setConfig(value => (value && value.id === id ? null : value));
+    if (_.isFunction(current.props.onClose)) current.props.onClose();
+  }, []);
+  const open = React.useCallback((target, props = {}) => {
+    const id = ++sequenceRef.current;
+    const nextConfig = { id, target, props };
+    configRef.current = nextConfig;
+    setConfig(nextConfig);
+
+    const destroy = () => {
+      if (configRef.current && configRef.current.id === id) {
+        configRef.current = null;
+      }
+
+      setConfig(current => (current && current.id === id ? null : current));
+    };
+
+    return { destroy, destory: destroy };
+  }, []);
+  const holder = config ? <QuickSelectUserHolder config={config} onClose={() => close(config.id)} /> : null;
+
+  return { open, holder };
 }

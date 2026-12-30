@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { getPathById } from 'src/utils/domain/control/layout';
+import { getVerifyInfo } from 'src/utils/domain/control/validation';
 import { enumWidgetType } from 'src/utils/domain/control/widgetTypes';
 import RightDragPointer from '../components/RightDragPointer';
 import displayTypes from '../displayTypes';
@@ -24,12 +25,20 @@ const CollapseWrap = styled.div`
     border-top: 3px solid var(--color-border-secondary);
     margin-top: -3px;
   }
+  .verifyInfo {
+    margin: 8px 12px;
+    color: var(--color-error);
+  }
 `;
 
 export default function DisplayCollapse(props) {
   const { tabWidgets = [], widgets = [], activeWidget = {}, setActiveWidget } = props;
   const [selectItem, setSelectItem] = useState(tabWidgets[0]);
   const Component = displayTypes[enumWidgetType[(selectItem || {}).type]];
+  const selectedData = _.find(tabWidgets, t => t.controlId === selectItem?.controlId);
+  const { text: verifyText, isValid } = selectedData
+    ? getVerifyInfo(selectedData, { controls: props.allControls, checkConfig: true })
+    : {};
 
   useEffect(() => {
     if (
@@ -74,12 +83,17 @@ export default function DisplayCollapse(props) {
         <RightDragPointer rowIndex={widgets.length} />
       </div>
       {!_.isEmpty(selectItem) ? (
-        <Component
-          {...props}
-          isTab={true}
-          data={_.find(tabWidgets, t => t.controlId === selectItem.controlId)}
-          path={[_.head(getPathById(widgets, selectItem.controlId)), 0]}
-        />
+        <>
+          <Component
+            {...props}
+            isTab={true}
+            data={selectedData}
+            path={[_.head(getPathById(widgets, selectItem.controlId)), 0]}
+          />
+          {isValid === false &&
+            [29, 34].includes(selectedData.type) &&
+            activeWidget.controlId !== selectedData.controlId && <div className="verifyInfo">{verifyText}</div>}
+        </>
       ) : null}
     </CollapseWrap>
   );

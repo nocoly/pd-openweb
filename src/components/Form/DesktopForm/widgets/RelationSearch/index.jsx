@@ -14,6 +14,8 @@ import RecordCoverCard from 'worksheet/components/RelateRecordCards/RecordCoverC
 import { getCardColNum, LoadingButton } from 'worksheet/components/RelateRecordCards/RelateRecordCards';
 import RelateRecordTable from 'worksheet/components/RelateRecordTable';
 import { useWidgetEvent } from 'src/components/Form/core/useFormEventManager';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import { getTitleTextFromRelateControl } from 'src/utils/domain/control/display';
 import { controlState } from 'src/utils/domain/control/state';
 import { getValueStyle } from 'src/utils/domain/control/style';
@@ -33,11 +35,6 @@ const CardsCon = styled.div`
   ${({ $width }) => ($width > 700 ? 'display: grid;' : '')}
   grid-gap: ${CARDS_GAP}px;
   grid-template-columns: repeat(auto-fit, minmax(${CARD_MIN_WIDTH}px, 1fr));
-  &.mobileCardsCom {
-    display: flex;
-    flex-direction: column;
-    grid-gap: unset;
-  }
 `;
 
 const Con = styled.div`
@@ -137,61 +134,63 @@ function Cards(props) {
           </Button>
         </div>
       )}
-      <CardsCon $width={width}>
-        {!loading &&
-          !!records.length &&
-          (showAll || records.length <= colNum * 3 ? records : records.slice(0, colNum * 3)).map((record, i) => (
-            <RecordCoverCard
-              projectId={projectId}
-              viewId={viewId}
-              appId={appId}
-              disabled
-              isCharge={isCharge}
-              hideTitle={hideTitle}
-              containerWidth={width}
-              key={i}
-              cover={getCoverUrl(control.coverCid, record, controls)}
-              controls={control.showControls.map(cid => _.find(controls, { controlId: cid })).filter(identity)}
-              data={record}
-              allowlink={allowOpenRecord ? '1' : '0'}
-              parentControl={{ ...control, relationControls: controls }}
-              onClick={() => {
-                if (!allowOpenRecord) {
-                  return;
-                }
-
-                onOpen(record.rowid);
-              }}
-            />
-          ))}
-
-        {records.length > colNum * 3 && (
-          <div>
-            {showLoadMore && showAll && (
-              <LoadingButton
+      <PreviewAttachmentsProvider>
+        <CardsCon $width={width}>
+          {!loading &&
+            !!records.length &&
+            (showAll || records.length <= colNum * 3 ? records : records.slice(0, colNum * 3)).map((record, i) => (
+              <RecordCoverCard
+                projectId={projectId}
+                viewId={viewId}
+                appId={appId}
+                disabled
+                isCharge={isCharge}
+                hideTitle={hideTitle}
+                containerWidth={width}
+                key={i}
+                cover={getCoverUrl(control.coverCid, record, controls)}
+                controls={control.showControls.map(cid => _.find(controls, { controlId: cid })).filter(identity)}
+                data={record}
+                allowlink={allowOpenRecord ? '1' : '0'}
+                parentControl={{ ...control, relationControls: controls }}
                 onClick={() => {
-                  if (!isLoadingMore) {
-                    loadRecords(pageIndex + 1);
+                  if (!allowOpenRecord) {
+                    return;
                   }
+
+                  onOpen(record.rowid);
                 }}
+              />
+            ))}
+
+          {records.length > colNum * 3 && (
+            <div>
+              {showLoadMore && showAll && (
+                <LoadingButton
+                  onClick={() => {
+                    if (!isLoadingMore) {
+                      loadRecords(pageIndex + 1);
+                    }
+                  }}
+                >
+                  {isLoadingMore && (
+                    <span className="loading">
+                      <i className="icon icon-loading_button"></i>
+                    </span>
+                  )}
+                  {_l('加载更多')}
+                </LoadingButton>
+              )}
+              <LoadingButton
+                className="colorPrimary Hand mBottom10 InlineBlock"
+                onClick={() => setState(old => ({ ...old, showAll: !showAll }))}
               >
-                {isLoadingMore && (
-                  <span className="loading">
-                    <i className="icon icon-loading_button"></i>
-                  </span>
-                )}
-                {_l('加载更多')}
+                {showAll ? _l('收起') : _l('展开更多')}
               </LoadingButton>
-            )}
-            <LoadingButton
-              className="colorPrimary Hand mBottom10 InlineBlock"
-              onClick={() => setState(old => ({ ...old, showAll: !showAll }))}
-            >
-              {showAll ? _l('收起') : _l('展开更多')}
-            </LoadingButton>
-          </div>
-        )}
-      </CardsCon>
+            </div>
+          )}
+        </CardsCon>
+      </PreviewAttachmentsProvider>
     </Fragment>
   );
 }
@@ -309,10 +308,21 @@ function RelationSearch(props) {
           relationWorksheetId: worksheetId,
         })
         .then(res => {
+          if (isAppSandboxNotEnabled(res.resultCode)) {
+            setState(oldState => ({
+              ...oldState,
+              worksheetResultCode: res.resultCode,
+              loading: false,
+              isLoadingMore: false,
+            }));
+            return null;
+          }
+
           setWorksheetAllowAdd(res.allowAdd);
           return _.get(res, 'template.controls') || [];
         });
-      setState(oldState => ({ ...oldState, controls: relationControls }));
+      if (relationControls === null) return;
+      setState(oldState => ({ ...oldState, controls: relationControls, worksheetResultCode: undefined }));
     }
 
     const filterControls = getFilter({
@@ -442,6 +452,10 @@ function RelationSearch(props) {
       setState(oldState => ({ ...oldState, loading: false, records: [] }));
     }
   });
+
+  if (isAppSandboxNotEnabled(state.worksheetResultCode)) {
+    return <span style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</span>;
+  }
 
   if ((control.type === 51 && control.enumDefault === 1 && control.showControls.length === 0) || !records.length) {
     return (

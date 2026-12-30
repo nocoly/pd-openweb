@@ -3,7 +3,7 @@ import { Route, Switch } from 'react-router-dom';
 import DocumentTitle from 'react-document-title';
 import _ from 'lodash';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { UpgradeVersionContent } from 'src/components/upgradeVersion';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { emitter } from 'src/utils/platform/browser/dom';
@@ -75,13 +75,17 @@ export default class PluginContainer extends React.Component {
       hasPermission(myPermissions, PERMISSION_ENUM.MANAGE_PLUGINS);
 
     if (!hasPluginAuth) {
-      return upgradeVersionDialog({
-        dialogType: 'content',
-        removeFooter: true,
-        hint: _l('未启用插件中心'),
-        explainText: '',
-        projectId: currentProjectId,
-      });
+      return (
+        <UpgradeVersionContent
+          {...{
+            dialogType: 'content',
+            removeFooter: true,
+            hint: _l('未启用插件中心'),
+            explainText: '',
+            projectId: currentProjectId,
+          }}
+        />
+      );
     }
 
     return (

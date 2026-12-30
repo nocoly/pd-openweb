@@ -5,7 +5,6 @@ import styled from 'styled-components';
 import { Icon, ScrollView } from 'ming-ui';
 import { Input, Modal, Tooltip } from 'ming-ui/antd-components';
 import { Button, Popup } from 'ming-ui/antd-mobile-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
 import { getMapConfig } from 'src/utils/platform/runtime/config';
 import CustomLocation from './components/CustomLocation';
 import GoogleMap from './components/GoogleMap';
@@ -316,6 +315,7 @@ class GDMap extends Component {
         {MAP_TYPE.map(item => {
           return (
             <div
+              key={item.value}
               className={cx('animaItem', { active: this.state.tab === item.value })}
               onClick={() => {
                 this.setState({ tab: item.value }, () => {
@@ -399,7 +399,7 @@ class GDMap extends Component {
         {(keywords.trim() ? list : defaultList).map((item, index) => {
           if (item.address && typeof item.address === 'string') {
             return (
-              <div className="MDMapList">
+              <div key={item.id} className="MDMapList">
                 <div
                   key={index}
                   className="flexColumn flex ellipsis"
@@ -599,8 +599,4 @@ export default class MDMap extends Component {
     const MapComponent = getMapConfig() ? GoogleMap : GDMap;
     return <MapComponent {...this.props} />;
   }
-}
-
-export function dialogLocation(props) {
-  functionWrap(MDMap, props);
 }

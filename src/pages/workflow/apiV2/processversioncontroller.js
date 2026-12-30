@@ -1,13 +1,14 @@
 import base, { controllerName } from './base';
+
 /**
  * processversioncontroller
-*/
+ */
 const processversioncontroller = {
   /**
    * null
    * @param {Object} options 配置参数
    */
-  restoreProcess: function(args, options) {
+  restoreProcess: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/v1/process/restoreProcess';
     base.ajaxOptions.type = 'POST';
     return mdyAPI(controllerName, 'v1processrestoreProcess', args, $.extend({}, base, options));
@@ -16,7 +17,7 @@ const processversioncontroller = {
    * null
    * @param {Object} options 配置参数
    */
-  removeProcess: function(args, options) {
+  removeProcess: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/v1/process/removeProcess';
     base.ajaxOptions.type = 'POST';
     return mdyAPI(controllerName, 'v1processremoveProcess', args, $.extend({}, base, options));
@@ -30,7 +31,7 @@ const processversioncontroller = {
    * @param {string} [args.keyWords] null
    * @param {Object} options 配置参数
    */
-  list_1: function(args, options) {
+  list_2: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/v1/process/list';
     base.ajaxOptions.type = 'GET';
     return mdyAPI(controllerName, 'v1processlist', args, $.extend({}, base, options));
@@ -43,7 +44,7 @@ const processversioncontroller = {
    * @param {string} [args.keyWords] null
    * @param {Object} options 配置参数
    */
-  listAll: function(args, options) {
+  listAll: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/v1/process/listAll';
     base.ajaxOptions.type = 'GET';
     return mdyAPI(controllerName, 'v1processlistAll', args, $.extend({}, base, options));
@@ -53,7 +54,7 @@ const processversioncontroller = {
    * @param {string} [args.companyId] *null
    * @param {Object} options 配置参数
    */
-  getProcessUseCount: function(args, options) {
+  getProcessUseCount: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/v1/process/getProcessUseCount';
     base.ajaxOptions.type = 'GET';
     return mdyAPI(controllerName, 'v1processgetProcessUseCount', args, $.extend({}, base, options));
@@ -64,7 +65,7 @@ const processversioncontroller = {
    * @param {integer} [args.relationType] null
    * @param {Object} options 配置参数
    */
-  getProcessRole: function(args, options) {
+  getProcessRole: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/v1/process/getProcessRole';
     base.ajaxOptions.type = 'GET';
     return mdyAPI(controllerName, 'v1processgetProcessRole', args, $.extend({}, base, options));
@@ -83,7 +84,7 @@ const processversioncontroller = {
    * @param {string} [args.createrIds] *null
    * @param {Object} options 配置参数
    */
-  getProcessByCompanyId: function(args, options) {
+  getProcessByCompanyId: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/v1/process/getProcessByCompanyId';
     base.ajaxOptions.type = 'GET';
     return mdyAPI(controllerName, 'v1processgetProcessByCompanyId', args, $.extend({}, base, options));
@@ -94,7 +95,7 @@ const processversioncontroller = {
    * @param {string} [args.relationId] *null
    * @param {Object} options 配置参数
    */
-  count_1: function(args, options) {
+  count_1: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/v1/process/count';
     base.ajaxOptions.type = 'GET';
     return mdyAPI(controllerName, 'v1processcount', args, $.extend({}, base, options));

@@ -2,7 +2,8 @@ import React from 'react';
 import DocumentTitle from 'react-document-title';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import RegisterController from 'src/api/register';
 import WrapBg from 'src/pages/AuthService/components/Bg.jsx';
 import ChangeLang from 'src/pages/AuthService/components/ChangeLang';
@@ -20,7 +21,7 @@ import { encrypt } from 'src/utils/services/security/encryption';
 import From from './Form';
 
 const keys = [getAccountTypes(true), 'code', 'setPassword'];
-export default class FindPassword extends React.Component {
+class FindPassword extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -107,9 +108,12 @@ export default class FindPassword extends React.Component {
                 return alert(_l('新密码不可与旧密码一样'), 3);
               } else if (data.actionResult === actionResult.accountFrequentLoginError) {
                 //需要前端图形验证码
-                new captcha(cb, isOk => {
-                  if (isOk) return;
-                  _this.setState({ loginDisabled: false });
+                this.props.openCaptcha({
+                  callback: cb,
+                  onCancel: isOk => {
+                    if (isOk) return;
+                    _this.setState({ loginDisabled: false });
+                  },
                 });
               } else if (data.actionResult === actionResult.fieldRequired) {
                 //前端图形验证码校验失败
@@ -227,3 +231,5 @@ export default class FindPassword extends React.Component {
     );
   }
 }
+
+export default withOpeners(FindPassword, { openCaptcha: useCaptcha });

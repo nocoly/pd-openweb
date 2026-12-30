@@ -71,6 +71,7 @@ class WorksheetShareHeader extends React.Component {
       queryId: shareId,
       pageIndex: 1,
       pageSize,
+      langType: getCurrentLangCode(),
     };
 
     const res = await window.mdyAPI('', '', args, {

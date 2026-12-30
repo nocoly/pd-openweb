@@ -4,7 +4,8 @@ import { bindActionCreators } from 'redux';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import { Icon, RichText } from 'ming-ui';
-import { DeleteReconfirm as DeleteConfirm, Dropdown, Popover } from 'ming-ui/antd-components';
+import { Dropdown, Popover, useDeleteReconfirm } from 'ming-ui/antd-components';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import appManagementApi from 'src/api/appManagement';
 import SheetDesc from 'worksheet/common/SheetDesc';
 import selectIconDialog from 'worksheet/components/selectIconDialog';
@@ -12,6 +13,8 @@ import * as actions from 'worksheet/redux/actions/sheetList';
 import { getAppSectionRef } from 'src/pages/PageHeader/AppPkgHeader/LeftAppGroup';
 
 export const MoreMenu = props => {
+  const { open: openDeleteReconfirm, holder: deleteReconfirmHolder } = useDeleteReconfirm();
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const { base, data, appPkg, isCharge, isLand } = props;
   const { desc, remark, onChangeDesc } = props;
   const [editIntroVisible, setEditIntroVisible] = useState(false);
@@ -22,7 +25,7 @@ export const MoreMenu = props => {
 
   const handleDelete = () => {
     setPopupVisible(false);
-    DeleteConfirm({
+    openDeleteReconfirm({
       style: { width: 560 },
       title: _l('删除对话机器人 “%0”', data.name),
       description: (
@@ -78,6 +81,7 @@ export const MoreMenu = props => {
       onClick: () => {
         setPopupVisible(false);
         selectIconDialog({
+          openDialogSelectIcon,
           isActive: true,
           style: { top: 50 },
           projectId: projectId,
@@ -128,6 +132,8 @@ export const MoreMenu = props => {
 
   return (
     <Fragment>
+      {deleteReconfirmHolder}
+      {dialogSelectIconHolder}
       {desc && (
         <Popover
           arrow={{ pointAtCenter: true }}

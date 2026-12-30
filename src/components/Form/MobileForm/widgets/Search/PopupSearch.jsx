@@ -1,8 +1,8 @@
 import React, { Fragment, memo, useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Icon, LoadDiv, MobileSearch } from 'ming-ui';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import { Icon, LoadDiv } from 'ming-ui';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
 import './index.less';
 
 const PopupSearch = props => {
@@ -115,11 +115,11 @@ const PopupSearch = props => {
       >
         <div className="searchListModals">
           {visible && (
-            <MobileSearch
+            <SearchBar
               ref={searchRef}
               placeholder={hint || _l('请选择')}
               searchMode={isManualSearch ? 'manual' : 'realtime'}
-              disabled={loading}
+              disabled={isManualSearch && loading}
               onSearch={handleKeywordSearch}
             />
           )}

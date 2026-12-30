@@ -68,6 +68,7 @@ function UserSelect(props) {
     advancedSetting = {},
     value,
     onChange = () => {},
+    renderAsRecordInfo,
   } = props;
   const emSizeNum = useFormEmSize();
   const userHeadSize = emSizeNum * 1.5 + 6;
@@ -173,7 +174,7 @@ function UserSelect(props) {
         <img className="userHead" src={item.avatar} />
         <div className="userName">{item.name || item.fullname || item.fullName}</div>
 
-        {!isUnique && !disabled && (
+        {!isUnique && !disabled && !renderAsRecordInfo && (
           <i className="icon-minus-square capsuleDel" onClick={e => removeUser(e, item.accountId)} />
         )}
       </UserItemBox>
@@ -186,8 +187,9 @@ function UserSelect(props) {
         controlEditReadonly: !formDisabled && hasSelectedUsers && disabled,
         controlDisabled: formDisabled,
         customFormControlNoBorder: !isUnique,
+        recordInlineMultiSelect: renderAsRecordInfo && !isUnique,
       })}
-      onClick={isUnique ? pickUser : () => {}}
+      onClick={isUnique || renderAsRecordInfo ? pickUser : () => {}}
     >
       {isUnique ? (
         <div className="flexRow alignItemsCenter" style={{ width: '100%' }}>
@@ -201,7 +203,11 @@ function UserSelect(props) {
       ) : (
         <Fragment>
           {normalizedUsers.map(item => renderItem(item))}
-          {!disabled && (
+          {renderAsRecordInfo && !hasSelectedUsers && <div className="flex textDisabled">{_l('请选择')}</div>}
+          {renderAsRecordInfo && !disabled && (
+            <i className="icon icon-arrow-right-border Font16 textDisabled recordInlineSelectArrow" />
+          )}
+          {!disabled && !renderAsRecordInfo && (
             <div className="TxtCenter customFormAddBtn" onClick={pickUser}>
               <i className="icon-add icon" />
             </div>
@@ -253,6 +259,7 @@ UserSelect.propTypes = {
   advancedSetting: PropTypes.object,
   value: PropTypes.string,
   onChange: PropTypes.func,
+  renderAsRecordInfo: PropTypes.bool,
 };
 
 export default UserSelect;

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Button } from 'ming-ui/antd-components';
+import { Button, theme } from 'ming-ui/antd-components';
 import loadG2Plot from 'src/pages/Statistics/Charts/loadG2Plot';
 import { formatFileTimestamp } from 'src/utils/core/date';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
@@ -12,6 +12,7 @@ const CHART_COMPONENT_NAMES = {
   column: 'Column',
 };
 
+const EMPTY_OPTIONS = {};
 const EXPORT_PADDING_X = 20;
 const EXPORT_TITLE_Y = 32;
 const EXPORT_TITLE_HEIGHT = 56;
@@ -100,13 +101,22 @@ const createChartPng = ({ canvasContainer, card, title, total }) =>
   });
 
 // 账务图表渲染器，按需加载 G2Plot，并统一处理加载、空数据、失败和实例生命周期。
-export default function BillingChart({ type, title, total, data = [], loading = false, options = {}, className }) {
+export default function BillingChart({
+  type,
+  title,
+  total,
+  data = [],
+  loading = false,
+  options = EMPTY_OPTIONS,
+  className,
+}) {
   const cardRef = useRef(null);
   const chartContainerRef = useRef(null);
   const chartRef = useRef(null);
   const downloadPendingRef = useRef(false);
   const [status, setStatus] = useState('loading');
   const [downloading, setDownloading] = useState(false);
+  const { token } = theme.useToken();
 
   useEffect(() => {
     // 数据或配置快速变化时，已失效的异步加载结果不能再创建图表实例。
@@ -122,12 +132,13 @@ export default function BillingChart({ type, title, total, data = [], loading = 
         const ChartComponent = g2plot[CHART_COMPONENT_NAMES[type]];
         if (!ChartComponent) throw new Error(`Unsupported billing chart type: ${type}`);
 
+        const chartTheme = chartContainerRef.current.closest?.('[data-theme="dark"]') ? 'dark' : 'default';
         chartRef.current = new ChartComponent(chartContainerRef.current, {
           ...options,
           data,
           autoFit: true,
           // 图表实例不在 React 主题上下文中，需要从容器所在主题节点显式确定主题。
-          theme: chartContainerRef.current.closest?.('[data-theme="dark"]') ? 'dark' : 'default',
+          theme: chartTheme,
         });
         chartRef.current.render();
         setStatus('ready');
@@ -144,7 +155,7 @@ export default function BillingChart({ type, title, total, data = [], loading = 
         chartRef.current = null;
       }
     };
-  }, [data, options, type]);
+  }, [data, options, token, type]);
 
   const handleDownload = async () => {
     if (downloadPendingRef.current || status !== 'ready') return;

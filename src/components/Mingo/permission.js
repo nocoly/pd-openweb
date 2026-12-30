@@ -1,7 +1,9 @@
 import { find, get } from 'lodash';
 import { getCurrentAppId } from 'src/components/Agent/buildContext';
 import store from 'src/redux/configureStore';
+import { getWorkspaceEnv } from 'src/utils/platform/runtime/workspaceEnv';
 import { FEATURE_PERMISSION } from 'src/utils/services/security/permission';
+import { getDrawerSessionScope } from './drawerSessionScope';
 
 // 组织级 MingoAI 功能开关（随 md.global.Account.projects 下发，按组织独立配置）：
 // - allowMingoAppBuild：用 Mingo 搭建应用
@@ -116,4 +118,14 @@ export function canShowMingoEntry() {
   if (isAIBasicFunHidden()) return false;
 
   return getCurrentAppId() ? isProjectMingoEnabled(getMingoContextProjectId()) : !!getMingoEnabledProjects().length;
+}
+
+// 固定 / 浮动面板切换应用后同样检查权限。应用环境尚未加载时不沿用上一组织的权限。
+export function canShowMingoPanel() {
+  const env = getWorkspaceEnv();
+  const scope = getDrawerSessionScope(window.location, env);
+
+  if (!scope) return false;
+  if (scope === 'global') return canShowMingoEntry();
+  return env.appId === scope && isProjectMingoEnabled(env.projectId);
 }

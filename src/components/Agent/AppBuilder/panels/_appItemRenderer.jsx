@@ -53,7 +53,7 @@ const DEFAULT_COLOR = {
 
 // plan 阶段为元素挑的 icon 是 HAP customIcon 字体类（sys_ 前缀），按此 URL 渲染 SVG；
 // 缺失时回退到 DEFAULT_ICON 的 ming-ui 字体 glyph。
-// 统计图表类型 → HAP 图表图标（与 statistics/Charts/reportTypeIcons 对齐，均为 HAP iconfont 字体名）。
+// 统计图表类型 → HAP 图表图标（与 statistics/common/chartRegistry 对齐，均为 HAP iconfont 字体名）。
 // 之前用的是 Material 图标名（pie_chart/show_chart 等），HAP 字体里没有对应 glyph 故不显示。
 // plan 的 Column/Area/Ranking 等别名归一到 HAP 对应类型。
 const CHART_ICONS = {
@@ -202,8 +202,8 @@ const ItemIcon = styled.div`
 `;
 
 const ItemName = styled.div`
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--color-text-primary);
   line-height: 24px;
   min-width: 0;
@@ -221,14 +221,15 @@ const TypeBadge = styled.span`
   border: 1px solid ${p => p.$border || 'var(--color-border-secondary)'};
   /* 同色淡底：用类型语义色的浅底变量，胶囊与文字/描边色系统一 */
   background: ${p => p.$bg || 'transparent'};
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
   color: ${p => p.$color || 'var(--color-text-tertiary)'};
   white-space: nowrap;
   flex-shrink: 0;
 `;
 
 const Description = styled.div`
-  font-size: 13px;
+  font-size: 12px;
   color: var(--color-text-secondary);
   line-height: 20px;
   margin-top: 8px;

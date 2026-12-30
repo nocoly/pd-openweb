@@ -22,6 +22,8 @@ export default ({
   instanceId,
   processName = '',
   currentWork,
+  currentNodeIds,
+  works,
   hasBack = false,
   onClose = () => {},
   isApproval,
@@ -54,8 +56,11 @@ export default ({
           <Modal
             appId={appId}
             processId={processId}
+            processName={processName}
             instanceId={instanceId}
             selectNodeId={_.get(currentWork, 'flowNode.id')}
+            currentNodeIds={currentNodeIds}
+            works={works}
             onClose={() => setVisible(false)}
           />
         </Suspense>

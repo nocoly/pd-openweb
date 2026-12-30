@@ -14,6 +14,7 @@ import { emitter } from 'src/utils/platform/browser/dom';
 const Wrap = styled.div`
   position: relative;
   display: inline-flex;
+  width: 100%;
   max-width: 100%;
 `;
 
@@ -21,7 +22,7 @@ const Pop = styled.div`
   position: absolute;
   left: 0;
   z-index: 1000;
-  width: 300px;
+  width: min(300px, 100%);
   max-width: 80vw;
   background: var(--color-background-card);
   border-radius: 3px;

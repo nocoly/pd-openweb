@@ -1,5 +1,141 @@
 export default {
   /**
+   * 创建组织 OAuth 应用，平台应用使用独立的管理入口。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId
+   * @param {string} args.id
+   * @param {string} args.name
+   * @param {string} args.description
+   * @param {} args.icon
+   * @param {array} args.redirectUris
+   * @param {array} args.ipWhitelist
+   * @param {array} args.scopeCodes
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  createOAuthApp: function (args, options = {}) {
+    return mdyAPI('OpenAuthor', 'CreateOAuthApp', args, options);
+  },
+  /**
+   * 查询组织 OAuth 应用详情，平台应用使用独立的管理入口。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织id
+   * @param {string} args.appId 应用id
+   * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
+   * @param {string} args.oAuthAppId 三方应用id
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  getOAuthApp: function (args, options = {}) {
+    return mdyAPI('OpenAuthor', 'GetOAuthApp', args, options);
+  },
+  /**
+   * 编辑组织 OAuth 应用，平台应用使用独立的管理入口。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId
+   * @param {string} args.id
+   * @param {string} args.name
+   * @param {string} args.description
+   * @param {} args.icon
+   * @param {array} args.redirectUris
+   * @param {array} args.ipWhitelist
+   * @param {array} args.scopeCodes
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  editOAuthApp: function (args, options = {}) {
+    return mdyAPI('OpenAuthor', 'EditOAuthApp', args, options);
+  },
+  /**
+   * 删除组织 OAuth 应用，平台应用使用独立的管理入口。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织id
+   * @param {string} args.appId 应用id
+   * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
+   * @param {string} args.oAuthAppId 三方应用id
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  removeOAuthApp: function (args, options = {}) {
+    return mdyAPI('OpenAuthor', 'RemoveOAuthApp', args, options);
+  },
+  /**
+   * 启停组织 OAuth 应用，平台应用使用独立的管理入口。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织id
+   * @param {string} args.appId 应用id
+   * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
+   * @param {string} args.oAuthAppId 三方应用id
+   * @param {boolean} args.enabled 是否启用。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  changeOAuthAppStatus: function (args, options = {}) {
+    return mdyAPI('OpenAuthor', 'ChangeOAuthAppStatus', args, options);
+  },
+  /**
+   * 重置组织 OAuth 应用客户端密钥，平台应用使用独立的管理入口。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织id
+   * @param {string} args.appId 应用id
+   * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
+   * @param {string} args.oAuthAppId 三方应用id
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  refreshOAuthAppSecret: function (args, options = {}) {
+    return mdyAPI('OpenAuthor', 'RefreshOAuthAppSecret', args, options);
+  },
+  /**
+   * 读取组织应用人员范围，部门包含子部门。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织id
+   * @param {string} args.appId 应用id
+   * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
+   * @param {string} args.oAuthAppId 三方应用id
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  getOAuthMemberScope: function (args, options = {}) {
+    return mdyAPI('OpenAuthor', 'GetOAuthMemberScope', args, options);
+  },
+  /**
+   * 一次保存人员范围模式及本次成员增删，整批成功或失败。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织id
+   * @param {string} args.appId 应用id
+   * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
+   * @param {string} args.oAuthAppId 三方应用id
+   * @param {integer} args.scopeType 1 全部人员，2 指定人员，必须显式指定。
+   * @param {array} args.addMembers 本次新增对象，未新增时传空列表，最多 1000 条。
+   * @param {array} args.removeMembers 本次移除对象，未移除时传空列表，最多 1000 条。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  updateOAuthMemberScope: function (args, options = {}) {
+    return mdyAPI('OpenAuthor', 'UpdateOAuthMemberScope', args, options);
+  },
+  /**
    * 组织三方应用开关
    * @param {Object} args 请求参数
    * @param {Object} options 配置参数
@@ -52,6 +188,8 @@ export default {
    * @param {string} args.projectId 组织id
    * @param {string} args.appId 应用id
    * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}
@@ -65,6 +203,8 @@ export default {
    * @param {string} args.projectId 组织id
    * @param {string} args.appId 应用id
    * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
    * @param {string} args.oAuthAppId 三方应用id
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
@@ -79,6 +219,8 @@ export default {
    * @param {string} args.projectId 组织id
    * @param {string} args.appId 应用id
    * @param {string} args.keywords
+   * @param {integer} args.entityType 菜单类型：1 平台，2 组织；兼容旧请求默认平台。
+   * @param {integer} args.sourceType 按应用创建来源筛选。省略或 0 查询全部来源，1 查询 HAP 手动创建，2 查询 Compute 创建。
    * @param {string} args.oAuthAppId 授权应用id
    * @param {integer} args.status 状态，0 = 关闭，1 = 开启
    * @param {integer} args.scopeType 应用访问范围配置方式，1 = 全部应用可访问，2 = 指定应用可访问
@@ -231,78 +373,5 @@ export default {
    **/
   deletePAT: function (args, options = {}) {
     return mdyAPI('OpenAuthor', 'DeletePAT', args, options);
-  },
-  /**
-   * 测试：自省 PAT，验证令牌有效性并返回权限信息
-   * @param {Object} args 请求参数
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
-  introspectPATTest: function (args, options = {}) {
-    options.ajaxOptions = Object.assign({}, options.ajaxOptions, { type: 'GET' });
-    return mdyAPI('OpenAuthor', 'IntrospectPATTest', args, options);
-  },
-  /**
-   * 测试clientId获取应用信息
-   * @param {Object} args 请求参数
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
-  getOAuthAppInfoByClientIdTest: function (args, options = {}) {
-    options.ajaxOptions = Object.assign({}, options.ajaxOptions, { type: 'GET' });
-    return mdyAPI('OpenAuthor', 'GetOAuthAppInfoByClientIdTest', args, options);
-  },
-  /**
-   * 测试用户发起授权前的检查
-   * @param {Object} args 请求参数
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
-  userAuthorizeCheckTest: function (args, options = {}) {
-    return mdyAPI('OpenAuthor', 'UserAuthorizeCheckTest', args, options);
-  },
-  /**
-   * 测试用户发起授权
-   * @param {Object} args 请求参数
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
-  userAuthorizeTest: function (args, options = {}) {
-    return mdyAPI('OpenAuthor', 'UserAuthorizeTest', args, options);
-  },
-  /**
-   * 测试临时授权码换取令牌
-   * @param {Object} args 请求参数
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
-  issueTokenTest: function (args, options = {}) {
-    return mdyAPI('OpenAuthor', 'IssueTokenTest', args, options);
-  },
-  /**
-   * 测试刷新令牌
-   * @param {Object} args 请求参数
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
-  refreshTokenTest: function (args, options = {}) {
-    return mdyAPI('OpenAuthor', 'RefreshTokenTest', args, options);
-  },
-  /**
-   * 测试令牌验证
-   * @param {Object} args 请求参数
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
-  introspectTokenTest: function (args, options = {}) {
-    options.ajaxOptions = Object.assign({}, options.ajaxOptions, { type: 'GET' });
-    return mdyAPI('OpenAuthor', 'IntrospectTokenTest', args, options);
   },
 };

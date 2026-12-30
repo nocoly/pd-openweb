@@ -8,11 +8,16 @@ import worksheetAjax from 'src/api/worksheet';
 import worksheetSettingAjax from 'src/api/worksheetSetting';
 import { PAY_CHANNEL_TXT, PAY_CHANNEL_TYPE } from 'src/pages/Admin/pay/config';
 import { filterData } from 'src/pages/FormSet/components/columnRules/config.js';
+import CurrencyDropdown from 'src/pages/widgetConfig/components/CurrencyDropdown';
 import FilterItemTexts from 'src/pages/widgetConfig/widgetSetting/components/FilterData/FilterItemTexts';
 import ShowBtnFilterDialog from 'src/pages/worksheet/common/CreateCustomBtn/components/ShowBtnFilterDialog';
 import { navigateTo } from 'src/router/navigation/navigateTo';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { redefineComplexControl } from 'src/utils/domain/control/normalization';
 import { NORMAL_SYSTEM_FIELDS_SORT, WORKFLOW_SYSTEM_FIELDS_SORT } from 'src/utils/domain/worksheet/view';
+import { ensureAppLangData, getTranslateInfo } from 'src/utils/services/app';
+import { getCurrentProject } from 'src/utils/services/project';
+import { getCurrencyInfos } from 'src/utils/services/worksheet/currencyCache';
 import MapField from '../common/MapField';
 import { checkIsDeleted } from '../utils';
 import FilterViewRange from './FilterViewRange';
@@ -60,7 +65,19 @@ const isCNY = (control = {}) => {
   return type === 8 && (!currency || currencycode === 'CNY');
 };
 
-const getMapControls = (controls, fieldMapIds, field) => {
+const getControlCurrencyCode = (control = {}, controls = []) => {
+  const amountControl =
+    control.type === 30 //他表字段
+      ? _.find(
+          (_.find(controls, item => `$${item.controlId}$` === control.dataSource) || {}).relationControls,
+          item => item.controlId === control.sourceControlId,
+        ) || control
+      : control;
+  const { currency } = amountControl.advancedSetting || {};
+  return safeParse(currency || '{}').currencycode || 'CNY';
+};
+
+const getMapControls = (controls, fieldMapIds, field, allowNonCNY = false) => {
   return controls
     .filter(v => {
       let relationControls = [];
@@ -76,24 +93,23 @@ const getMapControls = (controls, fieldMapIds, field) => {
         );
       }
 
-      if (v.type === 8) {
-        const { currency } = v.advancedSetting || {};
-        const { currencycode } = safeParse(currency || '{}');
-        return !currency || currencycode === 'CNY';
-      }
-
       return (
         (_.includes([6, 31, 37], v.type) ||
-          isCNY(v) ||
+          (allowNonCNY ? v.type === 8 : isCNY(v)) ||
           _.find(
             relationControls,
-            r => r.controlId === v.sourceControlId && (_.includes([6, 31], r.type) || isCNY(r)),
+            r =>
+              r.controlId === v.sourceControlId &&
+              (_.includes([6, 31], r.type) || (allowNonCNY ? r.type === 8 : isCNY(r))),
           )) &&
         !_.includes(fieldMapIds, v.controlId)
       );
     })
-    .map(c => ({ label: c.controlName, value: c.controlId }));
+    .map(c => ({ label: c.translate_controlName ?? c.controlName, value: c.controlId }));
 };
+
+const isValidAmountControl = (controlId, controls, allowNonCNY) =>
+  getMapControls(controls, [], 'amount', allowNonCNY).some(item => item.value === controlId);
 
 const getControlType = (payAmountControlId, controls) =>
   (_.find(controls, v => v.controlId === payAmountControlId) || {}).type || '';
@@ -105,16 +121,22 @@ const getFilterDeletedMchId = (mchId, merchantList = []) => {
   return mchId.filter(item => _.findIndex(merchantList, v => v.value === item) > -1);
 };
 
-export default class PayConfig extends Component {
+const hasStripeMerchant = (mchId = [], merchantList = []) =>
+  merchantList.some(item => _.includes(mchId, item.value) && item.merchantPaymentChannel === PAY_CHANNEL_TYPE.STRIPE);
+
+class PayConfig extends Component {
   constructor(props) {
     super(props);
 
     this.state = {
       merchantList: [],
+      currencyList: [],
+      currency: 'CNY',
       worksheetList: [],
       fieldMaps: {},
       expireTime: 10,
       loading: true,
+      saving: false,
       isRefundAllowed: false, //是否启用退款
       refundTime: DEFAULT_REFUND_TIME,
       isPaySuccessAddRecord: false, // 立即支付
@@ -133,6 +155,7 @@ export default class PayConfig extends Component {
         filter: [],
       },
     };
+    this.requestPending = false;
   }
 
   componentDidMount() {
@@ -151,7 +174,8 @@ export default class PayConfig extends Component {
       }),
       paymentAjax.getMerchantsForDropdownList({ projectId, appId }),
       worksheetAjax.getWorksheetInfo({ getRelationSearch: true, worksheetId, getViews: true, resultType: 2 }),
-    ]).then(([settings = {}, merchantList = [], worksheetInfo = {}]) => {
+      ensureAppLangData(appId),
+    ]).then(async ([settings = {}, merchantList = [], worksheetInfo = {}]) => {
       const {
         orderVisibleViewId,
         worksheetPaymentSetting = {},
@@ -160,7 +184,10 @@ export default class PayConfig extends Component {
         boundControlIds = [],
       } = settings;
       const { internalUser = {}, externalUser = {} } = worksheetPaymentSetting;
-      const controls = _.get(worksheetInfo, 'template.controls') || [];
+      const controls = (worksheetInfo?.template?.controls || []).map(control => {
+        const name = control.translate_controlName ?? getTranslateInfo(appId, worksheetId, control.controlId).name;
+        return name == null ? control : { ...control, translate_controlName: name };
+      });
       const list = merchantList
         .filter(v => v.status === 3 && v.merchantPaymentChannel !== PAY_CHANNEL_TYPE.AGGREGATE)
         .map(({ shortName, merchantNo, subscribeMerchant, planExpiredTime, merchantPaymentChannel }) => ({
@@ -168,9 +195,18 @@ export default class PayConfig extends Component {
           label: shortName || merchantNo,
           value: merchantNo,
           subscribeMerchant,
-          disabled: window.platformENV.isOverseas || window.platformENV.isLocal ? false : !planExpiredTime,
+          disabled: window.platformENV.isLocal ? false : !planExpiredTime,
           merchantPaymentChannel,
         }));
+      const currencyList = list.some(item => item.merchantPaymentChannel === PAY_CHANNEL_TYPE.STRIPE)
+        ? await getCurrencyInfos().catch(() => [])
+        : [];
+      const currency =
+        settings.currency?.toUpperCase() ||
+        getControlCurrencyCode(
+          _.find(controls, control => control.controlId === settings.payAmountControlId),
+          controls,
+        );
       const mchId = getFilterDeletedMchId(settings.mchId ? settings.mchId.split(',') : [], list);
       const initSettings = {
         ..._.pick(settings, [
@@ -189,29 +225,31 @@ export default class PayConfig extends Component {
           'isAllowedAddOption',
         ]),
         mchId,
+        currency,
         refundTime: normalizeRefundTime(settings.refundTime),
         fieldMaps: filterDeleteFields(settings.fieldMaps, controls),
         internalUser: {
           isEnable: _.isUndefined(internalUser.isEnable) ? true : internalUser.isEnable,
-          viewIds: internalUser.viewId ? JSON.parse(internalUser.viewId) : [],
-          filter: internalUser.filter ? JSON.parse(internalUser.filter) : [],
+          viewIds: safeParse(internalUser.viewId || '[]', 'array'),
+          filter: safeParse(internalUser.filter || '[]', 'array'),
         },
         externalUser: {
           isEnable:
             _.isUndefined(externalUser.isEnable) && isEnabledExternalPortal ? true : externalUser.isEnable || false,
-          viewIds: externalUser.viewId ? JSON.parse(externalUser.viewId) : [],
-          filter: externalUser.filter ? JSON.parse(externalUser.filter) : [],
+          viewIds: safeParse(externalUser.viewId || '[]', 'array'),
+          filter: safeParse(externalUser.filter || '[]', 'array'),
         },
       };
       this.setState({
         ...initSettings,
         loading: false,
         merchantList: list,
+        currencyList,
         initSettings,
         initExpireTime: settings.expireTime,
         controls,
         worksheetInfo,
-        orderVisibleViewIds: orderVisibleViewId ? JSON.parse(orderVisibleViewId) : [],
+        orderVisibleViewIds: safeParse(orderVisibleViewId || '[]', 'array'),
         isEnabledExternalPortal,
         isEnabledPublicForm,
         boundControlIds,
@@ -233,13 +271,15 @@ export default class PayConfig extends Component {
 
     this.setState({
       scenes: { ...scenes, [key]: !checked },
-      mchId: _.isEqual({ ...scenes, [key]: !checked }, initSettings.scenes)
-        ? initSettings.mchId
-        : !_.isEmpty(mchId)
-          ? mchId
-          : !checked && !_.isEmpty(selectedMerchants)
-            ? [selectedMerchants[0].value]
-            : initSettings.mchId,
+      mchId: isSandboxEnvironment()
+        ? mchId
+        : _.isEqual({ ...scenes, [key]: !checked }, initSettings.scenes)
+          ? initSettings.mchId
+          : !_.isEmpty(mchId)
+            ? mchId
+            : !checked && !_.isEmpty(selectedMerchants)
+              ? [selectedMerchants[0].value]
+              : initSettings.mchId,
       isPaySuccessAddRecord: key === 'publicWorkSheet' && checked ? false : isPaySuccessAddRecord,
     });
   };
@@ -249,7 +289,7 @@ export default class PayConfig extends Component {
     const { mchId } = this.state;
 
     if ((_.isArray(mchId) && mchId.length) || (!isArray(mchId) && !mchId)) {
-      Modal.confirm({
+      this.props.openConfirm({
         title: _l('你确认变更收款商户？'),
         content: _l('变更后已有的待支付订单统一变更为已取消'),
         onOk: () => {
@@ -265,6 +305,8 @@ export default class PayConfig extends Component {
   };
 
   onSave = () => {
+    if (this.requestPending) return;
+
     const { worksheetInfo = {} } = this.props;
     const { projectId, appId, worksheetId } = worksheetInfo;
     const {
@@ -287,6 +329,7 @@ export default class PayConfig extends Component {
       externalUser = {},
       isAllowedAddOption,
       isChangeMerchant,
+      currency,
     } = this.state;
 
     if (_.isEmpty(mchId) || !_.find(merchantList, v => _.includes(mchId, v.value))) {
@@ -327,6 +370,18 @@ export default class PayConfig extends Component {
       return;
     }
 
+    const isStripe = hasStripeMerchant(mchId, merchantList);
+
+    if (!isStripe && !isValidAmountControl(payAmountControlId, controls, false)) {
+      alert(_l('请选择支付金额'), 3);
+      return;
+    }
+
+    if (isStripe && !currency) {
+      alert(_l('请选择币种'), 3);
+      return;
+    }
+
     if (isRefundAllowed && !isValidRefundTime(refundTime)) {
       alert(_l('退款时效必须大于0'), 3);
       return;
@@ -334,7 +389,9 @@ export default class PayConfig extends Component {
 
     const currentRefundTime = normalizeRefundTime(refundTime);
 
-    worksheetSettingAjax
+    this.requestPending = true;
+    this.setState({ saving: true });
+    return worksheetSettingAjax
       .savPaymentSetting({
         projectId,
         worksheetId,
@@ -365,6 +422,7 @@ export default class PayConfig extends Component {
             filter: JSON.stringify(externalUser.filter),
           },
         },
+        ...(isStripe ? { currency } : {}),
       })
       .then(res => {
         if (res) {
@@ -379,6 +437,7 @@ export default class PayConfig extends Component {
               scenes,
               payContentControlId,
               payAmountControlId,
+              currency,
               fieldMaps: filterDeleteFields(fieldMaps, controls),
               expireTime,
               enableOrderVisible,
@@ -395,6 +454,13 @@ export default class PayConfig extends Component {
         } else {
           alert(_l('保存失败'), 2);
         }
+      })
+      .catch(() => {
+        alert(_l('保存失败'), 2);
+      })
+      .finally(() => {
+        this.requestPending = false;
+        this.setState({ saving: false });
       });
   };
 
@@ -419,6 +485,7 @@ export default class PayConfig extends Component {
       isAtOncePayment,
       orderVisibleViewIds = [],
       isAllowedAddOption,
+      currency,
     } = this.state;
     const { publicWorkSheet, workSheet } = scenes;
 
@@ -432,6 +499,7 @@ export default class PayConfig extends Component {
             scenes,
             payContentControlId,
             payAmountControlId,
+            currency,
             mapWorksheetId,
             fieldMaps,
             expireTime,
@@ -467,7 +535,7 @@ export default class PayConfig extends Component {
           const hasFilters = !_.isEmpty(filter);
 
           return (
-            <Fragment>
+            <Fragment key={key}>
               <div className="flexRow" key={key}>
                 {key === 'externalUser' && !isEnabledExternalPortal && !isEnable ? (
                   <Tooltip title={_l('请先开启外部门户功能')} placement="bottom">
@@ -545,6 +613,10 @@ export default class PayConfig extends Component {
                           filterItemTexts={filterData(
                             controls.map(control => redefineComplexControl(control)),
                             filter,
+                            false,
+                            [],
+                            '',
+                            { dateFormat: getCurrentProject(projectId).dateFormat },
                           )}
                           filters={filter}
                           controls={controls}
@@ -593,6 +665,7 @@ export default class PayConfig extends Component {
   render() {
     const { worksheetInfo = {} } = this.props;
     const { projectId } = worksheetInfo;
+    const isSandbox = isSandboxEnvironment();
     const {
       mchId,
       scenes = {},
@@ -602,6 +675,7 @@ export default class PayConfig extends Component {
       fieldMaps = {},
       expireTime,
       loading,
+      saving,
       searchValue,
       dropdownVisible,
       enableOrderVisible,
@@ -616,6 +690,8 @@ export default class PayConfig extends Component {
       boundControlIds,
       isAllowedAddOption,
       initSettings,
+      currency,
+      currencyList = [],
     } = this.state;
 
     const isMultipleMerchant =
@@ -640,8 +716,7 @@ export default class PayConfig extends Component {
         : options;
 
     const selectedMerchants = _.filter(merchantList, v => _.includes(mchId, v.value));
-    // const amountControlType =( _.find(controls,v=>v.controlId === payAmountControlId)||{}).type
-
+    const isStripe = hasStripeMerchant(mchId, merchantList);
     return (
       <div className="payConfigWrap payAndInvoiceWrap">
         <div className="configCon">
@@ -704,20 +779,34 @@ export default class PayConfig extends Component {
               <Fragment>
                 <div className="title">{_l('支付设置')}</div>
                 <div className="subTitle">{_l('选择商户')}</div>
-                {_.isEmpty(merchantList) ? (
+                {_.isEmpty(merchantList) && !isSandbox ? (
                   <div className="createLink" onClick={() => navigateTo(`/admin/merchant/${projectId}?iscreate=true`)}>
                     {_l('创建商户')}
                   </div>
                 ) : (
                   <Select
                     className="w100 merchantList"
+                    disabled={isSandbox}
+                    placeholder={isSandbox ? _l('未配置商户') : undefined}
                     classNames={{ popup: { root: 'merchantDropDown' } }}
                     mode={isMultipleMerchant ? 'multiple' : undefined}
                     value={mchId}
                     optionLabelProp="label"
                     optionFilterProp="label"
                     suffixIcon={<i className="icon icon-arrow-down-border textTertiary" />}
-                    onChange={value => this.setState({ mchId: _.isArray(value) ? value : [value] })}
+                    onChange={value => {
+                      if (isSandbox) return;
+
+                      const nextMchId = _.isArray(value) ? value : [value];
+                      const nextHasStripe = hasStripeMerchant(nextMchId, merchantList);
+
+                      this.setState({
+                        mchId: nextMchId,
+                        ...(!nextHasStripe && !isValidAmountControl(payAmountControlId, controls, false)
+                          ? { payAmountControlId: undefined, currency: 'CNY' }
+                          : {}),
+                      });
+                    }}
                     options={merchantList.map(item => {
                       const disabled =
                         item.disabled ||
@@ -746,7 +835,7 @@ export default class PayConfig extends Component {
                             </span>
                           </span>
 
-                          {!item.subscribeMerchant && window.platformENV.isHap && (
+                          {!isSandbox && !item.subscribeMerchant && window.platformENV.isHap && (
                             <span
                               className="Hand colorPrimary option"
                               onClick={() => navigateTo(`/admin/merchant/${projectId}`)}
@@ -771,8 +860,8 @@ export default class PayConfig extends Component {
                           className={cx({ Red: !name, disabledTag: disabled })}
                           key={value}
                           onMouseDown={onPreventMouseDown}
-                          closable={true}
-                          onClose={onClose}
+                          closable={!isSandbox}
+                          onClose={isSandbox ? undefined : onClose}
                           style={{ marginRight: 3 }}
                         >
                           {name || _l('商户已删除')}
@@ -794,9 +883,13 @@ export default class PayConfig extends Component {
                 />
                 <div className="subTitle required">{_l('支付金额')}</div>
                 <div className="textTertiary mBottom16">
-                  {_l(
-                    '支持字段：金额（仅支持人民币）、数值、公式、汇总；限制在2位小数（超过只取前两位数值），可支付的金额范围：0.01~10000',
-                  )}
+                  {isStripe
+                    ? _l(
+                        '支持字段：金额、数值、公式、汇总；限制在2位小数（超过只取前两位数值），可支付的金额范围：0.01~10000',
+                      )
+                    : _l(
+                        '支持字段：金额（仅支持人民币）、数值、公式、汇总；限制在2位小数（超过只取前两位数值），可支付的金额范围：0.01~10000',
+                      )}
                 </div>
                 <Select
                   className={cx('w100', {
@@ -804,16 +897,32 @@ export default class PayConfig extends Component {
                   })}
                   placeholder={_l('选择金额、数值、公式、汇总字段')}
                   value={payAmountControlId}
-                  options={getMapControls(controls, fieldMapIds.concat(boundControlIds), 'amount')}
+                  options={getMapControls(controls, fieldMapIds.concat(boundControlIds), 'amount', isStripe)}
                   onChange={value =>
                     this.setState({
                       payAmountControlId: value,
+                      currency: getControlCurrencyCode(
+                        _.find(controls, control => control.controlId === value),
+                        controls,
+                      ),
                       isPaySuccessAddRecord: !_.includes([6, 8], getControlType(value, controls))
                         ? false
                         : isPaySuccessAddRecord,
                     })
                   }
                 />
+                {isStripe && (
+                  <Fragment>
+                    <div className="subTitle required">{_l('支付币种')}</div>
+                    <CurrencyDropdown
+                      currencyList={currencyList}
+                      value={currency}
+                      placeholder={_l('选择币种')}
+                      className="mTop0"
+                      onChange={item => this.setState({ currency: item.currencyCode })}
+                    />
+                  </Fragment>
+                )}
                 <div className="subTitle flexRow">
                   <Switch
                     className="mRight12"
@@ -989,7 +1098,7 @@ export default class PayConfig extends Component {
         </div>
 
         <div className="footer">
-          <Button type="primary" onClick={this.onSave}>
+          <Button type="primary" loading={saving} onClick={this.onSave}>
             {_l('保存设置')}
           </Button>
         </div>
@@ -997,3 +1106,14 @@ export default class PayConfig extends Component {
     );
   }
 }
+
+export default React.forwardRef(function PayConfigWithModal(props, ref) {
+  const [modal, contextHolder] = Modal.useModal();
+
+  return (
+    <>
+      {contextHolder}
+      <PayConfig {...props} ref={ref} openConfirm={modal.confirm} />
+    </>
+  );
+});

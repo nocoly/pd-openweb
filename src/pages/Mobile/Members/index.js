@@ -1,10 +1,10 @@
 import React, { Component, Fragment } from 'react';
 import { connect } from 'react-redux';
-import { Card, Input, SpinLoading } from 'antd-mobile';
+import { Card, Dialog, Input, SpinLoading } from 'antd-mobile';
 import _ from 'lodash';
 import { Icon, ScrollView } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
 import { ROLE_CONFIG, sysRoleType } from 'src/pages/Role/config.js';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import Back from '../components/Back';
@@ -28,7 +28,8 @@ class Members extends Component {
   }
   handleExitApp = () => {
     const { detail } = this.props.memberData;
-    Modal.confirm({
+    let appName = '';
+    const dialog = Dialog.show({
       title: <span className="Font17 textError">{_l('确认删除应用吗？')}</span>,
       content: (
         <div className="TxtCenter">
@@ -37,6 +38,9 @@ class Members extends Component {
           </span>
           <Input
             className="mTop10 pAll5 appNameInput"
+            onChange={value => {
+              appName = value;
+            }}
             style={{
               borderRadius: 4,
               border: '1px solid var(--color-border-secondary)',
@@ -46,36 +50,44 @@ class Members extends Component {
           />
         </div>
       ),
-      cancelText: _l('取消'),
-      okText: _l('确认'),
-      okButtonProps: { danger: true },
-      manualClose: true,
-      onOk: close => {
-        const { value } = document.querySelector('.appNameInput input');
-        if (detail.name === value) {
-          this.props.dispatch(
-            actions.deleteApp(
-              {
-                projectId: '',
-                appId: this.props.match.params.appId,
-                isHomePage: true,
-              },
-              ({ data }) => {
-                if (data) {
-                  this.props.history.push(
-                    pathCompletion('/mobile/dashboard', {
-                      hasDomain: false,
-                    }),
-                  );
-                }
-              },
-            ),
-          );
-          close();
-        } else {
-          alert(_l('应用名称错误'), 2);
-        }
-      },
+      closeOnAction: false,
+      actions: [
+        [
+          { key: 'cancel', text: _l('取消'), onClick: () => dialog.close() },
+          {
+            key: 'confirm',
+            text: _l('确认'),
+            danger: true,
+            bold: true,
+            onClick: () => {
+              if (detail.name !== appName) {
+                alert(_l('应用名称错误'), 2);
+                return;
+              }
+
+              this.props.dispatch(
+                actions.deleteApp(
+                  {
+                    projectId: '',
+                    appId: this.props.match.params.appId,
+                    isHomePage: true,
+                  },
+                  ({ data }) => {
+                    if (data) {
+                      this.props.history.push(
+                        pathCompletion('/mobile/dashboard', {
+                          hasDomain: false,
+                        }),
+                      );
+                    }
+                  },
+                ),
+              );
+              dialog.close();
+            },
+          },
+        ],
+      ],
     });
   };
   renderCard = (data, isAdmin) => {
@@ -168,7 +180,7 @@ class Members extends Component {
     const { detail } = this.props.memberData;
     const isOwer = detail.permissionType === APP_ROLE_TYPE.POSSESS_ROLE;
 
-    if (!isOwer || detail.isLock) {
+    if (!isOwer || detail.isLock || isSandboxEnvironment()) {
       return null;
     }
 

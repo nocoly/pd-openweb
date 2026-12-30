@@ -8,7 +8,7 @@ import { Icon, ScrollView, SearchInput, Support } from 'ming-ui';
 import { Dropdown as AntdDropdown, Select } from 'ming-ui/antd-components';
 import autoSize from 'ming-ui/components/AutoSize';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -88,6 +88,8 @@ const WrapListHeader = styled.div`
 `;
 
 function Con(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const cache = useRef({ pgIndex: 1 });
   const mountedRef = useRef(true);
   const requestRef = useRef();
@@ -446,73 +448,77 @@ function Con(props) {
   };
 
   return (
-    <ScrollView onScrollEnd={onScrollEnd}>
-      <Wrap>
-        <div className="desCon">
-          <div className="conBox">
-            <h3 className="Bold Font24">{_l('我的连接')}</h3>
-            <p className="Font15 textSecondary">
-              {_l('连接第三方 API 并保存鉴权认证，在工作表或工作流中调用')}
-              <Support
-                type={3}
-                href="https://help.mingdao.com/integration/api#connection-certification"
-                text={_l('使用帮助')}
-              />
-            </p>
-          </div>
-        </div>
-        <div className="listCon">
-          <div className="navTab">
-            <ul>
-              {TABLIST.map((o, i) => {
-                return (
-                  <li
-                    key={i}
-                    className={cx({ isCur: o.tab === tab })}
-                    onClick={() => {
-                      if (tab === o.tab) {
-                        return;
-                      }
+    <>
+      {buriedUpgradeVersionHolder}
 
-                      setState({ tab: o.tab, pageIndex: 1 });
-                    }}
-                  >
-                    <a className="pLeft18">{o.txt}</a>
-                  </li>
-                );
-              })}
-            </ul>
+      <ScrollView onScrollEnd={onScrollEnd}>
+        <Wrap>
+          <div className="desCon">
+            <div className="conBox">
+              <h3 className="Bold Font24">{_l('我的连接')}</h3>
+              <p className="Font15 textSecondary">
+                {_l('连接第三方 API 并保存鉴权认证，在工作表或工作流中调用')}
+                <Support
+                  type={3}
+                  href="https://help.mingdao.com/integration/api#connection-certification"
+                  text={_l('使用帮助')}
+                />
+              </p>
+            </div>
           </div>
-          <React.Fragment>
-            <div className={cx('Con mTop40')}>{renderCon()}</div>
-          </React.Fragment>
-        </div>
-        {showConnect && (
-          <ConnectWrap
-            data={connectData}
-            myPermissions={props.myPermissions}
-            hasManageAuth={hasManageAuth}
-            onClose={isChange => {
-              if (isChange) {
-                onFresh();
-              } else {
-                setState({
-                  showConnect: false,
-                  connectData: null,
-                });
-              }
-            }}
-          />
-        )}
-        {isCreate && (
-          <ImportDialog
-            projectId={props.currentProjectId}
-            onClose={() => setState({ isCreate: false })}
-            onFresh={onFresh}
-          />
-        )}
-      </Wrap>
-    </ScrollView>
+          <div className="listCon">
+            <div className="navTab">
+              <ul>
+                {TABLIST.map((o, i) => {
+                  return (
+                    <li
+                      key={i}
+                      className={cx({ isCur: o.tab === tab })}
+                      onClick={() => {
+                        if (tab === o.tab) {
+                          return;
+                        }
+
+                        setState({ tab: o.tab, pageIndex: 1 });
+                      }}
+                    >
+                      <a className="pLeft18">{o.txt}</a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <React.Fragment>
+              <div className={cx('Con mTop40')}>{renderCon()}</div>
+            </React.Fragment>
+          </div>
+          {showConnect && (
+            <ConnectWrap
+              data={connectData}
+              myPermissions={props.myPermissions}
+              hasManageAuth={hasManageAuth}
+              onClose={isChange => {
+                if (isChange) {
+                  onFresh();
+                } else {
+                  setState({
+                    showConnect: false,
+                    connectData: null,
+                  });
+                }
+              }}
+            />
+          )}
+          {isCreate && (
+            <ImportDialog
+              projectId={props.currentProjectId}
+              onClose={() => setState({ isCreate: false })}
+              onFresh={onFresh}
+            />
+          )}
+        </Wrap>
+      </ScrollView>
+    </>
   );
 }
 

@@ -17,6 +17,7 @@ import {
   values,
 } from 'lodash';
 import styled from 'styled-components';
+import { LoadDiv } from 'ming-ui';
 import { Button, Checkbox, Modal, Tooltip } from 'ming-ui/antd-components';
 import { useAddRecord } from 'worksheet/common/newRecord/addRecord';
 import { useRecordInfo } from 'worksheet/common/recordInfo';
@@ -29,6 +30,7 @@ import { usePreviewAttachments } from 'src/components/previewAttachments/preview
 import RestrictAccessStatus from 'src/components/restrictAccessStatus';
 import emptyPng from 'src/pages/worksheet/assets/record.png';
 import 'src/pages/worksheet/components/WorksheetTable/components/ColumnHead/ColumnHead.less';
+import { isAppSandboxNotEnabled, isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { checkIsTextControl, isRelateRecordTableControl } from 'src/utils/domain/control/type';
 import { RELATE_RECORD_SHOW_TYPE } from 'src/utils/domain/worksheet/constants';
 import { validate } from 'src/utils/domain/worksheet/filterQuick';
@@ -65,7 +67,7 @@ const Con = styled.div`
   height: 100%;
 `;
 
-function SelectDialogContent({ children }) {
+function SelectDialogContent({ children, worksheetResultCode, loading }) {
   const parentRecordInfoContext = useContext(RecordInfoContext);
   const { open: openPreviewAttachments, holder: previewAttachmentsHolder } = usePreviewAttachments();
   const recordInfoContext = useMemo(
@@ -77,7 +79,17 @@ function SelectDialogContent({ children }) {
   return (
     <RecordInfoContext.Provider value={recordInfoContext}>
       {previewAttachmentsHolder}
-      <Con>{children}</Con>
+      <Con>
+        {isSandboxEnvironment() && loading ? (
+          <AbnormalTableCon>
+            <LoadDiv />
+          </AbnormalTableCon>
+        ) : isAppSandboxNotEnabled(worksheetResultCode) ? (
+          <AbnormalTableCon style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</AbnormalTableCon>
+        ) : (
+          children
+        )}
+      </Con>
     </RecordInfoContext.Provider>
   );
 }
@@ -196,6 +208,10 @@ export default function SelectDialog({ ...args }) {
     defaultRelatedSheet,
     filterRelatesheetControlIds,
     parentWorksheetId,
+    relationViewId,
+    pageId,
+    filterGroupId,
+    fastSearchControlArgs,
     showMoreControls,
     formData,
     allowNewRecord,
@@ -248,6 +264,10 @@ export default function SelectDialog({ ...args }) {
     isDraft,
     controlId,
     parentWorksheetId,
+    relationViewId,
+    pageId,
+    filterGroupId,
+    fastSearchControlArgs,
     ignoreRowIds,
     filterRowIds,
     formData,
@@ -344,14 +364,20 @@ export default function SelectDialog({ ...args }) {
     }
   }
 
+  const isRelateRecordTableSelection = control.type === 29 && !listMode;
+  const useCardTitle =
+    isRelateRecordTableSelection &&
+    Number(get(control, 'advancedSetting.showtype')) === RELATE_RECORD_SHOW_TYPE.CARD &&
+    get(control, 'advancedSetting.chooseshow') !== '1';
   const coverControl = get(control, 'coverCid') && find(controls, { controlId: get(control, 'coverCid') });
   const tableConfig = getTableConfig(controlsForShow, {
-    // 关联记录选择弹窗的表格仅将已显示的标题列置顶，不额外补入。
+    // 卡片同步显示字段时，补入卡片标题；其他关联表格选择仅置顶已显示的标题列。
     titleControl:
-      control.type === 29 && !listMode && !some(controlsForShow, c => c.controlId === titleControlId)
+      isRelateRecordTableSelection && !useCardTitle && !some(controlsForShow, c => c.controlId === titleControlId)
         ? undefined
         : titleControl,
     coverControl: !isRelateRecordTableControl(control) && coverControl,
+    titleFirst: useCardTitle,
   });
   const sheetStyles =
     !loading &&
@@ -424,6 +450,7 @@ export default function SelectDialog({ ...args }) {
   };
 
   const width = window.innerWidth - 32 * 2 > 1600 ? 1600 : window.innerWidth - 32 * 2;
+
   const handleConfirm = () => {
     if (!selectedRowIds.length) return;
     const selectedRecords = selectedRowIds.map(id =>
@@ -438,6 +465,7 @@ export default function SelectDialog({ ...args }) {
     onOk(selectedRecords);
     onClose();
   };
+
   const handleInputKeyDown = e => {
     if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
 
@@ -451,9 +479,11 @@ export default function SelectDialog({ ...args }) {
       }
 
       const activeRecord = visibleRecords[activeRowIndex];
+
       if (!recordsLoading && e.currentTarget.value === keyWords && activeRecord) {
         handleToggleSelect(activeRecord.rowid);
       }
+
       return;
     }
 
@@ -467,6 +497,7 @@ export default function SelectDialog({ ...args }) {
     setKeyboardRow({ records, id: nextRecord.rowid });
     tableRef.current?.table?.focusRow(nextIndex);
   };
+
   useKeyPressEvent(
     'Shift',
     () => {
@@ -591,7 +622,7 @@ export default function SelectDialog({ ...args }) {
     >
       {addRecordHolder}
       {recordInfoHolder}
-      <SelectDialogContent>
+      <SelectDialogContent worksheetResultCode={worksheetInfo.resultCode} loading={loading}>
         <Header
           showNewRecord={showNewRecord}
           showFastFilters={showFilterControls}
@@ -703,7 +734,7 @@ export default function SelectDialog({ ...args }) {
                       worksheetId={worksheetId}
                       loading={recordsLoading}
                       viewId={viewId}
-                      projectId={projectId}
+                      projectId={worksheetInfo.projectId || projectId}
                       showSearchEmpty={!records.length && !loading && !recordsLoading}
                       keyWords={error ? '' : keyWords}
                       lineNumberBegin={lineNumberBegin}

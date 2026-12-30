@@ -1,7 +1,7 @@
 import React from 'react';
 import { connect } from 'react-redux';
 import copy from 'copy-to-clipboard';
-import { Dropdown, Modal } from 'ming-ui/antd-components';
+import { Dropdown } from 'ming-ui/antd-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectSettingAjax from 'src/api/projectSetting';
 import DisabledDepartmentAndRoleName from 'src/components/DisabledDepartmentAndRoleName';
@@ -103,7 +103,7 @@ let DiaActionTree = class DiaActionTree extends React.Component {
       return;
     }
 
-    Modal.confirm({
+    this.props.openConfirm({
       className: 'disabledDepartmentDialog',
       okText: _l('删除'),
       title: <span className="textError">{_l('删除“%0”', department.departmentName)}</span>,
@@ -119,7 +119,7 @@ let DiaActionTree = class DiaActionTree extends React.Component {
 
   handleDisableDepartmentConfirm = department => {
     this.props.closeAction();
-    Modal.confirm({
+    this.props.openConfirm({
       className: 'disabledDepartmentDialog',
       okText: _l('停用'),
       title: _l('停用“%0”', department.departmentName),

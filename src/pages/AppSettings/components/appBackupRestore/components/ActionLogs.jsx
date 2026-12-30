@@ -10,6 +10,8 @@ import { Button } from 'ming-ui/antd-components';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
 import appManagementAjax from 'src/api/appManagement';
 import DatePickSelect from 'src/pages/worksheet/components/DatePickerSelect';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import EmptyStatus from '../../EmptyStatus';
 
 const Header = styled.div`
@@ -262,6 +264,7 @@ export default function ActionLogs(props) {
               </UserSelectPopover>
             </div>
             <DatePickSelect
+              dateFormat={getCurrentProject(projectId).dateFormat}
               open={selectDate.visible}
               selectedValue={selectDate.range?.value}
               onOpenChange={visible =>
@@ -331,7 +334,7 @@ export default function ActionLogs(props) {
                     <span className="action flex">
                       {(operationType || operationType === 0) && OPERATION_DATA_LIST[item.operationType]}
                     </span>
-                    <div className="date">{moment(operationDateTime).format('YYYY-MM-DD HH:mm:ss')}</div>
+                    <div className="date">{formatProjectDate(operationDateTime, projectId, 'HH:mm:ss')}</div>
                   </div>
                   <div className="actContent">
                     <span className={cx('mRight6', { changeBefore: operationType === 4 })}>

@@ -71,6 +71,7 @@ export default function PlayVoice(props) {
               const isUpload = _.get(item, 'fileKey.length') > 3;
               return (
                 <div
+                  key={item.fileKey}
                   className={cx('alertContent overflow_ellipsis mBottom8', {
                     active: isActive,
                   })}

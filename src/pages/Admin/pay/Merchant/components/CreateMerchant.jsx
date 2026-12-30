@@ -1,7 +1,7 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
-import { Icon } from 'ming-ui';
+import { Icon, LoadDiv } from 'ming-ui';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { PAY_CHANNEL, PAY_CHANNEL_TYPE } from '../../config';
 import CreateJxqfMerchant from './CreateJxqfMerchant';
@@ -22,6 +22,9 @@ const PayChannelItem = styled.div`
   padding: 20px 24px;
   &:hover {
     box-shadow: var(--shadow-lg);
+  }
+  &[aria-disabled='true'] {
+    cursor: progress;
   }
   .channelIcon {
     width: 26px;
@@ -44,7 +47,7 @@ export default class CreateMerchant extends Component {
   }
 
   render() {
-    const { projectId, currentMerchantInfo = {} } = this.props;
+    const { projectId, currentMerchantInfo = {}, stripeConnecting, onStripeConnect } = this.props;
     const { merchantPaymentChannel } = this.state;
 
     if (merchantPaymentChannel === PAY_CHANNEL_TYPE.AGGREGATE) {
@@ -96,12 +99,27 @@ export default class CreateMerchant extends Component {
           <div className="Font18 TxtCenter textTertiary mBottom50">
             {_l('根据业务需求平台提供不同的支付收款渠道，支持创建多个通道的商户')}
           </div>
-          {PAY_CHANNEL.filter(item => !item.isHide).map(item => {
+          {PAY_CHANNEL.filter(item => {
+            if (window.platformENV.isOverseas && !window.platformENV.isLocal) {
+              return item.value === PAY_CHANNEL_TYPE.STRIPE;
+            }
+
+            return !item.isHide && item.value !== PAY_CHANNEL_TYPE.STRIPE;
+          }).map(item => {
             return (
               <PayChannelItem
                 key={item.value}
                 className="mBottom15 Hand"
+                aria-disabled={stripeConnecting}
+                aria-busy={item.value === PAY_CHANNEL_TYPE.STRIPE && stripeConnecting}
                 onClick={() => {
+                  if (stripeConnecting) return;
+
+                  if (item.value === PAY_CHANNEL_TYPE.STRIPE) {
+                    onStripeConnect();
+                    return;
+                  }
+
                   if (item.tip) {
                     alert(item.tip, 3);
                     return;
@@ -113,13 +131,20 @@ export default class CreateMerchant extends Component {
               >
                 <div className="flexRow mBottom10">
                   <div className="channelIcon mRight14" style={{ backgroundColor: item.iconBgColor }}>
-                    <Icon
-                      icon={item.icon}
-                      className={item.value === PAY_CHANNEL_TYPE.WECHAT ? 'Font18' : 'Font24'}
-                      style={{ color: item.iconColor }}
-                    />
+                    {item.value === PAY_CHANNEL_TYPE.STRIPE ? (
+                      <span className="bold Font18">S</span>
+                    ) : (
+                      <Icon
+                        icon={item.icon}
+                        className={item.value === PAY_CHANNEL_TYPE.WECHAT ? 'Font18' : 'Font24'}
+                        style={{ color: item.iconColor }}
+                      />
+                    )}
                   </div>
                   <div className="bold Font17">{item.label}</div>
+                  {item.value === PAY_CHANNEL_TYPE.STRIPE && stripeConnecting && (
+                    <LoadDiv size="small" className="mLeft10" />
+                  )}
                 </div>
                 <div className="Font15 textSecondary">{item.desc}</div>
               </PayChannelItem>

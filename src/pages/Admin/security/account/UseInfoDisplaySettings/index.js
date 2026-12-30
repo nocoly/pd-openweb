@@ -1,4 +1,5 @@
 import React, { Component, Fragment } from 'react';
+import { LoadDiv } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
 import projectSettingAjax from 'src/api/projectSetting';
 import UserBaseInfoSetting from './components/UserBaseInfoSetting';
@@ -71,7 +72,9 @@ export default class UseInfoDisplaySettings extends Component {
 
   render() {
     const { projectId, onClose = () => {} } = this.props;
-    const { flag, settings, editStatus, saveLoading } = this.state;
+    const { loading, flag, settings, editStatus, saveLoading } = this.state;
+    if (loading) return <LoadDiv className="mTop10" />;
+
     return (
       <div className="orgManagementWrap useInfoDisplayWrap">
         <div className="orgManagementHeader">

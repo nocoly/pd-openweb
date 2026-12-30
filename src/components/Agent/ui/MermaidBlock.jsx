@@ -13,6 +13,7 @@ async function getMermaid() {
 
     m.initialize({
       startOnLoad: false,
+      suppressErrorRendering: true,
       theme: 'neutral',
       fontFamily: "'PingFang SC', 'Microsoft YaHei', sans-serif",
       er: { useMaxWidth: true, diagramPadding: 16 },
@@ -189,13 +190,9 @@ const CloseBtn = styled.button`
 
 const ErrorWrap = styled.div`
   margin: 12px 0;
-  padding: 10px 14px;
-  border-radius: 6px;
-  background: var(--color-error-bg, rgba(255, 77, 79, 0.06));
-  border: 1px solid var(--color-error-border, rgba(255, 77, 79, 0.2));
-  color: var(--color-error);
+  color: var(--color-text-tertiary);
   font-size: 12px;
-  font-family: 'SFMono-Regular', 'SF Mono', Menlo, Consolas, monospace;
+  line-height: 20px;
   text-align: left;
 `;
 
@@ -244,7 +241,7 @@ function IconDownload() {
   );
 }
 
-const handleDownload = containerRef => () => {
+const handleDownload = containerRef => {
   const svgEl = containerRef.current && containerRef.current.querySelector('svg');
 
   downloadDiagramPng(svgEl, { filename: `diagram_${formatFileTimestamp()}.png` });
@@ -252,7 +249,7 @@ const handleDownload = containerRef => () => {
 
 export function MermaidBlock({ code, isStreaming }) {
   const [svg, setSvg] = useState('');
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const timerRef = useRef(null);
   // 内嵌 / 全屏两处 SVG 容器，下载时从中取真实 <svg> 节点导出
@@ -274,18 +271,26 @@ export function MermaidBlock({ code, isStreaming }) {
       const id = `mermaid-${++_idCounter}`;
 
       getMermaid()
-        .then(m => m.render(id, code))
+        .then(m => {
+          if (cancelled) return undefined;
+          if (!isStreaming) {
+            setSvg('');
+            setError(false);
+          }
+
+          return m.render(id, code);
+        })
         .then(result => {
           if (cancelled) return;
           // 移除固定 height 属性，让 SVG 随容器宽度自适应缩放
           const cleaned = result.svg.replace(/(<svg[^>]*)\sheight="[^"]*"/, '$1');
           setSvg(cleaned);
-          setError(null);
+          setError(false);
         })
-        .catch(e => {
+        .catch(() => {
           if (cancelled) return;
           // streaming 时语法不完整，静默忽略错误，保留上一次有效渲染
-          if (!isStreaming) setError(e.message || String(e));
+          if (!isStreaming) setError(true);
         });
     };
 
@@ -293,8 +298,6 @@ export function MermaidBlock({ code, isStreaming }) {
       // streaming 期间防抖，避免每个字符都触发渲染
       timerRef.current = setTimeout(doRender, 400);
     } else {
-      setSvg('');
-      setError(null);
       doRender();
     }
 
@@ -320,16 +323,16 @@ export function MermaidBlock({ code, isStreaming }) {
   // code 为空且 streaming 已结束：不渲染任何内容（避免骨架屏永远挂着）
   if (!code && !isStreaming) return null;
 
-  if (error) return <ErrorWrap>{error}</ErrorWrap>;
+  if (error) return <ErrorWrap>{_l('图表暂时无法显示')}</ErrorWrap>;
 
   return (
     <>
-      <Wrap>
+      <Wrap data-mermaid-pending={svg ? undefined : ''}>
         {svg ? (
           <>
             <div ref={inlineRef} dangerouslySetInnerHTML={{ __html: svg }} />
             <Toolbar className="mermaid-toolbar">
-              <ToolBtn type="button" title={_l('下载 PNG')} onClick={handleDownload(inlineRef)}>
+              <ToolBtn type="button" title={_l('下载 PNG')} onClick={() => handleDownload(inlineRef)}>
                 <IconDownload />
               </ToolBtn>
               <ToolBtn type="button" title={_l('全屏查看')} onClick={() => setFullscreen(true)}>
@@ -346,7 +349,7 @@ export function MermaidBlock({ code, isStreaming }) {
           <Overlay onClick={() => setFullscreen(false)}>
             <FullscreenBox onClick={e => e.stopPropagation()}>
               <FullscreenHeader>
-                <ToolBtn type="button" title={_l('下载 PNG')} onClick={handleDownload(fullscreenRef)}>
+                <ToolBtn type="button" title={_l('下载 PNG')} onClick={() => handleDownload(fullscreenRef)}>
                   <IconDownload />
                 </ToolBtn>
                 <CloseBtn type="button" onClick={() => setFullscreen(false)}>

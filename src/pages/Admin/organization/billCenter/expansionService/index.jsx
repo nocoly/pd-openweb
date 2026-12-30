@@ -4,18 +4,20 @@ import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Button, Checkbox, Input, Modal, Switch } from 'ming-ui/antd-components';
+import { Button, Checkbox, Flex, Input, Modal, Switch } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import merchantInvoiceApi from 'src/api/merchantInvoice';
 import orderController from 'src/api/order';
 import paymentAjax from 'src/api/payment';
 import projectAjax from 'src/api/project';
 import projectSetting from 'src/api/projectSetting';
 import { VERSION_CARD_LIST } from 'src/components/pay/versionUpgrade/config';
-import { versionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
+import { useVersionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Config from '../../../config';
 import PortalProgress from './PortalProgress';
 import './style.less';
@@ -1043,8 +1045,10 @@ let ExpansionService = class ExpansionService extends Component {
             <span className="textSecondary mRight24">{_l('到期时间')}</span>
             <span className="textPrimary">
               {exclusiveInfo.type === 0
-                ? monthEndDate.format(_l('YYYY年MM月DD日'))
-                : moment(exclusiveInfo.currentLicense.endDate).format(_l('YYYY年MM月DD日'))}
+                ? formatProjectDate(monthEndDate, Config.projectId, { fallbackFormat: _l('YYYY年MM月DD日') })
+                : formatProjectDate(exclusiveInfo.currentLicense.endDate, Config.projectId, {
+                    fallbackFormat: _l('YYYY年MM月DD日'),
+                  })}
             </span>
           </div>
         )}
@@ -1072,7 +1076,9 @@ let ExpansionService = class ExpansionService extends Component {
         </div>
         <div className="mTop40 mBottom40">
           <span className="textSecondary mRight24">{_l('到期时间')}</span>
-          {moment(renewexclusiveInfo.currentLicense.endDate).format(_l('YYYY年MM月DD日'))}
+          {formatProjectDate(renewexclusiveInfo.currentLicense.endDate, Config.projectId, {
+            fallbackFormat: _l('YYYY年MM月DD日'),
+          })}
           <span className="textDisabled">
             {`（${_l('计费')}：${renewexclusiveInfo.currentLicense.expireDays}${_l('天')}）`}
           </span>
@@ -1136,11 +1142,11 @@ let ExpansionService = class ExpansionService extends Component {
           >
             <span className={cx('mRight24', color)}>{_l('购买时间')}</span>
             <span className={disable ? 'textTertiary' : 'textPrimary'}>
-              {moment(dateRange.startDate).format(_l('YYYY年MM月DD日'))}
+              {formatProjectDate(dateRange.startDate, Config.projectId, { fallbackFormat: _l('YYYY年MM月DD日') })}
             </span>
             <span className="mLeft6 mRight6">-</span>
             <span className={disable ? 'textTertiary' : 'textPrimary'}>
-              {moment(dateRange.endDate).format(_l('YYYY年MM月DD日'))}
+              {formatProjectDate(dateRange.endDate, Config.projectId, { fallbackFormat: _l('YYYY年MM月DD日') })}
             </span>
           </div>
         )}
@@ -1168,9 +1174,17 @@ let ExpansionService = class ExpansionService extends Component {
         </div>
         <div className="mTop24 mBottom24">
           <span className="mRight24 textSecondary">{_l('购买时间')}</span>
-          <span>{moment(this.getInvoiceDate().startDate).format(_l('YYYY年MM月DD日'))}</span>
+          <span>
+            {formatProjectDate(this.getInvoiceDate().startDate, Config.projectId, {
+              fallbackFormat: _l('YYYY年MM月DD日'),
+            })}
+          </span>
           <span className="mLeft6 mRight6">-</span>
-          <span>{moment(this.getInvoiceDate().endDate).format(_l('YYYY年MM月DD日'))}</span>
+          <span>
+            {formatProjectDate(this.getInvoiceDate().endDate, Config.projectId, {
+              fallbackFormat: _l('YYYY年MM月DD日'),
+            })}
+          </span>
         </div>
       </Fragment>
     );
@@ -1320,8 +1334,10 @@ let ExpansionService = class ExpansionService extends Component {
                 <span className="mRight12">{_l('到期时间')}</span>
                 <span>
                   {exclusiveInfo.type === 0
-                    ? monthEndDate.format(_l('YYYY年MM月DD日'))
-                    : moment(exclusiveInfo.currentLicense.endDate).format(_l('YYYY年MM月DD日'))}
+                    ? formatProjectDate(monthEndDate, Config.projectId, { fallbackFormat: _l('YYYY年MM月DD日') })
+                    : formatProjectDate(exclusiveInfo.currentLicense.endDate, Config.projectId, {
+                        fallbackFormat: _l('YYYY年MM月DD日'),
+                      })}
                 </span>
                 <span>{`（${_l('计费')}：${exclusiveInfo.type === 0 ? moment(monthEndDate).diff(new Date(), 'days') + 1 : exclusiveInfo.currentLicense.expireDays}${_l('天')}）`}</span>
               </div>
@@ -1349,7 +1365,11 @@ let ExpansionService = class ExpansionService extends Component {
             {exclusiveInfo.currentLicense.endDate && (
               <div className="Font13 mBottom24 textTertiary">
                 <span className="mRight12">{_l('到期时间')}</span>
-                <span>{moment(renewexclusiveInfo.currentLicense.endDate).format(_l('YYYY年MM月DD日'))}</span>
+                <span>
+                  {formatProjectDate(renewexclusiveInfo.currentLicense.endDate, Config.projectId, {
+                    fallbackFormat: _l('YYYY年MM月DD日'),
+                  })}
+                </span>
                 <span>{`（${_l('计费')}：${renewexclusiveInfo.currentLicense.expireDays}${_l('天')}）`}</span>
               </div>
             )}
@@ -1372,10 +1392,10 @@ let ExpansionService = class ExpansionService extends Component {
   renderAutoOrder() {
     const { showWorkflowExtPack } = this.state;
     return (
-      <div className="flexRow pAll20 autoOrderCon mTop30">
-        <span className="Bold">{_l('自动订购')}</span>
-        <div className="flexColumn flex mLeft32">
+      <div className="flexColumn pAll20 autoOrderCon mTop30">
+        <Flex align="center" gap={8}>
           <Switch
+            size="small"
             checked={
               showWorkflowExtPack ? this.state.autoPurchaseWorkflowExtPack : this.state.autoPurchaseDataPipelineExtPack
             }
@@ -1429,16 +1449,17 @@ let ExpansionService = class ExpansionService extends Component {
                 });
             }}
           />
-          <span className="textSecondary mTop10">
-            {showWorkflowExtPack
-              ? _l(
-                  '开启后，当月剩余执行额度为2%时，自动购买100信用点/1万次的单月包，自动从企业账务中心扣除（开启后仍可以在组织管理后台的工作流处关闭）',
-                )
-              : _l(
-                  '开启后，当月剩余执行额度为2%时，自动购买 100信用点/10万行 的单月包，自动从企业账务中心扣除。（开启后可以在数据集成的同步任务中关闭）',
-                )}
-          </span>
-        </div>
+          <span className="Bold">{_l('自动订购')}</span>
+        </Flex>
+        <span className="textSecondary mTop10">
+          {showWorkflowExtPack
+            ? _l(
+                '开启后，当月剩余执行额度为2%时，自动购买100信用点/1万次的单月包，自动从企业账务中心扣除（开启后仍可以在组织管理后台的工作流处关闭）',
+              )
+            : _l(
+                '开启后，当月剩余执行额度为2%时，自动购买 100信用点/10万行 的单月包，自动从企业账务中心扣除。（开启后可以在数据集成的同步任务中关闭）',
+              )}
+        </span>
       </div>
     );
   }
@@ -1582,7 +1603,7 @@ let ExpansionService = class ExpansionService extends Component {
                             this.setState({
                               updateLicenseLoading: true,
                             });
-                          versionUpgradeModal({
+                          this.props.openVersionUpgrade({
                             projectId: Config.projectId,
                             type: expandType,
                             userExpandCount: addUserCount,
@@ -1626,7 +1647,7 @@ let ExpansionService = class ExpansionService extends Component {
                       ￥{totalPrince}
                     </span>
                   </div>
-                  <Button color="primary" variant="link" onClick={() => this.setStep(1)}>
+                  <Button color="primary" variant="link" className="adminLinkBtn" onClick={() => this.setStep(1)}>
                     {_l('修改')}
                   </Button>
                 </div>
@@ -1699,4 +1720,4 @@ let ExpansionService = class ExpansionService extends Component {
   }
 };
 ExpansionService = withRouter(ExpansionService);
-export default ExpansionService;
+export default withOpeners(ExpansionService, { openVersionUpgrade: useVersionUpgradeModal });

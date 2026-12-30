@@ -49,6 +49,7 @@ export default function RelateRecord(props) {
 
   if (advancedSetting.searchcontrol) {
     control.advancedSetting.searchcontrol = advancedSetting.searchcontrol;
+    control.advancedSetting.searchtype = advancedSetting.searchtype || '0';
     fastSearchControlArgs = {
       controlId: advancedSetting.searchcontrol,
       filterType: advancedSetting.searchtype === '1' ? 2 : 1,
@@ -86,7 +87,8 @@ export default function RelateRecord(props) {
         formData={filtersData}
         control={control}
         parentWorksheetId={worksheetId}
-        parentAppId={appId}
+        relationViewId={props.viewId}
+        appId={appId}
         prefixRecords={prefixRecords}
         staticRecords={
           staticRecords
@@ -112,6 +114,7 @@ export default function RelateRecord(props) {
         disableNewRecord
         doNotClearKeywordsWhenChange={isMultiple}
         parentWorksheetId={worksheetId}
+        relationViewId={props.viewId}
         isQuickFilter
         control={control}
         {...control}

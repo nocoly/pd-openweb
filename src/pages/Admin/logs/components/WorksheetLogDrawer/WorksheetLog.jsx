@@ -92,7 +92,7 @@ export default class Discuss extends Component {
   };
 
   render() {
-    const { disableScroll } = this.props;
+    const { disableScroll, projectId } = this.props;
     const { loading, discussList, pageIndex } = this.state;
     const children = (
       <div className="logBox">
@@ -105,7 +105,11 @@ export default class Discuss extends Component {
                 dangerouslySetInnerHTML={{ __html: filterXss(completeAdminLogLinks(item.message)) }}
               />
               <span className="logTime">
-                <PreferenceTime value={item.createTime} className="Normal Hand hoverColorPrimary logTimeTip" />
+                <PreferenceTime
+                  projectId={projectId}
+                  value={item.createTime}
+                  className="Normal Hand hoverColorPrimary logTimeTip"
+                />
               </span>
             </div>
           );

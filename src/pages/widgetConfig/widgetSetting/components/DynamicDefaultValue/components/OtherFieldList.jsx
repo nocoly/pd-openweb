@@ -72,9 +72,11 @@ export default ({
   removeRelateSheet,
   titleControl,
   totalWidth,
+  rootClassName,
   ...rest
 }) => (
   <OtherFieldList
+    className={rootClassName}
     isHaveField={isOnlySelect(dynamicValue, data)}
     onClick={onClick}
     $isHaveClear={showClear(data, dynamicValue)}
@@ -95,6 +97,7 @@ export default ({
                 if (_.includes(['user-self'], _.get(value, 'accountId')) && type !== 'user') {
                   return (
                     <OtherField
+                      key={JSON.stringify([item.rcid, item.cid, item.staticValue])}
                       className="timeField"
                       dynamicValue={dynamicValue}
                       data={data}
@@ -194,6 +197,7 @@ export default ({
 
                   return (
                     <OtherField
+                      key={JSON.stringify([item.rcid, item.cid, item.staticValue])}
                       className="timeField"
                       dynamicValue={dynamicValue}
                       data={data}
@@ -208,6 +212,7 @@ export default ({
                   const text = _.get(_.find(getTypeList(data), ct => ct.id === item.staticValue) || {}, 'text');
                   return (
                     <OtherField
+                      key={JSON.stringify([item.rcid, item.cid, item.staticValue])}
                       className="timeField"
                       dynamicValue={dynamicValue}
                       data={data}
@@ -221,6 +226,7 @@ export default ({
                 if (type === 'location') {
                   return (
                     <OtherField
+                      key={JSON.stringify([item.rcid, item.cid, item.staticValue])}
                       className="timeField"
                       dynamicValue={dynamicValue}
                       data={data}
@@ -258,7 +264,11 @@ export default ({
                       }
 
                       return (
-                        <RelateControl>
+                        <RelateControl
+                          key={
+                            _.isObject(item) ? item.sid || item.rowid || item.accountId : safeParse(item).rowid || item
+                          }
+                        >
                           <i
                             className={`${type === 'cascader' ? 'icon-cascade_selection' : 'icon-link-worksheet-relate'}`}
                           />
@@ -276,7 +286,7 @@ export default ({
                   }
 
                   return (
-                    <RelateControl>
+                    <RelateControl key={JSON.stringify([item.rcid, item.cid, item.staticValue])}>
                       <i
                         className={`${type === 'cascader' ? 'icon-cascade_selection' : 'icon-link-worksheet-relate'}`}
                       />
@@ -292,13 +302,29 @@ export default ({
                   );
                 }
 
-                return <OtherField dynamicValue={dynamicValue} data={data} item={item} {...rest} />;
+                return (
+                  <OtherField
+                    key={JSON.stringify([item.rcid, item.cid, item.staticValue])}
+                    dynamicValue={dynamicValue}
+                    data={data}
+                    item={item}
+                    {...rest}
+                  />
+                );
               } catch (error) {
                 console.log(error);
                 return null;
               }
             } else {
-              return <OtherField dynamicValue={dynamicValue} data={data} item={item} {...rest} />;
+              return (
+                <OtherField
+                  key={JSON.stringify([item.rcid, item.cid])}
+                  dynamicValue={dynamicValue}
+                  data={data}
+                  item={item}
+                  {...rest}
+                />
+              );
             }
           })}
         </Fragment>

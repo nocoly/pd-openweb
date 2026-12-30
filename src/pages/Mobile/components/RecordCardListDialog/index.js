@@ -2,8 +2,9 @@ import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { FunctionWrap, Icon, LoadDiv, ScrollView } from 'ming-ui';
+import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import publicWorksheetAjax from 'src/api/publicWorksheet';
 import sheetAjax from 'src/api/worksheet';
 import { FROM } from 'src/components/Form/core/config';
@@ -16,12 +17,15 @@ import MobileNewRecord from 'src/pages/worksheet/common/newRecord/MobileNewRecor
 import { fieldCanSort } from 'src/utils/domain/control/sort';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
+import { QUICK_FILTER_MAX_ITEM_COUNT } from 'src/utils/domain/worksheet/quickFilterDisplay';
 import { getCoverUrl } from 'src/utils/domain/worksheet/view';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { compatibleMDJS } from 'src/utils/services/project';
 import { replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
+import { getRelationCandidateParams, getSubListRelationParams } from 'src/utils/services/worksheet/access';
 import { formatFilterValues } from 'src/utils/services/worksheet/quickFilter';
 import Filter from './Filter';
+import { addQuickFilterScope } from './quickFilterScope';
 import QuickFilterView from './QuickFilterView';
 import './index.less';
 
@@ -32,6 +36,9 @@ export default class RecordCardListDialog extends Component {
     viewId: PropTypes.string, // 他表字段被关联表所在应用所在视图id
     relateSheetId: PropTypes.string, // 他表字段被关联表id
     parentWorksheetId: PropTypes.string, // 记录所在表id
+    relationViewId: PropTypes.string, // 快速筛选所在主列表的视图id
+    pageId: PropTypes.string, // 自定义页面 ID
+    filterGroupId: PropTypes.string, // 自定义页面筛选组件 ID
     recordId: PropTypes.string, // 记录id
     controlId: PropTypes.string, // 他表字段id
     allowNewRecord: PropTypes.bool, // 允许新建记录
@@ -47,6 +54,10 @@ export default class RecordCardListDialog extends Component {
     onClose: PropTypes.func, // 关闭回掉
     onOk: PropTypes.func, // 确定回掉
     formData: PropTypes.arrayOf(PropTypes.shape({})),
+    quickFilterScope: PropTypes.shape({
+      records: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+      limitToRecords: PropTypes.bool,
+    }),
   };
   static defaultProps = {
     allowNewRecord: true,
@@ -81,11 +92,24 @@ export default class RecordCardListDialog extends Component {
     this.isOnComposition = false;
     this.isSelectAllMode = false;
     this.selectAllRecordIds = [];
+    this.searchVersion = 0;
+    this.unmounted = false;
+    this.quickFilterRecords =
+      props.quickFilterScope && props.quickFilterScope.limitToRecords !== false
+        ? props.quickFilterScope.records.slice(0, QUICK_FILTER_MAX_ITEM_COUNT)
+        : undefined;
   }
+
+  get isQuickFilter() {
+    return !!this.props.quickFilterScope;
+  }
+
   componentDidMount() {
     const { control, keyWords, parentWorksheetId, staticRecords = [], isScan } = this.props;
 
-    if (!_.isEmpty(staticRecords)) {
+    if (this.quickFilterRecords) {
+      if (!keyWords) this.loadRecorcd();
+    } else if (!_.isEmpty(staticRecords)) {
       this.setState({ list: staticRecords, loading: false });
       return;
     }
@@ -101,6 +125,7 @@ export default class RecordCardListDialog extends Component {
           relationWorksheetId: parentWorksheetId,
         })
         .then(data => {
+          if (this.unmounted) return;
           if (_.get(data, 'template.controls')) {
             data.template.controls = replaceControlsTranslateInfo(
               data.appId,
@@ -125,13 +150,14 @@ export default class RecordCardListDialog extends Component {
             },
 
             () => {
-              if (!this.clickSearch || keyWords) {
+              if ((!this.quickFilterRecords && !this.clickSearch) || keyWords) {
                 this.handleSearch(keyWords, control.advancedSetting.scancontrolid === 'rowid' && isScan ? true : false);
               }
             },
           );
         })
         .catch(err => {
+          if (this.unmounted) return;
           this.setState({ loading: false, error: err.errorCode === 300016 ? err.errorCode : err.errorMessage });
         });
     } else {
@@ -141,6 +167,12 @@ export default class RecordCardListDialog extends Component {
     }
 
     if (this.inputRef && keyWords) this.inputRef.value = keyWords;
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
+    this.handleSearch.cancel();
+    this.abortSearch();
   }
 
   componentDidUpdate(prevProps) {
@@ -154,6 +186,7 @@ export default class RecordCardListDialog extends Component {
   }
 
   abortSearch() {
+    this.searchVersion += 1;
     if (this.searchAjax && _.isFunction(this.searchAjax.abort)) {
       this.searchAjax.abort();
     }
@@ -167,6 +200,9 @@ export default class RecordCardListDialog extends Component {
       filterRowIds,
       ignoreRowIds,
       parentWorksheetId,
+      relationViewId,
+      pageId,
+      filterGroupId,
       recordId,
       controlId,
       multiple,
@@ -186,11 +222,12 @@ export default class RecordCardListDialog extends Component {
       staticRecords = [],
     } = this.props;
 
-    if (!_.isEmpty(staticRecords)) {
+    if (this.unmounted || (!this.quickFilterRecords && !_.isEmpty(staticRecords))) {
       return;
     }
 
     const { pageIndex, keyWords, list, sortControls, worksheetInfo, isScanSearch, ignoreAllFilters } = this.state;
+    const getType = getFilterRowsGetType || (isDraft ? 27 : 7);
     let getFilterRowsPromise, args;
     let filterControls;
 
@@ -204,7 +241,18 @@ export default class RecordCardListDialog extends Component {
 
     // 存在不符合条件值的条件
     if (filterControls === false && !ignoreAllFilters) {
-      this.setState({ loading: false });
+      this.abortSearch();
+      this.setState({ loading: false, ...(this.quickFilterRecords ? { list: [], loadouted: true } : {}) });
+      return;
+    }
+
+    const scopeRecordIds = this.quickFilterRecords
+      ?.filter(record => record.rowid && record.rowid !== 'isEmpty')
+      .map(record => record.rowid);
+
+    if (this.quickFilterRecords && (!keyWords || !scopeRecordIds.length)) {
+      this.abortSearch();
+      this.setState({ list: keyWords ? [] : this.quickFilterRecords, loading: false, loadouted: true });
       return;
     }
 
@@ -265,11 +313,11 @@ export default class RecordCardListDialog extends Component {
         status: 1,
         keyWords: isScanSearch && scancontrol === '1' && scancontrolid ? '' : keyWords,
         isGetWorksheet: true,
-        getType: getFilterRowsGetType || (isDraft ? 27 : 7),
+        getType,
         sortControls,
         filterControls: ignoreAllFilters ? [] : filterControls || [],
         fastFilters,
-        rowId: !_.get(control, 'isSubList') ? _.get(control, 'recordId') || recordId : undefined,
+        ...getRelationCandidateParams(control, getType, control?.isSubList ? undefined : control?.recordId || recordId),
       };
     } else {
       getFilterRowsPromise = publicWorksheetAjax.getRelationRows;
@@ -283,11 +331,12 @@ export default class RecordCardListDialog extends Component {
         status: 1,
         keyWords,
         isGetWorksheet: true,
-        getType: getFilterRowsGetType || (isDraft ? 27 : 7),
+        getType,
         sortControls,
         filterControls: ignoreAllFilters ? [] : filterControls || [],
         fastFilters,
         rowId: !_.get(control, 'isSubList') ? _.get(control, 'recordId') || recordId : undefined,
+        ...getSubListRelationParams(control, getType),
         shareId: window.publicWorksheetShareId,
       };
     }
@@ -315,10 +364,27 @@ export default class RecordCardListDialog extends Component {
       }
     }
 
+    if (this.quickFilterRecords) {
+      args.filterControls = addQuickFilterScope(args.filterControls, scopeRecordIds);
+      args.pageIndex = 1;
+    }
+
     if (!_.isEmpty(ignoreRowIds)) {
       args.requestParams = {
         _system_excluderowids: JSON.stringify(ignoreRowIds),
       };
+    }
+
+    if (
+      from !== FROM.PUBLIC_ADD &&
+      !window.isPublicWorksheet &&
+      [7, 27].includes(args.getType) &&
+      (isScan || isScanSearch)
+    ) {
+      // 扫码文本搜索与直接扫码记录链接使用相同的来源验证参数。
+      args.relationWorksheetId = parentWorksheetId;
+      args.masterRowId = control?.isSubList ? undefined : args.rowId;
+      args.relationControId = controlId || control.controlId;
     }
 
     if (parentWorksheetId && controlId && _.get(parentWorksheetId, 'length') === 24) {
@@ -326,19 +392,37 @@ export default class RecordCardListDialog extends Component {
       args.controlId = controlId;
     }
 
+    if (from !== FROM.PUBLIC_ADD && !window.isPublicWorksheet && args.getType === 32) {
+      // 补充主列表来源，保留已有查询参数。
+      args.relationWorksheetId = parentWorksheetId;
+      args.relationViewId = relationViewId;
+      if (pageId) {
+        args.pageId = pageId;
+        args.filterGroupId = filterGroupId;
+      }
+    }
+
     this.setState({ loading: true });
     this.abortSearch();
+    const searchVersion = this.searchVersion;
     this.searchAjax = getFilterRowsPromise(args);
     this.searchAjax
       .then(res => {
+        if (this.unmounted || searchVersion !== this.searchVersion) return;
         if (res.resultCode === 1) {
           let filteredList = _.uniqBy(
             list.concat(res.data.filter(record => !_.find(filterRowIds, fid => record.rowid === fid))),
             'rowid',
           );
-          const nextList = getDataType
+          let nextList = getDataType
             ? list.concat(res.data.filter(rec => !_.includes(relationRowIds, rec.rowid)))
             : filteredList;
+
+          if (this.quickFilterRecords) {
+            const recordsById = _.keyBy(nextList, 'rowid');
+            nextList = scopeRecordIds.filter(rowId => recordsById[rowId]).map(rowId => recordsById[rowId]);
+          }
+
           let nextSelectedRecords;
 
           if (multiple && this.isSelectAllMode) {
@@ -370,7 +454,7 @@ export default class RecordCardListDialog extends Component {
             {
               list: nextList,
               loading: false,
-              loadouted: res.data.length < 20,
+              loadouted: !!this.quickFilterRecords || res.data.length < 20,
               controls: res.template
                 ? replaceControlsTranslateInfo(res.worksheet.appId, null, res.template.controls)
                 : [],
@@ -431,6 +515,7 @@ export default class RecordCardListDialog extends Component {
         }
       })
       .catch(err => {
+        if (this.unmounted || searchVersion !== this.searchVersion) return;
         this.setState({
           loading: false,
           error: err.errorCode === 300016 ? err.errorCode : err.errorMessage,
@@ -463,6 +548,7 @@ export default class RecordCardListDialog extends Component {
   };
 
   loadNext() {
+    if (this.quickFilterRecords || (this.isQuickFilter && this.clickSearch && !this.state.keyWords)) return;
     this.setState(
       {
         pageIndex: this.state.pageIndex + 1,
@@ -473,16 +559,18 @@ export default class RecordCardListDialog extends Component {
   }
 
   handleSearch = _.debounce((value, isScanSearch) => {
+    if (this.unmounted) return;
+    this.abortSearch();
     const { staticRecords = [] } = this.props;
-    const selectedRecords = this.state.selectedRecords.filter(
-      record => !_.includes(this.selectAllRecordIds, record.rowid),
-    );
+    const selectedRecords = this.isQuickFilter
+      ? this.state.selectedRecords
+      : this.state.selectedRecords.filter(record => !_.includes(this.selectAllRecordIds, record.rowid));
 
     this.isSelectAllMode = false;
     this.selectAllRecordIds = [];
     value = (value || '').trim();
 
-    if (!_.isEmpty(staticRecords)) {
+    if (!this.quickFilterRecords && !_.isEmpty(staticRecords)) {
       this.setState({
         keyWords: value,
         list: staticRecords.filter(v => new RegExp(value, 'i').test(v.name)),
@@ -502,7 +590,7 @@ export default class RecordCardListDialog extends Component {
       },
       () => {
         if (isScanSearch && this.inputRef && value) this.inputRef.value = value;
-        if (!value && this.clickSearch) {
+        if (!this.quickFilterRecords && !value && this.clickSearch) {
           // this.abortSearch();
           this.setState({ loading: false });
           return;
@@ -512,6 +600,11 @@ export default class RecordCardListDialog extends Component {
       },
     );
   }, 500);
+
+  queueSearch = (value, isScanSearch) => {
+    this.abortSearch();
+    this.handleSearch(value, isScanSearch);
+  };
 
   handleFilter = filters => {
     this.isSelectAllMode = false;
@@ -528,7 +621,18 @@ export default class RecordCardListDialog extends Component {
 
   handleSelect = (record, selected) => {
     const { multiple, onOk, onClose, maxCount, selectedCount, handleReplaceHistoryState = () => {} } = this.props;
-    const { selectedRecords } = this.state;
+    let { selectedRecords } = this.state;
+
+    if (this.isQuickFilter && multiple) {
+      if (record.rowid === 'isEmpty') {
+        this.isSelectAllMode = false;
+        this.selectAllRecordIds = [];
+        this.setState({ selectedRecords: selected ? [record] : [] });
+        return;
+      }
+
+      selectedRecords = selectedRecords.filter(item => item.rowid !== 'isEmpty');
+    }
 
     if (multiple) {
       if (selected && selectedCount + selectedRecords.length >= maxCount) {
@@ -543,7 +647,7 @@ export default class RecordCardListDialog extends Component {
           : selectedRecords.filter(r => r.rowid !== record.rowid),
       });
     } else {
-      onOk([record]);
+      onOk(this.isQuickFilter && !selected ? [] : [record]);
       onClose();
       handleReplaceHistoryState();
     }
@@ -559,7 +663,10 @@ export default class RecordCardListDialog extends Component {
 
   handleSelectAll = () => {
     const { maxCount, selectedCount = 0 } = this.props;
-    const { list, selectedRecords } = this.state;
+    const list = this.isQuickFilter ? this.state.list.filter(record => record.rowid !== 'isEmpty') : this.state.list;
+    const selectedRecords = this.isQuickFilter
+      ? this.state.selectedRecords.filter(record => record.rowid !== 'isEmpty')
+      : this.state.selectedRecords;
     const selectedRowIds = selectedRecords.map(record => record.rowid);
     const isAllSelected = !!list.length && list.every(record => _.includes(selectedRowIds, record.rowid));
 
@@ -580,7 +687,7 @@ export default class RecordCardListDialog extends Component {
       return alert(_l('最多关联%0条', maxCount), 3);
     }
 
-    this.isSelectAllMode = true;
+    this.isSelectAllMode = !this.isQuickFilter;
     this.selectAllRecordIds = _.uniq(this.selectAllRecordIds.concat(unselectedRecords.map(record => record.rowid)));
     this.setState({ selectedRecords: _.uniqBy(selectedRecords.concat(unselectedRecords), 'rowid') });
   };
@@ -672,6 +779,12 @@ export default class RecordCardListDialog extends Component {
       control,
       formData,
       parentWorksheetId,
+      recordId,
+      getFilterRowsGetType,
+      relationViewId,
+      pageId,
+      filterGroupId,
+      isDraft,
       handleReplaceHistoryState = () => {},
     } = this.props;
     const { keyWords, worksheet, worksheetInfo = {}, filtersVisible, quickFilters, fastFiltersVisible } = this.state;
@@ -706,7 +819,7 @@ export default class RecordCardListDialog extends Component {
               placeholder={_l('搜索%0', this.title)}
               onChange={e => {
                 if (this.isOnComposition) return;
-                this.handleSearch(e.target.value);
+                this.queueSearch(e.target.value);
               }}
               onCompositionStart={() => (this.isOnComposition = true)}
               onCompositionEnd={e => {
@@ -714,7 +827,7 @@ export default class RecordCardListDialog extends Component {
                   this.isOnComposition = false;
                 }
 
-                this.handleSearch(e.target.value);
+                this.queueSearch(e.target.value);
               }}
             />
           </form>
@@ -727,7 +840,7 @@ export default class RecordCardListDialog extends Component {
                   this.inputRef.value = '';
                 }
 
-                this.handleSearch('');
+                this.queueSearch('');
               }}
             />
           ) : (
@@ -736,9 +849,38 @@ export default class RecordCardListDialog extends Component {
                 projectId={worksheet.projectId}
                 worksheetId={relateSheetId}
                 filterControls={filterControls}
+                getRowFilterControls={
+                  this.quickFilterRecords
+                    ? rowId => {
+                        if (
+                          filterControls === false ||
+                          !this.quickFilterRecords.some(record => record.rowid !== 'isEmpty' && record.rowid === rowId)
+                        ) {
+                          return false;
+                        }
+
+                        return addQuickFilterScope(filterControls || [], [rowId]);
+                      }
+                    : undefined
+                }
                 parentWorksheetId={parentWorksheetId}
+                masterRowId={!_.get(control, 'isSubList') ? _.get(control, 'recordId') || recordId : undefined}
+                getType={getFilterRowsGetType || (isDraft ? 27 : 7)}
+                relationViewId={relationViewId}
+                pageId={pageId}
+                filterGroupId={filterGroupId}
                 control={control}
                 onChange={data => {
+                  if (
+                    this.quickFilterRecords &&
+                    (filterControls === false ||
+                      !this.quickFilterRecords.some(
+                        record => record.rowid !== 'isEmpty' && record.rowid === data.rowid,
+                      ))
+                  ) {
+                    return alert(_l('无法关联，此记录不在可关联的范围内'), 3);
+                  }
+
                   onOk([data]);
                   onClose();
                   handleReplaceHistoryState();
@@ -754,7 +896,7 @@ export default class RecordCardListDialog extends Component {
                       return;
                     }
 
-                    this.handleSearch(keyWords, true);
+                    this.queueSearch(keyWords, true);
                   }, 200);
                 }}
               >
@@ -860,6 +1002,13 @@ export default class RecordCardListDialog extends Component {
     const coverCid = this.props.coverCid || (control && control.coverCid);
     const entityName = worksheet.entityName || _.get(worksheetInfo, 'entityName') || _l('记录');
     const allowShowIgnoreAllFilters = isCharge && recordId === 'FAKE_RECORD_ID_FROM_BATCH_EDIT';
+    const displayedRecords = this.quickFilterRecords
+      ? list.concat(
+          selectedRecords.filter(record => !this.quickFilterRecords.some(item => item.rowid === record.rowid)),
+        )
+      : this.isQuickFilter && !keyWords
+        ? this.props.quickFilterScope.records.filter(record => record.rowid === 'isEmpty').concat(list)
+        : list;
 
     return (
       <ScrollView
@@ -923,11 +1072,11 @@ export default class RecordCardListDialog extends Component {
             }}
           />
         )}
-        {list.length
-          ? list.map((record, i) => {
+        {displayedRecords.length
+          ? displayedRecords.map(record => {
               const selected = !!_.find(selectedRecords, r => r.rowid === record.rowid);
               return (
-                <div key={i} className="mLeft10 mRight10 mBottom10">
+                <div key={record.rowid} className="mLeft10 mRight10 mBottom10">
                   <RecordCoverCard
                     disabled
                     canSelect={true}
@@ -937,6 +1086,7 @@ export default class RecordCardListDialog extends Component {
                     cover={getCoverUrl(coverCid, record, controls)}
                     controls={cardControls}
                     data={record}
+                    title={this.quickFilterRecords || record.rowid === 'isEmpty' ? record.name : undefined}
                     parentControl={{ ...control, controls }}
                     onClick={() => this.handleSelect(record, !selected)}
                   />
@@ -992,8 +1142,10 @@ export default class RecordCardListDialog extends Component {
       handleReplaceHistoryState = () => {},
     } = this.props;
     const { selectedRecords, error, list } = this.state;
+    const selectableList = this.isQuickFilter ? list.filter(record => record.rowid !== 'isEmpty') : list;
     const selectedRowIds = selectedRecords.map(record => record.rowid);
-    const isAllSelected = !!list.length && list.every(record => _.includes(selectedRowIds, record.rowid));
+    const isAllSelected =
+      !!selectableList.length && selectableList.every(record => _.includes(selectedRowIds, record.rowid));
     const confirmText = selectedRecords.length ? _l('确定(%0)', selectedRecords.length) : _l('确定');
 
     return (
@@ -1002,11 +1154,11 @@ export default class RecordCardListDialog extends Component {
         bodyClassName="heightPopupBody40"
         visible={visible}
         title={control?.controlName || _l('关联记录')}
-        confirmDisable={multiple ? !list.length : !selectedRecords.length}
+        confirmDisable={multiple ? !selectableList.length : !selectedRecords.length}
         confirmText={multiple ? (isAllSelected ? _l('取消全选') : _l('全选')) : confirmText}
         onClose={onClose}
         onConfirm={multiple ? this.handleSelectAll : null}
-        clearDisable={!multiple && !filterRowIds.length}
+        clearDisable={!multiple && !(this.isQuickFilter ? selectedRecords.length : filterRowIds.length)}
         layerId={layerId}
         onClear={
           !multiple
@@ -1035,7 +1187,7 @@ export default class RecordCardListDialog extends Component {
               <button
                 type="button"
                 className="footerButton confirmButton"
-                disabled={!selectedRecords.length}
+                disabled={!this.isQuickFilter && !selectedRecords.length}
                 onClick={this.handleConfirm}
               >
                 {confirmText}
@@ -1048,4 +1200,6 @@ export default class RecordCardListDialog extends Component {
   }
 }
 
-export const mobileSelectRecord = props => FunctionWrap(RecordCardListDialog, { ...props });
+export function useMobileSelectRecord() {
+  return useFunctionWrapComponent(RecordCardListDialog);
+}

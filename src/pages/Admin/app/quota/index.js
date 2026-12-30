@@ -5,7 +5,7 @@ import { Icon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import datalimitAjax from 'src/api/dataLimit';
 import workflowDataLimitAjax from 'src/pages/workflow/api/DataLimit';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -20,6 +20,8 @@ const handleSettingData = ({ data = {}, type = '', isKey }) => {
 };
 
 export default function Quota(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const projectId = _.get(props, 'match.params.projectId');
   const [{ data, globalSize, settingVisible, currentInfo }, setData] = useSetState({
     data: {},
@@ -55,22 +57,27 @@ export default function Quota(props) {
 
   if (settingVisible) {
     return (
-      <Settings
-        projectId={projectId}
-        globalSize={globalSize}
-        businessType={currentInfo.businessType}
-        globalDesc={currentInfo.globalDesc}
-        globalUnit={currentInfo.globalUnit}
-        columns={currentInfo.columns}
-        title={currentInfo.title}
-        updateData={getListPage}
-        onClose={() => setData({ settingVisible: false })}
-      />
+      <>
+        {buriedUpgradeVersionHolder}
+
+        <Settings
+          projectId={projectId}
+          globalSize={globalSize}
+          businessType={currentInfo.businessType}
+          globalDesc={currentInfo.globalDesc}
+          globalUnit={currentInfo.globalUnit}
+          columns={currentInfo.columns}
+          title={currentInfo.title}
+          updateData={getListPage}
+          onClose={() => setData({ settingVisible: false })}
+        />
+      </>
     );
   }
 
   return (
     <div className="orgManagementWrap quotaManagement">
+      {buriedUpgradeVersionHolder}
       <AdminTitle prefix={_l('应用管理 - 额度管理')} />
       <div className="orgManagementHeader Font17"> {_l('额度管理')}</div>
       <div className="orgManagementContent">
@@ -98,7 +105,7 @@ export default function Quota(props) {
               size = item.businessType === 1 && size === 0 ? -1 : size; // 历史数据兼容
 
               return (
-                <div className="flexRow listContentItem">
+                <div key={item.type} className="flexRow listContentItem">
                   <div className="flex pLeft10">
                     <div className="Font14 textPrimary bold mBottom5">{item.title}</div>
                     <div className="textTertiary">{item.desc}</div>

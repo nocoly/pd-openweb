@@ -1,20 +1,21 @@
-import React, { useEffect, useSyncExternalStore } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import _ from 'lodash';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
+import { createFunctionWrapCloseLifecycle, FunctionWrapCloseContext } from './closeLifecycle';
 
 export const getFunctionWrapProps = (props, destroy) => {
   const componentProps = {
     ...(props.visibleName ? { [props.visibleName]: true } : { visible: true }),
     ...props,
     onClose: (...args) => {
-      destroy();
+      if (destroy() === false) return;
       if (_.isFunction(props.onClose)) {
         props.onClose(...args);
       }
     },
     onCancel: () => {
-      destroy();
+      if (destroy() === false) return;
       if (_.isFunction(props.onCancel)) {
         props.onCancel();
       }
@@ -23,7 +24,7 @@ export const getFunctionWrapProps = (props, destroy) => {
 
   if (props.closeFnName) {
     componentProps[props.closeFnName] = () => {
-      destroy();
+      if (destroy() === false) return;
       if (_.isFunction(props[props.closeFnName])) {
         props[props.closeFnName]();
       }
@@ -36,7 +37,17 @@ export const getFunctionWrapProps = (props, destroy) => {
 const FunctionWrapItem = React.memo(function FunctionWrapItem({ item, store }) {
   const { id, Comp, props, container } = item;
 
-  return createPortal(<Comp {...getFunctionWrapProps(props, () => store.destroy(id))} />, container);
+  const parentLifecycle = useContext(FunctionWrapCloseContext);
+  const [lifecycle] = useState(() => createFunctionWrapCloseLifecycle(() => store.destroy(id)));
+
+  useLayoutEffect(() => parentLifecycle?.registerChild(lifecycle), [lifecycle, parentLifecycle]);
+
+  return createPortal(
+    <FunctionWrapCloseContext.Provider value={lifecycle}>
+      <Comp {...getFunctionWrapProps(props, lifecycle.close)} />
+    </FunctionWrapCloseContext.Provider>,
+    container,
+  );
 });
 
 export default function FunctionWrapHolder({ store }) {

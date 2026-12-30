@@ -5,6 +5,7 @@ import moment from 'moment';
 import { PriceTip, Support } from 'ming-ui';
 import { Radio, Select } from 'ming-ui/antd-components';
 import SelectOtherWorksheetDialog from 'src/pages/worksheet/components/SelectWorksheet/SelectOtherWorksheetDialog';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { ACTION_ID, APP_TYPE, NODE_TYPE, RELATION_TYPE } from '../../enum';
 import { AddOptions, AppSelectTitle, SelectNodeObject, SingleControlValue } from '../components';
@@ -116,12 +117,14 @@ export default class CreateRecordAndTask extends Component {
               : _l(
                   '本节点使用前，请确保已开通开票税号。电子开票采用异步处理方式，节点执行时将等待开票结果，开票完成后再继续后续流程。该开票为自动操作，无需管理员审核。',
                 )}
-            <span
-              className="colorPrimary pointer"
-              onClick={() => window.open(pathCompletion(`/admin/invoice/${companyId}/taxNo`))}
-            >
-              {_l('前往组织后台开通')}
-            </span>
+            {!isSandboxEnvironment() && (
+              <span
+                className="colorPrimary pointer"
+                onClick={() => window.open(pathCompletion(`/admin/invoice/${companyId}/taxNo`))}
+              >
+                {_l('前往组织后台开通')}
+              </span>
+            )}
 
             <div className="mTop10" style={{ color: 'var(--color-error)' }}>
               {_l('注意️：若节点状态一直是进行中，请检查数电账号是否已登录或者是否已完成人脸识别。')}
@@ -307,13 +310,15 @@ export default class CreateRecordAndTask extends Component {
               )}
               {data.appType === APP_TYPE.INVOICE && singleObj.controlId === 'taxNo' && !singleObj.options.length && (
                 <div className="Font13 textSecondary mTop5">
-                  {_l('开票税号未授权，请')}
-                  <span
-                    className="colorPrimary pointer"
-                    onClick={() => window.open(pathCompletion(`/admin/invoice/${companyId}/taxNo`))}
-                  >
-                    {_l('前往组织后台授权')}
-                  </span>
+                  {isSandboxEnvironment() ? _l('开票税号未授权') : _l('开票税号未授权，请')}
+                  {!isSandboxEnvironment() && (
+                    <span
+                      className="colorPrimary pointer"
+                      onClick={() => window.open(pathCompletion(`/admin/invoice/${companyId}/taxNo`))}
+                    >
+                      {_l('前往组织后台授权')}
+                    </span>
+                  )}
                 </div>
               )}
               {data.appType === APP_TYPE.INVOICE && invoiceMessage[singleObj.controlId] && (

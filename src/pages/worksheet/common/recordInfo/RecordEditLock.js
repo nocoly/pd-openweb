@@ -44,17 +44,22 @@ export default class RecordEditLock {
     this.getEditLockStatus();
   }
 
+  get lockedUser() {
+    return this.lockData?.status === EDIT_LOCK_STATUS.LOCKED ? this.lockData.lockAccount : null;
+  }
+
+  get canEdit() {
+    return [EDIT_LOCK_STATUS.UNLOCK, EDIT_LOCK_STATUS.CURRENT_USER_LOCK, EDIT_LOCK_STATUS.UN_OPEN].includes(
+      this.lockData?.status,
+    );
+  }
+
   //获取锁状态
   getEditLockStatus() {
     const { worksheetId, recordId } = this;
     this.lockData = worksheetAjax.checkRowEditLock({ worksheetId, rowId: recordId }, { ajaxOptions: { sync: true } });
 
     if (this.lockData.status === EDIT_LOCK_STATUS.LOCKED) {
-      if (this.lockStatusInterval) {
-        clearInterval(this.lockStatusInterval);
-        this.lockStatusInterval = null;
-      }
-
       this.pollGetLockStatus();
     }
   }
@@ -63,14 +68,22 @@ export default class RecordEditLock {
   pollGetLockStatus() {
     const { worksheetId, recordId } = this;
 
-    this.lockStatusInterval = setInterval(() => {
-      worksheetAjax.checkRowEditLock({ worksheetId, rowId: recordId }).then(res => {
-        if (res.status === EDIT_LOCK_STATUS.UNLOCK) {
-          if (this.lockStatusInterval) clearInterval(this.lockStatusInterval);
-          this.updateLockedUser(null);
+    if (this.lockStatusInterval) clearInterval(this.lockStatusInterval);
+
+    const intervalId = setInterval(() => {
+      return worksheetAjax.checkRowEditLock({ worksheetId, rowId: recordId }).then(res => {
+        if (this.lockStatusInterval !== intervalId) return;
+        this.lockData = res;
+        if (this.canEdit) {
+          clearInterval(this.lockStatusInterval);
+          this.lockStatusInterval = null;
+          this.checkAndLock.cancel();
         }
+
+        this.updateLockedUser(this.lockedUser);
       });
     }, 10 * 1000);
+    this.lockStatusInterval = intervalId;
   }
 
   updateTimeoutDialog = locked => {
@@ -85,7 +98,11 @@ export default class RecordEditLock {
     }
 
     //disabled按钮
-    const continueBtn = document.querySelector('.editTimeoutConfirmClass .hap-modal-footer .hap-btn-primary');
+    const continueBtn = document.querySelector(
+      browserIsMobile()
+        ? '.editTimeoutConfirmClass [data-id="confirmBtn"]'
+        : '.editTimeoutConfirmClass .hap-modal-footer .hap-btn-primary',
+    );
 
     if (continueBtn) {
       continueBtn.disabled = true;
@@ -125,9 +142,15 @@ export default class RecordEditLock {
 
       if ([EDIT_LOCK_STATUS.UNLOCK, EDIT_LOCK_STATUS.CURRENT_USER_LOCK].includes(res.status)) {
         this.resetLockTimers();
+        return true;
       }
 
-      return true;
+      // 编辑保护在会话中关闭时沿用普通编辑；其他拒绝状态不能当作占锁成功。
+      if (res.status === EDIT_LOCK_STATUS.UN_OPEN) return true;
+
+      alert(_l('无法编辑此记录，请刷新后重试'), 3);
+      if (!getRowUpdateTime) this.onLockCallBack();
+      return false;
     },
     60 * 1000,
     { trailing: false },
@@ -186,6 +209,7 @@ export default class RecordEditLock {
 
   destroy() {
     if (this.lockStatusInterval) clearInterval(this.lockStatusInterval);
+    this.lockStatusInterval = null;
     if (this.toastTimer) clearTimeout(this.toastTimer);
     if (this.lockTimer) clearTimeout(this.lockTimer);
   }

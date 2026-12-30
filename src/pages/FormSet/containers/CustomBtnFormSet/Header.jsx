@@ -1,12 +1,16 @@
 import React from 'react';
 import { Icon, UpgradeIcon } from 'ming-ui';
-import { Button } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { Button, Flex } from 'ming-ui/antd-components';
+import { MingoCreationInput as CreationInput } from 'src/components/Agent/host';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 
-export default function Header({ featureType, isFree, worksheetInfo, onOpenTrash, onAdd }) {
+export default function Header({ featureType, isFree, worksheetInfo, onOpenTrash, onAdd, btnList }) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   return (
-    <div className="topBoxText flexRow alignItemsCenter">
+    <Flex className="topBoxText" align="center" gap={16}>
+      {buriedUpgradeVersionHolder}
       <div className="textCon flex">
         <h5 className="formName textPrimary Font17 Bold">{_l('自定义动作')}</h5>
         <p className="desc mTop8">
@@ -15,7 +19,6 @@ export default function Header({ featureType, isFree, worksheetInfo, onOpenTrash
       </div>
       {featureType && (
         <Button
-          className="mRight20"
           color="default"
           variant="text"
           icon={<Icon icon="knowledge-recycle" />}
@@ -33,9 +36,17 @@ export default function Header({ featureType, isFree, worksheetInfo, onOpenTrash
           {isFree && <UpgradeIcon />}
         </Button>
       )}
+      <CreationInput
+        appId={worksheetInfo.appId}
+        projectId={worksheetInfo.projectId}
+        worksheetId={worksheetInfo.worksheetId}
+        worksheetName={worksheetInfo.name}
+        objectType="custom_action"
+        existingObjects={btnList}
+      />
       <Button type="primary" shape="round" icon={<Icon icon="plus" />} onClick={onAdd}>
         {_l('添加按钮')}
       </Button>
-    </div>
+    </Flex>
   );
 }

@@ -29,7 +29,7 @@ class Chat extends Component {
     if (location.href.includes('chat_window')) return;
 
     // 注册事件
-    socket.socketInitEvent.call(this);
+    this.cleanupSocketState = socket.socketInitEvent.call(this);
     // 回复窗口
     window.reloadChatPanel = _.debounce((id, isGroup) => {
       if (isGroup) {
@@ -84,6 +84,7 @@ class Chat extends Component {
     );
   }
   componentWillUnmount() {
+    this.cleanupSocketState?.();
     emitter.off('CHANGE_CURRENT_PROJECT', this.handleChangeCurrentProject);
   }
   onCloseSessionList = () => {

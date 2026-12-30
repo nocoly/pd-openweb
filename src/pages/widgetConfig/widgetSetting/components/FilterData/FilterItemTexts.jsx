@@ -122,17 +122,37 @@ export default class FilterItemTexts extends React.Component {
         </span>
         {item.type ? <span className="Bold LineHeight19 mRight10 textPrimary Font13">{item.type.text}</span> : null}
         {item.value && item.value.type === 'dynamicSource' ? (
-          item.value.data.map(it => {
+          item.value.data.map((it, dynamicIndex) => {
             const isParam = _.includes(['url'], it.rName);
 
             if (!it.name) {
               return (
-                <span className="isWrong dynamicsourceSpan">{isParam ? _l('该参数已删除') : _l('该字段已删除')}</span>
+                <span
+                  key={JSON.stringify([
+                    it.rName,
+                    it.id,
+                    item.value.data
+                      .slice(0, dynamicIndex)
+                      .filter(previous => previous.id === it.id && previous.rName === it.rName).length,
+                  ])}
+                  className="isWrong dynamicsourceSpan"
+                >
+                  {isParam ? _l('该参数已删除') : _l('该字段已删除')}
+                </span>
               );
             }
 
             return (
-              <span className="dynamicsourceSpan breakAll">
+              <span
+                key={JSON.stringify([
+                  it.rName,
+                  it.id,
+                  item.value.data
+                    .slice(0, dynamicIndex)
+                    .filter(previous => previous.id === it.id && previous.rName === it.rName).length,
+                ])}
+                className="dynamicsourceSpan breakAll"
+              >
                 {it.name}
                 {_.includes(['fastFilter'], fromCondition) || isParam
                   ? ''
@@ -170,6 +190,7 @@ export default class FilterItemTexts extends React.Component {
         true,
         controls.map(redefineComplexControl), // 日期公式等需转换type匹配
         data.sourceControlId,
+        this.props.dateDisplayOptions,
       );
     }
 
@@ -191,7 +212,13 @@ export default class FilterItemTexts extends React.Component {
             filterItemTexts.map((item, index) => {
               if (item.isGroup) {
                 return (
-                  <div className="filterGroup flexRow">
+                  <div
+                    key={JSON.stringify([
+                      item,
+                      filterItemTexts.slice(0, index).filter(previous => _.isEqual(previous, item)).length,
+                    ])}
+                    className="filterGroup flexRow"
+                  >
                     {index === 0 && <span className="spliceText mTop6 pRight5">{_l('当')}</span>}
                     {index > 0 && (
                       <span className="spliceText mTop6 pRight5">{item.spliceType == 1 ? _l('且') : _l('或')}</span>

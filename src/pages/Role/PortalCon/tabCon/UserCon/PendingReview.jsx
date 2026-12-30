@@ -35,7 +35,20 @@ const Wrap = styled.div`
   }
 `;
 
+function RejectUserButton({ onReject }) {
+  const [modal, contextHolder] = Modal.useModal();
+  return (
+    <>
+      {contextHolder}
+      <Button danger className="mLeft10" onClick={() => onReject(modal)}>
+        {_l('拒绝')}
+      </Button>
+    </>
+  );
+}
+
 function PendingReview(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     portal = {},
     getList,
@@ -216,12 +229,12 @@ function PendingReview(props) {
       });
   };
 
-  const rejectDialog = rowIds => {
+  const rejectDialog = (rowIds, confirmModal = modal) => {
     if (selectedIds.length <= 0 && (rowIds || []).length <= 0) {
       return;
     }
 
-    return Modal.confirm({
+    return confirmModal.confirm({
       title: <span className="textError">{_l('你确认拒绝吗？')}</span>,
       okButtonProps: {
         danger: true,
@@ -236,6 +249,7 @@ function PendingReview(props) {
 
   return (
     <Wrap className="flex flexColumn overflowHidden">
+      {contextHolder}
       <div className="topAct">
         <div className={cx('title flexRow alignItemsCenter', { flex: selectedIds.length > 0 })}>
           <span className={cx('Font17 Bold pLeft20 mLeft20')}>{props.title}</span>
@@ -423,19 +437,7 @@ function PendingReview(props) {
           }}
           okText={_l('同意')}
           title={_l('用户信息')}
-          renderCancel={() => {
-            return (
-              <Button
-                danger
-                className="mLeft10"
-                onClick={() => {
-                  rejectDialog([currentId]);
-                }}
-              >
-                {_l('拒绝')}
-              </Button>
-            );
-          }}
+          renderCancel={() => <RejectUserButton onReject={confirmModal => rejectDialog([currentId], confirmModal)} />}
         />
       )}
     </Wrap>

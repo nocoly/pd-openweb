@@ -2,13 +2,12 @@ import React from 'react';
 import { AgentBusProvider } from './agentBus';
 import ChatPanel from './ChatPanel';
 
-// runtime（可选）：匿名/产品版续建等非默认运行模式的配置，透传给 ChatPanel。
-// 不传时维持登录态自动路由的既有行为（/agent 落地页、应用内抽屉）。
-export default function Agent({ runtime, isSingleMingoPlan = false, children }) {
+// scene：场景（见 scenes/index.js，必填）；runtime：本次实例参数（会话 id、组织、回调等），与场景配置合并
+export default function Agent({ scene, runtime, isSingleMingoPlan = false, children }) {
   return (
     <AgentBusProvider>
       {children}
-      <ChatPanel runtime={runtime} isSingleMingoPlan={isSingleMingoPlan} />
+      <ChatPanel scene={scene} runtime={runtime} isSingleMingoPlan={isSingleMingoPlan} />
     </AgentBusProvider>
   );
 }

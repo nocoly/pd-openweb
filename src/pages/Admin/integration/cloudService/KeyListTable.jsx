@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { Icon, UserHead, VerifyPasswordConfirm } from 'ming-ui';
+import { Icon, UserHead } from 'ming-ui';
 import { Button, Dropdown, Input, Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import apiKeyAjax from 'src/pages/Admin/api/cloudApi/apiKey';
 import CustomTableCom from 'src/pages/Admin/components/CustomTableCom';
+import { formatProjectDate, formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { PERMISSION_OPTIONS } from './constants';
 
 export default function KeyListTable({
+  projectId,
   list,
   loading,
   total,
@@ -19,8 +22,10 @@ export default function KeyListTable({
   onOpenEdit,
   onCreate,
 }) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const [actionPopupVisible, setActionPopupVisible] = useState(false);
   const [pendingActionId, setPendingActionId] = useState('');
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
 
   const handleToggleStatus = item => {
     if (pendingActionId) return;
@@ -39,7 +44,7 @@ export default function KeyListTable({
     };
 
     if (newStatus === 0) {
-      Modal.confirm({
+      confirmModal.confirm({
         title: <span className="textError">{_l('确定禁用此密钥?')}</span>,
         content: _l('禁用后，此密钥提供的云服务将会调用失败，导致相关功能异常。'),
         okText: _l('禁用'),
@@ -48,7 +53,7 @@ export default function KeyListTable({
         },
         onOk: () => {
           // 禁用会导致调用失败，确认后仍需进行账号密码二次验证。
-          VerifyPasswordConfirm.confirm({
+          openVerifyPasswordConfirm({
             isRequired: true,
             onOk: updateStatus,
           });
@@ -63,7 +68,7 @@ export default function KeyListTable({
   const handleClickDelete = item => {
     if (pendingActionId) return;
 
-    Modal.confirm({
+    confirmModal.confirm({
       title: <span className="Red textError">{_l('确定删除此密钥?')}</span>,
       content: _l('删除后，此密钥提供的云服务将会调用失败，导致相关功能异常。'),
       okText: _l('删除'),
@@ -71,7 +76,7 @@ export default function KeyListTable({
         danger: true,
       },
       onOk: () => {
-        VerifyPasswordConfirm.confirm({
+        openVerifyPasswordConfirm({
           isRequired: true,
           onOk: () => {
             setPendingActionId(item.id);
@@ -119,7 +124,13 @@ export default function KeyListTable({
   };
 
   const renderTime = time => {
-    return time ? <span title={time}>{createTimeSpan(time)}</span> : '-';
+    return time ? (
+      <span title={formatProjectDate(time, projectId, { timeFormat: 'HH:mm:ss' })}>
+        {formatProjectTimeSpan(time, projectId)}
+      </span>
+    ) : (
+      '-'
+    );
   };
 
   const renderAuthService = item => {
@@ -218,6 +229,8 @@ export default function KeyListTable({
 
   return (
     <>
+      {modalContextHolder}
+      {verifyPasswordConfirmHolder}
       <div className="toolBar flexRow alignItemsCenter">
         <Input
           style={{ width: 300 }}

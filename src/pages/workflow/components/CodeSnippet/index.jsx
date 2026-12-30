@@ -6,6 +6,7 @@ import styled from 'styled-components';
 import { LoadDiv, ScrollView, TagTextarea } from 'ming-ui';
 import { Checkbox, Dropdown, Input, Modal, Radio } from 'ming-ui/antd-components';
 import flowNodeAjax from '../../api/flowNode';
+import WorkflowConfirmScope from 'src/pages/workflow/components/WorkflowConfirmScope';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { checkPermission } from 'src/utils/services/security/permission';
 
@@ -216,12 +217,12 @@ export const CodeSnippetEdit = ({
   );
 };
 
-const TITLE = {
+const getTitles = () => ({
   0: _l('选择代码片段'),
   1: _l('插入JavaScript代码片段'),
   2: _l('插入Python代码片段'),
-};
-const TYPES = [
+});
+const getTypes = () => [
   { text: _l('系统预设'), value: 1 },
   { text: _l('组织'), value: 2 },
   { text: _l('个人'), value: 3 },
@@ -244,9 +245,9 @@ const CodeSnippet = ({ projectId, type = 0, onSave = () => {}, onClose = () => {
   const loadingRequestRef = useRef(false);
   const hasAppResourceAuth = checkPermission(projectId, PERMISSION_ENUM.APP_RESOURCE_SERVICE);
 
-  if (window.platformENV.isOverseas || window.platformENV.isLocal) {
-    _.remove(TYPES, o => o.value === 1);
-  }
+  const types = getTypes().filter(
+    item => item.value !== 1 || !(window.platformENV.isOverseas || window.platformENV.isLocal),
+  );
 
   const updateKeywords = useMemo(
     () =>
@@ -258,14 +259,14 @@ const CodeSnippet = ({ projectId, type = 0, onSave = () => {}, onClose = () => {
 
   useEffect(() => () => updateKeywords.cancel(), [updateKeywords]);
 
-  const deleteCode = ({ id, name }) => {
-    Modal.confirm({
+  const deleteCode = ({ id, name }, openConfirm) => {
+    openConfirm({
       title: <span className="textError">{_l('您确定要删除片段“%0”吗？', name)}</span>,
       content: _l('删除后将无法恢复'),
       okText: _l('删除'),
       okButtonProps: { danger: true },
       onOk: () => {
-        flowNodeAjax
+        return flowNodeAjax
           .updateCodeTemplate(
             {
               id,
@@ -350,7 +351,7 @@ const CodeSnippet = ({ projectId, type = 0, onSave = () => {}, onClose = () => {
       mask={{ closable: false }}
       type="fixed"
       width={1000}
-      title={TITLE[type]}
+      title={getTitles()[type]}
       styles={{ body: { paddingBottom: 0 } }}
       onCancel={onClose}
       onOk={() => {
@@ -372,180 +373,186 @@ const CodeSnippet = ({ projectId, type = 0, onSave = () => {}, onClose = () => {
         ) : null
       }
     >
-      <DialogContent className="flexColumn h100">
-        <div className="flexRow codeSnippetHeader alignItemsCenter">
-          <ul className="flexRow">
-            {TYPES.map((item, index) => {
-              return (
-                <li
-                  key={index}
-                  className={cx({ 'colorPrimary active': tabIndex === item.value })}
-                  onClick={() => {
-                    setData([]);
-                    setTabIndex(item.value);
-                  }}
-                >
-                  <span className="bold">{item.text}</span>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex" />
-          <Input
-            allowClear
-            className="codeSnippetSearch"
-            radius
-            variant="filled"
-            placeholder={_l('搜索')}
-            prefix={<i className="icon-search Font16 textSecondary" />}
-            onChange={e => updateKeywords(e.target.value)}
-          />
-        </div>
-        <div className="flex flexRow minHeight0">
-          <div className="codeSnippetLeft flexColumn minHeight0">
-            {type === 0 && (
-              <div className="codeSnippetLangType flexRow alignItemsCenter mBottom16">
-                {[
-                  { text: 'JavaScript', value: '102' },
-                  { text: 'Python', value: '103' },
-                ].map(item => (
-                  <div
-                    key={item.value}
-                    className={cx('flex flexRow alignItemsCenter justifyContentCenter', {
-                      active: langType === item.value,
-                    })}
-                    onClick={() => {
-                      setData([]);
-                      setLangType(item.value);
-                    }}
-                  >
-                    {item.text}
-                  </div>
-                ))}
+      <WorkflowConfirmScope>
+        {openConfirm => (
+          <>
+            <DialogContent className="flexColumn h100">
+              <div className="flexRow codeSnippetHeader alignItemsCenter">
+                <ul className="flexRow">
+                  {types.map(item => {
+                    return (
+                      <li
+                        key={item.value}
+                        className={cx({ 'colorPrimary active': tabIndex === item.value })}
+                        onClick={() => {
+                          setData([]);
+                          setTabIndex(item.value);
+                        }}
+                      >
+                        <span className="bold">{item.text}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="flex" />
+                <Input
+                  allowClear
+                  className="codeSnippetSearch"
+                  radius
+                  variant="filled"
+                  placeholder={_l('搜索')}
+                  prefix={<i className="icon-search Font16 textSecondary" />}
+                  onChange={e => updateKeywords(e.target.value)}
+                />
               </div>
-            )}
-
-            <ScrollView className="flex" onScrollEnd={onScroll}>
-              <ul>
-                {data.map(item => {
-                  return (
-                    <li
-                      key={item.id}
-                      className={cx('flexRow alignItemsCenter', { active: item.id === selectId })}
-                      onClick={() => setSelectId(item.id)}
-                    >
-                      <div className="ellipsis flex">{item.name}</div>
-                      {(tabIndex === 3 || (tabIndex === 2 && hasAppResourceAuth)) && (
-                        <Dropdown
-                          open={popupVisibleId === item.id}
-                          onOpenChange={open => {
-                            setPopupVisibleId(open ? item.id : '');
-                          }}
-                          trigger={['click']}
-                          placement="bottomLeft"
-                          menu={{
-                            onClick: ({ domEvent }) => domEvent.stopPropagation(),
-                            style: { minWidth: 180 },
-                            items: [
-                              {
-                                key: 'edit',
-                                label: _l('编辑'),
-                                onClick: () => {
-                                  setPopupVisibleId('');
-                                  setEditCodeId(item.id);
-                                },
-                              },
-                              {
-                                key: 'delete',
-                                label: _l('删除'),
-                                onClick: () => {
-                                  setPopupVisibleId('');
-                                  deleteCode(item);
-                                },
-                              },
-                            ],
+              <div className="flex flexRow minHeight0">
+                <div className="codeSnippetLeft flexColumn minHeight0">
+                  {type === 0 && (
+                    <div className="codeSnippetLangType flexRow alignItemsCenter mBottom16">
+                      {[
+                        { text: 'JavaScript', value: '102' },
+                        { text: 'Python', value: '103' },
+                      ].map(item => (
+                        <div
+                          key={item.value}
+                          className={cx('flex flexRow alignItemsCenter justifyContentCenter', {
+                            active: langType === item.value,
+                          })}
+                          onClick={() => {
+                            setData([]);
+                            setLangType(item.value);
                           }}
                         >
-                          <div
-                            className={cx('codeSnippetOperator flexRow alignItemsCenter justifyContentCenter', {
-                              active: popupVisibleId === item.id,
-                            })}
+                          {item.text}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <ScrollView className="flex" onScrollEnd={onScroll}>
+                    <ul>
+                      {data.map(item => {
+                        return (
+                          <li
+                            key={item.id}
+                            className={cx('flexRow alignItemsCenter', { active: item.id === selectId })}
+                            onClick={() => setSelectId(item.id)}
                           >
-                            <i className="icon-moreop Font16" />
-                          </div>
-                        </Dropdown>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              {loading && <LoadDiv className="mTop10" />}
-            </ScrollView>
-          </div>
-          <div className="codeSnippetRight flex flexColumn minHeight0">
-            {!data.length ? (
-              <div className="flex flexColumn alignItemsCenter justifyContentCenter">
-                <div className="codeSnippetNull flexRow alignItemsCenter justifyContentCenter">
-                  <i className="icon-url" />
+                            <div className="ellipsis flex">{item.name}</div>
+                            {(tabIndex === 3 || (tabIndex === 2 && hasAppResourceAuth)) && (
+                              <Dropdown
+                                open={popupVisibleId === item.id}
+                                onOpenChange={open => {
+                                  setPopupVisibleId(open ? item.id : '');
+                                }}
+                                trigger={['click']}
+                                placement="bottomLeft"
+                                menu={{
+                                  onClick: ({ domEvent }) => domEvent.stopPropagation(),
+                                  style: { minWidth: 180 },
+                                  items: [
+                                    {
+                                      key: 'edit',
+                                      label: _l('编辑'),
+                                      onClick: () => {
+                                        setPopupVisibleId('');
+                                        setEditCodeId(item.id);
+                                      },
+                                    },
+                                    {
+                                      key: 'delete',
+                                      label: _l('删除'),
+                                      onClick: () => {
+                                        setPopupVisibleId('');
+                                        deleteCode(item, openConfirm);
+                                      },
+                                    },
+                                  ],
+                                }}
+                              >
+                                <div
+                                  className={cx('codeSnippetOperator flexRow alignItemsCenter justifyContentCenter', {
+                                    active: popupVisibleId === item.id,
+                                  })}
+                                >
+                                  <i className="icon-moreop Font16" />
+                                </div>
+                              </Dropdown>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {loading && <LoadDiv className="mTop10" />}
+                  </ScrollView>
                 </div>
-                <div className="mTop20">
-                  {keywords ? (
-                    <Fragment>
-                      {_l('未搜索到')}
-                      <span className="colorPrimary"> "{keywords}" </span>
-                      {_l('相关的代码片段')}
-                    </Fragment>
+                <div className="codeSnippetRight flex flexColumn minHeight0">
+                  {!data.length ? (
+                    <div className="flex flexColumn alignItemsCenter justifyContentCenter">
+                      <div className="codeSnippetNull flexRow alignItemsCenter justifyContentCenter">
+                        <i className="icon-url" />
+                      </div>
+                      <div className="mTop20">
+                        {keywords ? (
+                          <Fragment>
+                            {_l('未搜索到')}
+                            <span className="colorPrimary"> "{keywords}" </span>
+                            {_l('相关的代码片段')}
+                          </Fragment>
+                        ) : (
+                          _l('无代码片段')
+                        )}
+                      </div>
+                    </div>
                   ) : (
-                    _l('无代码片段')
+                    <ScrollView className="flex">
+                      <TagTextarea
+                        defaultValue={selectId ? (_.find(data, o => o.id === selectId) || {}).code : ''}
+                        codeMirrorMode="javascript"
+                        getRef={tag => (tagtextarea.current = tag)}
+                        lineNumbers
+                        readonly
+                        maxHeight
+                      />
+                    </ScrollView>
                   )}
                 </div>
               </div>
-            ) : (
-              <ScrollView className="flex">
-                <TagTextarea
-                  defaultValue={selectId ? (_.find(data, o => o.id === selectId) || {}).code : ''}
-                  codeMirrorMode="javascript"
-                  getRef={tag => (tagtextarea.current = tag)}
-                  lineNumbers
-                  readonly
-                  maxHeight
-                />
-              </ScrollView>
-            )}
-          </div>
-        </div>
-      </DialogContent>
+            </DialogContent>
 
-      {!!editCodeId && (
-        <CodeSnippetEdit
-          projectId={projectId}
-          id={editCodeId}
-          codeName={data.find(item => item.id === editCodeId).name}
-          source={data.find(item => item.id === editCodeId).source}
-          onSave={({ id, name, source }) => {
-            setEditCodeId('');
+            {!!editCodeId && (
+              <CodeSnippetEdit
+                projectId={projectId}
+                id={editCodeId}
+                codeName={data.find(item => item.id === editCodeId).name}
+                source={data.find(item => item.id === editCodeId).source}
+                onSave={({ id, name, source }) => {
+                  setEditCodeId('');
 
-            // 不是当前分组的移除
-            if (
-              (source === md.global.Account.accountId && tabIndex !== 3) ||
-              (source === projectId && tabIndex !== 2)
-            ) {
-              removeTemplateItem(id);
-            } else {
-              setData(
-                data.map(item => {
-                  if (item.id === id) {
-                    item.name = name;
+                  // 不是当前分组的移除
+                  if (
+                    (source === md.global.Account.accountId && tabIndex !== 3) ||
+                    (source === projectId && tabIndex !== 2)
+                  ) {
+                    removeTemplateItem(id);
+                  } else {
+                    setData(
+                      data.map(item => {
+                        if (item.id === id) {
+                          item.name = name;
+                        }
+
+                        return item;
+                      }),
+                    );
                   }
-
-                  return item;
-                }),
-              );
-            }
-          }}
-          onClose={() => setEditCodeId('')}
-        />
-      )}
+                }}
+                onClose={() => setEditCodeId('')}
+              />
+            )}
+          </>
+        )}
+      </WorkflowConfirmScope>
     </Modal>
   );
 };

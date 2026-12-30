@@ -9,6 +9,16 @@ import { ADD_EVENT_ENUM } from 'src/utils/domain/control/formEnum';
 import ClearValueIcon, { CLEAR_ICON_SAFE_AREA, CLEAR_ICON_SAFE_CLASS } from '../../components/ClearValueIcon';
 import { FIELD_SIZE_OPTIONS } from '../../tools/config';
 
+const MOBILE_PHONE_COMPARE_KEYS = [
+  'className',
+  'enumDefault',
+  'value',
+  'disabled',
+  'showMaskValue',
+  'formDisabled',
+  'isMaskReadonly',
+];
+
 const PhoneNumberWrap = styled.div`
   position: relative;
   .customFormControlBox {
@@ -117,8 +127,9 @@ const MobilePhone = props => {
 
   return (
     <PhoneNumberWrap
-      className={cx({
+      className={cx('customFormMobilePhone', props.className, {
         customFormControlMobileHover: !disabled,
+        hiddenCountry: enumDefault === 1,
         [CLEAR_ICON_SAFE_CLASS]: showClear,
       })}
       $isEditing={isEditing}
@@ -162,8 +173,5 @@ MobilePhone.propTypes = {
 };
 
 export default memo(MobilePhone, (prevProps, nextProps) => {
-  return _.isEqual(
-    _.pick(prevProps, ['value', 'disabled', 'showMaskValue', 'formDisabled', 'isMaskReadonly']),
-    _.pick(nextProps, ['value', 'disabled', 'showMaskValue', 'formDisabled', 'isMaskReadonly']),
-  );
+  return _.isEqual(_.pick(prevProps, MOBILE_PHONE_COMPARE_KEYS), _.pick(nextProps, MOBILE_PHONE_COMPARE_KEYS));
 });

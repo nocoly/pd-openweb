@@ -3,13 +3,15 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView, SvgIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../../../api/flowNode';
-import { dialogSelectIntegrationApi } from 'src/components/dialogSelectIntegrationApi';
+import { useDialogSelectIntegrationApi } from 'src/components/dialogSelectIntegrationApi';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getRgbaByColor } from 'src/utils/platform/theme/color';
 import { DetailFooter, DetailHeader, FindResult, ProcessParameters, SelectAuthAccount } from '../components';
 
-export default class Api extends Component {
+class Api extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -207,11 +209,13 @@ export default class Api extends Component {
                   <span className="ellipsis InlineBlock" style={{ maxWidth: 570 }}>
                     {data.app.name}
                   </span>
-                  <Icon
-                    icon="task-new-detail"
-                    className="mLeft10 Font12 colorPrimary hoverColorPrimaryDark pointer"
-                    onClick={() => window.open(pathCompletion(`/integrationApi/${data.appId}`))}
-                  />
+                  {!isSandboxEnvironment() && (
+                    <Icon
+                      icon="task-new-detail"
+                      className="mLeft10 Font12 colorPrimary hoverColorPrimaryDark pointer"
+                      onClick={() => window.open(pathCompletion(`/integrationApi/${data.appId}`))}
+                    />
+                  )}
                 </div>
                 {(data.app.explain || data.app.describe) && (
                   <div className="textSecondary ellipsis">{data.app.explain || data.app.describe}</div>
@@ -271,7 +275,7 @@ export default class Api extends Component {
   selectIntegrationApi = () => {
     const { companyId, relationId } = this.props;
 
-    dialogSelectIntegrationApi({
+    this.props.openDialogSelectIntegrationApi({
       projectId: companyId,
       appId: relationId,
       onOk: id => this.getNodeDetail(this.props, id),
@@ -308,3 +312,5 @@ export default class Api extends Component {
     );
   }
 }
+
+export default withOpeners(Api, { openDialogSelectIntegrationApi: useDialogSelectIntegrationApi });

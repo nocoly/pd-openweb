@@ -4,6 +4,7 @@ import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Checkbox, Input, Modal, Radio } from 'ming-ui/antd-components';
 import NoData from 'ming-ui/functions/dialogSelectUser/GeneralSelect/NoData';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentController from 'src/api/department';
 import {
   findDepartmentById,
@@ -624,77 +625,108 @@ class DialogSelectDept extends React.Component {
   }
 }
 
-export function dialogSelectDept(opts = {}) {
-  const DEFAULTS = {
-    title: _l('选择部门'),
-    dialogBoxID: 'dialogSelectDept',
-    projectId: '',
-    selectedDepartment: [],
-    unique: true,
-    includeProject: false,
-    checkIncludeChilren: false,
-    showCreateBtn: false,
-    allProject: false,
-    fetchCount: false,
-    departrangetype: '0',
-    appointedDepartmentIds: [],
-    appointedUserIds: [],
-    selectFn: () => {},
-  };
+const getDialogOptions = opts =>
+  _.extend(
+    {},
+    {
+      title: _l('选择部门'),
+      projectId: '',
+      selectedDepartment: [],
+      unique: true,
+      includeProject: false,
+      checkIncludeChilren: false,
+      showCreateBtn: false,
+      allProject: false,
+      fetchCount: false,
+      departrangetype: '0',
+      appointedDepartmentIds: [],
+      appointedUserIds: [],
+      selectFn: () => {},
+    },
+    opts,
+  );
 
-  const options = _.extend({}, DEFAULTS, opts);
+const getDialogProps = options => ({
+  unique: options.unique,
+  projectId: options.projectId,
+  returnCount: options.returnCount,
+  allPath: options.allPath,
+  selectedDepartment: options.selectedDepartment,
+  selectFn: options.selectFn,
+  showCreateBtn: options.showCreateBtn,
+  includeProject: options.includeProject,
+  showCurrentUserDept: options.showCurrentUserDept,
+  allProject: options.allProject,
+  checkIncludeChilren: options.checkIncludeChilren,
+  isAnalysis: options.isAnalysis,
+  fromAdmin: options.fromAdmin,
+  departrangetype: options.departrangetype,
+  appointedDepartmentIds: options.appointedDepartmentIds,
+  appointedUserIds: options.appointedUserIds,
+  fetchCount: options.fetchCount,
+});
 
-  const dialogProps = {
-    unique: options.unique,
-    projectId: options.projectId,
-    returnCount: options.returnCount,
-    allPath: options.allPath,
-    selectedDepartment: options.selectedDepartment,
-    selectFn: options.selectFn,
-    showCreateBtn: options.showCreateBtn,
-    includeProject: options.includeProject,
-    showCurrentUserDept: options.showCurrentUserDept,
-    allProject: options.allProject,
-    checkIncludeChilren: options.checkIncludeChilren,
-    isAnalysis: options.isAnalysis,
-    fromAdmin: options.fromAdmin,
-    departrangetype: options.departrangetype,
-    appointedDepartmentIds: options.appointedDepartmentIds,
-    appointedUserIds: options.appointedUserIds,
-    fetchCount: options.fetchCount,
-  };
-  const dialogRef = React.createRef();
-  let modal;
-  const handlePopState = () => modal.destroy();
+const DIALOG_MODAL_MASK = { closable: true };
+const DIALOG_MODAL_STYLES = { body: { color: 'var(--color-text-primary)' } };
+const getDialogSelectDeptProps = props => ({ ...props, closeFnName: 'onDestroy' });
 
-  modal = (options.modal || Modal).info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    className: cx('departmentPickerModal', options.className),
-    content: <DialogSelectDept {...dialogProps} ref={dialogRef} />,
-    mask: { closable: true },
-    okCancel: true,
-    onCancel: () => {
-      if (_.isFunction(options.onClose)) {
-        options.onClose();
+export function DialogSelectDeptModal(props) {
+  const { onClose, onDestroy } = props;
+  const options = getDialogOptions(props);
+  const dialogRef = React.useRef(null);
+  const [confirmLoading, setConfirmLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    const handlePopState = () => {
+      if (_.isFunction(onDestroy)) {
+        onDestroy();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
+
+  const handleClose = React.useCallback(
+    isSelect => {
+      if (_.isFunction(onClose)) {
+        onClose(isSelect);
       }
     },
-    onOk: async () => {
+    [onClose],
+  );
+
+  const handleOk = async () => {
+    setConfirmLoading(true);
+
+    try {
       await dialogRef.current.selectFn();
+      handleClose(true);
+    } catch {
+      setConfirmLoading(false);
+    }
+  };
 
-      if (_.isFunction(options.onClose)) {
-        options.onClose(true);
-      }
-    },
-    styles: { body: { color: 'var(--color-text-primary)' } },
-    title: options.title,
-    width: options.displayType === 'mobile' ? '100%' : 480,
-    zIndex: options.zIndex,
-  });
-
-  window.addEventListener('popstate', handlePopState);
-
-  return modal;
+  return (
+    <Modal
+      open={options.visible}
+      centered
+      className={cx('departmentPickerModal', options.className)}
+      confirmLoading={confirmLoading}
+      mask={DIALOG_MODAL_MASK}
+      onCancel={() => handleClose()}
+      onOk={handleOk}
+      styles={DIALOG_MODAL_STYLES}
+      title={options.title}
+      width={options.displayType === 'mobile' ? '100%' : 480}
+      zIndex={options.zIndex}
+    >
+      <DialogSelectDept {...getDialogProps(options)} ref={dialogRef} />
+    </Modal>
+  );
 }
 
-export default dialogSelectDept;
+export function useDialogSelectDept() {
+  return useFunctionWrapComponent(DialogSelectDeptModal, getDialogSelectDeptProps);
+}

@@ -72,7 +72,8 @@ export const createWidgetPropsEqual = (
     ALWAYS_RENDER_CONTROL_TYPES.has(getItemType(prevProps)) || ALWAYS_RENDER_CONTROL_TYPES.has(getItemType(nextProps));
   const needFormData = props =>
     FORM_DATA_DEPENDENT_CONTROL_TYPES.has(getItemType(props)) || isCustomControl(props.item || {});
-  const needRawRenderData = props => RENDER_DATA_DEPENDENT_CONTROL_TYPES.has(getItemType(props));
+  const needRawRenderData = props =>
+    RENDER_DATA_DEPENDENT_CONTROL_TYPES.has(getItemType(props)) || isCustomControl(props.item || {});
   const shouldIgnoreProp = (key, prevProps, nextProps) =>
     IGNORE_WIDGET_COMPARE_PROP_KEYS.has(key) ||
     additionalIgnorePropKeys.has(key) ||

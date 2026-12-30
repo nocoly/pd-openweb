@@ -54,6 +54,7 @@ function ChooseWorksheet(props) {
               const hs = worksheetId === o.workSheetId;
               return (
                 <div
+                  key={o.workSheetId}
                   className={cx('itemControl flexRow alignItemsCenter', { hs })}
                   onClick={() => {
                     onChange(o.workSheetId);

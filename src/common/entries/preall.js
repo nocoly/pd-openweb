@@ -1,4 +1,5 @@
 import React from 'react';
+import { matchPath } from 'react-router-dom';
 import 'antd/dist/reset.css';
 import _ from 'lodash';
 import moment from 'moment';
@@ -7,11 +8,14 @@ import accountSetting from 'src/api/accountSetting';
 import global from 'src/api/global';
 import { initThemeMode } from 'src/common/entries/globalEvents';
 import AntdThemeProvider from 'src/common/providers/theme/AntdThemeProvider';
+import { loadLanguage } from 'src/common/runtime/loadLanguage';
 import { resetPortalUrl } from 'src/pages/AuthService/portalAccount/util.js';
 import { navigateTo, navigateToLogin, navigateToLogout, redirect } from 'src/router/navigation/navigateTo';
 import { getPssId, setPssId } from 'src/utils/platform/auth/pssId';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getPathWithoutSubPath, pathCompletion } from 'src/utils/platform/navigation/path';
+
+const SKIP_CUSTOMER_SERVICE_ROUTES = ['/oauthConfig/:projectId/:oAuthAppId', '/connect-ai/:projectId'];
 
 /** 存储分发类入口 状态 和 分享id */
 const parseShareId = () => {
@@ -197,8 +201,11 @@ const getGlobalMeta = ({ allowNotLogin, requestParams, skipLanguageReload = fals
     return;
   }
 
+  // 未匹配的 Cookie 在获取系统配置后才有可用语言，补载语言包并保留原值。
+  if (args.lang == null) loadLanguage(lang);
+
   // 设置moment语言
-  moment.locale(_.includes(['en', 'ja', 'th', 'ms'], lang) ? lang : lang === 'zh-Hant' ? 'zh-tw' : 'zh-cn');
+  moment.locale(_.includes(['en', 'ja', 'th', 'ms', 'es', 'ko'], lang) ? lang : lang === 'zh-Hant' ? 'zh-tw' : 'zh-cn');
 
   // 设置语言
   $('body').attr('id', lang);
@@ -251,11 +258,18 @@ const getGlobalMeta = ({ allowNotLogin, requestParams, skipLanguageReload = fals
     return;
   }
 
+  const pathname = getPathWithoutSubPath(location.pathname);
+
   // 第一次进入
   if (!md.global.Account.langModified) {
     accountSetting.autoEditAccountLangSetting({ langType: getCurrentLangCode(lang) });
 
-    if (!md.global.Account.isPortal && !urlObj.href.includes('oauth/authorize') && !isMingoCreateAppRoute()) {
+    if (
+      !md.global.Account.isPortal &&
+      !urlObj.href.includes('oauth/authorize') &&
+      !isMingoCreateAppRoute() &&
+      !(location.hash === '#connect-ai' && matchPath(pathname, { path: '/dashboard', exact: true }))
+    ) {
       navigateTo('/app/my');
     }
   } else if (
@@ -298,8 +312,14 @@ const getGlobalMeta = ({ allowNotLogin, requestParams, skipLanguageReload = fals
     md.global.SysSettings.forbidSuites = (md.global.SysSettings.forbidSuites || '').replace('5', '');
   }
 
-  // 加载云客服
-  !md.global.Account.isPortal && window.mdCustomerService && window.mdCustomerService();
+  // 独立落地页跳过客服 SDK 初始化，避免隐藏入口仍发起请求。
+  if (
+    !md.global.Account.isPortal &&
+    window.mdCustomerService &&
+    !SKIP_CUSTOMER_SERVICE_ROUTES.some(path => matchPath(pathname, { path, exact: true }))
+  ) {
+    window.mdCustomerService();
+  }
 
   // 设置md_pss_id
   setPssId(getPssId());

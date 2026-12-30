@@ -10,9 +10,11 @@
     </head>
     <body>
         <script>
+            var themeCookie = document.cookie.match(/(?:^|;\s*)hap_theme_mode=(light|dark|system)(?:;|$)/);
+            var themeModePreference = themeCookie ? themeCookie[1] : '';
             if (
-                localStorage.themeMode === 'dark' ||
-                (localStorage.themeMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+                themeModePreference === 'dark' ||
+                (themeModePreference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
             ) {
                 document.body.style.backgroundColor = '#161616';
             }

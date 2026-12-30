@@ -257,6 +257,8 @@ class RelationAction extends Component {
         className="flex mLeft6 mRight6"
         projectId={worksheet.projectId}
         worksheetId={worksheet.worksheetId}
+        parentWorksheetId={base.worksheetId}
+        masterRowId={base.rowId}
         filterControls={filterControls}
         control={control}
         onChange={data => {
@@ -317,6 +319,7 @@ class RelationAction extends Component {
         )}
         <MobileConfirmPopup
           title={isSubList ? _l('确认删除吗？') : _l('确认取消选中的关联关系吗？')}
+          closeOnMaskClick={!isSubList}
           visible={showConfirmPopup}
           onConfirm={this.removeRelationRows}
           onCancel={() => {

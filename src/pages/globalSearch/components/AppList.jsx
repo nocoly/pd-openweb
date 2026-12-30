@@ -9,7 +9,7 @@ import store from 'src/redux/configureStore';
 import { renderText } from 'src/utils/domain/control/display';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import { transferExternalLinkUrl } from 'src/utils/services/appCenter';
+import { openComputePage, transferExternalLinkUrl } from 'src/utils/services/appCenter';
 import { addBehaviorLog, getFeatureStatus } from 'src/utils/services/project';
 import { FEATURE_PERMISSION, hasFeaturePermission } from 'src/utils/services/security/permission';
 import { GLOBAL_SEARCH_LIST_SETTING, SEARCH_APP_ITEM_TYPE } from '../enum';
@@ -323,6 +323,10 @@ export default function AppList(props) {
       const typeObj = { 0: 'worksheet', 1: 'customPage', 2: 'app', 3: 'app' };
       addBehaviorLog(typeObj[item.itemType], item.itemType === 3 || item.itemType === 2 ? item.appId : item.itemId);
 
+      if (item.createType === 2) {
+        return openComputePage({ urlTemplate: item.urlTemplate });
+      }
+
       const parameter = [
         item.appId,
         item.sectionId,
@@ -460,7 +464,7 @@ export default function AppList(props) {
                   )}
                 </div>
                 {dataKey === 'record' && (
-                  <div class="moreActionMask" onClick={e => e.stopPropagation()}>
+                  <div className="moreActionMask" onClick={e => e.stopPropagation()}>
                     <Dropdown
                       open={optionVisibleId === item.rowId}
                       trigger={['click']}

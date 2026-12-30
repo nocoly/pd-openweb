@@ -5,7 +5,7 @@ import cx from 'classnames';
 import _, { get, isUndefined } from 'lodash';
 import PropTypes from 'prop-types';
 import { Icon } from 'ming-ui';
-import { Input, Modal } from 'ming-ui/antd-components';
+import { Input } from 'ming-ui/antd-components';
 import SheetContext from 'worksheet/common/Sheet/SheetContext';
 import BaseColumnHead from 'worksheet/components/BaseColumnHead';
 import getTableColumnWidth from 'worksheet/components/BaseColumnHead/getTableColumnWidth';
@@ -356,7 +356,7 @@ class ColumnHead extends Component {
                       : sheetSelectedRows.length;
 
                     if (selectedLength > 1000) {
-                      Modal.confirm({
+                      this.props.openConfirm({
                         title: (
                           <span style={{ lineHeight: '1.5em' }}>
                             {_l('最大支持批量执行1000行记录，是否只选中并执行前1000行数据？')}

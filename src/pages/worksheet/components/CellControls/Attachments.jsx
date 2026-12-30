@@ -5,13 +5,15 @@ import _, { get, isFunction } from 'lodash';
 import { bool, func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
 import { Popover, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { deleteAttachmentOfControl } from 'worksheet/api';
 import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
 import { downloadAttachmentById, openControlAttachmentInNewTab } from 'worksheet/controllers/record';
 import { checkValueByFilterRegex } from 'src/components/Form/core/formUtils';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import UploadFilesTrigger from 'src/components/UploadFilesTrigger';
 import { formatFileSize } from 'src/utils/core/file';
+import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
@@ -319,7 +321,7 @@ function parseValue(valueStr = '[]') {
   return value;
 }
 
-function previewAttachment({
+export function previewAttachment({
   attachments,
   index,
   sheetSwitchPermit = [],
@@ -341,7 +343,7 @@ function previewAttachment({
   sourceControlId,
   instanceId,
   workId,
-  openPreviewAttachments = previewAttachments,
+  openPreviewAttachments,
 }) {
   const recordAttachmentSwitch = isOpenPermit(permitList.recordAttachmentSwitch, sheetSwitchPermit, viewId);
   let hideFunctions = ['editFileName', 'saveToKnowlege'];
@@ -375,6 +377,7 @@ function previewAttachment({
       worksheetId,
       rowId: recordId,
       controlId,
+      docwatermark: _.get(advancedSetting, 'docwatermark'),
       download: allowDownload === '1' && (!!_.get(window, 'shareState.shareId') || recordAttachmentSwitch),
     },
     () => {
@@ -386,6 +389,7 @@ function previewAttachment({
           showThumbnail: true,
           hideFunctions: hideFunctions,
           disableNoPeimission: true,
+          documentWatermark: getAdvanceSetting({ advancedSetting }, 'docwatermark')?.type === 1,
           worksheetId,
           fileId: attachments[index].fileID,
           recordId,
@@ -637,6 +641,7 @@ function Attachment(props) {
     workId,
   } = props;
   const { appId, recordId, worksheetId, from, masterData = () => {} } = cellInfo;
+  const isPublicQueryCard = from === FROM.CARD && _.get(window, 'shareState.isPublicQuery');
   const { attachment } = props;
   const attachmentPreviewKey = `${attachment.fileID || ''}-${attachment.previewUrl || ''}-${attachment.ext || ''}`;
   const [imageLoadErrorKey, setImageLoadErrorKey] = useState('');
@@ -665,6 +670,7 @@ function Attachment(props) {
 
     // Shift+单击：在新页面打开
     if (e.shiftKey && !isTrash && !browserIsMobile()) {
+      if (isPublicQueryCard) return;
       openControlAttachmentInNewTab({
         appId,
         recordId,
@@ -696,7 +702,7 @@ function Attachment(props) {
         viewId,
         disableDownload: cellInfo.disableDownload,
         handleOpenControlAttachmentInNewTab:
-          isTrash || browserIsMobile()
+          isTrash || browserIsMobile() || isPublicQueryCard
             ? undefined
             : (fileId, options = {}) => {
                 openControlAttachmentInNewTab({
@@ -733,7 +739,7 @@ function Attachment(props) {
 
   const handleDoubleClick = e => {
     e.stopPropagation();
-    if (isTrash || browserIsMobile()) return;
+    if (isTrash || browserIsMobile() || isPublicQueryCard) return;
     if (attachment && !!attachment.refId && !attachment.shareUrl) {
       alert(_l('您权限不足，无法预览，请联系管理员或文件上传者'), 3);
       return;
@@ -846,7 +852,8 @@ function CellAttachments(props, sourceRef) {
   } = props;
   let { editable } = props;
   const { value, strDefault = '', advancedSetting = {}, enumDefault } = cell;
-  const { recordBaseInfo, openPreviewAttachments = previewAttachments } = useContext(RecordInfoContext) || props;
+  const { recordBaseInfo } = useContext(RecordInfoContext) || props;
+  const { openPreviewAttachments } = props;
   const showShape =
     {
       4: 'rect',
@@ -969,6 +976,7 @@ function CellAttachments(props, sourceRef) {
 
   const attachmentsComp = attachments.map((attachment, index) => (
     <Attachment
+      key={attachment.fileID || attachment.fileId}
       showShape={showShape}
       objectFit={objectFit}
       showFileName={showFileName}
@@ -977,7 +985,7 @@ function CellAttachments(props, sourceRef) {
       editable={editable}
       cell={cell}
       attachment={attachment}
-      cellWidth={style.width - 12}
+      cellWidth={Number.isFinite(style?.width) ? Math.max(0, style.width - 12) : undefined}
       fileHeight={fileHeight}
       fileWidth={fileWidth}
       cellInfo={props}
@@ -1098,9 +1106,11 @@ function CellAttachments(props, sourceRef) {
   );
 }
 
-CellAttachments.propTypes = {
+const ForwardedCellAttachments = forwardRef(CellAttachments);
+
+ForwardedCellAttachments.propTypes = {
   className: string,
-  style: string,
+  style: shape({}),
   isediting: bool,
   error: bool,
   cell: shape({}),
@@ -1111,4 +1121,4 @@ CellAttachments.propTypes = {
   openPreviewAttachments: func,
 };
 
-export default forwardRef(CellAttachments);
+export default withOpeners(ForwardedCellAttachments, { openPreviewAttachments: usePreviewAttachments });

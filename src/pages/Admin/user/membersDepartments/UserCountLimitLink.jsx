@@ -1,17 +1,21 @@
 import React, { Fragment } from 'react';
-import { purchaseMethodFunc } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
-import { versionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
+import { usePurchaseMethod } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
+import { useVersionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
 import PurchaseExpandPack from 'src/pages/Admin/components/PurchaseExpandPack';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getCurrentProject } from 'src/utils/services/project';
 
 export default function UserCountLimitLink({ projectId }) {
+  const { open: openPurchaseMethod, holder: purchaseMethodHolder } = usePurchaseMethod();
+  const { open: openVersionUpgrade, holder: versionUpgradeHolder } = useVersionUpgradeModal();
   const { licenseType, version } = getCurrentProject(projectId, true);
   const isDevelopment = parseInt(version?.versionIdV2) === 0;
 
   if ([0, 2].includes(licenseType)) {
     return (
       <React.Fragment>
+        {purchaseMethodHolder}
+        {versionUpgradeHolder}
         <span>{_l('当前用户数已经达到限额')}</span>
         {window.platformENV.isPlatform && (
           <Fragment>
@@ -20,8 +24,8 @@ export default function UserCountLimitLink({ projectId }) {
               className="Hand"
               onClick={() => {
                 !window.platformENV.isOverseas
-                  ? purchaseMethodFunc({ projectId })
-                  : versionUpgradeModal({ projectId, type: 'user' });
+                  ? openPurchaseMethod({ projectId })
+                  : openVersionUpgrade({ projectId, type: 'user' });
               }}
             >
               {_l('付费版本')}
@@ -34,6 +38,8 @@ export default function UserCountLimitLink({ projectId }) {
 
   return (
     <React.Fragment>
+      {purchaseMethodHolder}
+      {versionUpgradeHolder}
       <span>{_l('当前用户数已经达到限额')}</span>
       {window.platformENV.isPlatform && !isDevelopment && (
         <Fragment>

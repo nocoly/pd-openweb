@@ -106,7 +106,7 @@ export default function RangeDrop({ printData, views, setData, className, onClos
                     });
                   }}
                 >
-                  {it.name}
+                  {it.translate_name ?? it.name}
                 </Checkbox>
               ))}
             </div>

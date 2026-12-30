@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const sh = {
+var sh = {
   /**
    * 获取中间库信息
    *

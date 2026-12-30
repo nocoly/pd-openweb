@@ -2,7 +2,11 @@ import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Divider, Input, Menu } from 'ming-ui/antd-components';
-import { dialogSelectDept, dialogSelectJob, dialogSelectOrgRole, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectJob } from 'ming-ui/functions/dialogSelectJob';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../../../../api/flowNode';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import SelectUsersFromApp from '../../../../components/SelectUsersFromApp';
@@ -11,7 +15,7 @@ import { getControlTypeName } from '../../../utils';
 import ActionFields from '../ActionFields';
 import './index.less';
 
-export default class SelectUserDropDown extends Component {
+class SelectUserDropDown extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -179,7 +183,7 @@ export default class SelectUserDropDown extends Component {
     evt.stopPropagation();
     onClose();
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       title: _l('选择人员'),
       showMoreInvite: false,
       SelectUserSettings: {
@@ -215,7 +219,7 @@ export default class SelectUserDropDown extends Component {
     evt.stopPropagation();
     onClose();
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId: companyId,
       returnCount: true,
       selectedDepartment: [],
@@ -254,7 +258,7 @@ export default class SelectUserDropDown extends Component {
 
     e.stopPropagation();
 
-    dialogSelectOrgRole({
+    this.props.openDialogSelectOrgRole({
       projectId: companyId,
       unique,
       onSave: this.selectRole,
@@ -272,7 +276,7 @@ export default class SelectUserDropDown extends Component {
     evt.stopPropagation();
     onClose();
 
-    dialogSelectJob({
+    this.props.openDialogSelectJob({
       projectId: companyId,
       unique,
       onSave: jobs => {
@@ -425,3 +429,10 @@ export default class SelectUserDropDown extends Component {
     );
   }
 }
+
+export default withOpeners(SelectUserDropDown, {
+  openDialogSelectDept: useDialogSelectDept,
+  openDialogSelectJob: useDialogSelectJob,
+  openDialogSelectOrgRole: useDialogSelectOrgRole,
+  openDialogSelectUser: useDialogSelectUser,
+});

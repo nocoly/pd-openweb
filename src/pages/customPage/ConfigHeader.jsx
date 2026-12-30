@@ -40,13 +40,23 @@ const ConfigHeader = styled(FlexCenter)`
     display: flex;
     align-items: center;
     font-size: 17px;
-    .name {
+    .pageNameLabel {
+      flex-shrink: 0;
+    }
+    .name,
+    .nameInput {
       box-sizing: border-box;
       max-width: 240px;
       margin-top: 1px;
       padding: 0 10px;
+    }
+    .name {
       border-bottom: 1px dashed var(--color-text-tertiary);
       cursor: pointer;
+    }
+    .nameInput {
+      font-size: inherit;
+      line-height: inherit;
     }
   }
   .displayType {
@@ -95,7 +105,8 @@ const ConfigHeader = styled(FlexCenter)`
   }
 `;
 
-export default props => {
+export default function CustomPageConfigHeader(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     appId,
     groupId,
@@ -155,7 +166,7 @@ export default props => {
       return;
     }
 
-    Modal.confirm({
+    confirmModal.confirm({
       width: 520,
       className: 'customButtonConfirm',
       title: _l('您是否要保存本次更改'),
@@ -169,15 +180,17 @@ export default props => {
 
   return (
     <ConfigHeader>
+      {modalContextHolder}
       {apk.appId && (
         <div className="iconWrap" onClick={handleClose}>
           <i className="back icon-backspace Font24"></i>
         </div>
       )}
       <div className="pageName">
-        <span className="Bold mRight10">{_l('编辑自定义页面：')}</span>
+        <span className="pageNameLabel Bold mRight10">{_l('编辑自定义页面：')}</span>
         {isEdit ? (
           <Input
+            className="nameInput"
             variant="underlined"
             autoFocus
             value={name}
@@ -203,7 +216,7 @@ export default props => {
       <div className="flex"></div>
       <ul className="displayType">
         {DisplayType.map(({ type, icon, text }) => (
-          <Tooltip title={text}>
+          <Tooltip key={type} title={text}>
             <li className={cx({ highlight: type === displayType })} key={type} onClick={() => switchType(type)}>
               <i className={`icon-${icon}`}></i>
             </li>
@@ -229,4 +242,4 @@ export default props => {
       )}
     </ConfigHeader>
   );
-};
+}

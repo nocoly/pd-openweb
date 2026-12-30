@@ -226,7 +226,7 @@ class ExportAttachment extends Component {
               {_l('示例：')}
               {exampleArr.map((v, i) => {
                 return (
-                  <Fragment>
+                  <Fragment key={v.value}>
                     <span>{v.example}</span>
                     {i < exampleArr.length - 1 && <span>{hyphen}</span>}
                   </Fragment>

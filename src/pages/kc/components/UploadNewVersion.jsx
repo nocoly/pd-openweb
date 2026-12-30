@@ -1,19 +1,36 @@
 ﻿import React from 'react';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import service from '../api/service';
 import createUploader from 'src/library/plupload/createUploader';
 import RegExpValidator from 'src/utils/domain/validation/expression';
+import { useKcConfirm } from '../common/useKcConfirm';
 import { UPLOAD_ERROR } from '../constant/enum';
-import uploadNewVersionDailog from './kcUploadNewVersion/kcUploadNewVersion';
+import openUploadNewVersion from './kcUploadNewVersion/kcUploadNewVersion';
 
 class UploadNewVersion extends React.Component {
-  static propTypes() {
-    return {
-      item: React.propTypes.object,
-      callback: React.propTypes.func,
-    };
+  open = (item, callback) => {
+    this.selection = { item, callback };
+    this.fileInput.value = '';
+    this.fileInput.click();
+  };
+
+  componentWillUnmount() {
+    this.uploader?.destroy();
   }
 
-  componentDidMount() {
+  handleFileChange = event => {
+    const file = event.target.files[0];
+    if (!file || !this.selection) return;
+    this.activeSelection = this.selection;
+    if (this.uploaderReady) {
+      this.uploader.addFile(file);
+    } else {
+      this.pendingFile = file;
+      if (!this.uploader) this.initUploader();
+    }
+  };
+
+  initUploader = () => {
     const _this = this;
     const MAX_FILE_COUNT = 1;
     this.uploader = createUploader({
@@ -40,9 +57,17 @@ class UploadNewVersion extends React.Component {
           }
         }),
       init: {
+        Init(up) {
+          _this.uploaderReady = true;
+          if (_this.pendingFile) {
+            const file = _this.pendingFile;
+            _this.pendingFile = null;
+            up.addFile(file);
+          }
+        },
         FilesAdded(up, files) {
-          console.log('FilesAdded');
-          const item = _this.props.item;
+          if (!files.length) return;
+          const { item, callback } = _this.activeSelection;
           const file = files[0];
           const targetFileExt = item.ext;
           const newVersionExt = RegExpValidator.getExtOfFileName(file.name);
@@ -61,7 +86,7 @@ class UploadNewVersion extends React.Component {
 
           up.setOption('auto_start', true);
           up.splice(0, up.files.length - 1);
-          _this.dialog = uploadNewVersionDailog(item, file, _this.props.callback);
+          _this.dialog = openUploadNewVersion(item, file, callback, _this.props.openConfirm);
         },
         Error() {},
         UploadProgress(up, file) {
@@ -72,18 +97,26 @@ class UploadNewVersion extends React.Component {
         },
       },
     });
-  }
+  };
 
   render() {
     return (
-      <span
-        className="newVersionFile"
-        ref={con => {
-          this.con = con;
-        }}
-      />
+      <span hidden>
+        <input
+          type="file"
+          ref={input => {
+            this.fileInput = input;
+          }}
+          onChange={this.handleFileChange}
+        />
+        <span
+          ref={con => {
+            this.con = con;
+          }}
+        />
+      </span>
     );
   }
 }
 
-export default UploadNewVersion;
+export default withOpeners(UploadNewVersion, { openConfirm: useKcConfirm });

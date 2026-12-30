@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
-import { Avatar, Icon } from 'ming-ui';
-import { Checkbox, Dropdown } from 'ming-ui/antd-components';
+import { Icon } from 'ming-ui';
+import { Avatar, Checkbox, Dropdown } from 'ming-ui/antd-components';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
 import { isUser } from '../util';
 

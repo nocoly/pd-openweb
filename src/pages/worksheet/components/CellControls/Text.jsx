@@ -4,8 +4,8 @@ import cx from 'classnames';
 import _, { get, includes, isEqual } from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { Linkify, Textarea } from 'ming-ui';
-import { Popover } from 'ming-ui/antd-components';
+import { Linkify } from 'ming-ui';
+import { Input as AntdInput, Popover } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
 import { accMul } from 'src/utils/core/arithmetic';
 import { renderText } from 'src/utils/domain/control/display';
@@ -143,10 +143,19 @@ export default class Text extends React.Component {
 
   tempKey = [];
 
+  pendingNumberInput = null;
+
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
       const valueChanged = this.props.cell.value !== prevProps.cell.value;
       const rowChanged = !isEqual(get(this.props, 'row.rowid'), get(prevProps, 'row.rowid'));
+      const editingEnded = prevProps.isediting && !this.props.isediting;
+
+      if ((rowChanged || editingEnded) && this.pendingNumberInput) {
+        this.pendingNumberInput = null;
+        this.tempKey = [];
+      }
+
       const nextState = {}; // 子表场景：失焦后 ChildTable 的 300ms debounce + DataFormat 清洗会让 cell.value 异步回灌；
       // 这段窗口内阻断 props → state 同步，避免脏值/清洗后空值覆盖用户输入。
       // 窗口结束后恢复正常同步，确保外部 row 恢复（如取消保存）能反向覆盖到本地。
@@ -202,6 +211,7 @@ export default class Text extends React.Component {
   }
 
   componentWillUnmount() {
+    this.pendingNumberInput = null;
     const { isSubList, isediting } = this.props;
 
     if (isSubList && isediting && !this.hadBlur) {
@@ -252,10 +262,12 @@ export default class Text extends React.Component {
 
   focus = time => {
     setTimeout(() => {
-      if (this.input && this.input.current) {
-        const valueLength = (this.input.current.value || '').length;
-        this.input.current.focus();
-        this.input.current.setSelectionRange(valueLength, valueLength);
+      const input = this.input.current;
+
+      if (input) {
+        input.focus();
+        const valueLength = (input.value || '').length;
+        input.setSelectionRange(valueLength, valueLength);
       }
     }, time || 100);
   };
@@ -273,6 +285,7 @@ export default class Text extends React.Component {
     if (this.hadBlur) return;
     this.hadBlur = true;
     const { isSubList, cell, error, ignoreErrorMessage, updateCell, updateEditingStatus, onValidate } = this.props;
+    this.pendingNumberInput = null;
     this.tempKey = [];
     let { oldValue = '' } = this.state;
     let { value = '' } = this.state;
@@ -357,8 +370,22 @@ export default class Text extends React.Component {
     });
   };
 
+  applyPendingNumberInput = () => {
+    if (!this.pendingNumberInput || !this.input.current) return;
+
+    const apply = this.pendingNumberInput;
+    this.pendingNumberInput = null;
+    apply();
+  };
+
+  handleNumberInputFocus = () => {
+    // 真实输入框接管按键前先写入缓存，避免延迟回填覆盖下一键。
+    this.applyPendingNumberInput();
+    this.tempKey = [];
+  };
+
   handleTableKeyDown = e => {
-    const { cell, updateEditingStatus } = this.props;
+    const { cell, isSubList, updateEditingStatus } = this.props;
 
     const setKeyboardValue = value => {
       updateEditingStatus(true, () => {
@@ -420,26 +447,38 @@ export default class Text extends React.Component {
           value = formatNumberFromInput(e.key, false);
         }
 
+        const applyKeyboardInput = () => {
+          if (e.keyCode === 229) {
+            this.handleChange('');
+            return;
+          }
+
+          const inputDom = this.input.current;
+
+          if (inputDom) {
+            const nextValue = e.isInputValue ? value : this.tempKey.join('');
+            inputDom.value = nextValue;
+            this.handleChange(nextValue);
+            if (window.cellLastKey === 'Enter') {
+              this.handleKeydown({
+                keyCode: 13,
+                stopPropagation: () => {},
+                preventDefault: () => {},
+              });
+              window.cellLastKey = undefined;
+            }
+          }
+        };
+
+        const needsFocusHandoff = isSubList && cell.type === 6 && !e.isInputValue && e.keyCode !== 229;
+        if (needsFocusHandoff) this.pendingNumberInput = applyKeyboardInput;
+
         updateEditingStatus(true, () => {
           setTimeout(() => {
-            if (e.keyCode === 229) {
-              this.handleChange('');
-              return;
-            }
-
-            const inputDom = this.input.current;
-
-            if (inputDom) {
-              inputDom.value = e.isInputValue ? value : this.tempKey.join('');
-              this.handleChange(e.isInputValue ? value : this.tempKey.join(''));
-              if (window.cellLastKey === 'Enter') {
-                this.handleKeydown({
-                  keyCode: 13,
-                  stopPropagation: () => {},
-                  preventDefault: () => {},
-                });
-                window.cellLastKey = undefined;
-              }
+            if (!needsFocusHandoff) {
+              applyKeyboardInput();
+            } else if (this.pendingNumberInput === applyKeyboardInput) {
+              this.applyPendingNumberInput();
             }
           }, 10);
           e.stopPropagation();
@@ -454,6 +493,7 @@ export default class Text extends React.Component {
     const { tableId, cell, updateEditingStatus } = this.props;
 
     if (e.keyCode === 27) {
+      this.pendingNumberInput = null;
       this.tempKey = [];
       updateEditingStatus(false);
       this.setState({
@@ -569,6 +609,10 @@ export default class Text extends React.Component {
       editProps.maxLength = 16;
     }
 
+    if (isSubList && cell.type === 6) {
+      editProps.onFocus = this.handleNumberInputFocus;
+    }
+
     if (cell.type === 38 && cell.enumDefault === 3 && cell.advancedSetting.hideneg === '1' && parseInt(value, 10) < 0) {
       value = '';
     }
@@ -615,22 +659,23 @@ export default class Text extends React.Component {
             )}
           </div>
         ) : (
-          <Textarea
+          <AntdInput.TextArea
+            autoSize
             className={cx('Ming textControlTextArea cellControlEdittingStatus stopPropagation bgPrimary', {
               isMultipleLine: this.isMultipleLine,
               cellControlErrorStatus: error,
               ignoreErrorMessage,
             })}
             {...editProps}
+            ref={ref => (this.input.current = ref?.resizableTextArea?.textArea || null)}
             value={String(_.isUndefined(editProps.value) ? '' : editProps.value)}
-            manualRef={ref => (this.input = { current: ref })}
             style={{
               width: style.width,
               minHeight: rowHeight,
               maxHeight: 154,
               borderRadius: 0,
             }}
-            onChange={this.handleChange}
+            onChange={event => this.handleChange(event.target.value)}
           />
         )}
         {error && !showErrorTipAsPopup && (

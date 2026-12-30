@@ -2,10 +2,8 @@ import React from 'react';
 import doT from 'dot';
 import { UserHead } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectUser, quickSelectUser } from 'ming-ui/functions';
 import ajaxRequest from 'src/api/taskCenter';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
 import TaskDateRangePicker from 'src/pages/task/components/TaskDateRangePicker';
 import { addTask } from 'src/pages/task/redux/actions';
 import Store from 'src/redux/configureStore';
@@ -50,7 +48,7 @@ class QuickCreateTask {
       }
     };
 
-    expireDialogAsync(this.settings.projectId).then(() => {
+    this.settings.openExpireDialogAsync(this.settings.projectId).then(() => {
       createDom();
     });
   }
@@ -83,7 +81,7 @@ class QuickCreateTask {
                 color="primary"
                 variant="outlined"
                 onClick={() => {
-                  dialogSelectUser({
+                  _this.settings.openDialogSelectUser({
                     sourceId: _this.settings.folderId,
                     showMoreInvite: false,
                     fromType: 2,
@@ -211,7 +209,7 @@ class QuickCreateTask {
         _this.updateCharge(users[0].accountId, users[0].avatar);
       };
 
-      quickSelectUser($this[0], {
+      _this.settings.openQuickSelectUser($this[0], {
         sourceId: _this.settings.folderId,
         showMoreInvite: false,
 

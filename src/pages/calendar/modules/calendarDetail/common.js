@@ -1,7 +1,6 @@
 ﻿import _ from 'lodash';
 import moment from 'moment';
 import AjaxRequest from 'src/api/calendar';
-import createShare from 'src/components/createShare/createShare';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { FREQUENCY, RECURLAYERS, RECURTYPE, REMINDTYPE, WEEKDAYS } from './constant';
@@ -269,9 +268,9 @@ export const changeCategory = ({ id, catID }, callback) => {
  * @param { object } params
  * @param { function } callback
  */
-export const shareCalendar = function (params, callback) {
+export const shareCalendar = function (params, callback, openCreateShare) {
   const { keyStatus, token, id, title, start, end, recurTime, address, createUser } = params;
-  createShare({
+  openCreateShare({
     isCreate: false,
     calendarOpt: {
       title: _l('分享日程'),
@@ -290,7 +289,7 @@ export const shareCalendar = function (params, callback) {
   });
 };
 
-export const addMember = ({ members, users }, { id, recurTime, originRecur, isChildCalendar }) => {
+export const addMember = ({ members, users }, { id, recurTime, originRecur, isChildCalendar, openConfirm }) => {
   return new Promise(resolve => {
     var existsIds = [];
     var addMembers = [];
@@ -346,6 +345,7 @@ export const addMember = ({ members, users }, { id, recurTime, originRecur, isCh
 
     recurCalendarUpdate(
       {
+        openConfirm,
         operatorTitle: _l('您确定邀请日程成员吗?'),
         recurTitle: _l('您确定邀请重复日程成员吗?'),
         recurCalendarUpdateFun: addMembersFun,
@@ -363,7 +363,7 @@ export const addMember = ({ members, users }, { id, recurTime, originRecur, isCh
  * @param { string} accountID
  * @param { object } calendar
  */
-export const removeMember = function (accountID, { id, recurTime, originRecur, isChildCalendar }) {
+export const removeMember = function (accountID, { id, recurTime, originRecur, isChildCalendar, openConfirm }) {
   const isMe = accountID === md.global.Account.accountId;
   const operatorTitle = isMe ? _l('您确定退出该日程吗？') : _l('您确定移出日程成员吗？');
   const recurTitle = isMe ? _l('您确定退出重复日程吗？') : _l('您确定移出重复日程成员吗？');
@@ -397,6 +397,7 @@ export const removeMember = function (accountID, { id, recurTime, originRecur, i
 
     recurCalendarUpdate(
       {
+        openConfirm,
         operatorTitle,
         recurTitle,
         recurCalendarUpdateFun: removeMemberFunc,
@@ -414,7 +415,7 @@ export const removeMember = function (accountID, { id, recurTime, originRecur, i
  * 编辑日程
  * @param { object } calendar
  */
-export const editCalendar = (calendar, isEdit, { originStartTime, originEndTime }) => {
+export const editCalendar = (calendar, isEdit, { originStartTime, originEndTime, openConfirm }) => {
   const { members } = calendar;
 
   return new Promise((resolve, reject) => {
@@ -555,6 +556,7 @@ export const editCalendar = (calendar, isEdit, { originStartTime, originEndTime 
         function (reInvite, directRun) {
           recurCalendarUpdate(
             {
+              openConfirm,
               operatorTitle: _l('您确定编辑日程吗'),
               recurTitle: _l('您确定编辑重复日程吗?'),
               recurCalendarUpdateFun: updateFunc(reInvite),
@@ -568,10 +570,12 @@ export const editCalendar = (calendar, isEdit, { originStartTime, originEndTime 
           );
         },
         () => resolve(null),
+        openConfirm,
       );
     } else {
       recurCalendarUpdate(
         {
+          openConfirm,
           operatorTitle: _l('您确定编辑日程吗'),
           recurTitle: _l('您确定编辑重复日程吗?'),
           recurCalendarUpdateFun: updateFunc(),
@@ -628,7 +632,7 @@ export const updateRemindVoice = calendar => {
  * 删除日程
  * @param { object } calendar
  */
-export const deleteCalendar = function ({ id, recurTime, originRecur, isChildCalendar }) {
+export const deleteCalendar = function ({ id, recurTime, originRecur, isChildCalendar, openConfirm }) {
   return new Promise(resolve => {
     const deleteCalendarFun = function (isAllCalendar) {
       AjaxRequest.deleteCalendar({
@@ -652,6 +656,7 @@ export const deleteCalendar = function ({ id, recurTime, originRecur, isChildCal
 
     recurCalendarUpdate(
       {
+        openConfirm,
         operatorTitle: _l('您确定删除日程吗？'),
         recurTitle: _l('您确定删除重复日程吗?'),
         recurCalendarUpdateFun: deleteCalendarFun,
@@ -673,7 +678,7 @@ export const deleteCalendar = function ({ id, recurTime, originRecur, isChildCal
  */
 export const reInvite = function (
   accountID = '',
-  { id, recurTime, originRecur, isChildCalendar },
+  { id, recurTime, originRecur, isChildCalendar, openConfirm },
   { email, mobile } = {},
 ) {
   return new Promise(resolve => {
@@ -699,6 +704,7 @@ export const reInvite = function (
 
     recurCalendarUpdate(
       {
+        openConfirm,
         operatorTitle: _l('您确定重新邀请日程成员吗？'),
         recurTitle: _l('您确定重新邀请重复日程成员吗?'),
         recurCalendarUpdateFun: reInviteFun,
@@ -711,7 +717,7 @@ export const reInvite = function (
   });
 };
 
-export const removeWxMember = function (thirdId, { id, recurTime, originRecur, isChildCalendar }) {
+export const removeWxMember = function (thirdId, { id, recurTime, originRecur, isChildCalendar, openConfirm }) {
   return new Promise(resolve => {
     var removeWeChatMemberFun = function (isAllCalendar) {
       AjaxRequest.removeCalendarWeChatMember({
@@ -734,6 +740,7 @@ export const removeWxMember = function (thirdId, { id, recurTime, originRecur, i
 
     recurCalendarUpdate(
       {
+        openConfirm,
         operatorTitle: _l('您确定移出日程成员吗？'),
         recurTitle: _l('您确定移出重复日程成员吗？'),
         recurCalendarUpdateFun: removeWeChatMemberFun,

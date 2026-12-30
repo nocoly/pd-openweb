@@ -16,7 +16,7 @@ import { WidgetIntroWrap } from '../../styled';
 import { FixedIcon } from '../../widgetDisplay/components/WidgetStyle';
 import NoTitleControlDialog from './NoTitleControlDialog';
 
-const DISPLAY_OPTIONS = [
+const getDisplayOptions = () => [
   {
     text: _l('设置'),
     icon: 'settings',
@@ -71,6 +71,7 @@ const SWITCH_ENUM = {
 };
 
 export default function WidgetIntro(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     data = {},
     from,
@@ -118,7 +119,7 @@ export default function WidgetIntro(props) {
       const isHaveCanSetAsTitle = _.some(relationControls, canSetAsTitle);
 
       if (isHaveCanSetAsTitle) {
-        Modal.confirm({
+        modal.confirm({
           title: _l('将子表转为工作表'),
           content: _l(
             '将从空白创建的子表转为一个实体工作表。此工作表将成为当前表单的一个关联子表，并可以在应用配置、流程、权限中被使用',
@@ -245,7 +246,7 @@ export default function WidgetIntro(props) {
 
     // 关联记录
     if (type === 29) {
-      Modal.confirm({
+      modal.confirm({
         title: _l('将关联记录字段转为子表字段'),
         content: _l(
           '转为子表字段后，原关联记录字段中配置的筛选条件，以及与关联视图相关的权限、排序方式、自定义动作将被清除。',
@@ -296,7 +297,7 @@ export default function WidgetIntro(props) {
 
     // 公式
     if (type === 31 || type === 38) {
-      Modal.confirm({
+      modal.confirm({
         title: _l('变更字段类型'),
         content: _l(
           '此为不可逆操作，将公式变更为%0后，公式计算方式将丢失，保存后无法再转换为公式类型。你确定要进行变更吗？',
@@ -317,7 +318,7 @@ export default function WidgetIntro(props) {
 
     // 子表
     if (type === 34) {
-      Modal.confirm({
+      modal.confirm({
         title: _l('将子表转为关联记录'),
         content: _l('将子表字段转为关联记录字段'),
         okText: _l('确定'),
@@ -349,7 +350,7 @@ export default function WidgetIntro(props) {
 
     // 富文本
     if (type === 41 && controlId) {
-      Modal.confirm({
+      modal.confirm({
         title: _l('变更字段类型'),
         content: _l('将富文本变更为普通文本后，文本样式、图片等信息将丢失。你确定要进行变更吗？'),
         okText: _l('确定'),
@@ -371,6 +372,7 @@ export default function WidgetIntro(props) {
 
   return (
     <WidgetIntroWrap>
+      {contextHolder}
       <div className="title">
         <Dropdown
           menu={{
@@ -401,11 +403,11 @@ export default function WidgetIntro(props) {
       </div>
 
       <div className="introOptions">
-        {DISPLAY_OPTIONS.map(item => {
+        {getDisplayOptions().map(item => {
           if (!supportWidgetIntroOptions(data, item.value, from, isRecycle)) return null;
 
           return (
-            <Tooltip title={item.text} placement="bottom">
+            <Tooltip key={item.value} title={item.text} placement="bottom">
               <div
                 className={cx('optionIcon', { active: settingMode === item.value })}
                 onClick={() => setSettingMode(item.value)}

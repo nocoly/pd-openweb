@@ -197,6 +197,8 @@ function FilterContent(props) {
         onClose={() => setVisible(false)}
       >
         <Filters
+          pageId={ids.worksheetId}
+          filterGroupId={value}
           appId={ids.appId}
           // worksheetId={ids.worksheetId}
           projectId={apk.projectId}

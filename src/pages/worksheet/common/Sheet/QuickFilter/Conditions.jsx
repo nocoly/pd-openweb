@@ -6,9 +6,13 @@ import { arrayOf, bool, func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
 import { Button } from 'ming-ui/antd-components';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
+import { isFastFilterFullLine } from 'src/utils/domain/worksheet/fastFilter';
 import { FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
-import { formatQuickFilterValueToControlValue } from 'src/utils/domain/worksheet/filterQuick';
-import { validate } from 'src/utils/domain/worksheet/filterQuick';
+import {
+  formatQuickFilterValueToControlValue,
+  getQuickFilterScoreValues,
+  validate,
+} from 'src/utils/domain/worksheet/filterQuick';
 import { formatFilterValuesToServer } from 'src/utils/services/worksheet/quickFilter';
 import FilterInput, { NumberTypes, TextTypes } from './Inputs';
 
@@ -114,10 +118,6 @@ const ExpandBtn = styled.div`
     color: var(--color-link-hover);
   }
 `;
-
-function isFullLine(filter) {
-  return String((filter.advancedSetting || {}).direction) === '1';
-}
 
 export function turnControl(control) {
   if (control.type === WIDGETS_TO_API_TYPE_ENUM.SHEET_FIELD) {
@@ -296,9 +296,12 @@ export default function Conditions(props) {
   }
 
   useEffect(() => {
+    const pendingUpdate = debounceUpdateQuickFilter.current;
     didMount.current = false;
     setValues(getValues(filters));
-  }, [view.viewId]);
+    // 同一视图切换类型也会清空查询条件，同步重置输入并取消旧视图的延迟查询。
+    return () => pendingUpdate.cancel();
+  }, [view.viewId, view.viewType]);
   useEffect(() => {
     let newValues;
 
@@ -329,32 +332,41 @@ export default function Conditions(props) {
     }
   }, []);
   const visibleItems = items.slice(0, _.isNumber(hideStartIndex) ? hideStartIndex : undefined);
-  const filtersData = Object.keys(values)
-    .map(key => {
-      const keyIndex = key.split('-')[1];
-      const control = _.get(items[keyIndex], 'control') || {};
+  const filtersData = items
+    .map((item, i) => {
+      const { control } = item;
+      // 自定义页面的临时控件 ID 是 UUID，使用完整状态键匹配，避免按连字符拆分 ID。
+      const conditionValue = values[`${control.controlId}-${i}`];
+      if (!conditionValue) return null;
+
       return {
         ...control,
         type:
-          (control.type === 9 || control.type === 11) &&
-          String(get(items[keyIndex], 'advancedSetting.allowitem')) === '2'
+          (control.type === 9 || control.type === 11) && String(get(item, 'advancedSetting.allowitem')) === '2'
             ? 10
             : control.type,
-        controlId: 'fastFilter_' + _.get(items[keyIndex], 'control.controlId'),
-        value: formatQuickFilterValueToControlValue(_.get(items[keyIndex], 'control.type'), values[key]),
+        controlId: 'fastFilter_' + control.controlId,
+        value: formatQuickFilterValueToControlValue(control.type, {
+          ...conditionValue,
+          filterType: item.filterType,
+        }),
+        ...(control.type === WIDGETS_TO_API_TYPE_ENUM.SCORE
+          ? { quickFilterValues: getQuickFilterScoreValues({ ...conditionValue, filterType: item.filterType }) }
+          : {}),
         filterValue: _.includes(
           [
             WIDGETS_TO_API_TYPE_ENUM.DATE, // 日期  * 类型无法转换成控件值
             WIDGETS_TO_API_TYPE_ENUM.DATE_TIME, // 日期时间 * 类型无法转换成控件值
             WIDGETS_TO_API_TYPE_ENUM.TIME, //  时间 * 类型无法转换成控件值
           ],
-          _.get(items[keyIndex], 'control.type'),
+          control.type,
         ) && {
-          ..._.pick(values[key], ['value', 'values', 'dateRange', 'advancedSetting']),
-          values: formatFilterValuesToServer(_.get(items[keyIndex], 'control.type'), _.get(values[key], 'values')),
+          ..._.pick(conditionValue, ['value', 'values', 'dateRange', 'advancedSetting']),
+          values: formatFilterValuesToServer(control.type, conditionValue.values),
         },
       };
     })
+    .filter(Boolean)
     .concat(
       navGroupFilters.map(c => ({
         controlId: 'navGroup_' + c.controlId,
@@ -374,7 +386,7 @@ export default function Conditions(props) {
             item.className,
           )}
           $maxWidth={
-            isFullLine(item)
+            isFastFilterFullLine(item)
               ? i === 0 && firstIsFullLine && !fullShow
                 ? showQueryBtn
                   ? 'calc(100% - 180px)'
@@ -465,6 +477,7 @@ export default function Conditions(props) {
           )}
           {showExpand && (
             <ExpandBtn
+              className="Normal"
               onClick={() => {
                 setFullShow(!fullShow);
                 safeLocalStorageSetItem('QUICK_FILTER_FULL_SHOW', !fullShow);
@@ -506,7 +519,7 @@ Conditions.propTypes = {
   view: shape({}),
   controls: arrayOf(shape({})),
   filters: arrayOf(shape({})),
-  showExpand: func,
+  showExpand: bool,
   setFullShow: func,
   updateQuickFilter: func,
   resetQuickFilter: func,

@@ -4,6 +4,7 @@ import { shape } from 'prop-types';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { getType } from '../utils';
 import Areas from './Areas';
+import Attachment from './Attachment';
 import Cascader from './Cascader';
 import CheckboxComp from './CheckboxComp';
 import DateTime from './DateTime';
@@ -12,6 +13,7 @@ import Number from './Number';
 import Options from './Options';
 import OrgRole from './OrgRole';
 import RelateRecord from './RelateRecord';
+import Score from './Score';
 import Text from './Text';
 import Time from './Time';
 import Users from './Users';
@@ -51,6 +53,8 @@ export const OptionsTypes = [
   WIDGETS_TO_API_TYPE_ENUM.DROP_DOWN, // 下拉
 ];
 mapToComp(OptionsTypes, Options);
+mapToComp([WIDGETS_TO_API_TYPE_ENUM.SCORE], Score);
+mapToComp([WIDGETS_TO_API_TYPE_ENUM.ATTACHMENT], Attachment);
 
 export const CheckboxCompTypes = [
   WIDGETS_TO_API_TYPE_ENUM.SWITCH, // 检查框
@@ -95,14 +99,13 @@ export default function Input(props) {
   const { advancedSetting = {} } = props;
   const { allowitem } = advancedSetting;
   const isMultiple = String(allowitem) === '2';
-  const type = getType(props.control);
-
-  if (_.isEmpty(props.control.controlName)) {
-    props.control.controlName = _l('未命名');
-  }
+  const control = _.isEmpty(props.control.controlName)
+    ? { ...props.control, controlName: _l('未命名') }
+    : props.control;
+  const type = getType(control);
 
   const Condition = Comps[type];
-  return Condition ? <Condition {...props} isMultiple={isMultiple} /> : <span />;
+  return Condition ? <Condition {...props} control={control} isMultiple={isMultiple} /> : <span />;
 }
 
 Input.propTypes = {

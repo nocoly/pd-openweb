@@ -80,7 +80,7 @@ function OperateDialog(props) {
         {BATCH_OPTIONS.map(item => {
           const defaultValue = getAdvanceSetting(data)[item.disabledKey] || '1';
           return (
-            <div className="labelWrap mBottom10 ">
+            <div key={item.key} className="labelWrap mBottom10 ">
               <Checkbox
                 {...(item.disabledKey ? { disabled: getAdvanceSetting(data, [item.disabledKey]) === 0 } : {})}
                 checked={(batchInfo[item.key] || defaultValue) === '1'}
@@ -98,7 +98,7 @@ function OperateDialog(props) {
         })}
         {BATCH_OPTIONS_RELATE_VIEW.map(item => {
           return (
-            <div className="labelWrap mBottom10 flexCenter">
+            <div key={item.key} className="labelWrap mBottom10 flexCenter">
               <Checkbox
                 disabled={!isRelateView}
                 checked={batchInfo[item.key] === '1'}
@@ -124,19 +124,26 @@ function OperateDialog(props) {
 
 // 高级设置
 function RelateOperate(props) {
-  const { data, allControls, globalSheetControls, onChange, globalSheetInfo = {}, openSelectConfig } = props;
+  const {
+    data,
+    allControls,
+    globalSheetControls,
+    onChange,
+    globalSheetInfo = {},
+    openSelectConfig,
+    capabilities,
+    getCheckboxStatus,
+    batchMode,
+    batchViewOptions,
+  } = props;
   const [visible, setVisible] = useState(false);
   const { enumDefault, enumDefault2 = 1, controlId, viewId } = data;
 
   let {
     showtype = String(enumDefault),
     allowlink,
-    allowcancel = '1',
     openview = '',
     searchrange = '1',
-    allowdelete = '1',
-    allowexport = '1',
-    showquick = '1',
     allowbatch = '0',
     batchexport,
     batchdelete,
@@ -151,39 +158,97 @@ function RelateOperate(props) {
   const isList = enumDefault === 2 && _.includes(['2', '5', '6'], showtype);
   // 导入权限
   const excelImportSwitch = isOpenPermit(permitList.importSwitch, globalSheetInfo.switches, globalSheetInfo.viewId);
+  const has = capability => !capabilities || capabilities.includes(capability);
+  const getState = (capability, isChecked) =>
+    getCheckboxStatus ? getCheckboxStatus(capability, isChecked) : { checked: isChecked(data), indeterminate: false };
+  const allowSelectState = getState('relateAllowSelect', control => _.includes([0, 1], control.enumDefault2 ?? 1));
+  const allowAddState = getState('relateAllowAdd', control => _.includes([0, 10], control.enumDefault2));
+  const allowImportState = getState(
+    'relateAllowImport',
+    control => _.get(control, 'advancedSetting.allowimport') === '1',
+  );
+  const allowCancelState = getState(
+    'relateAllowCancel',
+    control => _.get(control, 'advancedSetting.allowcancel', '1') !== '0',
+  );
+  const allowDeleteState = getState(
+    'relateAllowDelete',
+    control => _.get(control, 'advancedSetting.allowdelete', '1') !== '0',
+  );
+  const allowOpenState = getState('relateAllowOpen', control =>
+    Boolean(Number(_.get(control, 'advancedSetting.allowlink'))),
+  );
+  const allowExportState = getState(
+    'relateAllowExport',
+    control => _.get(control, 'advancedSetting.allowexport', '1') === '1',
+  );
+  const allowBatchState = getState('relateAllowBatch', control => _.get(control, 'advancedSetting.allowbatch') === '1');
+  const showQuickState = getState(
+    'relateShowQuick',
+    control => _.get(control, 'advancedSetting.showquick', '1') === '1',
+  );
+  const handleCheckboxChange = (capability, checked, getData) =>
+    onChange(getData(checked), capability, getCheckboxStatus ? { sourceData: getData(!checked) } : undefined);
 
   return (
     <Fragment>
-      <div className="labelWrap labelBetween">
-        <Checkbox
-          className="allowSelectRecords textPrimary"
-          disabled={_.includes([0, 1], enumDefault2) && showtype === '3'} // 下拉框不能取消勾选
-          checked={_.includes([0, 1], enumDefault2)}
-          onChange={event => {
-            // enumDefault2使用两位数代表两个字段的布尔值 所以此处有恶心判断
-            if (!event.target.checked) {
-              onChange({
-                ...handleAdvancedSettingChange(data, {
-                  searchrange: '',
-                  filters: '',
-                }),
-                enumDefault2: enumDefault2 === 0 ? 10 : 11,
-              });
-            } else {
-              onChange({
-                ...handleAdvancedSettingChange(data, {
-                  searchrange: '1',
-                }),
-                enumDefault2: enumDefault2 === 10 ? 0 : 1,
-              });
-            }
-          }}
-          size="small"
-        >
-          {_l('允许选择已有记录')}
-        </Checkbox>
-      </div>
-      {_.includes([0, 1], enumDefault2) && (
+      {has('relateAllowSelect') && (
+        <div className="labelWrap labelBetween">
+          <Checkbox
+            className="allowSelectRecords textPrimary"
+            disabled={_.includes([0, 1], enumDefault2) && showtype === '3'} // 下拉框不能取消勾选
+            checked={allowSelectState.checked}
+            indeterminate={allowSelectState.indeterminate}
+            onChange={event => {
+              // enumDefault2使用两位数代表两个字段的布尔值 所以此处有恶心判断
+              if (!event.target.checked) {
+                onChange(
+                  {
+                    ...handleAdvancedSettingChange(data, {
+                      searchrange: '',
+                      filters: '',
+                    }),
+                    enumDefault2: enumDefault2 === 0 ? 10 : 11,
+                  },
+                  'relateAllowSelect',
+                  {
+                    batchPatch: {
+                      type: 'relationAction',
+                      key: 'relationAction:select',
+                      path: ['enumDefault2'],
+                      action: 'select',
+                      checked: false,
+                    },
+                  },
+                );
+              } else {
+                onChange(
+                  {
+                    ...handleAdvancedSettingChange(data, {
+                      searchrange: '1',
+                    }),
+                    enumDefault2: enumDefault2 === 10 ? 0 : 1,
+                  },
+                  'relateAllowSelect',
+                  {
+                    batchPatch: {
+                      type: 'relationAction',
+                      key: 'relationAction:select',
+                      path: ['enumDefault2'],
+                      action: 'select',
+                      checked: true,
+                    },
+                  },
+                );
+              }
+            }}
+            size="small"
+          >
+            {_l('允许选择已有记录')}
+          </Checkbox>
+        </div>
+      )}
+      {has('relateSearchRange') && _.includes([0, 1], enumDefault2) && (
         <Fragment>
           {!isEmpty(filters) && (
             <FilterItemTexts
@@ -205,44 +270,71 @@ function RelateOperate(props) {
                 handleAdvancedSettingChange(data, {
                   searchrange: value,
                 }),
+                'relateSearchRange',
               );
             }}
           />
         </Fragment>
       )}
 
-      <div className="labelWrap">
-        <Checkbox
-          className="allowSelectRecords "
-          checked={_.includes([0, 10], enumDefault2)}
-          onChange={event => {
-            // enumDefault2使用两位数代表两个字段的布尔值 所以此处有恶心判断
-            if (!event.target.checked) {
-              onChange({
-                enumDefault2: enumDefault2 === 0 ? 1 : 11,
-              });
-            } else {
-              onChange({
-                enumDefault2: enumDefault2 === 1 ? 0 : 10,
-              });
-            }
-          }}
-          size="small"
-        >
-          {_l('允许新增记录')}
-        </Checkbox>
-      </div>
-      {showtype === '6' && (
+      {has('relateAllowAdd') && (
         <div className="labelWrap">
           <Checkbox
             className="allowSelectRecords "
-            checked={allowimport === '1'}
+            checked={allowAddState.checked}
+            indeterminate={allowAddState.indeterminate}
+            onChange={event => {
+              // enumDefault2使用两位数代表两个字段的布尔值 所以此处有恶心判断
+              if (!event.target.checked) {
+                onChange(
+                  {
+                    enumDefault2: enumDefault2 === 0 ? 1 : 11,
+                  },
+                  'relateAllowAdd',
+                  {
+                    batchPatch: {
+                      type: 'relationAction',
+                      key: 'relationAction:add',
+                      path: ['enumDefault2'],
+                      action: 'add',
+                      checked: false,
+                    },
+                  },
+                );
+              } else {
+                onChange(
+                  {
+                    enumDefault2: enumDefault2 === 1 ? 0 : 10,
+                  },
+                  'relateAllowAdd',
+                  {
+                    batchPatch: {
+                      type: 'relationAction',
+                      key: 'relationAction:add',
+                      path: ['enumDefault2'],
+                      action: 'add',
+                      checked: true,
+                    },
+                  },
+                );
+              }
+            }}
+            size="small"
+          >
+            {_l('允许新增记录')}
+          </Checkbox>
+        </div>
+      )}
+      {has('relateAllowImport') && (batchMode || showtype === '6') && (
+        <div className="labelWrap">
+          <Checkbox
+            className="allowSelectRecords "
+            checked={allowImportState.checked}
+            indeterminate={allowImportState.indeterminate}
             disabled={!excelImportSwitch && allowimport !== '1'}
             onChange={event => {
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  allowimport: !event.target.checked ? '0' : '1',
-                }),
+              handleCheckboxChange('relateAllowImport', event.target.checked, checked =>
+                handleAdvancedSettingChange(data, { allowimport: String(+checked) }),
               );
             }}
             size="small"
@@ -251,22 +343,22 @@ function RelateOperate(props) {
           </Checkbox>
         </div>
       )}
-      {enumDefault === 2 && (
+      {has('relateAllowCancel') && enumDefault === 2 && (
         <div className="labelWrap">
           <Checkbox
-            checked={allowcancel !== '0'}
+            checked={allowCancelState.checked}
+            indeterminate={allowCancelState.indeterminate}
             onChange={event => {
-              const checked = !event.target.checked;
-              return onChange(
+              const getData = checked =>
                 handleAdvancedSettingChange(data, {
-                  allowcancel: checked ? '0' : '1',
-                  ...(checked && batchcancel === '1'
+                  allowcancel: String(+checked),
+                  ...(!checked && batchcancel === '1'
                     ? {
                         batchcancel: '0',
                       }
                     : {}),
-                }),
-              );
+                });
+              return handleCheckboxChange('relateAllowCancel', event.target.checked, getData);
             }}
             size="small"
           >
@@ -274,22 +366,22 @@ function RelateOperate(props) {
           </Checkbox>
         </div>
       )}
-      {isList && (
+      {has('relateAllowDelete') && (batchMode || isList) && (
         <div className="labelWrap">
           <Checkbox
-            checked={allowdelete !== '0'}
+            checked={allowDeleteState.checked}
+            indeterminate={allowDeleteState.indeterminate}
             onChange={event => {
-              const checked = !event.target.checked;
-              return onChange(
+              const getData = checked =>
                 handleAdvancedSettingChange(data, {
-                  allowdelete: String(+!checked),
-                  ...(checked && batchdelete === '1'
+                  allowdelete: String(+checked),
+                  ...(!checked && batchdelete === '1'
                     ? {
                         batchdelete: '0',
                       }
                     : {}),
-                }),
-              );
+                });
+              return handleCheckboxChange('relateAllowDelete', event.target.checked, getData);
             }}
             size="small"
           >
@@ -297,24 +389,26 @@ function RelateOperate(props) {
           </Checkbox>
         </div>
       )}
-      <div className="labelWrap mTop8 mBottom8">
-        <Checkbox
-          checked={+allowlink}
-          onChange={event => {
-            const checked = !event.target.checked;
-            return onChange(
-              handleAdvancedSettingChange(data, {
-                allowlink: +!checked,
-                openview: checked ? '' : openview,
-              }),
-            );
-          }}
-          size="small"
-        >
-          {_l('允许打开记录')}
-        </Checkbox>
-      </div>
-      {+allowlink ? (
+      {has('relateAllowOpen') && (
+        <div className="labelWrap mTop8 mBottom8">
+          <Checkbox
+            checked={allowOpenState.checked}
+            indeterminate={allowOpenState.indeterminate}
+            onChange={event => {
+              const getData = checked =>
+                handleAdvancedSettingChange(data, {
+                  allowlink: +checked,
+                  openview: checked ? openview : '',
+                });
+              return handleCheckboxChange('relateAllowOpen', event.target.checked, getData);
+            }}
+            size="small"
+          >
+            {_l('允许打开记录')}
+          </Checkbox>
+        </div>
+      )}
+      {has('relateOpenView') && (batchMode ? allowOpenState.checked : +allowlink) ? (
         <SheetViewWrap>
           <div className="viewCon">{_l('视图')}</div>
           <Select
@@ -331,110 +425,114 @@ function RelateOperate(props) {
                 _l('未设置')
               )
             }
-            options={formatViewToDropdown(views)}
-            fieldNames={SELECT_FIELD_NAMES}
+            options={batchViewOptions || formatViewToDropdown(views)}
+            fieldNames={batchViewOptions ? undefined : SELECT_FIELD_NAMES}
             value={openview && !selectedOpenViewIsDelete ? openview : undefined}
             onChange={value => {
-              onChange(handleAdvancedSettingChange(data, { openview: value }));
+              onChange(handleAdvancedSettingChange(data, { openview: value }), 'relateOpenView');
             }}
           />
         </SheetViewWrap>
       ) : null}
 
-      {isList && (
+      {(batchMode || isList) && (has('relateAllowExport') || has('relateAllowBatch') || has('relateShowQuick')) && (
         <SettingItem>
           <div className=" settingItemTitle">{_l('其他')}</div>
-          <div className="labelWrap">
-            <Checkbox
-              checked={allowexport === '1'}
-              onChange={event => {
-                const checked = !event.target.checked;
-                return onChange(
-                  handleAdvancedSettingChange(data, {
-                    allowexport: String(+!checked),
-                    ...(checked && batchexport === '1'
-                      ? {
-                          batchexport: '0',
-                        }
-                      : {}),
-                  }),
-                );
-              }}
-              size="small"
-            >
-              <span style={{ marginRight: '4px' }}>{_l('允许导出')}</span>
-              <Tooltip placement="bottom" title={_l('勾选后支持在主记录详情中将已关联的记录导出为 Excel')}>
-                <i className="icon-help textTertiary Font16"></i>
-              </Tooltip>
-            </Checkbox>
-          </div>
-          <div className="labelWrap labelBetween">
-            <Checkbox
-              checked={allowbatch === '1'}
-              onChange={event => {
-                if (!event.target.checked) {
-                  onChange(
+          {has('relateAllowExport') && (
+            <div className="labelWrap">
+              <Checkbox
+                checked={allowExportState.checked}
+                indeterminate={allowExportState.indeterminate}
+                onChange={event => {
+                  const getData = checked =>
                     handleAdvancedSettingChange(data, {
-                      allowbatch: '0',
-                      batchcancel: '0',
-                      batchedit: '0',
-                      batchdelete: '0',
-                      batchexport: '0',
-                      batchbtn: '0',
-                      batchprint: '0',
-                    }),
-                  );
-                  return;
+                      allowexport: String(+checked),
+                      ...(!checked && batchexport === '1'
+                        ? {
+                            batchexport: '0',
+                          }
+                        : {}),
+                    });
+                  return handleCheckboxChange('relateAllowExport', event.target.checked, getData);
+                }}
+                size="small"
+              >
+                <span style={{ marginRight: '4px' }}>{_l('允许导出')}</span>
+                <Tooltip placement="bottom" title={_l('勾选后支持在主记录详情中将已关联的记录导出为 Excel')}>
+                  <i className="icon-help textTertiary Font16"></i>
+                </Tooltip>
+              </Checkbox>
+            </div>
+          )}
+          {has('relateAllowBatch') && (
+            <div className="labelWrap labelBetween">
+              <Checkbox
+                checked={allowBatchState.checked}
+                indeterminate={allowBatchState.indeterminate}
+                onChange={event => {
+                  const getData = checked =>
+                    handleAdvancedSettingChange(
+                      data,
+                      checked
+                        ? {
+                            allowbatch: '1',
+                            batchedit: '1',
+                            ...(isRelateView
+                              ? {
+                                  batchbtn: '1',
+                                  batchprint: '1',
+                                }
+                              : {}),
+                          }
+                        : {
+                            allowbatch: '0',
+                            batchcancel: '0',
+                            batchedit: '0',
+                            batchdelete: '0',
+                            batchexport: '0',
+                            batchbtn: '0',
+                            batchprint: '0',
+                          },
+                    );
+                  handleCheckboxChange('relateAllowBatch', event.target.checked, getData);
+                }}
+                size="small"
+              >
+                {_l('允许批量操作')}
+              </Checkbox>
+              {!batchMode && allowbatch === '1' && (
+                <Tooltip placement="bottom" title={_l('批量设置')}>
+                  <i
+                    className="icon-settings textTertiary Font16 Hand Right hoverColorPrimary"
+                    onClick={() => setVisible(true)}
+                  ></i>
+                </Tooltip>
+              )}
+            </div>
+          )}
+          {has('relateShowQuick') && (
+            <div className="labelWrap">
+              <Checkbox
+                checked={showQuickState.checked}
+                indeterminate={showQuickState.indeterminate}
+                onChange={event =>
+                  handleCheckboxChange('relateShowQuick', event.target.checked, checked =>
+                    handleAdvancedSettingChange(data, { showquick: String(+checked) }),
+                  )
                 }
-
-                onChange(
-                  handleAdvancedSettingChange(data, {
-                    allowbatch: '1',
-                    batchedit: '1',
-                    ...(isRelateView
-                      ? {
-                          batchbtn: '1',
-                          batchprint: '1',
-                        }
-                      : {}),
-                  }),
-                );
-              }}
-              size="small"
-            >
-              {_l('允许批量操作')}
-            </Checkbox>
-            {allowbatch === '1' && (
-              <Tooltip placement="bottom" title={_l('批量设置')}>
-                <i
-                  className="icon-settings textTertiary Font16 Hand Right hoverColorPrimary"
-                  onClick={() => setVisible(true)}
-                ></i>
-              </Tooltip>
-            )}
-          </div>
-          <div className="labelWrap">
-            <Checkbox
-              checked={showquick === '1'}
-              onChange={event =>
-                onChange(
-                  handleAdvancedSettingChange(data, {
-                    showquick: String(+event.target.checked),
-                  }),
-                )
-              }
-              size="small"
-            >
-              <span style={{ marginRight: '4px' }}>{_l('显示记录快捷方式')}</span>
-              <Tooltip placement="bottom" title={_l('点击后可以在下拉菜单中进行记录的其他操作')}>
-                <i className="icon-help textTertiary Font16"></i>
-              </Tooltip>
-            </Checkbox>
-          </div>
+                size="small"
+              >
+                <span style={{ marginRight: '4px' }}>{_l('显示记录快捷方式')}</span>
+                <Tooltip placement="bottom" title={_l('点击后可以在下拉菜单中进行记录的其他操作')}>
+                  <i className="icon-help textTertiary Font16"></i>
+                </Tooltip>
+              </Checkbox>
+            </div>
+          )}
         </SettingItem>
       )}
 
-      {visible && (
+      {!batchMode && visible && (
         <OperateDialog
           data={data}
           isRelateView={isRelateView}

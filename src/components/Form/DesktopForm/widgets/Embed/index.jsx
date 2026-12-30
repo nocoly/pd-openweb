@@ -51,7 +51,7 @@ const EmbedWrap = styled.div`
   }
 `;
 const LoadableChart = lazy(() => import('statistics/Card'));
-const LoadableEmbedPreview = lazy(() => import('../../../widgets/Embed/EmbedPreview'));
+const LoadableEmbedPreview = lazy(() => import('../../../components/EmbedPreview'));
 
 const Embed = props => {
   const {
@@ -246,7 +246,7 @@ const Embed = props => {
             ref={iframeRef}
             width="100%"
             height="100%"
-            frameborder="0"
+            frameBorder="0"
             allowtransparency="true"
             webkitallowfullscreen="true"
             mozallowfullscreen="true"

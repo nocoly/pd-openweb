@@ -3,13 +3,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import filterXss from 'xss';
-import { Modal } from 'ming-ui/antd-components';
 import ChatController from 'src/api/chat';
-import postAjax from 'src/api/post';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
-import PostDetails from 'src/pages/feed/components/post/postDetails/postDetails';
-import TaskDetail from 'src/pages/task/containers/taskDetail/taskDetail';
-import RecordInfoWrapper from 'src/pages/worksheet/common/recordInfo/RecordInfoWrapper.jsx';
 import { sanitizePostMessageHtml } from 'src/utils/core/sanitizeHtml';
 import { htmlDecodeReg } from 'src/utils/core/string';
 import * as utils from '../../../utils/';
@@ -24,9 +19,6 @@ export default class CardMessage extends Component {
     super(props);
     this.state = {
       cardDetails: {},
-      openTaskDetail: false,
-      openRecorDetail: false,
-      taskId: '',
     };
   }
   componentDidMount() {
@@ -103,101 +95,6 @@ export default class CardMessage extends Component {
         utils.scrollEnd(session.id);
       },
     );
-  }
-  handleOpenCardMessage(card) {
-    const { md, url } = card;
-
-    // 移动端发来的链接卡片不带 md 字段，空 md 一律按链接卡片处理（原来用 == '' 判断，undefined 落不进来，
-    // 会走到下面按 md 分发的弹层逻辑而没有任何匹配分支，表现为点击卡片没反应）
-    if (!md || md === 'url' || md === 'kcfolder' || md === 'worksheet') {
-      window.open(url);
-    } else {
-      this.showCardMessageDialog(card);
-    }
-  }
-  showCardMessageDialog(card) {
-    const { entityid, md } = card;
-
-    switch (md) {
-      case 'post':
-      case 'vote':
-        let modal;
-        const removeFn = () => modal?.destroy();
-
-        postAjax
-          .getPostDetail({
-            postId: entityid,
-          })
-          .then(postItem => {
-            if (postItem.ban === '1') {
-              alert(_l('暂无权限查看该动态或者该动态已经被删除'), 2);
-              return;
-            }
-
-            if (postItem.success !== '1') {
-              postItem = undefined;
-            }
-
-            // 格式化返回的数据
-            if (!postItem) return postItem;
-            const properties = {};
-
-            if (typeof postItem.commentCount !== 'number') {
-              properties.commentCount = parseInt(postItem.commentCount, 10);
-            }
-
-            if (typeof postItem.likeCount !== 'number') {
-              properties.likeCount = parseInt(postItem.likeCount, 10);
-            }
-
-            if (!postItem.categories) {
-              properties.categories = [];
-            }
-
-            if (!postItem.tags) {
-              properties.tags = [];
-            }
-
-            if (Object.keys(properties).length) {
-              postItem = Object.assign({}, postItem, properties);
-            }
-
-            modal = Modal.confirm({
-              width: 800,
-              wrapClassName: 'chatFeedDialog',
-              title: _l('动态详情'),
-              footer: null,
-              styles: {
-                body: {
-                  borderTop: '1px solid var(--color-border-primary)',
-                },
-              },
-              content: <PostDetails onRemove={removeFn} postItem={postItem} />,
-            });
-          });
-        break;
-      case 'task':
-        this.setState({ openTaskDetail: true, taskId: entityid });
-        break;
-      case 'calendar':
-        import('src/pages/calendar/modules/calendarDetail').then(m => {
-          const [cardid, time] = entityid.split('_');
-          const { cardDetails } = this.state;
-          const { recurTime } = cardDetails;
-          m.default({
-            calendarId: cardid,
-            recurTime: time ? moment(recurTime).toISOString() : '',
-          });
-        });
-        break;
-      case 'worksheetrow':
-        this.setState({
-          openRecorDetail: true,
-        });
-        break;
-      default:
-        break;
-    }
   }
   renderMember(members, textInfo) {
     return (
@@ -363,33 +260,13 @@ export default class CardMessage extends Component {
     }
   }
   render() {
-    const { openTaskDetail, taskId, openRecorDetail } = this.state;
+    const { cardDetails } = this.state;
     const { message } = this.props;
     const { card } = message;
-    const { extra = {}, entityid } = card;
     return (
-      <div className="Message-card" onClick={this.handleOpenCardMessage.bind(this, card)}>
+      <div className="Message-card" onClick={() => this.props.openCardMessage(card, cardDetails)}>
         {this.renderCardHeader(card)}
         {this.renderCardBody(card)}
-        <TaskDetail
-          visible={openTaskDetail}
-          taskId={taskId}
-          openType={3}
-          closeCallback={() => this.setState({ openTaskDetail: false })}
-        />
-        {openRecorDetail && (
-          <RecordInfoWrapper
-            visible={openRecorDetail}
-            from={3}
-            hideRecordInfo={() => {
-              this.setState({ openRecorDetail: false });
-            }}
-            appId={extra.appId}
-            viewId={extra.viewId}
-            recordId={extra.rowId}
-            worksheetId={entityid}
-          />
-        )}
       </div>
     );
   }

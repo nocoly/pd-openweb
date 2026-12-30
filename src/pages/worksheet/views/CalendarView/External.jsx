@@ -9,6 +9,8 @@ import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Input } from 'ming-ui/antd-components';
 import * as Actions from 'src/pages/worksheet/redux/actions/calendarview';
 import { renderText } from 'src/utils/domain/control/display';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { EVENT_TAB_KEY_BY_INDEX } from './constants';
 
 let External = class External extends Component {
@@ -90,7 +92,8 @@ let External = class External extends Component {
     );
   };
   renderListEvent = () => {
-    const { calendarview, getInitType } = this.props;
+    const { calendarview, getInitType, worksheetInfo = {} } = this.props;
+    const dateFormat = getCurrentProject(worksheetInfo.projectId).dateFormat;
     const { calenderEventList } = calendarview;
     const typeEvent = getInitType();
     const eventData =
@@ -131,11 +134,13 @@ let External = class External extends Component {
               if (moment(it.date).format('ll') === moment().format('ll')) {
                 timeStr = _l('今天');
               } else {
-                timeStr = moment(it.date).format('ll');
+                timeStr = dateFormat
+                  ? formatProjectDate(moment(it.date), worksheetInfo.projectId, '', dateFormat)
+                  : moment(it.date).format('ll');
               }
 
               return (
-                <div className="">
+                <div key={String(it.date)} className="">
                   <div className={cx('timeStr', {})}>
                     {timeStr} <span className="pLeft3">{moment(it.date).format('dddd')}</span>
                   </div>
@@ -206,7 +211,7 @@ let External = class External extends Component {
                     },
                   );
                   return (
-                    <div className="textTertiary Font13 mTop2">
+                    <div key={o.info.begin} className="textTertiary Font13 mTop2">
                       {startTxt}
                       <span className="mLeft10">{o.info.mark}</span>
                     </div>
@@ -314,6 +319,7 @@ let External = class External extends Component {
                   {this.props.tabList.map(it => {
                     return (
                       <li
+                        key={it.key}
                         className={cx('Hand', {
                           current: it.key === typeEvent,
                         })}

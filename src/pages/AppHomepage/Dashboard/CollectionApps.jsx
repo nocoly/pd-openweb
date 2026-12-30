@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { useAddCollectApp } from './AddCollectApp';
 import RecentOrCollectAppList from './RecentOrCollectAppList';
 
@@ -8,6 +9,9 @@ const Wrapper = styled.div`
   flex: 1;
   display: flex;
   flex-direction: column;
+`;
+
+const Header = styled.div`
   .titleBtn {
     display: inline-block;
     font-size: 13px;
@@ -22,7 +26,18 @@ const Wrapper = styled.div`
 `;
 
 export default function CollectionApps(props) {
-  const { projectId, markedApps, onMarkApp, apps, appLang, onMarkApps, loading, onAppSorted, currentTheme } = props;
+  const {
+    projectId,
+    markedApps,
+    onMarkApp,
+    apps,
+    appLang,
+    onMarkApps,
+    loading,
+    onAppSorted,
+    currentTheme,
+    renderHeader,
+  } = props;
   const [isExpand, setIsExpand] = useState(localStorage.getItem(`collectAppExpand_${projectId}`) === 'true');
   const [isOverflow, setIsOverflow] = useState(false);
   const { open: openAddCollectApp, holder: addCollectAppHolder } = useAddCollectApp();
@@ -31,14 +46,15 @@ export default function CollectionApps(props) {
     setIsExpand(localStorage.getItem(`collectAppExpand_${projectId}`) === 'true');
   }, [projectId]);
 
-  return (
-    <Wrapper>
-      {addCollectAppHolder}
-      <div className="cardTitle alignItemsCenter">
+  const header = (
+    <Header className="cardTitle alignItemsCenter">
+      {!renderHeader && (
         <div className="titleText">
           {currentTheme.appCollectIcon && <img src={currentTheme.appCollectIcon} />}
           {_l('应用收藏')}
         </div>
+      )}
+      {!isSandboxEnvironment() && (
         <div
           className="titleBtn mLeft12"
           onClick={() => {
@@ -48,20 +64,27 @@ export default function CollectionApps(props) {
           <Icon icon="add" className="mRight4" />
           {_l('添加')}
         </div>
-        <div className="flex"></div>
-        {isOverflow && (
-          <div
-            className="titleBtn"
-            onClick={() => {
-              setIsExpand(!isExpand);
-              localStorage.setItem(`collectAppExpand_${projectId}`, !isExpand);
-            }}
-          >
-            {isExpand ? _l('折叠') : _l('显示全部')}
-            <Icon icon={isExpand ? 'unfold_less' : 'unfold_more'} className="mLeft4 Font16" />
-          </div>
-        )}
-      </div>
+      )}
+      <div className="flex"></div>
+      {isOverflow && (
+        <div
+          className="titleBtn"
+          onClick={() => {
+            setIsExpand(!isExpand);
+            safeLocalStorageSetItem(`collectAppExpand_${projectId}`, !isExpand);
+          }}
+        >
+          {isExpand ? _l('折叠') : _l('显示全部')}
+          <Icon icon={isExpand ? 'unfold_less' : 'unfold_more'} className="mLeft4 Font16" />
+        </div>
+      )}
+    </Header>
+  );
+
+  return (
+    <Wrapper>
+      {addCollectAppHolder}
+      {renderHeader ? renderHeader(header) : header}
       <RecentOrCollectAppList
         projectId={projectId}
         apps={markedApps}

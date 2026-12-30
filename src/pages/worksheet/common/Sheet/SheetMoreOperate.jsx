@@ -3,7 +3,7 @@ import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Icon } from 'ming-ui';
-import { DeleteReconfirm as DeleteConfirm, Dropdown } from 'ming-ui/antd-components';
+import { Dropdown, useDeleteReconfirm } from 'ming-ui/antd-components';
 import { useResetAutoNumber } from 'worksheet/common/ResetAutoNumber';
 import { useImportAttachmentsDialog } from 'worksheet/common/WorksheetBody/ImportAttachments';
 import { useImportDataFromExcel } from 'worksheet/common/WorksheetBody/ImportDataFromExcel';
@@ -23,7 +23,7 @@ import { saveSelectExtensionNavType } from 'src/utils/platform/storage/worksheet
 import { getFeatureStatus } from 'src/utils/services/project';
 import { getImportMenuItems } from './ImportMenu';
 
-const settingMenuList = [
+const getSettingMenuList = () => [
   { type: 'submitForm', text: _l('提交表单'), navType: 'settingNav', subPath: 'formSet' },
   { type: 'alias', text: _l('数据名称'), navType: 'settingNav', subPath: 'formSet' },
   { type: 'functionalSwitch', text: _l('功能开关%02027'), navType: 'settingNav', subPath: 'formSet' },
@@ -33,6 +33,7 @@ const settingMenuList = [
   { type: 'customAction', text: _l('自定义动作%02026'), navType: 'settingNav', subPath: 'formSet' },
   { type: 'aiAction', text: _l('AI 动作'), navType: 'settingNav', subPath: 'formSet' },
   { type: 'printTemplate', text: _l('打印模板%02025'), navType: 'settingNav', subPath: 'formSet' },
+  { type: 'importTemplate', text: _l('导入模板'), navType: 'settingNav', subPath: 'formSet' },
   { type: 'editProtect', text: _l('编辑保护'), navType: 'settingNav', subPath: 'formSet' },
   { type: 'indexSetting', text: _l('检索加速'), navType: 'settingNav', subPath: 'formSet' },
   { type: 'splitLine' },
@@ -50,6 +51,7 @@ const settingMenuList = [
 ];
 
 export default function SheetMoreOperate(props) {
+  const { open: openDeleteReconfirm, holder: deleteReconfirmHolder } = useDeleteReconfirm();
   const {
     appId,
     groupId,
@@ -96,9 +98,10 @@ export default function SheetMoreOperate(props) {
   const renderMenuLabel = text => <span className="text">{text}</span>;
   const renderMenuIcon = (icon, danger) => <Icon icon={icon} className={danger ? 'Font18' : 'Font18 textTertiary'} />;
 
-  const settingMenuItems = settingMenuList
+  const settingMenuItems = getSettingMenuList()
     .map(({ type, text, navType, subPath, featureId, featureIds }, index) => {
       if (
+        (type === 'invoice' && window.platformENV.isOverseas && !window.platformENV.isLocal) ||
         (md.global.SysSettings.hideAIBasicFun && type === 'aiAction') ||
         (featureId && !getFeatureStatus(projectId, featureId)) ||
         (featureIds && featureIds.every(id => !getFeatureStatus(projectId, id)))
@@ -280,7 +283,7 @@ export default function SheetMoreOperate(props) {
       label: renderMenuLabel(_l('删除工作表%02029')),
       onClick: () => {
         closeMenu();
-        DeleteConfirm({
+        openDeleteReconfirm({
           title: _l('删除工作表 “%0”', name),
           description: (
             <div>
@@ -319,6 +322,7 @@ export default function SheetMoreOperate(props) {
 
   return (
     <React.Fragment>
+      {deleteReconfirmHolder}
       {resetAutoNumberHolder}
       {workSheetTrashHolder}
       {importDataFromExcelHolder}

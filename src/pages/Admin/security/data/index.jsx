@@ -1,7 +1,9 @@
 import React, { Component, Fragment } from 'react';
 import styled from 'styled-components';
-import { LoadDiv, Support, VerifyPasswordConfirm } from 'ming-ui';
+import { LoadDiv, Support } from 'ming-ui';
 import { Modal, Switch } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import dataLimitAjax from 'src/api/dataLimit';
 import openAuthorAjax from 'src/api/openAuthor';
 import projectSettingController from 'src/api/projectSetting';
@@ -25,7 +27,7 @@ const PersonalApiAccessPolicyWrap = styled.div`
   min-height: 190px;
 `;
 
-export default class DataCom extends Component {
+class DataCom extends Component {
   constructor(props) {
     super(props);
     const { type } = props.match.params || {};
@@ -195,7 +197,7 @@ export default class DataCom extends Component {
   };
 
   verifyAndSavePersonalApiAccessPolicy = () => {
-    VerifyPasswordConfirm.confirm({
+    this.props.openVerifyPasswordConfirm({
       onOk: this.savePersonalApiAccessPolicy,
     });
   };
@@ -224,7 +226,7 @@ export default class DataCom extends Component {
   };
 
   verifyAndSaveCliAccessPolicy = () => {
-    VerifyPasswordConfirm.confirm({
+    this.props.openVerifyPasswordConfirm({
       onOk: this.saveCliAccessPolicy,
     });
   };
@@ -232,7 +234,7 @@ export default class DataCom extends Component {
   renderPersonalApiAccessPolicyEnabledContent = () => {
     const { initApiAccessSetting } = this.state;
     const enabledStrategies = [
-      initApiAccessSetting.enabled ? _l('平台级 OAuth 应用') : '',
+      initApiAccessSetting.enabled ? _l('OAuth 应用') : '',
       initApiAccessSetting.patEnabled ? _l('个人访问令牌') : '',
     ].filter(Boolean);
 
@@ -327,8 +329,8 @@ export default class DataCom extends Component {
                   this.setState({
                     editingPersonalApiAccessSetting: { ...this.state.editingPersonalApiAccessSetting, enabled: value },
                   }),
-                title: _l('平台级 OAuth 应用'),
-                description: _l('关闭后，用户将不允许使用平台级 OAuth 应用的方式访问数据，等同于关闭OAuth应用集成'),
+                title: _l('OAuth 应用'),
+                description: _l('关闭后，用户将不允许使用 OAuth 应用的方式访问数据，等同于关闭 OAuth 应用集成'),
               })}
               {this.renderPolicyItem({
                 checked: patEnabled,
@@ -533,3 +535,5 @@ export default class DataCom extends Component {
     );
   }
 }
+
+export default withOpeners(DataCom, { openVerifyPasswordConfirm: useVerifyPasswordConfirm });

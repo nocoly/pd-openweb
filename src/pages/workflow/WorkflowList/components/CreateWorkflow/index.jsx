@@ -4,13 +4,14 @@ import { FullScreenCurtain, Icon, Support } from 'ming-ui';
 import { Input } from 'ming-ui/antd-components';
 import api from '../../../api/process';
 import appManagement from 'src/api/appManagement';
+import { MingoCreationInput as CreationInput } from 'src/components/Agent/host';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { RELATION_TYPE } from '../../../WorkflowSettings/enum';
 import { START_APP_TYPE } from '../../utils';
 import BgIcon from './BgIcon';
 import './index.less';
 
-const WORKFLOW_TRIGGER_MODE = [
+const getWorkflowTriggerModes = () => [
   {
     text: _l('工作表'),
     subClass: [
@@ -85,12 +86,14 @@ export default class CreateFlow extends Component {
 
     this.state = {
       flowName: props.flowName,
+      recommending: false,
     };
   }
 
   requestPending = false;
 
   createFlow = startEventAppType => {
+    if (this.state.recommending || this.requestPending) return;
     const { appId } = this.props;
     const { flowName } = this.state;
     this.requestPending = true;
@@ -112,17 +115,20 @@ export default class CreateFlow extends Component {
       });
   };
 
+  handleRecommendBusyChange = recommending => this.setState({ recommending });
+
   render() {
-    const { flowName } = this.state;
+    const { flowName, recommending } = this.state;
     return (
       <FullScreenCurtain>
         <header className="createWorkflowHeader flexRow">
           <div className="backEdit flexRow">
-            <div className="backToWorkflowIndex mRight12" onClick={this.props.onBack}>
+            <div className="backToWorkflowIndex mRight12" onClick={() => !recommending && this.props.onBack()}>
               <Icon icon="backspace" className="Font24 textSecondary hoverColorPrimary pointer" />
             </div>
             <Input
               value={flowName}
+              disabled={recommending}
               placeholder={_l('请输入流程名称')}
               onChange={e => this.setState({ flowName: e.target.value })}
               className="editWorkflowName"
@@ -134,7 +140,21 @@ export default class CreateFlow extends Component {
         </header>
         <div className="createWorkflowBox">
           <h2 className="Font22">{_l('如何开始你的流程%03010')}</h2>
-          {WORKFLOW_TRIGGER_MODE.map(({ text, subClass }, index) => {
+          <CreationInput
+            inline
+            autoFocus
+            appId={this.props.appId}
+            projectId={this.props.projectId}
+            objectType="workflow"
+            constraints={{
+              triggerTypes: getWorkflowTriggerModes().flatMap(group =>
+                group.subClass.map(item => ({ type: item.startEventAppType, name: item.title })),
+              ),
+            }}
+            onSent={this.props.onBack}
+            onBusyChange={this.handleRecommendBusyChange}
+          />
+          {getWorkflowTriggerModes().map(({ text, subClass }, index) => {
             return (
               <div key={index} className="triggerWorkflowMode">
                 <div className="modeName bold textSecondary">{text}</div>

@@ -44,6 +44,7 @@ export const orderRecordType = enumObj({
   MingdaoOpt: 35, // 系统扣除
   CloudApiAI: 36, // 云服务
   Mingo: 37,
+  Compute: 38, // Compute
 });
 
 export const orderTypeText = {
@@ -93,6 +94,7 @@ export const orderTypeText = {
   MingdaoOpt: _l('系统扣除'),
   CloudApiAI: _l('云服务'),
   Mingo: 'Mingo',
+  Compute: 'Compute',
 };
 
 export const enumInvoiceStatus = enumObj({
@@ -136,7 +138,7 @@ export const enumOrderRecordStatus = enumObj(orderRecordStatus);
 export const PAID_RECORD_TYPE = [
   2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 28, 34, 35, 100,
 ];
-export const RECHARGE_RECORD_TYPE = [1, 15, 20, 24, 27, 29, 31, 30, 32, 33, 36, 37];
+export const RECHARGE_RECORD_TYPE = [1, 15, 20, 24, 27, 29, 31, 30, 32, 33, 36, 37, 38];
 
 // 支付记录类型
 export const orderRecordPaidTypeDropdownData = [{ value: 0, text: _l('全部') }].concat(

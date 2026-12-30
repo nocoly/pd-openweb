@@ -1,5 +1,5 @@
-import React from 'react';
-import { connect } from 'react-redux';
+import React, { useEffect } from 'react';
+import { connect, useStore } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import cx from 'classnames';
 import _ from 'lodash';
@@ -7,8 +7,10 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import * as actions from 'src/pages/chat/redux/actions';
+import { registerBackgroundJobEvents } from 'src/pages/chat/runtime/backgroundJobs';
 import GlobalSearch from 'src/pages/PageHeader/components/GlobalSearch';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
+import { emitter } from 'src/utils/platform/browser/dom';
 import { getAppFeaturesVisible } from 'src/utils/platform/navigation/query';
 import errorIcon from '../../SessionList/resource/errorIcon.png';
 import Avatar from '../Avatar';
@@ -48,6 +50,10 @@ const Wrap = styled.div`
     padding: 3px 4px;
     line-height: 1;
   }
+  .backendJobsEntry .unread {
+    right: -4px;
+    top: -4px;
+  }
   .errorIcon {
     position: absolute;
     right: -2px;
@@ -71,6 +77,7 @@ const handleOpenGlobalSearch = () => {
 };
 
 const Toolbar = props => {
+  const store = useStore();
   const { sessionList, socketState } = props;
   const { toolbarConfig, setToolbarConfig } = props;
   const { ss, ac } = getAppFeaturesVisible();
@@ -83,9 +90,18 @@ const Toolbar = props => {
       return count;
     }
   }, 0);
-  const { sessionListVisible } = toolbarConfig;
+  const { sessionListVisible, backendJobsVisible, ongoingCount = 0 } = toolbarConfig;
   const { isOpenMingoAI, isOpenSearch, isShowToolName, isOpenMessageList } = toolbarConfig;
   const sandboxEnvironment = isSandboxEnvironment();
+
+  useEffect(() => {
+    return registerBackgroundJobEvents({
+      socket: window.IM?.socket,
+      store,
+      emitter,
+      onCount: ongoingCount => setToolbarConfig({ ongoingCount }),
+    });
+  }, [store, setToolbarConfig]);
 
   const handleOpenSessionList = () => {
     if (sessionListVisible) {
@@ -101,9 +117,28 @@ const Toolbar = props => {
         favoriteVisible: false,
         userDrawerVisible: false,
         settingDrawerVisible: false,
+        backendJobsVisible: false,
       });
       localStorage.setItem('toolBarOpenType', 'sessionList');
     }
+  };
+
+  const handleOpenBackendJobs = () => {
+    if (backendJobsVisible) {
+      setToolbarConfig({ backendJobsVisible: false });
+      return;
+    }
+
+    setToolbarConfig({
+      organizationDrawerVisible: false,
+      mingoVisible: false,
+      sessionListVisible: false,
+      favoriteVisible: false,
+      userDrawerVisible: false,
+      settingDrawerVisible: false,
+      backendJobsVisible: true,
+    });
+    localStorage.removeItem('toolBarOpenType');
   };
 
   return (
@@ -128,7 +163,7 @@ const Toolbar = props => {
               {socketState === 2 && !sessionListVisible && <img src={errorIcon} className="errorIcon" />}
             </div>
           </Tooltip>
-          {isShowToolName && <div className="Font12 textSecondary">{_l('消息')}</div>}
+          {isShowToolName && <div className="Font12 textSecondary TxtCenter">{_l('消息')}</div>}
           {!!count && !isOpenMessageList && <div className="unread">{count > 99 ? 99 : count}</div>}
         </div>
         {!sandboxEnvironment && ss && isOpenSearch && (
@@ -146,7 +181,21 @@ const Toolbar = props => {
                 <Icon className="Font22 textSecondary" icon="search" />
               </div>
             </Tooltip>
-            {isShowToolName && <div className="Font12 textSecondary">{_l('搜索')}</div>}
+            {isShowToolName && <div className="Font12 textSecondary TxtCenter">{_l('搜索')}</div>}
+          </div>
+        )}
+        {ongoingCount > 0 && (
+          <div
+            className="backendJobsEntry flexColumn alignItemsCenter justifyContentCenter pointer mBottom8"
+            onClick={handleOpenBackendJobs}
+          >
+            <Tooltip title={isShowToolName ? '' : _l('作业')} placement="left" mouseLeaveDelay={0.1}>
+              <div className={cx('iconWrap', { active: backendJobsVisible })}>
+                <Icon className="Font22 textSecondary" icon="multi_select" />
+                <div className="unread">{ongoingCount > 99 ? '99+' : ongoingCount}</div>
+              </div>
+            </Tooltip>
+            {isShowToolName && <div className="Font12 textSecondary TxtCenter">{_l('作业')}</div>}
           </div>
         )}
         {/*isOpenFavorite && (

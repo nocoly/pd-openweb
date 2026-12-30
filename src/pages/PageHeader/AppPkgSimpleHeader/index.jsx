@@ -11,6 +11,7 @@ import appManagementApi from 'src/api/appManagement';
 import homeApp from 'src/api/homeApp';
 import { routerConfigs } from 'src/pages/AppSettings/routerConfig.js';
 import { syncAppDetail } from 'src/pages/PageHeader/redux/action';
+import { useProvideWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
 import { getTranslateInfo } from 'src/utils/services/app';
 
 const HeaderWrap = styled.div`
@@ -77,6 +78,10 @@ function AppPkgSimpleHeader(props) {
   }, []);
 
   const name = getTranslateInfo(appId, null, appId).name || appDetail.name;
+
+  // 应用管理 / 使用分析 / 日志页同样隶属应用：appId 由 URL 立即可得，
+  // 组织与应用名随 getApp 返回后自动补齐。
+  useProvideWorkspaceEnv(appId ? { projectId: appDetail.projectId, appId, appName: name, scene: 'admin' } : null);
 
   const handleBackToApp = () => {
     window.disabledSideButton = true;

@@ -1,5 +1,5 @@
 import _ from 'lodash';
-import io from 'socket.io-client';
+import { io } from 'socket.io-client';
 import { getPssId } from 'src/utils/platform/auth/pssId';
 
 /**
@@ -10,10 +10,12 @@ export function createSocketConnection() {
   if (window.IM !== undefined) return;
 
   window.IM = {};
-  const socket = io.connect(_.get(window, 'config.SERVER_NAME'), {
+  const socket = io(_.get(window, 'config.SERVER_NAME'), {
     path: `${window.__customSubPath__}/mds2`,
     reconnectionAttempts: 100,
     timeout: 15000,
+    // 保留 2.x 跨域 polling 携带 Cookie 的默认行为。
+    withCredentials: true,
     query:
       window.platformENV.isHap || window.top !== window.self || location.href.indexOf('localhost') > -1
         ? { pss_id: getPssId() }

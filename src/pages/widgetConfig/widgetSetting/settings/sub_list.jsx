@@ -6,7 +6,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { LoadDiv } from 'ming-ui';
 import { Select, Tooltip } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
+import DeletedSourceMessage from 'src/components/AppSandbox/environment/DeletedSourceMessage';
 import SortColumns from 'src/pages/worksheet/components/SortColumns/SortColumns';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import { handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { dealControlData, resortControlByColRow } from 'src/utils/domain/control/editorLayout';
@@ -129,7 +131,12 @@ export default function SubListSetting(props) {
           relationWorksheetId: globalSheetInfo.worksheetId,
         })
         .then(res => {
-          if (res.resultCode === 4) return;
+          if (res.resultCode === 4) {
+            if (isSandboxEnvironment()) setInfo(res);
+
+            return;
+          }
+
           const controls = _.get(res, ['template', 'controls']);
           const saveData = _.find(allControls, i => i.controlId === data.controlId) || {};
 
@@ -223,7 +230,12 @@ export default function SubListSetting(props) {
         relationWorksheetId: globalSheetInfo.worksheetId,
       })
       .then(res => {
-        if (res.resultCode === 4) return;
+        if (res.resultCode === 4) {
+          if (isSandboxEnvironment()) setInfo(res);
+
+          return;
+        }
+
         const controls = filterRelationControls(res);
         const mode = res.type === 2 ? 'new' : 'relate';
         const filterControls = mode === 'new' ? controls.filter(c => !_.includes(ALL_SYS, c.controlId)) : controls;
@@ -371,6 +383,14 @@ export default function SubListSetting(props) {
       />
     );
   };
+
+  if (!loading && dataSource && sheetInfo.resultCode === 4 && isSandboxEnvironment()) {
+    return (
+      <SettingItem className="mTop12">
+        <DeletedSourceMessage worksheetId={dataSource} />
+      </SettingItem>
+    );
+  }
 
   return (
     <SettingModelWrap>

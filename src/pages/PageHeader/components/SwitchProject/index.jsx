@@ -6,6 +6,7 @@ import { VerticalMiddle } from 'worksheet/components/Basics';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { useWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
 import { getCurrentProject } from 'src/utils/services/project';
 
 const ProjectSwitch = styled(VerticalMiddle)`
@@ -36,17 +37,17 @@ const ACTIVE_PROJECT_MENU_ITEM_STYLE = {
 
 const PROJECT_MENU_LABEL_STYLE = { fontWeight: 500 };
 
-function SwitchProject() {
-  const request = getRequest();
-  const projectId = request.projectId;
+function SwitchProject({ readProjectFromQuery = true }) {
+  const projectId = readProjectFromQuery ? getRequest().projectId : undefined;
   const projects = md.global.Account.projects;
-  const [currentProject, setCurrentProject] = useState(() => {
-    const project = getCurrentProject(projectId || localStorage.getItem('currentProjectId'));
-
-    if (!_.isEmpty(project)) return project;
-
-    return projects[0]?.projectId ? projects[0] : { companyName: _l('外部协作'), projectId: 'external' };
-  });
+  const { projectId: workspaceProjectId } = useWorkspaceEnv();
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    () => projectId || localStorage.getItem('currentProjectId'),
+  );
+  const currentProjectId = (!readProjectFromQuery && workspaceProjectId) || selectedProjectId;
+  const currentProject =
+    projects.find(project => project.projectId === currentProjectId) ||
+    (projects[0]?.projectId ? projects[0] : { companyName: _l('外部协作'), projectId: 'external' });
   const [popupVisible, setPopupVisible] = useState(false);
 
   useEffect(() => {
@@ -114,13 +115,13 @@ function SwitchProject() {
 
       if (!project) return;
 
-      setCurrentProject(project);
+      setSelectedProjectId(project.projectId);
       safeLocalStorageSetItem('currentProjectId', project.projectId);
       emitter.emit('CHANGE_CURRENT_PROJECT', project);
     }
   };
 
-  return currentProject ? (
+  return (
     <Dropdown
       open={popupVisible}
       trigger={['click']}
@@ -145,8 +146,6 @@ function SwitchProject() {
         <i className="switchIcon icon icon-arrow-down-border"></i>
       </ProjectSwitch>
     </Dropdown>
-  ) : (
-    ''
   );
 }
 

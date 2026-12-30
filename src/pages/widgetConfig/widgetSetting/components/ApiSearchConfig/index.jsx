@@ -5,8 +5,9 @@ import { LoadDiv, SvgIcon } from 'ming-ui';
 import { Select, Tooltip } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
 import processAjax from 'src/pages/workflow/api/processVersion';
-import { dialogSelectIntegrationApi } from 'src/components/dialogSelectIntegrationApi';
+import { useDialogSelectIntegrationApi } from 'src/components/dialogSelectIntegrationApi';
 import SelectAuthAccount from 'src/pages/workflow/WorkflowSettings/Detail/components/SelectAuthAccount';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { transferValue } from 'src/utils/domain/control/value';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -136,13 +137,15 @@ function BasicInfo(props) {
               <div className="iconDesc">
                 <span className="flexCenter">
                   <span className="Bold ellipsis">{apiInfo.name}</span>{' '}
-                  <i
-                    className="icon-launch textTertiary mLeft5 hoverColorPrimary Hand"
-                    onClick={e => {
-                      e.stopPropagation();
-                      window.open(pathCompletion(`/integrationApi/${data.dataSource}`));
-                    }}
-                  />
+                  {!isSandboxEnvironment() && (
+                    <i
+                      className="icon-launch textTertiary mLeft5 hoverColorPrimary Hand"
+                      onClick={e => {
+                        e.stopPropagation();
+                        window.open(pathCompletion(`/integrationApi/${data.dataSource}`));
+                      }}
+                    />
+                  )}
                 </span>
                 {apiInfo.explain && (
                   <Tooltip placement="bottom" title={apiInfo.explain}>
@@ -162,6 +165,7 @@ function BasicInfo(props) {
 }
 
 export default function ApiSearchConfig(props) {
+  const { open: openDialogSelectIntegrationApi, holder: integrationApiHolder } = useDialogSelectIntegrationApi();
   const {
     data = {},
     globalSheetInfo = {},
@@ -288,7 +292,7 @@ export default function ApiSearchConfig(props) {
 
   // 选择已集成的api
   const integrationApi = () => {
-    dialogSelectIntegrationApi({
+    openDialogSelectIntegrationApi({
       projectId: globalSheetInfo.projectId,
       appId: globalSheetInfo.appId,
       onOk: id => handleSelect(id),
@@ -319,6 +323,7 @@ export default function ApiSearchConfig(props) {
 
   return (
     <Fragment>
+      {integrationApiHolder}
       {fromOperationFlow ? (
         <SettingItem>
           <div className="settingItemTitle">{_l('选择封装业务流程')}</div>

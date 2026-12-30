@@ -8,7 +8,7 @@ import { NumberRange, SettingItem } from '../../styled';
 import DynamicDefaultValue from '../components/DynamicDefaultValue';
 import NumberDynamicColor from '../components/NumberDynamicColor';
 import PointerConfig from '../components/PointerConfig';
-import PreSuffix from '../components/PreSuffix';
+import { UnitSetting } from '../components/PreSuffix';
 import WidgetColor from '../components/WidgetColor';
 import WidgetVerify from '../components/WidgetVerify';
 
@@ -38,14 +38,77 @@ const defaultItemColor = {
   colors: [],
 };
 
+export function NumberShowTypeSetting({ data, onChange, fromPortal, onIntervalChange = () => {} }) {
+  const { showtype = '0', min, max } = getAdvanceSetting(data);
+  const itemcolor = getAdvanceSetting(data, 'itemcolor') || {};
+  const numberTypes = fromPortal ? NUMBER_TYPES.filter(i => !_.includes(['2', '3'], i.value)) : NUMBER_TYPES;
+
+  return (
+    <SettingItem $hide={isCustomWidget(data)}>
+      <div className="settingItemTitle">{_l('输入方式')}</div>
+      <Select
+        className="w100"
+        options={numberTypes}
+        value={showtype}
+        onChange={type => {
+          const newOptions = { showtype: type };
+
+          if (type === '2') {
+            Object.assign(newOptions, {
+              numinterval: '1',
+              min: min || '0',
+              max: max || '100',
+              itemcolor: JSON.stringify(_.isEmpty(itemcolor) ? defaultItemColor : itemcolor),
+              showinput: '1',
+              datamask: '',
+              checkrange: '0',
+            });
+            onIntervalChange(newOptions.numinterval);
+            onChange({ ...handleAdvancedSettingChange(data, newOptions), dot: 0 }, 'numberShowType');
+            return;
+          }
+
+          if (type === '3') {
+            Object.assign(newOptions, { numinterval: '1', min: '', max: '' });
+            onIntervalChange(newOptions.numinterval);
+          }
+
+          onChange(handleAdvancedSettingChange(data, newOptions), 'numberShowType');
+        }}
+      />
+    </SettingItem>
+  );
+}
+
 export default function Number(props) {
+  const { data, onChange, fromPortal, capabilities } = props;
+
+  if (capabilities) {
+    const { numshow, showtype = '0' } = getAdvanceSetting(data);
+
+    return (
+      <Fragment>
+        {capabilities.includes('numberShowType') && (
+          <NumberShowTypeSetting data={data} fromPortal={fromPortal} onChange={onChange} />
+        )}
+        <PointerConfig {...props} />
+        {capabilities.includes('unit') && showtype !== '2' && numshow !== '1' && (
+          <UnitSetting {...props} onChange={nextData => onChange(nextData, 'unit')} />
+        )}
+      </Fragment>
+    );
+  }
+
+  return <NumberSetting {...props} />;
+}
+
+function NumberSetting(props) {
   const { data, onChange, fromPortal, fromExcel } = props;
   const [visible, setVisible] = useState(false);
   const [numValue, setNumValue] = useState();
   const { numshow, thousandth, showtype = '0', numinterval, min, max } = getAdvanceSetting(data);
   const itemcolor = getAdvanceSetting(data, 'itemcolor') || {};
   const isSlider = showtype === '2';
-  const FILTER_NUMBER_TYPES = fromPortal ? NUMBER_TYPES.filter(i => !_.includes(['2', '3'], i.value)) : NUMBER_TYPES;
 
   useEffect(() => {
     // 初始化用老数据unit覆盖suffix
@@ -192,51 +255,14 @@ export default function Number(props) {
           </SettingItem>
         )}
         <PointerConfig {...props} />
-        {numshow !== '1' && (
-          <SettingItem>
-            <div className="settingItemTitle">{_l('单位')}</div>
-            <PreSuffix data={data} onChange={onChange} />
-          </SettingItem>
-        )}
+        {numshow !== '1' && <UnitSetting data={data} onChange={onChange} />}
       </Fragment>
     );
   };
 
   return (
     <Fragment>
-      <SettingItem $hide={isCustomWidget(data)}>
-        <div className="settingItemTitle">{_l('输入方式')}</div>
-        <Select
-          className="w100"
-          options={FILTER_NUMBER_TYPES}
-          value={showtype}
-          onChange={type => {
-            let newOptions = { showtype: type };
-
-            if (type === '2') {
-              newOptions.numinterval = '1';
-              newOptions.min = min || '0';
-              newOptions.max = max || '100';
-              newOptions.itemcolor = JSON.stringify(_.isEmpty(itemcolor) ? defaultItemColor : itemcolor);
-              newOptions.showinput = '1';
-              newOptions.datamask = '';
-              newOptions.checkrange = '0';
-              setNumValue(newOptions.numinterval);
-              onChange({ ...handleAdvancedSettingChange(data, newOptions), dot: 0 });
-              return;
-            }
-
-            if (type === '3') {
-              newOptions.numinterval = '1';
-              newOptions.min = '';
-              newOptions.max = '';
-              setNumValue(newOptions.numinterval);
-            }
-
-            onChange(handleAdvancedSettingChange(data, newOptions));
-          }}
-        />
-      </SettingItem>
+      <NumberShowTypeSetting data={data} fromPortal={fromPortal} onIntervalChange={setNumValue} onChange={onChange} />
 
       {renderContent()}
 

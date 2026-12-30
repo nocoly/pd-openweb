@@ -4,7 +4,7 @@ import _ from 'lodash';
 import { Dropdown, Modal } from 'ming-ui/antd-components';
 import { SelectGroupPopover } from 'ming-ui/functions/quickSelectGroup';
 import ajaxRequest from 'src/api/taskCenter';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
 import './less/createFolder.less';
 
 const CREATE_FOLDER_MODAL_STYLES = {
@@ -15,7 +15,7 @@ const PERSONAL_NETWORK_KEY = 'personal';
 const NETWORK_MENU_STYLE = { minWidth: 222, maxHeight: 180, overflowY: 'auto' };
 const RANGE_MENU_STYLE = { minWidth: 260 };
 
-export default class CreateFolder extends Component {
+class CreateFolder extends Component {
   static defaultProps = {
     mdAppId: '',
     projectId: '',
@@ -82,6 +82,8 @@ export default class CreateFolder extends Component {
    * @param  {string} companyName
    */
   networkSelect(projectId, companyName) {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     if (projectId !== this.state.projectId) {
       // 监测网络是否过期
       expireDialogAsync(projectId)
@@ -247,6 +249,7 @@ export default class CreateFolder extends Component {
 
     return (
       <Modal {...dialogOpts}>
+        {this.props.upgradeVersionHolder}
         <div className="flexRow" id="createFolder">
           <div className="flex">
             <div className="createFolderHead relative Font13">
@@ -354,3 +357,7 @@ export default class CreateFolder extends Component {
     );
   }
 }
+export default React.forwardRef(function CreateFolderWithUpgrade(props, ref) {
+  const { open, holder } = useExpireDialogAsync();
+  return <CreateFolder {...props} ref={ref} openExpireDialogAsync={open} upgradeVersionHolder={holder} />;
+});

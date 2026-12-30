@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import _ from 'lodash';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, UserHead } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
 import delegationAjax from 'src/pages/workflow/api/delegation';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import PageTableCon from '../../components/PageTableCon';
 import PointImg from '../images/point.png';
 
@@ -91,9 +91,12 @@ function DeputeTable(props) {
       width: 280,
       render: (startDate, record) => (
         <div>
-          {moment(startDate || record.createDate).format('YYYY-MM-DD HH:mm')}
+          {formatProjectDate(startDate || record.createDate, projectId, {
+            timeFormat: 'HH:mm',
+            fallbackFormat: 'YYYY-MM-DD',
+          })}
           <span className="mLeft6 mRight6">-</span>
-          {moment(record.endDate).format('YYYY-MM-DD HH:mm')}
+          {formatProjectDate(record.endDate, projectId, { timeFormat: 'HH:mm', fallbackFormat: 'YYYY-MM-DD' })}
         </div>
       ),
     },
@@ -112,7 +115,7 @@ function DeputeTable(props) {
       sorter: true,
       defaultSortOrder: 'ascend',
       sortDirections: ['ascend', 'descend', 'ascend'],
-      render: createDate => <div>{moment(createDate).format('YYYY-MM-DD')}</div>,
+      render: createDate => <div>{formatProjectDate(createDate, projectId)}</div>,
     },
     {
       title: _l('创建人'),

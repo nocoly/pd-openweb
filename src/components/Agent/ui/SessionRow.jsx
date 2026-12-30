@@ -1,21 +1,35 @@
 import React, { useRef, useState } from 'react';
 import cx from 'classnames';
 import PropTypes from 'prop-types';
+import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { Dropdown, Input, Modal } from 'ming-ui/antd-components';
+import { Dropdown, Flex, Input } from 'ming-ui/antd-components';
 import Share from 'src/pages/worksheet/components/Share';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { deleteAgentSession, renameAgentSession } from '../agentService';
 import { buildSessionShareProps } from '../sessionShare';
+
+const AppBadge = styled.span`
+  flex-shrink: 0;
+  max-width: 120px;
+  padding-inline: 4px;
+  border-radius: 3px;
+  background: var(--color-background-tertiary);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 20px;
+`;
 
 // 单条会话行：供「对话历史」弹窗（SessionHistory）与落地页左栏（HistorySide）共用。
 // 仅承载行结构 + 更多菜单（重命名 / 分享 / 删除）及其行为；.sessionItem 的视觉样式由各自外壳定义，
 // 因此两端可保留不同尺寸（弹窗显示更新时间、侧栏不显示）。新增单条会话操作只需改这一处。
 export default function SessionRow({
   item,
+  modal,
   active = false,
   showUpdateTime = false,
   enableShare = true,
+  showAppName = false,
   onSelect = () => {},
   onRenamed = () => {},
   onDeleted = () => {},
@@ -49,7 +63,7 @@ export default function SessionRow({
   };
 
   const openRenameConfirm = () => {
-    Modal.confirm({
+    modal.confirm({
       title: _l('重命名对话'),
       width: window.innerWidth - 20 > 480 ? 480 : window.innerWidth - 20,
       content: (
@@ -78,7 +92,7 @@ export default function SessionRow({
   };
 
   const openDeleteConfirm = () => {
-    Modal.confirm({
+    modal.confirm({
       title: (
         <span
           style={{
@@ -103,7 +117,16 @@ export default function SessionRow({
       className={cx('sessionItem t-flex t-items-center', { active, menuActive: menuOpen })}
       onClick={() => onSelect(item)}
     >
-      <div className="name ellipsis t-flex-1">{item.title}</div>
+      {showAppName && item.appId ? (
+        <Flex align="center" gap={8} flex={1} style={{ minWidth: 0 }}>
+          <span className="name ellipsis">{item.title}</span>
+          <AppBadge className="ellipsis" title={item.appName || _l('已关联应用')}>
+            {item.appName || _l('已关联应用')}
+          </AppBadge>
+        </Flex>
+      ) : (
+        <div className="name ellipsis t-flex-1">{item.title}</div>
+      )}
       {showUpdateTime && !!item.updateTime && (
         <div className="updateTime">{window.createTimeSpan(item.updateTime, 5)}</div>
       )}
@@ -174,8 +197,10 @@ export default function SessionRow({
 
 SessionRow.propTypes = {
   item: PropTypes.object,
+  modal: PropTypes.object.isRequired,
   active: PropTypes.bool,
   showUpdateTime: PropTypes.bool,
+  showAppName: PropTypes.bool,
   // 是否提供「分享」菜单项：智能客服等不支持会话分享的场景传 false
   enableShare: PropTypes.bool,
   onSelect: PropTypes.func,

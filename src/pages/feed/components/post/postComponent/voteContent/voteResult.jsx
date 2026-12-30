@@ -2,7 +2,7 @@ import React from 'react';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Button, Flex, Image, Progress, Typography } from 'ming-ui/antd-components';
-import previewAttachments, { transformQiniuUrl } from 'src/components/previewAttachments/previewAttachments';
+import { transformQiniuUrl } from 'src/components/previewAttachments/previewAttachments';
 import { getVoteFileUrl } from './utils';
 import VoteOptionMemberList from './voteOptionMemberList';
 
@@ -63,7 +63,7 @@ class VoteResult extends React.Component {
                     src={option.thumbnailFile}
                     alt={option.name}
                     style={VOTE_IMAGE_STYLE}
-                    onClick={() => previewAttachments(transformQiniuUrl(getVoteFileUrl(option.file)))}
+                    onClick={() => this.props.openPreviewAttachments(transformQiniuUrl(getVoteFileUrl(option.file)))}
                   />
                 </div>
               ) : undefined}

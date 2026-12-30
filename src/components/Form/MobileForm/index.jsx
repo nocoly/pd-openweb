@@ -3,11 +3,12 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
+import { RELATE_RECORD_SHOW_TYPE, RELATION_SEARCH_SHOW_TYPE } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
 import { FROM } from '../core/config';
 import { mobileFormPropTypes } from '../core/formPropTypes';
 import { useControlRenderCache, useEventCallback, useWidgetLayoutCache } from '../core/renderHooks';
-import { getControlsByTab, getErrorItemsMap, showRefreshBtn } from '../core/utils';
+import { getControlsByTab, getErrorItemsMap, isControlReadonly, showRefreshBtn } from '../core/utils';
 import FormLabel from './components/FormLabel';
 import MobileFormWidget from './components/MobileFormWidget';
 import MobileWidgetSection from './components/MobileWidgetSection';
@@ -19,6 +20,42 @@ import './style.less';
 
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
+// 默认编辑模式下按文本形态展示的移动端控件，独立于字段值样式配置范围：
+// 2 文本、3 手机、4 座机、5 邮箱、6 数值、7 证件、8 金额；
+// 25 大写金额、31 数值公式、32 文本组合、33 自动编号、37 汇总、38 日期计算、53 函数公式；
+// 41 富文本、10010 备注；30 他表字段按 sourceControlType 判断。
+const RECORD_INLINE_TEXT_WIDGETS = new Set([2, 3, 4, 5, 6, 7, 8, 25, 31, 32, 33, 37, 38, 41, 53, 10010]);
+// 日期、日期时间、地区、多级下拉、时间沿用原选择器交互，仅调整静止态样式。
+const RECORD_INLINE_PICKER_WIDGETS = new Set([15, 16, 19, 23, 24, 35, 46]);
+// 单选、多选、成员、部门、组织角色、API 查询下拉，以及关联记录的下拉框形态，
+// 在默认编辑模式下统一使用下拉选择样式；关联记录的卡片、列表和表格形态保持原样。
+const RECORD_INLINE_UNIFIED_SELECT_WIDGETS = new Set([9, 10, 11, 26, 27, 44, 48, 50]);
+
+const getRecordInlineControlType = item => (item.type === 30 ? item.sourceControlType : item.type);
+
+const isRecordInlineTextControl = item => {
+  return RECORD_INLINE_TEXT_WIDGETS.has(getRecordInlineControlType(item));
+};
+
+const isRecordInlinePickerControl = item => {
+  return RECORD_INLINE_PICKER_WIDGETS.has(getRecordInlineControlType(item));
+};
+
+const isRecordInlineUnifiedSelectControl = item => {
+  const type = getRecordInlineControlType(item);
+  const isProgress = _.includes([11, 44], type) && _.get(item, 'advancedSetting.showtype') === '2';
+  const isRelateRecordDropdown =
+    type === 29 && parseInt(_.get(item, 'advancedSetting.showtype'), 10) === RELATE_RECORD_SHOW_TYPE.DROPDOWN;
+
+  return (RECORD_INLINE_UNIFIED_SELECT_WIDGETS.has(type) && !isProgress) || isRelateRecordDropdown;
+};
+
+const isRecordInlineRelationSearchTextControl = item => {
+  return (
+    getRecordInlineControlType(item) === 51 &&
+    parseInt(_.get(item, 'advancedSetting.showtype'), 10) === RELATION_SEARCH_SHOW_TYPE.TEXT
+  );
+};
 
 const CONTROL_HEIGHT_MAP = {
   '1em': '39px',
@@ -80,7 +117,9 @@ const MobileForm = props => {
     tabControlProp: rawTabControlProp,
     className,
     renderData,
+    renderAsRecordInfo,
     rulesLoading,
+    childTableLoadingControlIds,
     handleChange,
     renderVerifyCode,
     triggerCustomEvent,
@@ -137,6 +176,7 @@ const MobileForm = props => {
     currentRenderVerifyCode = renderVerifyCode,
   ) => {
     const { disabled, worksheetId, recordId, isDraft, mobileApprovalRecordInfo = {}, filledByAiMap = {} } = props;
+    const useRecordInfoStyle = disabled || renderAsRecordInfo;
     const { instanceId, workId } = mobileApprovalRecordInfo;
     const formList = [];
     let prevRow = -1;
@@ -156,7 +196,7 @@ const MobileForm = props => {
       if (item.type === 21) return;
       // 分段字段，隐藏标题且不可折叠
       if (item.type === 22 && hidetitle === '1' && enumDefault2 === 0) {
-        if (!disabled) {
+        if (!useRecordInfoStyle) {
           formList.push(
             <div className="customFormItemSplitLine" key={`clearfix-${worksheetId}-${item.controlId}`}></div>,
           );
@@ -165,7 +205,7 @@ const MobileForm = props => {
         return;
       }
 
-      if (disabled && !preIsSection && prevRow > -1) {
+      if (useRecordInfoStyle && !preIsSection && prevRow > -1) {
         formList.push(<div className="customFormLine" key={`clearfix-${worksheetId}-${item.controlId}`} />);
       }
 
@@ -176,8 +216,15 @@ const MobileForm = props => {
       });
       const isFirstItem = !firstFieldRendered && !_.includes([22, 52], item.type);
       const itemValueStyle = getValueStyle(item);
+      const isRecordInlineTextItem = isRecordInlineTextControl(item);
+      const isRecordInlinePickerItem = isRecordInlinePickerControl(item);
+      const isRecordInlineUnifiedSelectItem = isRecordInlineUnifiedSelectControl(item);
+      const isRecordInlineRelationSearchTextItem = isRecordInlineRelationSearchTextControl(item);
+      const isRecordInlineSelectItem = isRecordInlinePickerItem || isRecordInlineUnifiedSelectItem;
+      const showLockIcon = renderAsRecordInfo && isControlReadonly(item, from, props.disabledChildTableCheck);
       const formItemStyle = controlRenderCache.getFormItemStyle(item.controlId, {
         width: '100%',
+        // 查询按钮属于编辑能力，详情样式不能改变它的功能可见性。
         display: item.type === 49 && disabled ? 'none' : 'flex',
       });
       const labelWidgetStyle = controlRenderCache.getWidgetStyle(
@@ -206,6 +253,11 @@ const MobileForm = props => {
           className={cx('customFormItem', {
             customFormItemRow: displayRowInfo.displayRow,
             isFilledByAi,
+            recordInlineTextItem: isRecordInlineTextItem,
+            recordInlinePickerItem: isRecordInlinePickerItem,
+            recordInlineUnifiedSelectItem: isRecordInlineUnifiedSelectItem,
+            recordInlineRelationSearchTextItem: isRecordInlineRelationSearchTextItem,
+            recordInlineSelectReadonlyItem: isRecordInlineSelectItem && showLockIcon,
           })}
           style={formItemStyle}
           id={`formItem-${worksheetId}-${item.controlId}`}
@@ -233,10 +285,15 @@ const MobileForm = props => {
               recordId={recordId}
               item={item}
               currentErrorItem={currentErrorItemsMap[item.controlId] || EMPTY_OBJECT}
-              loading={!!_.get(props.loadingItems, item.controlId)}
+              loading={
+                item.type === 34
+                  ? !!childTableLoadingControlIds?.has(item.controlId)
+                  : !!_.get(props.loadingItems, item.controlId)
+              }
               widgetStyle={labelWidgetStyle}
-              disabled={disabled}
+              disabled={useRecordInfoStyle}
               formDisabled={item.disabled}
+              showLockIcon={showLockIcon}
               updateErrorState={stableWidgetCallbacks.updateErrorState}
               handleChange={stableWidgetCallbacks.handleChange}
               isFirstItem={isFirstItem}
@@ -277,6 +334,7 @@ const MobileForm = props => {
               formData={fullFormData}
               {...stableWidgetCallbacks}
               item={widgetItem}
+              renderAsRecordInfo={renderAsRecordInfo}
             />
 
             {isShowRefreshBtn && (
@@ -323,6 +381,7 @@ const MobileForm = props => {
       isDraft: isDraft || from === FROM.DRAFT,
       errorItemsMap,
       mobileApprovalRecordInfo,
+      renderAsRecordInfo,
       setActiveTabControlId: stableSetActiveTabControlId,
       // Tab 在渲染期间调用，必须使用本轮闭包中的完整表单数据。
       renderForm,
@@ -349,6 +408,7 @@ const MobileForm = props => {
           ref={containerRef}
           className={cx('customMobileFormContainer', {
             pBottom60: !_.isEmpty(commonData),
+            recordInlineEditMode: renderAsRecordInfo,
             [`${className}`]: className,
           })}
         >

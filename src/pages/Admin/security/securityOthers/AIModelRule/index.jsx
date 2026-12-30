@@ -34,6 +34,7 @@ const ContentWrap = styled.div`
 `;
 
 export default function AIModelRule(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     projectId,
     onClose = () => {},
@@ -125,7 +126,7 @@ export default function AIModelRule(props) {
   };
 
   const handleDelete = record => {
-    Modal.confirm({
+    confirmModal.confirm({
       title: <div className="ellipsis textError">{_l('确认删除规则"%0"', record.name)}</div>,
       content: <div>{_l('删除后无法恢复，请谨慎操作')}</div>,
       okText: _l('删除'),
@@ -238,6 +239,7 @@ export default function AIModelRule(props) {
 
   return (
     <div className="orgManagementWrap">
+      {modalContextHolder}
       <AdminTitle prefix={_l('安全 - AI 模型授权规则')} />
       <div className="orgManagementHeader">
         <div className="flexRow alignItemsCenter">

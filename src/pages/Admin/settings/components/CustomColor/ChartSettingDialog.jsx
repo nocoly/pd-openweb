@@ -266,6 +266,7 @@ export default function ChartSettingDialog(props) {
 
             return (
               <div
+                key={item.color}
                 className={cx('colorItem', {
                   selected: selected,
                   disabled: disabled,
@@ -365,7 +366,7 @@ export default function ChartSettingDialog(props) {
         </IllustrationTrigger>
         <div className="themeList">
           {themeColors.map(color => (
-            <div className={cx('colorItem', { disable: !editable })}>
+            <div key={color} className={cx('colorItem', { disable: !editable })}>
               <div className="colorBg" style={{ background: color }}></div>
               {editable && (
                 <i

@@ -1,20 +1,39 @@
-import React, { Component, Fragment } from 'react';
-import { createRoot } from 'react-dom/client';
+import React, { Component, lazy, Suspense } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { Icon, ScrollView } from 'ming-ui';
-import { Modal, Tooltip } from 'ming-ui/antd-components';
+import styled from 'styled-components';
+import { Icon } from 'ming-ui';
+import { Flex, Modal, Tooltip } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetApi from 'src/api/worksheet';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
 import WorksheetItem from 'src/pages/worksheet/components/DialogImportExcelCreate/SetImportExcelCreateWorksheetOrApp/WorksheetItem';
-import './index.less';
+import ReportContent from './ReportContent';
 
-class ErrorDialog extends Component {
+const AttachmentExportReport = lazy(() => import('./AttachmentExportReport'));
+const MODAL_STYLES = {
+  container: { height: 560 },
+  body: { display: 'flex', flexDirection: 'column' },
+};
+const SHEET_STYLE = { flexShrink: 0 };
+const BatchContent = styled(Flex)`
+  flex: 1;
+  min-height: 0;
+  .workSheetViewsWrapper::before {
+    background-image: linear-gradient(to right, var(--color-background-card) 30%, transparent 100%);
+  }
+  .workSheetViewsWrapper::after {
+    background-image: linear-gradient(to left, var(--color-background-card) 30%, transparent 100%);
+  }
+`;
+
+export default class ImportErrorModal extends Component {
   static propTypes = {
     fileKey: PropTypes.string,
     isBatch: PropTypes.bool,
-    isAttachment: PropTypes.bool,
+    isAttachmentImport: PropTypes.bool,
+    isAttachmentExport: PropTypes.bool,
+    onClose: PropTypes.func,
   };
 
   constructor(props) {
@@ -23,14 +42,14 @@ class ErrorDialog extends Component {
       complete: false,
       data: {},
       currentSheetInfo: {},
-      visible: true,
     };
   }
 
   componentDidMount() {
+    if (this.props.isAttachmentExport) return;
     if (this.props.isBatch) {
       this.getBatchErrorLog();
-    } else if (this.props.isAttachment) {
+    } else if (this.props.isAttachmentImport) {
       this.getAttachmentErrorLog();
     } else {
       this.getSuccess();
@@ -52,7 +71,7 @@ class ErrorDialog extends Component {
       .then(result => {
         this.setState({
           complete: true,
-          data: result.data,
+          data: result.data || {},
         });
       });
   }
@@ -70,17 +89,16 @@ class ErrorDialog extends Component {
         customParseResponse: true,
       })
       .then(result => {
-        const errorData = (result.data || []).filter(it => it.errorCount);
+        const data = (result.data || []).map(it => ({
+          ...it,
+          sheetName: it.worksheetName,
+          sheetId: it.worksheetId,
+        }));
+        const errorData = data.filter(it => it.errorCount);
         this.setState({
           complete: true,
-          data: result.data.map(it => ({
-            ...it,
-            sheetName: it.worksheetName,
-            sheetId: it.worksheetId,
-          })),
-          currentSheetInfo: errorData
-            ? { ...errorData[0], sheetName: errorData[0].worksheetName, sheetId: errorData[0].worksheetId }
-            : {},
+          data,
+          currentSheetInfo: errorData[0] || data[0] || {},
           selectedImportSheetIds: errorData.map(it => it.worksheetId),
         });
       });
@@ -100,8 +118,8 @@ class ErrorDialog extends Component {
     const temp = _.isEmpty(currentSheetInfo)
       ? this.state.data[0]
       : _.find(this.state.data, it => it.worksheetId === currentSheetInfo.worksheetId) || {};
-    const data = isBatch ? temp : this.state.data;
-    const { addCount, errorCount, repeatCount, skipCount, updateCount, repeated } = data;
+    const data = (isBatch ? temp : this.state.data) || {};
+    const { addCount = 0, errorCount, repeatCount, skipCount, updateCount = 0, repeated } = data;
 
     const formatNum = num => {
       return num.toString().replace(/(\d{1,3})(?=(?:\d{3})+$)/g, '$1,');
@@ -131,154 +149,129 @@ class ErrorDialog extends Component {
     return txt1 + txt2;
   };
 
-  renderBatch = () => {
+  renderBatchExcelImport = () => {
     const { data, currentSheetInfo, selectedImportSheetIds = [] } = this.state;
     const temp = _.find(data, it => it.worksheetId === currentSheetInfo.worksheetId) || {};
     return (
-      <div className="flexColumn h100">
-        <WorksheetItem
-          excelDetailData={data}
-          currentSheetInfo={currentSheetInfo}
-          selectedImportSheetIds={selectedImportSheetIds}
-          updateCurrentSheetInfo={data => {
-            this.setState({ currentSheetInfo: data });
-          }}
-          updateSelectedImportSheetIds={data => {
-            this.setState({ selectedImportSheetIds: data });
-          }}
-          disabled={true}
-        />
-        {this.renderErrorContent(temp.excelLogs)}
-      </div>
+      <BatchContent vertical gap={16}>
+        <div style={SHEET_STYLE}>
+          <WorksheetItem
+            excelDetailData={data}
+            currentSheetInfo={currentSheetInfo}
+            selectedImportSheetIds={selectedImportSheetIds}
+            updateCurrentSheetInfo={data => {
+              this.setState({ currentSheetInfo: data });
+            }}
+            updateSelectedImportSheetIds={data => {
+              this.setState({ selectedImportSheetIds: data });
+            }}
+            disabled={true}
+          />
+        </div>
+        {this.renderExcelImport(temp.excelLogs)}
+      </BatchContent>
     );
   };
 
-  renderErrorContent = (errorLogs = []) => {
-    const { fileKey, isBatch, isAttachment } = this.props;
-    const { currentSheetInfo, data } = this.state;
-    const { createRowCount, updateRowCount, failAttachment, logs = [] } = data;
+  // 附件导入报告的统计、明细和下载入口。
+  renderAttachmentImport = () => {
+    const { fileKey } = this.props;
+    const { createRowCount, updateRowCount, failAttachment, logs = [] } = this.state.data;
 
-    if (isAttachment) {
-      const onDownload = () => {
-        worksheetApi.downImportByAttachmentsLog({ randomKey: fileKey }).then(res => {
-          res && window.open(res);
-        });
-      };
-
-      return (
-        <Fragment>
-          <div className="flexRow justifyContentBetween">
-            <div>
-              {_l('新增%0行记录，更新%1行记录，其中%2个附件导入失败', createRowCount, updateRowCount, failAttachment)}
-            </div>
-            <div className="colorPrimary hoverColorPrimaryDark pointer" onClick={onDownload}>
-              {_l('下载错误报告')}
-            </div>
-          </div>
-          <ScrollView className="importErrorBox flex mTop15">
-            {logs.map((item, index) => {
-              return (
-                <div key={index} className="mBottom10 pLeft12 pRight12">
-                  <span className="Bold mRight8 textPrimary">{item.fileName}</span>
-                  <span>{item.errorMessage}</span>
-                </div>
-              );
-            })}
-          </ScrollView>
-        </Fragment>
-      );
-    }
+    const onDownload = () => {
+      worksheetApi.downImportByAttachmentsLog({ randomKey: fileKey }).then(res => {
+        res && window.open(res);
+      });
+    };
 
     return (
-      <Fragment>
-        <div className={cx('flexRow', { pTop15: isBatch })}>
-          <div>{this.renderTitle()}</div>
-          <Tooltip
-            title={_l('错误单元格分两种，非留白和留白类错误，留白类错误在错误报告中红字提示')}
-            placement="bottom"
-          >
-            <div className="successText">
-              <Icon icon="help" className="Font14 pointer textTertiary mLeft5" />
-            </div>
-          </Tooltip>
-          <div className="flex" />
-          <a
-            className="colorPrimary hoverColorPrimaryDark pointer"
-            href={`${md.global.Config.WorksheetDownUrl}/ExportExcel/LoadErrorLog?randomKey=${fileKey}${
-              isBatch ? '&worksheetId=' + currentSheetInfo.sheetId : ''
-            }`}
-            target="_blank"
-          >
-            {_l('下载错误报告')}
-          </a>
-        </div>
-        <ScrollView className="importErrorBox flex mTop15">
-          {errorLogs.map((item, index) => {
-            return (
-              <div key={index} className="mBottom10 pLeft12 pRight12">
-                <span className={cx('mRight5', item.logLvl !== 1 ? 'Red' : 'textTertiary')}>
-                  ({_l('第%0行', item.rowNumber)})
-                </span>
-                <span className={cx('Bold mRight8', item.logLvl !== 1 ? 'Red' : 'textPrimary')}>{item.columnName}</span>
-                <span className={item.logLvl !== 1 && 'Red'}>{item.describe}</span>
-              </div>
-            );
-          })}
-        </ScrollView>
-      </Fragment>
+      <ReportContent
+        summary={_l('新增%0行记录，更新%1行记录，其中%2个附件导入失败', createRowCount, updateRowCount, failAttachment)}
+        downloadProps={{ onClick: onDownload }}
+      >
+        {logs.map((item, index) => {
+          return (
+            <Flex key={index} gap={8} wrap>
+              <span className="Bold textPrimary">{item.fileName}</span>
+              <span>{item.errorMessage}</span>
+            </Flex>
+          );
+        })}
+      </ReportContent>
+    );
+  };
+
+  renderExcelImport = (errorLogs = []) => {
+    const { fileKey, isBatch } = this.props;
+    const { currentSheetInfo } = this.state;
+
+    return (
+      <ReportContent
+        summary={
+          <Flex align="center" gap={4}>
+            <span>{this.renderTitle()}</span>
+            <Tooltip
+              title={_l('错误单元格分两种，非留白和留白类错误，留白类错误在错误报告中红字提示')}
+              placement="bottom"
+            >
+              <Icon icon="help" className="Font14 pointer textTertiary" />
+            </Tooltip>
+          </Flex>
+        }
+        downloadProps={{
+          href: `${md.global.Config.WorksheetDownUrl}/ExportExcel/LoadErrorLog?randomKey=${fileKey}${
+            isBatch ? '&worksheetId=' + currentSheetInfo.sheetId : ''
+          }`,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        }}
+      >
+        {errorLogs.map((item, index) => {
+          return (
+            <Flex key={index} gap={8} wrap>
+              <span className={item.logLvl !== 1 ? 'Red' : 'textTertiary'}>({_l('第%0行', item.rowNumber)})</span>
+              <span className={cx('Bold', item.logLvl !== 1 ? 'Red' : 'textPrimary')}>{item.columnName}</span>
+              <span className={cx({ Red: item.logLvl !== 1 })}>{item.describe}</span>
+            </Flex>
+          );
+        })}
+      </ReportContent>
     );
   };
 
   render() {
-    const { isBatch } = this.props;
-    const { complete, data, visible } = this.state;
-    if (!complete) return null;
-
-    if (isBatch) {
-      return (
-        <Modal
-          rootClassName="importErrorDialog"
-          open={visible}
-          mask={{ closable: true }}
-          keyboard
-          width={640}
-          styles={{ container: { height: 560 } }}
-          title={_l('错误报告')}
-          footer={null}
-          onCancel={() => {
-            this.setState({ visible: false });
-          }}
-        >
-          {this.renderBatch()}
-        </Modal>
-      );
-    }
+    const { isBatch, isAttachmentImport, isAttachmentExport, onClose } = this.props;
+    const { complete, data } = this.state;
+    if (!complete && !isAttachmentExport) return null;
 
     return (
       <Modal
         rootClassName="importErrorDialog"
-        open={visible}
+        open
         mask={{ closable: true }}
         keyboard
         width={640}
-        styles={{ container: { height: 560 } }}
+        styles={MODAL_STYLES}
         title={_l('错误报告')}
         footer={null}
-        onCancel={() => this.setState({ visible: false })}
+        onCancel={onClose}
       >
-        <div className="flexColumn h100">{this.renderErrorContent(data.excelLogs)}</div>
+        {isBatch ? (
+          this.renderBatchExcelImport()
+        ) : isAttachmentExport ? (
+          <Suspense fallback={null}>
+            <AttachmentExportReport fileKey={this.props.fileKey} />
+          </Suspense>
+        ) : isAttachmentImport ? (
+          this.renderAttachmentImport()
+        ) : (
+          this.renderExcelImport(data.excelLogs)
+        )}
       </Modal>
     );
   }
 }
 
-export default function openErrorDialog({ fileKey, isBatch, isAttachment }) {
-  const root = createRoot(document.createElement('div'));
-
-  root.render(
-    <AntdConfigProvider>
-      <ErrorDialog fileKey={fileKey} isBatch={isBatch} isAttachment={isAttachment} />
-    </AntdConfigProvider>,
-  );
-  return root;
+export function useErrorDialog() {
+  return useFunctionWrapComponent(ImportErrorModal);
 }

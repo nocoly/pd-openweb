@@ -3,6 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import { DatePicker, Input, Radio, Select } from 'ming-ui/antd-components';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { DATE_TYPE } from '../../enum';
 
 const DATE_TIME_FORMAT = 'YYYY-MM-DD HH:mm';
@@ -383,7 +384,7 @@ export default class LoopContent extends Component {
           className="mTop5 Font12"
           value={isDay ? 1 : 2}
           options={[
-            { text: _l('天'), value: 1 },
+            { text: _l('天%26129'), value: 1 },
             { text: _l('星期'), value: 2 },
           ].map(({ text, ...option }) => ({ ...option, label: text }))}
           onChange={event => {
@@ -789,7 +790,7 @@ export default class LoopContent extends Component {
             <DatePicker
               allowClear={false}
               className="workflowDatePicker"
-              format={DATE_TIME_FORMAT}
+              format={value => formatProjectDate(value, this.props.companyId, 'HH:mm')}
               inputReadOnly
               needConfirm
               placeholder={_l('请选择')}
@@ -824,7 +825,7 @@ export default class LoopContent extends Component {
             <DatePicker
               allowClear
               className="workflowDatePicker"
-              format={DATE_TIME_FORMAT}
+              format={value => formatProjectDate(value, this.props.companyId, 'HH:mm')}
               inputReadOnly
               needConfirm
               placeholder={_l('请选择')}

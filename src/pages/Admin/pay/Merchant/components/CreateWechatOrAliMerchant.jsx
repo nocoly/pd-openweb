@@ -9,7 +9,7 @@ import { Button, Input, Modal } from 'ming-ui/antd-components';
 import paymentAjax from 'src/api/payment';
 import projectAjax from 'src/api/project';
 import { useWeChatServiceAccountsDialog } from 'src/components/WeChatServiceAccountsDialog';
-import { handlePrePayOrder } from 'src/pages/Admin/pay/PrePayorder';
+import { usePrePayOrder } from 'src/pages/Admin/pay/PrePayorder';
 import { PUBLIC_KEY } from 'src/utils/domain/shared/securityConstants';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import './createMerchant.less';
@@ -45,6 +45,7 @@ const encryptRequestData = data => {
 };
 
 export default function CreateWechatOrAliMerchant(props) {
+  const { open: openPrePayOrder, holder: prePayOrderHolder } = usePrePayOrder();
   const { open: openWeChatServiceAccountsDialog, holder: weChatServiceAccountsDialogHolder } =
     useWeChatServiceAccountsDialog();
   const {
@@ -194,7 +195,7 @@ export default function CreateWechatOrAliMerchant(props) {
           return;
         }
 
-        handlePrePayOrder({
+        openPrePayOrder({
           title: _l('验证商户信息'),
           paymentModule: 5,
           orderId: res.orderId,
@@ -349,6 +350,7 @@ export default function CreateWechatOrAliMerchant(props) {
   return (
     <Fragment>
       {weChatServiceAccountsDialogHolder}
+      {prePayOrderHolder}
       <div className="orgManagementHeader">
         <div className="createMerchantHeader bold Font17">
           <Icon icon="backspace" className="Font22 hoverColorPrimary pointer mRight10" onClick={onClose} />
@@ -425,7 +427,7 @@ export default function CreateWechatOrAliMerchant(props) {
             <div className="secretWrap flexRow Relative">
               <div className="flex">
                 {secretFormInfo.map(item => (
-                  <div className="flexRow mBottom10">
+                  <div key={item.field} className="flexRow mBottom10">
                     <div>{item.label}：</div>
                     <div className="flex ellipsis">{initData[item.field]}</div>
                   </div>

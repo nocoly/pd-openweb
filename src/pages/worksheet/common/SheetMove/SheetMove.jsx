@@ -198,7 +198,7 @@ export default class SheetMove extends Component {
                   subName: _l('(作为一级分组移动)'),
                 })}
               {grouping.map(data => (
-                <Fragment>
+                <Fragment key={data.appSectionId}>
                   {this.renderGroupingItem(data)}
                   {type !== 2 &&
                     data.subVisible &&

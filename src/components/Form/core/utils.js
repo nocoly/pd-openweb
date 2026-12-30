@@ -1,10 +1,10 @@
 import _, { get, isEmpty } from 'lodash';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
 import { supportDisplayRow } from 'src/utils/domain/control/capabilities';
 import { isOldSheetList, isTabSheetList } from 'src/utils/domain/control/editorLayout';
 import { controlState } from 'src/utils/domain/control/state';
 import { checkCellIsEmpty, WIDGET_VALUE_ID } from 'src/utils/domain/control/value';
 import { ALL_SYS } from 'src/utils/domain/control/widget';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { RELATE_RECORD_SHOW_TYPE, RELATION_SEARCH_SHOW_TYPE } from 'src/utils/domain/worksheet/constants';
 import { getRelateRecordCountFromValue } from 'src/utils/domain/worksheet/record';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
@@ -980,6 +980,12 @@ export const getControlDisabled = (item = {}, from, disabledChildTableCheck) => 
   const isEditable = controlState(item, from).editable;
   return item.type === 36 ? disabledChildTableCheck || item.disabled || !isEditable : item.disabled || !isEditable;
 };
+
+// 这些控件即使字段权限允许编辑，控件本身也只提供只读展示。
+const BUILT_IN_READONLY_CONTROL_TYPES = [25, 30, 31, 32, 33, 37, 38, 47, 53];
+
+export const isControlReadonly = (item = {}, from, disabledChildTableCheck) =>
+  getControlDisabled(item, from, disabledChildTableCheck) || BUILT_IN_READONLY_CONTROL_TYPES.includes(item.type);
 
 export const supportTabKeyDown = (data, from, disabledChildTableCheck, supportMarkdownLeave) => {
   if (!data) return false;

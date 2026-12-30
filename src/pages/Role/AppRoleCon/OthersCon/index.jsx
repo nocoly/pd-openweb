@@ -3,7 +3,7 @@ import styled from 'styled-components';
 import { LoadDiv, Support } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { BuriedUpgradeVersionContent } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
 import ExplainImg from '../../img/userExtendInfo.png';
@@ -202,9 +202,15 @@ function OthersCon(props) {
 
   const renderCon = () => {
     if (FEATURE_STATUS === '2') {
-      return buriedUpgradeVersionDialog(currentProjectId, VersionProductType.userExtensionInformation, {
-        dialogType: 'content',
-      });
+      return (
+        <BuriedUpgradeVersionContent
+          projectId={currentProjectId}
+          featureId={VersionProductType.userExtensionInformation}
+          {...{
+            dialogType: 'content',
+          }}
+        />
+      );
     }
 
     if (loading) return <LoadDiv />;

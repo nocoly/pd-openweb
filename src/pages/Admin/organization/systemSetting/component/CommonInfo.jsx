@@ -1,18 +1,24 @@
 import React, { Component, createRef, Fragment } from 'react';
 import copy from 'copy-to-clipboard';
-import { LoadDiv, QiniuUpload, UpgradeIcon, VerifyPasswordConfirm } from 'ming-ui';
-import { Button, Modal } from 'ming-ui/antd-components';
+import { LoadDiv, QiniuUpload, UpgradeIcon } from 'ming-ui';
+import { Button } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectController from 'src/api/project';
 import projectSettingController from 'src/api/projectSetting';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import AdminCommon from 'src/pages/Admin/common/common';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import DialogSettingInviteRules from 'src/pages/Admin/user/membersDepartments/structure/components/dialogSettingInviteRules/index.jsx';
 import CertificationDisplay from 'src/pages/certification/components/CertificationDisplay';
+import { getDateToEn } from 'src/utils/domain/control/date';
+import { DATE_SHOW_TYPES } from 'src/utils/domain/control/setting';
 import { getCurrentProject } from 'src/utils/services/project';
 import Config from '../../../config';
 import SetInfoDialog from '../modules/SetInfoDialog';
 import './index.less';
 
-export default class CommonInfo extends Component {
+class CommonInfo extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -61,6 +67,7 @@ export default class CommonInfo extends Component {
           geoCountryRegionCode,
           timeZone,
           timeZoneName,
+          dateFormat,
           privacyModel = {},
           geoCountryRegionName,
         },
@@ -80,6 +87,7 @@ export default class CommonInfo extends Component {
             isDefaultLogo,
             timeZone,
             timeZoneName,
+            dateFormat,
             geoCountryRegionCode,
             geoCountryRegionName,
             allowProjectCodeJoin,
@@ -192,13 +200,14 @@ export default class CommonInfo extends Component {
     const isFree = currentProject.licenseType === 0 || currentProject.licenseType === 2;
 
     if (isFree) {
-      VerifyPasswordConfirm.confirm({
+      this.props.openVerifyPasswordConfirm({
         isRequired: true,
         onOk: () => this.toggleComp(4),
       });
     } else {
-      Modal.confirm({
-        title: _l('当前已付费组织还未到期，使用到期后才能关闭'),
+      this.props.openConfirm({
+        width: 480,
+        title: <div className="WordBreak pRight25">{_l('当前已付费组织还未到期，使用到期后才能关闭')}</div>,
         cancelButtonProps: {
           style: {
             display: 'none',
@@ -210,6 +219,8 @@ export default class CommonInfo extends Component {
   };
 
   renderUploadBtn = () => {
+    const { openUpgradeVersionDialog: upgradeVersionDialog } = this.props;
+
     const { logo } = this.state;
 
     if (Config.project.licenseType === 0) {
@@ -220,7 +231,7 @@ export default class CommonInfo extends Component {
             className="logoIconBox"
             id="upload_image"
             onClick={() => {
-              AdminCommon.freeUpdateDialog();
+              AdminCommon.freeUpdateDialog(upgradeVersionDialog);
             }}
           >
             <span className="Font15 icon-upload_pictures"></span>
@@ -263,6 +274,8 @@ export default class CommonInfo extends Component {
   };
 
   render() {
+    const { openUpgradeVersionDialog: upgradeVersionDialog } = this.props;
+
     const { onViewCert } = this.props;
     const {
       isDefaultLogo,
@@ -277,6 +290,7 @@ export default class CommonInfo extends Component {
       code,
       timeZone,
       timeZoneName,
+      dateFormat,
       isLoading,
       allowProjectCodeJoin,
       showDialogSettingInviteRules,
@@ -286,6 +300,7 @@ export default class CommonInfo extends Component {
     } = this.state;
     const showInfo = [1, 2, 3].indexOf(visibleType) > -1;
     const { isSuperAdmin } = getCurrentProject(Config.projectId);
+    const dateFormatRegion = DATE_SHOW_TYPES.find(item => item.format === dateFormat)?.text;
 
     return (
       <Fragment>
@@ -296,6 +311,7 @@ export default class CommonInfo extends Component {
             {showInfo && (
               <SetInfoDialog
                 timeZone={timeZone}
+                dateFormat={dateFormat}
                 industryId={industryId}
                 visibleType={visibleType}
                 companyName={companyName}
@@ -342,6 +358,13 @@ export default class CommonInfo extends Component {
             <div className="common-info-row mTop24">
               <div className="common-info-row-label">{_l('时区')}</div>
               <span className="mRight16">{((timeZoneName || '').match(/.*? /) || [''])[0].trim() || _l('未设置')}</span>
+            </div>
+            <div className="common-info-row mTop24">
+              <div className="common-info-row-label">{_l('日期格式')}</div>
+              <span className="mRight16">
+                {getDateToEn(dateFormat || 'YYYY-MM-DD')}
+                {dateFormatRegion ? `（${dateFormatRegion}）` : ''}
+              </span>
             </div>
             <div className="common-info-row mTop24">
               <div className="common-info-row-label"></div>
@@ -450,10 +473,10 @@ export default class CommonInfo extends Component {
                   <Button
                     color="primary"
                     variant="link"
-                    className="mLeft12"
+                    className="adminLinkBtn mLeft12"
                     onClick={() => {
                       if (Config.project.licenseType === 0) {
-                        AdminCommon.freeUpdateDialog();
+                        AdminCommon.freeUpdateDialog(upgradeVersionDialog);
                         return;
                       }
 
@@ -477,13 +500,13 @@ export default class CommonInfo extends Component {
             </div>
             <div className="common-info-row mTop24">
               <div className="common-info-row-label">{_l('职位列表')}</div>
-              <Button color="primary" variant="link" onClick={this.toggleComp.bind(this, 5)}>
+              <Button color="primary" variant="link" className="adminLinkBtn" onClick={this.toggleComp.bind(this, 5)}>
                 {_l('设置')}
               </Button>
             </div>
             <div className="common-info-row mTop24">
               <div className="common-info-row-label">{_l('工作地点')}</div>
-              <Button color="primary" variant="link" onClick={this.toggleComp.bind(this, 3)}>
+              <Button color="primary" variant="link" className="adminLinkBtn" onClick={this.toggleComp.bind(this, 3)}>
                 {_l('设置')}
               </Button>
             </div>
@@ -493,10 +516,10 @@ export default class CommonInfo extends Component {
             {isSuperAdmin && (
               <div className="common-info-row">
                 <div className="common-info-row-label">{_l('关闭组织')}</div>
-                <div>
-                  <div className="Hand adminHoverDeleteColor Bold mBottom8" onClick={this.onCloseProject}>
+                <div className="common-info-row-content">
+                  <Button color="danger" variant="link" className="adminLinkBtn mBottom8" onClick={this.onCloseProject}>
                     {_l('关闭')}
-                  </div>
+                  </Button>
                   <div className="Font13 textTertiary">
                     {_l(
                       '组织关闭后，所有人将无法访问组织和应用。90天后组织内所有应用将自动进入回收站，进入回收站60天后将被彻底物理删除，请谨慎操作！',
@@ -520,3 +543,9 @@ export default class CommonInfo extends Component {
     );
   }
 }
+
+export default withOpeners(CommonInfo, {
+  openUpgradeVersionDialog: useUpgradeVersionDialog,
+  openConfirm: useAdminConfirm,
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
+});

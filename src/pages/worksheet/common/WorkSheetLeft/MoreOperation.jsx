@@ -2,7 +2,8 @@ import React, { Fragment, lazy, Suspense, useEffect, useState } from 'react';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Checkbox, DeleteReconfirm, Dropdown, Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Dropdown, Input, Modal, Tooltip, useDeleteReconfirm } from 'ming-ui/antd-components';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import homeAppApi from 'src/api/homeApp';
 import sheetApi from 'src/api/worksheet';
 import SheetMove from 'worksheet/common/SheetMove/SheetMove';
@@ -10,9 +11,11 @@ import selectIconDialog from 'worksheet/components/selectIconDialog';
 import WorksheetReference, {
   useWorksheetReferenceDialog,
 } from 'src/pages/widgetConfig/widgetSetting/components/WorksheetReference';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
+import { ManageComputePageDialog } from './ComputePageConfig';
 import CreateNew from './CreateNew';
 import { EditExternalLink } from './ExternalLink';
 
@@ -130,7 +133,7 @@ const CopySheetConfirmDescription = props => {
   );
 };
 
-const handleDeleteWorkSheet = ({ projectId, appId, groupId, appItem, sheetListActions }) => {
+const handleDeleteWorkSheet = ({ projectId, appId, groupId, appItem, sheetListActions, openDeleteReconfirm }) => {
   const { workSheetName: name, type } = appItem;
   const nameMap = {
     0: _l('工作表'),
@@ -143,7 +146,7 @@ const handleDeleteWorkSheet = ({ projectId, appId, groupId, appItem, sheetListAc
     3: _l('删除对话机器人 “%0”', name),
   };
   const isChatBot = type === 3;
-  DeleteReconfirm({
+  openDeleteReconfirm({
     style: { width: 560 },
     title: titleMap[type],
     description: (
@@ -185,9 +188,9 @@ const handleDeleteWorkSheet = ({ projectId, appId, groupId, appItem, sheetListAc
   });
 };
 
-const handleDeleteGroup = ({ projectId, appId, groupId, appItem, sheetListActions }) => {
+const handleDeleteGroup = ({ projectId, appId, groupId, appItem, sheetListActions, openConfirm }) => {
   const { type, workSheetId } = appItem;
-  Modal.confirm({
+  openConfirm({
     title: <div className="textError">{_l('确认删除分组 ?')}</div>,
     content: <span>{_l('此操作不会删除分组下的应用项')}</span>,
     okButtonProps: { danger: true },
@@ -204,7 +207,7 @@ const handleDeleteGroup = ({ projectId, appId, groupId, appItem, sheetListAction
 };
 
 const handleCopyWorkSheet = props => {
-  const { appId, groupId, appItem, sheetListActions } = props;
+  const { appId, groupId, appItem, sheetListActions, openConfirm } = props;
   const {
     workSheetId,
     workSheetName,
@@ -216,6 +219,7 @@ const handleCopyWorkSheet = props => {
     configuration,
     urlTemplate,
     createType,
+    externalLinkId,
   } = appItem;
   const copyArgs = {
     worksheetId: workSheetId,
@@ -248,6 +252,7 @@ const handleCopyWorkSheet = props => {
           configuration,
           urlTemplate,
           createType,
+          ...(createType === 2 ? { externalLinkId } : {}),
         },
       );
     } else if (type === 3) {
@@ -276,7 +281,7 @@ const handleCopyWorkSheet = props => {
     1: _l('自定义页面'),
     3: _l('对话机器人'),
   };
-  Modal.confirm({
+  openConfirm({
     width: 480,
     className: 'copySheetDialog',
     title: _l('复制%0 “%1”', nameMap[type], workSheetName),
@@ -322,27 +327,35 @@ const deleteText = {
 };
 
 export default function MoreOperation(props) {
+  const { open: openDeleteReconfirm, holder: deleteReconfirmHolder } = useDeleteReconfirm();
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const { children, appItem, appPkg, isGroup } = props;
   const { projectId, appId, groupId, activeSheetId, sheetListActions, onChangeEdit } = props;
   const [popupVisible, setPopupVisible] = useState(false);
   const [sheetMoveVisible, setSheetMoveVisible] = useState(false);
   const [createType, setCreateType] = useState('');
+  const [excelFile, setExcelFile] = useState(null);
   const [externalLinkVisible, setExternalLinkVisible] = useState(false);
+  const [computePageDialog, setComputePageDialog] = useState(null);
   const { open: openWorksheetReferenceDialog, holder: worksheetReferenceDialogHolder } = useWorksheetReferenceDialog();
   const isEditApp = canEditApp(_.get(appPkg, ['permissionType']), _.get(appPkg, ['isLock']));
   const isEditData = canEditData(appPkg?.permissionType); //运营者
   const isWorksheet = appItem.type === 0;
+  const isComputePage = appItem.type === 1 && appItem.createType === 2;
   const isActive = activeSheetId === appItem.workSheetId;
+  const canCollect = !isSandboxEnvironment();
 
   const handleCreateAppItem = (type, args) => {
-    sheetListActions.createAppItem({
+    const request = sheetListActions.createAppItem({
       appId,
       groupId: appItem.workSheetId,
       firstGroupId: groupId,
       type,
       ...args,
     });
-    setCreateType('');
+    if (args.createType !== 2) setCreateType('');
+    return request;
   };
 
   const handleMarkApp = () => {
@@ -367,6 +380,7 @@ export default function MoreOperation(props) {
 
   const selectIcon = () => {
     selectIconDialog({
+      openDialogSelectIcon,
       projectId,
       className: 'sheetSelectIconWrap relative',
       isActive,
@@ -443,10 +457,12 @@ export default function MoreOperation(props) {
 
   const getMenuItems = () => {
     if (!(canEditApp(_.get(appPkg, ['permissionType'])) || canEditData(_.get(appPkg, ['permissionType'])))) {
-      return [getCollectMenuItem('Font16')];
+      return canCollect ? [getCollectMenuItem('Font16')] : [];
     }
 
-    const showDivider = !isGroup || (isEditApp && appItem.type === 1 && (appItem.urlTemplate ? true : isActive));
+    const showDivider =
+      (!isGroup && canCollect) ||
+      (isEditApp && appItem.type === 1 && (isComputePage || appItem.urlTemplate || isActive));
     const copyIdItem = appItem.workSheetId && {
       key: 'copyID',
       icon: renderMenuIcon('ID'),
@@ -459,15 +475,19 @@ export default function MoreOperation(props) {
     };
 
     return _.flattenDeep([
-      !isGroup && getCollectMenuItem(),
+      !isGroup && canCollect && getCollectMenuItem(),
       isEditApp &&
         appItem.type === 1 &&
-        (appItem.urlTemplate ? true : isActive) && {
+        (isComputePage || appItem.urlTemplate || isActive) && {
           key: 'editExternalLinkCanvas',
           icon: renderMenuIcon('settings'),
-          label: renderMenuLabel(appItem.urlTemplate ? _l('编辑外部链接') : _l('编辑画布')),
+          label: renderMenuLabel(
+            isComputePage ? _l('编辑网站页面') : appItem.urlTemplate ? _l('编辑外部链接') : _l('编辑画布'),
+          ),
           onClick: () => {
-            if (appItem.urlTemplate) {
+            if (isComputePage) {
+              setComputePageDialog(true);
+            } else if (appItem.urlTemplate) {
               setExternalLinkVisible(true);
             } else {
               window.editCustomPage && window.editCustomPage();
@@ -532,7 +552,7 @@ export default function MoreOperation(props) {
           icon: renderMenuIcon('content-copy'),
           label: renderMenuLabel(_l('复制%02022')),
           onClick: () => {
-            handleCopyWorkSheet(props);
+            handleCopyWorkSheet({ ...props, openConfirm: confirmModal.confirm });
             closeMenu();
           },
         },
@@ -625,7 +645,9 @@ export default function MoreOperation(props) {
           icon: renderMenuIcon('trash'),
           label: renderMenuLabel(deleteText[appItem.type]),
           onClick: () => {
-            isGroup ? handleDeleteGroup(props) : handleDeleteWorkSheet(props);
+            isGroup
+              ? handleDeleteGroup({ ...props, openConfirm: confirmModal.confirm })
+              : handleDeleteWorkSheet({ ...props, openDeleteReconfirm });
             closeMenu();
           },
         },
@@ -647,27 +669,34 @@ export default function MoreOperation(props) {
     appItem.edit && selectIcon();
   }, [appItem.edit]);
 
+  const menuItems = getMenuItems();
+
   return (
     <Fragment>
+      <Fragment key="delete-reconfirm">{deleteReconfirmHolder}</Fragment>
+      <Fragment key="operation-confirm">{modalContextHolder}</Fragment>
+      {dialogSelectIconHolder}
       {worksheetReferenceDialogHolder}
-      <Dropdown
-        trigger={['click']}
-        open={popupVisible}
-        onOpenChange={setPopupVisible}
-        placement="bottomLeft"
-        classNames={{
-          root: `worksheetItemOperate worksheetItemOperate-${appItem.workSheetId}${isGroup ? ' grouping' : ''}`,
-        }}
-        menu={{
-          items: getMenuItems(),
-          selectable: false,
-          selectedKeys: [],
-          style: { minWidth: 220 },
-          onClick: ({ domEvent }) => domEvent.stopPropagation(),
-        }}
-      >
-        {children}
-      </Dropdown>
+      {!!menuItems.length && (
+        <Dropdown
+          trigger={['click']}
+          open={popupVisible}
+          onOpenChange={setPopupVisible}
+          placement="bottomLeft"
+          classNames={{
+            root: `worksheetItemOperate worksheetItemOperate-${appItem.workSheetId}${isGroup ? ' grouping' : ''}`,
+          }}
+          menu={{
+            items: menuItems,
+            selectable: false,
+            selectedKeys: [],
+            style: { minWidth: 220 },
+            onClick: ({ domEvent }) => domEvent.stopPropagation(),
+          }}
+        >
+          {children}
+        </Dropdown>
+      )}
       {sheetMoveVisible && (
         <SheetMove
           appId={appId}
@@ -693,6 +722,17 @@ export default function MoreOperation(props) {
           onClose={() => setSheetMoveVisible(false)}
         />
       )}
+      {computePageDialog && (
+        <ManageComputePageDialog
+          key={appItem.workSheetId}
+          appId={appId}
+          groupId={groupId}
+          appItem={appItem}
+          projectId={projectId}
+          updateSheetListAppItem={sheetListActions.updateSheetListAppItem}
+          onCancel={() => setComputePageDialog(null)}
+        />
+      )}
       {externalLinkVisible && (
         <EditExternalLink
           appId={appId}
@@ -705,8 +745,12 @@ export default function MoreOperation(props) {
       {!!createType &&
         (['customPage', 'worksheet', 'chatbot'].includes(createType) ? (
           <CreateNew
+            groupId={appItem.workSheetId}
+            appId={appId}
+            projectId={projectId}
             type={createType}
-            onImportExcel={() => {
+            onImportExcel={file => {
+              setExcelFile(file);
               setCreateType('importExcel');
               setPopupVisible(false);
             }}
@@ -716,10 +760,14 @@ export default function MoreOperation(props) {
         ) : (
           <Suspense fallback={null}>
             <LoadableDialogImportExcelCreate
+              initialFile={excelFile}
               projectId={projectId}
               appId={appId}
               groupId={appItem.workSheetId}
-              onCancel={() => setCreateType('')}
+              onCancel={() => {
+                setCreateType('');
+                setExcelFile(null);
+              }}
               createType="worksheet"
               refreshPage={() => {
                 sheetListActions.getSheetList({ appId, appSectionId: appItem.parentId });

@@ -3,7 +3,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, VerifyPasswordInput } from 'ming-ui';
 import { Button, Modal, Popover } from 'ming-ui/antd-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ProductLicenseInfo from 'src/components/productLicenseInfo';
 import { API_EXTENDS, PLUGIN_TYPE, pluginApiConfig } from '../config';
 
@@ -37,7 +38,7 @@ const ConfirmDialog = styled(Modal)`
   }
 `;
 
-export default function OperateColumn(props) {
+function OperateColumn(props) {
   const { pluginId, source, onDeleteSuccess, projectId, pluginType, license = {} } = props;
   const [visible, setVisible] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -58,7 +59,7 @@ export default function OperateColumn(props) {
 
   const onDelete = () => {
     needVerifyPwd
-      ? verifyPassword({
+      ? props.openVerifyPassword({
           password,
           success: () => onRemove(),
         })
@@ -90,7 +91,7 @@ export default function OperateColumn(props) {
               onClick={() => {
                 setVisible(false);
                 setConfirmVisible(true);
-                verifyPassword({
+                props.openVerifyPassword({
                   projectId,
                   checkNeedAuth: true,
                   customActionName: 'checkAccount',
@@ -135,3 +136,5 @@ export default function OperateColumn(props) {
     </div>
   );
 }
+
+export default withOpeners(OperateColumn, { openVerifyPassword: useVerifyPassword });

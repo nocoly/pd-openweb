@@ -10,7 +10,7 @@ export default class HeaderDisplaySetup extends Component {
     const { displaySetup } = this.props;
     let newData = null;
 
-    if (reportType === reportTypes.BarChart) {
+    if ([reportTypes.BarChart, reportTypes.RoseChart].includes(reportType)) {
       newData = {
         ...displaySetup,
         isPile: false,
@@ -40,7 +40,7 @@ export default class HeaderDisplaySetup extends Component {
   getDefaultValue(reportType) {
     const { displaySetup } = this.props;
 
-    if (reportType === reportTypes.BarChart) {
+    if ([reportTypes.BarChart, reportTypes.RoseChart].includes(reportType)) {
       if (displaySetup.isPile || displaySetup.isPerPile) {
         return false;
       } else {
@@ -96,7 +96,8 @@ export default class HeaderDisplaySetup extends Component {
   }
   render() {
     const { displaySetup, mapKeys, reportType, chartType, title } = this.props;
-    const isPile = [reportTypes.LineChart, reportTypes.BarChart].includes(reportType) && mapKeys.length >= 2;
+    const isPile =
+      [reportTypes.LineChart, reportTypes.BarChart, reportTypes.RoseChart].includes(reportType) && mapKeys.length >= 2;
     const isPerPile =
       (reportType === reportTypes.BarChart ||
         (reportType === reportTypes.LineChart && displaySetup.showChartType === 2)) &&

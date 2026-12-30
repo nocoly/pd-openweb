@@ -1,4 +1,60 @@
 .flowChartModal {
+  .workflowBox > .workflowItem,
+  .workflowBox > .flexRow,
+  .workflowBox[data-id='99'] > div {
+    z-index: 2;
+  }
+  .workflowGotoExecCount {
+    flex-shrink: 0;
+    padding: 4px 8px;
+    border-radius: 16px;
+    color: var(--color-primary);
+    background: var(--color-primary-transparent-light);
+    font-size: 12px;
+    font-weight: normal;
+    white-space: nowrap;
+  }
+  .flowChartLines {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+
+    path {
+      fill: none;
+      stroke: var(--color-border-tertiary);
+      stroke-width: 1px;
+    }
+
+    [data-line-status='predicted'] path {
+      stroke: var(--color-text-placeholder);
+      stroke-width: 3px;
+    }
+
+    [data-line-status='executed'] path {
+      stroke: var(--color-primary);
+      stroke-width: 3px;
+    }
+
+    [data-line-status='executed'] .flowChartLineMotion {
+      stroke: var(--color-white);
+      stroke-width: 3.5px;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 1 7 1 7 1 var(--flow-chart-motion-gap);
+      stroke-dashoffset: 20px;
+      opacity: 0.94;
+      filter: drop-shadow(0 0 1.5px var(--color-primary-light));
+      animation: flowChartLineFlow linear infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        display: none;
+      }
+    }
+  }
   .hap-modal-body,
   .am-modal-body {
     background-color: var(--color-background-secondary);
@@ -11,8 +67,10 @@
         display: none;
       }
     }
-    .workflowEditContent {
+    .flowChartStage {
       margin-top: 48px;
+    }
+    .workflowEditContent {
       &:first-child {
         > :first-child {
           margin-top: 0;
@@ -34,68 +92,61 @@
   .workflowEditRelease {
     height: 100%;
   }
-  .workflowBox.workflowBoxPending > .workflowItem {
+  .flowChartViewport {
+    min-width: 0;
+    min-height: 0;
+  }
+  .flowChartStage {
+    flex: none;
+    align-self: flex-start;
+    margin-inline: auto;
+    overflow: hidden;
+  }
+  .workflowBox[data-flow-chart-state='executed'] > .workflowItem {
     .workflowName,
     .workflowContent {
-      opacity: 0.4 !important;
+      opacity: 1 !important;
     }
     .workflowAvatar {
       box-shadow: none;
     }
   }
-  .workflowBranch {
-    overflow: hidden;
 
-    // 直接绘制首尾分支内侧的横线，避免缩放时遮盖层在裁剪边缘透出细线。
-    > .flexColumn:has(> .clearLeftBorder),
-    > .flexColumn:has(> .clearRightBorder) {
+  .workflowBox[data-flow-chart-state='current'] > .workflowItem .workflowAvatar {
+    box-shadow:
+      0 0 0 3px var(--color-primary-transparent),
+      0 0 12px 2px var(--color-primary-focus-outer);
+  }
+
+  .workflowEditContent {
+    position: relative;
+    width: max-content;
+    padding-inline: 16px;
+    transform-origin: top left;
+
+    .workflowBox::before,
+    .workflowBox ~ .workflowLineBtn::before,
+    .workflowBranch ~ .workflowLineBtn::before,
+    .workflowBranch > .flexColumn::before {
+      content: none;
+    }
+
+    .workflowBranch > .flexColumn {
       border-color: transparent;
-      background-image:
-        linear-gradient(var(--color-border-tertiary), var(--color-border-tertiary)),
-        linear-gradient(var(--color-border-tertiary), var(--color-border-tertiary));
-      background-size: calc(~'(100% + 1px) / 2') 1px;
-      background-repeat: no-repeat;
-      background-origin: border-box;
-      background-position:
-        right top,
-        right bottom;
 
       > .clearLeftBorder,
       > .clearRightBorder {
         display: none;
       }
     }
-    > .flexColumn:has(> .clearRightBorder) {
-      background-position:
-        left top,
-        left bottom;
-    }
+  }
+}
 
-    &:not(.workflowBoxPending) {
-      > .flexColumn.executed {
-        .workflowExecLine {
-          bottom: inherit;
-        }
-      }
-      .executed {
-        > .workflowBox:before {
-          background-color: var(--color-primary);
-        }
-      }
-
-      &.workflowInclusionBranch {
-        > .flexColumn.executed {
-          .workflowBox:before {
-            background-color: var(--color-primary);
-          }
-        }
-      }
-
-      &:not(.workflowInclusionBranch) {
-        .workflowBox:before {
-          background-color: var(--color-text-placeholder) !important;
-        }
-      }
-    }
+@keyframes flowChartLineFlow {
+  from {
+    stroke-dashoffset: 20px;
+  }
+  to {
+    stroke-dashoffset: calc(20px - var(--flow-chart-motion-cycle));
   }
 }

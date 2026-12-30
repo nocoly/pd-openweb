@@ -18,8 +18,8 @@ export function parseRecord(record = {}, mapViewConfig, controls) {
 }
 
 export function calculateZoomLevel(coordinates, mapWidth, mapHeight, paddingPercentage = 10) {
-  if (coordinates.length < 2) {
-    return 0;
+  if (coordinates.length < 2 || mapWidth <= 0 || mapHeight <= 0) {
+    return undefined;
   }
 
   var maxLat = -90;
@@ -56,7 +56,7 @@ export function calculateZoomLevel(coordinates, mapWidth, mapHeight, paddingPerc
 
   var zoomLevel = Math.floor(Math.min(zoomLat, zoomLng));
 
-  return zoomLevel;
+  return Number.isFinite(zoomLevel) ? zoomLevel : undefined;
 }
 
 export function calculatePoleCenter(coordinates) {

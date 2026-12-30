@@ -1,0 +1,189 @@
+.connectAiContent {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+  line-height: 20px;
+
+  .connectAiModes {
+    padding: 16px 24px;
+
+    .hap-segmented {
+      min-height: 36px;
+    }
+  }
+
+  .connectAiRecommended,
+  .connectAiMore {
+    padding: 0 24px 34px;
+  }
+
+  .connectAiCapability {
+    flex: 1 1 240px;
+    align-items: flex-start;
+    column-gap: 16px;
+    min-width: 0;
+    min-height: 110px;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 8px;
+    font-size: inherit;
+    line-height: inherit;
+
+    /* 卡片已单独对齐复选框，避免其基线占位产生一段 Flex 间距。 */
+    &::after {
+      display: none;
+    }
+
+    .hap-checkbox {
+      align-self: flex-start;
+      margin-top: 3px;
+    }
+
+    > span:last-child {
+      flex: 1;
+      min-width: 0;
+      padding-inline: 0;
+    }
+
+    &.selected {
+      border-color: var(--color-primary);
+      background: var(--color-primary-transparent-light);
+    }
+  }
+
+  .connectAiBadge,
+  .connectAiStepNumber {
+    border-radius: 4px;
+    background: var(--color-primary-transparent);
+    color: var(--color-primary);
+  }
+
+  .connectAiBadge {
+    padding-inline: 5px;
+    font-size: 11px;
+    font-weight: 600;
+
+    &.new {
+      background: var(--color-success-bg);
+      color: var(--color-success);
+    }
+  }
+
+  .connectAiPat {
+    align-items: stretch;
+  }
+
+  .connectAiLink {
+    align-self: flex-start;
+    height: auto;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .connectAiPrimaryAction {
+    padding-top: 12px;
+  }
+
+  .connectAiPromptCopy {
+    height: 36px;
+  }
+
+  .connectAiMore {
+    min-height: min(704px, calc(100vh - 158px));
+  }
+
+  .connectAiMoreTabs {
+    .hap-tabs-nav {
+      margin-bottom: 16px;
+    }
+
+    .hap-tabs-tab {
+      padding: 10px 8px 12px;
+      font-weight: 600;
+    }
+  }
+
+  .connectAiStep {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--color-border-secondary);
+    border-radius: 12px;
+  }
+
+  .connectAiStepNumber {
+    display: inline-block;
+    min-width: 20px;
+    margin-inline-end: 10px;
+    text-align: center;
+  }
+
+  .connectAiMore .connectAiPromptCopy {
+    min-width: min(134px, 38%);
+  }
+
+  .connectAiSkillList {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 5px;
+    background: var(--color-background-secondary);
+
+    li {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+  }
+
+  .connectAiManual {
+    padding-top: 8px;
+
+    > :first-child {
+      margin-bottom: 8px;
+    }
+  }
+
+  .connectAiCommand {
+    padding: 12px 18px;
+    border-radius: 5px;
+    background: var(--color-background-inverse);
+    color: var(--color-text-inverse);
+
+    pre {
+      flex: 1;
+      align-self: center;
+      min-width: 0;
+      margin: 0;
+      font: inherit;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+
+    .hap-btn {
+      flex: none;
+    }
+
+    @media (hover: hover) {
+      .hap-btn {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      &:hover .hap-btn,
+      &:focus-within .hap-btn {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+  }
+}

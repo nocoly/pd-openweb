@@ -1,13 +1,10 @@
 import React, { Component } from 'react';
-import kc from 'src/api/kc';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import Constant from '../../../utils/constant';
 import './index.less';
 
-export default class MessageRefer extends Component {
-  constructor(props) {
-    super(props);
-  }
+class MessageRefer extends Component {
   handleGotoMessage(event) {
     event.stopPropagation();
     const { message } = this.props;
@@ -31,7 +28,7 @@ export default class MessageRefer extends Component {
         size: files.size,
         previewAttachmentType: 'QINIU',
       };
-      previewAttachments(
+      this.props.openPreviewAttachments(
         {
           attachments: [attachments],
           callFrom: 'chat',
@@ -41,16 +38,7 @@ export default class MessageRefer extends Component {
       );
     } else if (card) {
       event.stopPropagation();
-      kc.getNodeDetail({ id: card.entityid }).then(result => {
-        previewAttachments(
-          {
-            attachments: [result],
-            callFrom: 'kc',
-            hideFunctions: ['editFileName'],
-          },
-          {},
-        );
-      });
+      this.props.openCardMessage(card);
     } else {
       this.props.onGotoMessage(message.msgid);
     }
@@ -86,3 +74,5 @@ export default class MessageRefer extends Component {
     );
   }
 }
+
+export default withOpeners(MessageRefer, { openPreviewAttachments: usePreviewAttachments });

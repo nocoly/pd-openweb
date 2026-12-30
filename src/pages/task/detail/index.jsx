@@ -2,6 +2,7 @@
 import { connect } from 'react-redux';
 import _ from 'lodash';
 import { LazyRoute as UniformRoute } from 'src/router/components/LazyRoute';
+import TaskCreationScope from '../components/TaskCreationScope';
 import TaskDetail from '../containers/taskDetail/taskDetail';
 import './index.less';
 
@@ -24,11 +25,13 @@ class TaskDetailEntrypoint extends Component {
 
     _.get(taskDetails, [id, 'data', 'taskName']) && (title = _.get(taskDetails, [id, 'data', 'taskName']));
     return (
-      <div className="taskDetailContainer flexColumn">
-        <div className="flex">
-          <UniformRoute title={title} taskId={id} openType={2} visible={true} component={TaskDetail} />
+      <TaskCreationScope>
+        <div className="taskDetailContainer flexColumn">
+          <div className="flex">
+            <UniformRoute title={title} taskId={id} openType={2} visible={true} component={TaskDetail} />
+          </div>
         </div>
-      </div>
+      </TaskCreationScope>
     );
   }
 }

@@ -206,6 +206,7 @@ function FixedTable(props, ref) {
     .filter(item => item.visible && (!loading || includes(item.id, 'top')))
     .map(t => (
       <Grid
+        key={t.id}
         {...Object.assign(t, {
           isGroupTableView,
           width: YIsScroll ? width - barWidth : width,
@@ -596,7 +597,9 @@ function FixedTable(props, ref) {
     </Con>
   );
 }
-FixedTable.propTypes = {
+const ForwardedFixedTable = forwardRef(FixedTable);
+
+ForwardedFixedTable.propTypes = {
   width: number.isRequired,
   height: number.isRequired,
   columnCount: number.isRequired,
@@ -605,4 +608,4 @@ FixedTable.propTypes = {
   getColumnWidth: func.isRequired,
   disablePanVertical: bool,
 };
-export default forwardRef(FixedTable);
+export default ForwardedFixedTable;

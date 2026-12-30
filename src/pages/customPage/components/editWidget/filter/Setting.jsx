@@ -61,6 +61,7 @@ const Wrap = styled.div`
 `;
 
 function Setting(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { filter = {}, updateFilter } = props;
   const { filters = [], setFilters, setActiveId } = props;
   const { filterInfo = {}, setFilterInfo } = props;
@@ -113,7 +114,7 @@ function Setting(props) {
     });
 
     if (checked) {
-      Modal.confirm({
+      confirmModal.confirm({
         title: _l('作为全局配置'),
         content: _l('将当前所选的筛选对象用于整个组件，其他筛选器的对象将会被重置。'),
         onOk: () => {
@@ -190,6 +191,7 @@ function Setting(props) {
 
   return (
     <Wrap className="setting">
+      {modalContextHolder}
       <ul className="filterDisplayTab">
         {Tab.map(({ text, type }) => (
           <li key={type} className={cx({ active: displayType === type })} onClick={() => setDisplayType(type)}>
@@ -237,6 +239,8 @@ function Setting(props) {
             <Fragment>
               <Divider className="mTop5 mBottom14" />
               <FilterControl
+                pageId={pageId || props.ids?.worksheetId}
+                filterGroupId={widget?.value}
                 filter={filter}
                 setFilter={updateFilter}
                 allControls={allControls}

@@ -211,7 +211,7 @@ let SelectFields = class SelectFields extends Component {
   getFieldMenuItems = (recordId, list) => {
     const { data, dynamicValue, onClick } = this.props;
 
-    return list.map(({ type, controlName, controlId, id, isEqualSource }) => {
+    return list.map(({ type, originType, controlName, controlId, id, isEqualSource }) => {
       const ids = {
         type,
         relateSheetControlId: recordId === 'current' ? '' : recordId,
@@ -235,7 +235,7 @@ let SelectFields = class SelectFields extends Component {
               }}
               size="small"
             >
-              <i className={`icon-${getIconByType(type)} textTertiary Font16`}></i>
+              <i className={`icon-${getIconByType(originType || type)} textTertiary Font16`}></i>
               <span className="overflow_ellipsis">{controlName}</span>
             </Checkbox>
           ),
@@ -245,7 +245,7 @@ let SelectFields = class SelectFields extends Component {
       return {
         key,
         className: 'overflow_ellipsis',
-        icon: <i className={`icon-${getIconByType(type)} textTertiary Font16`}></i>,
+        icon: <i className={`icon-${getIconByType(originType || type)} textTertiary Font16`}></i>,
         label: (
           <React.Fragment>
             <span className="overflow_ellipsis">{controlName}</span>

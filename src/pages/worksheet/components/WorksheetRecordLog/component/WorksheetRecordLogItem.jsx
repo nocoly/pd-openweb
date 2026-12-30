@@ -31,7 +31,13 @@ function renderContent(data, recordInfo, extendParam) {
       newList = [],
       oldList = [],
       onlyNew = false,
-    } = handleSelectTagsValue({ ...data, control, requestType, appId: recordInfo?.appId });
+    } = handleSelectTagsValue({
+      ...data,
+      control,
+      requestType,
+      appId: recordInfo?.appId,
+      projectId: recordInfo?.projectId,
+    });
     const { _oldValue, _newValue, _defaultValue } = diffSelectTagsValue({
       newList,
       oldList,

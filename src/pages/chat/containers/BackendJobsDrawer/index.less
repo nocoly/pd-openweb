@@ -1,0 +1,225 @@
+.backendJobsPanel {
+  min-width: 0;
+  background: var(--color-background-primary);
+
+  .backendJobsHeader {
+    flex-shrink: 0;
+    padding: 16px 24px 12px;
+  }
+
+  .backendJobsTabs {
+    height: 48px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--color-border-secondary);
+    flex-shrink: 0;
+
+    .backendJobsTools {
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .backendJobsFilterTrigger {
+      height: 32px;
+      border-radius: 4px;
+      color: var(--color-text-secondary);
+
+      &.opened,
+      &.active {
+        color: var(--color-primary);
+      }
+
+      &.active {
+        background: var(--color-primary-transparent);
+
+        .hap-btn:first-child {
+          padding-inline-end: 0;
+        }
+
+        .hap-btn:not(:disabled):hover {
+          color: inherit;
+          background: transparent;
+        }
+      }
+
+      .hap-btn {
+        height: 32px;
+        padding-inline: 8px;
+        color: inherit;
+        transition-property: color, background-color, border-color, box-shadow;
+      }
+    }
+
+    .backendJobsRefresh {
+      &:not(:disabled) {
+        color: var(--color-text-secondary);
+
+        &:hover {
+          color: var(--color-primary);
+        }
+      }
+    }
+
+    .backendJobsTab {
+      position: relative;
+      margin-right: 30px;
+      color: var(--color-text-secondary);
+      font-size: 15px;
+      line-height: 48px;
+      text-align: center;
+      cursor: pointer;
+
+      .backendJobsTabCount {
+        box-sizing: border-box;
+        min-width: 18px;
+        padding: 3px 4px;
+        border-radius: 16px;
+        background: var(--color-error);
+        color: var(--color-white);
+        font-size: 12px;
+        font-weight: bold;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+      }
+
+      &.active {
+        color: var(--color-primary);
+        font-weight: 600;
+
+        &::after {
+          position: absolute;
+          right: 0;
+          bottom: 0;
+          left: 0;
+          height: 3px;
+          background: var(--color-primary);
+          content: '';
+        }
+      }
+    }
+  }
+
+  .backendJobsList {
+    min-height: 0;
+    padding: 20px 24px;
+  }
+
+  .backendJobCard {
+    position: relative;
+    margin-bottom: 16px;
+    padding: 16px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 5px;
+    background: var(--color-background-card);
+
+    .backendJobTitle {
+      color: var(--color-text-primary);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 22px;
+    }
+
+    .backendJobMeta {
+      margin-top: 6px;
+      color: var(--color-text-secondary);
+      font-size: 13px;
+      line-height: 20px;
+    }
+
+    .backendJobFailure {
+      margin-top: 5px;
+      color: var(--color-error);
+      font-size: 13px;
+    }
+
+    .backendJobStatus {
+      flex-shrink: 0;
+      min-width: 52px;
+      height: 22px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .backendJobProgress {
+      flex-shrink: 0;
+      gap: 7px;
+      color: var(--color-text-secondary);
+      font-size: 13px;
+    }
+
+    .backendJobFooter {
+      margin-top: 6px;
+
+      .backendJobMeta {
+        margin-top: 0;
+      }
+    }
+
+    .backendJobActions {
+      flex-shrink: 0;
+      min-height: 20px;
+    }
+
+    .backendJobLink,
+    .backendJobCancel {
+      height: auto;
+      padding: 0;
+      background: transparent;
+      color: var(--color-primary);
+      font-size: 13px;
+      line-height: 20px;
+      cursor: pointer;
+
+      &:disabled {
+        color: var(--color-text-disabled);
+        cursor: not-allowed;
+      }
+    }
+
+    .backendJobCancel {
+      color: var(--color-text-tertiary);
+    }
+  }
+
+  .backendJobsState {
+    min-height: 420px;
+  }
+
+  .backendJobsPagination {
+    flex-shrink: 0;
+    padding: 0 24px 20px;
+
+    .hap-pagination-prev,
+    .hap-pagination-next {
+      min-width: 56px;
+    }
+  }
+}
+
+/* 浮层挂载到抽屉外，筛选样式不依赖面板的 DOM 层级。 */
+.backendJobsFilters {
+  display: grid;
+  grid-template-columns: max-content 240px;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 20px;
+
+  .backendJobsFilter {
+    display: contents;
+  }
+
+  .backendJobsFilterLabel {
+    color: var(--color-text-primary);
+    font-size: 13px;
+    text-align: right;
+  }
+
+  .hap-select {
+    width: 240px;
+    min-width: 0;
+  }
+
+  .hap-picker {
+    width: 100%;
+  }
+}

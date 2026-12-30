@@ -512,9 +512,11 @@ function AppOptimizationComp(props, ref) {
   );
 }
 
-export default forwardRef(AppOptimizationComp);
+const ForwardedAppOptimizationComp = forwardRef(AppOptimizationComp);
 
-AppOptimizationComp.propTypes = {
+export default ForwardedAppOptimizationComp;
+
+ForwardedAppOptimizationComp.propTypes = {
   appInfo: PropTypes.object.isRequired,
   isStreaming: PropTypes.bool.isRequired,
   isLoading: PropTypes.bool,

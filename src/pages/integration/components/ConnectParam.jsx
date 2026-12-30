@@ -311,7 +311,7 @@ function ConnectParam(props) {
           {controls.map(o => {
             const disabled = (nodeControls.find(it => o.controlId === it.controlId) || {}).hide;
             return (
-              <div className="par conTr flexRow">
+              <div key={o.controlId} className="par conTr flexRow">
                 <div className={cx('name WordBreak', { disable: isParamSchemaLocked })}>
                   {inputRender(o, 'controlName')}
                 </div>

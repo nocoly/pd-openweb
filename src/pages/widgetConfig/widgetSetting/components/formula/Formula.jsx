@@ -326,6 +326,7 @@ export default class Formula extends React.Component {
               {CAL_LIST.map(calItem => {
                 return (
                   <div
+                    key={calItem}
                     onClick={() => {
                       this.tagtextarea.cmObj.focus();
                       const cursor = this.tagtextarea.cmObj.getCursor();

@@ -4,30 +4,34 @@ import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, UserHead, UserName } from 'ming-ui';
-import { Modal, Tooltip } from 'ming-ui/antd-components';
+import { Tooltip } from 'ming-ui/antd-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import paymentAjax from 'src/api/payment';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import IsAppAdmin from 'src/pages/Admin/components/IsAppAdmin';
 import MaskText from 'src/pages/Admin/components/MaskText';
 import PageTableCon from 'src/pages/Admin/components/PageTableCon';
 import SearchWrap from 'src/pages/Admin/components/SearchWrap';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getRequest } from 'src/utils/platform/browser/device';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import DatePickerFilter from '../../../common/datePickerFilter';
 import Empty from '../../../common/TableEmpty';
 import {
   DATE_CONFIG,
+  getPayMethods,
   INCOME_INFO,
   ORDER_SOURCE,
   ORDER_STATUS,
   PAY_CHANNEL_TXT,
   PAY_CHANNEL_TYPE,
-  PAY_METHOD,
 } from '../../config';
+import { formatCurrencyAmount, loadCurrencySymbols } from '../../currencyAmount';
 import transactionEmptyImg from '../../images/withdrawals.png';
 import { useWithdrawReimburseDialog } from '../../Merchant/components/WithdrawReimburseDialog';
 import PaymentDetails from '../../PaymentDetails';
@@ -74,8 +78,10 @@ const showSettlementInfo = ({ status, merchantPaymentChannel }) =>
 class TransactionDetails extends Component {
   constructor(props) {
     super(props);
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
     this.state = {
       loading: false,
+      isSummarySupported: false,
       list: [],
       orderInfo: {},
       showPaymentDetails: false,
@@ -90,7 +96,7 @@ class TransactionDetails extends Component {
     this.columns = [
       { title: _l('订单编号'), dataIndex: 'orderId', width: 290, ellipsis: true },
       {
-        title: _l('支付通道'),
+        title: _l('支付渠道'),
         dataIndex: 'merchantPaymentChannel',
         ellipsis: true,
         width: 200,
@@ -112,8 +118,8 @@ class TransactionDetails extends Component {
         title: _l('交易金额'),
         dataIndex: 'amount',
         width: 170,
-        render: text => {
-          return text <= 0 ? 0 : text;
+        render: (text, record) => {
+          return formatCurrencyAmount(text <= 0 ? 0 : text, record);
         },
       },
       {
@@ -128,7 +134,7 @@ class TransactionDetails extends Component {
         dataIndex: 'settlementAmount',
         width: 170,
         render: (text, record) => {
-          return showSettlementInfo(record) ? text : '-';
+          return showSettlementInfo(record) ? formatCurrencyAmount(text, record) : '-';
         },
       },
       {
@@ -143,7 +149,7 @@ class TransactionDetails extends Component {
         dataIndex: 'taxAmount',
         width: 200,
         render: (text, record) => {
-          return showSettlementInfo(record) ? text : '-';
+          return showSettlementInfo(record) ? formatCurrencyAmount(text, record) : '-';
         },
       },
       {
@@ -166,7 +172,11 @@ class TransactionDetails extends Component {
         dataIndex: 'actualRefundAmount',
         width: 150,
         render: (text, record) => {
-          return _.includes([3, 5], record.status) ? <div className="color_47">{text}</div> : '-';
+          return _.includes([3, 5], record.status) ? (
+            <div className="color_47">{formatCurrencyAmount(text, record)}</div>
+          ) : (
+            '-'
+          );
         },
       },
       {
@@ -224,16 +234,30 @@ class TransactionDetails extends Component {
           );
         },
       },
-      { title: _l('下单时间'), dataIndex: 'createTime', width: 220 },
+      {
+        title: _l('下单时间'),
+        dataIndex: 'createTime',
+        width: 220,
+        render: value =>
+          getCurrentProject(this.props.projectId).dateFormat
+            ? formatProjectDate(value, this.props.projectId, 'HH:mm:ss')
+            : value,
+      },
       {
         title: _l('支付方式'),
         dataIndex: 'payOrderType',
         width: 160,
         render: (text, record) => {
-          const { payOrderType, status } = record;
-          return _.includes([0, 4], status)
-            ? '-'
-            : (_.find(PAY_METHOD, item => item.value === payOrderType) || {}).label || '-';
+          const { payOrderType, status, merchantPaymentChannel, stripePaymentInfo } = record;
+          if (_.includes([0, 4], status)) return '-';
+
+          if (merchantPaymentChannel === PAY_CHANNEL_TYPE.STRIPE) {
+            const paymentMethodType = stripePaymentInfo?.paymentMethodType;
+            if (!paymentMethodType) return '-';
+            return getPayMethods().find(item => item.type === paymentMethodType)?.label || 'Other';
+          }
+
+          return (_.find(getPayMethods(), item => item.value === payOrderType) || {}).label || '-';
         },
       },
       {
@@ -241,7 +265,11 @@ class TransactionDetails extends Component {
         dataIndex: 'paidTime',
         width: 220,
         render: (text, record) => {
-          return _.includes([0, 4, 7], record.status) ? '-' : text;
+          return _.includes([0, 4, 7], record.status)
+            ? '-'
+            : getCurrentProject(this.props.projectId).dateFormat
+              ? formatProjectDate(text, this.props.projectId, 'HH:mm:ss')
+              : text;
         },
       },
       { title: _l('收款商户'), dataIndex: 'shortName', width: 300, ellipsis: true },
@@ -384,6 +412,11 @@ class TransactionDetails extends Component {
     this.getPayOrderSummary();
   }
 
+  componentWillUnmount() {
+    this.listPromise = null;
+    this.summaryPromise = null;
+  }
+
   getMerchantList = () => {
     const { projectId } = this.props;
     this.setState({ merchantListLoading: true });
@@ -413,18 +446,22 @@ class TransactionDetails extends Component {
     const { startDate, endDate, searchValues = {} } = this.state;
     const { merchantNo } = searchValues;
 
-    paymentAjax
-      .getPayOrderSummary({
-        projectId,
-        startDate: startDate || moment().format('YYYY-MM-DD'),
-        endDate: endDate
-          ? moment(endDate).add(1, 'day').format('YYYY-MM-DD')
-          : moment().add(1, 'day').format('YYYY-MM-DD'),
-        merchantNo,
-      })
-      .then(({ totalAmount, dateRangeTotalAmount, refundTotalAmount, realAmount }) => {
-        this.setState({ totalAmount, dateRangeTotalAmount, refundTotalAmount, realAmount });
-      });
+    this.setState({ isSummarySupported: false });
+
+    const promise = paymentAjax.getPayOrderSummary({
+      projectId,
+      startDate: startDate || moment().format('YYYY-MM-DD'),
+      endDate: endDate
+        ? moment(endDate).add(1, 'day').format('YYYY-MM-DD')
+        : moment().add(1, 'day').format('YYYY-MM-DD'),
+      merchantNo,
+    });
+    this.summaryPromise = promise;
+    promise.then(({ isSummarySupported, totalAmount, dateRangeTotalAmount, refundTotalAmount, realAmount }) => {
+      // 以最新查询的汇总支持标记为准，避免旧响应重新显示不支持的汇总。
+      if (promise !== this.summaryPromise) return;
+      this.setState({ isSummarySupported, totalAmount, dateRangeTotalAmount, refundTotalAmount, realAmount });
+    });
   };
 
   getDataList = ({ pageIndex = 1 } = {}) => {
@@ -447,28 +484,33 @@ class TransactionDetails extends Component {
 
     this.setState({ loading: true });
 
-    paymentAjax
-      .getPayOrderList({
-        projectId, //组织Id
-        orderId: _.trim(orderId), //订单Id
-        merchantOrderId: _.trim(merchantOrderId), //交易单号
-        merchantNo, // 商户编号
-        sourceInfo: {
-          appId: appIds,
-          worksheetId: worksheetIds,
-        }, //支付附加信息
-        status, //状态 0未支付 1已支付 2退款中 3已退款
-        startPaidTime: startDate, //更新时间 开始
-        endPaidTime: endDate, //更新时间 结束
-        payOrderType,
-        sourceType,
-        merchantPaymentChannel: merchantPaymentChannel ? Number(merchantPaymentChannel) : undefined,
-        pageFilter: {
-          pageIndex, //页码
-          pageSize: 50, //每页条数
-        },
-      })
-      .then(({ payOrders = [], dataCount }) => {
+    const promise = paymentAjax.getPayOrderList({
+      projectId, //组织Id
+      orderId: _.trim(orderId), //订单Id
+      merchantOrderId: _.trim(merchantOrderId), //交易单号
+      merchantNo, // 商户编号
+      sourceInfo: {
+        appId: appIds,
+        worksheetId: worksheetIds,
+      }, //支付附加信息
+      status, //状态 0未支付 1已支付 2退款中 3已退款
+      startPaidTime: startDate, //更新时间 开始
+      endPaidTime: endDate, //更新时间 结束
+      payOrderType,
+      sourceType,
+      merchantPaymentChannel: _.isUndefined(merchantPaymentChannel) ? undefined : Number(merchantPaymentChannel),
+      pageFilter: {
+        pageIndex, //页码
+        pageSize: 50, //每页条数
+      },
+    });
+    this.listPromise = promise;
+
+    promise
+      .then(async ({ payOrders = [], dataCount }) => {
+        await loadCurrencySymbols(payOrders);
+        // 币种加载期间可能再次查询，过期响应不再更新页面。
+        if (promise !== this.listPromise) return;
         this.props.updateDisabledExportBtn(_.isEmpty(payOrders));
         this.isInit = false;
         this.setState({
@@ -479,6 +521,7 @@ class TransactionDetails extends Component {
         });
       })
       .catch(() => {
+        if (promise !== this.listPromise) return;
         this.setState({ loading: false });
       });
   };
@@ -541,7 +584,7 @@ class TransactionDetails extends Component {
     const { projectId } = this.props;
     const copyList = _.clone(this.state.list);
 
-    Modal.confirm({
+    this.props.openConfirm({
       width: 560,
       title: _l('是否取消当前订单'),
       okText: _l('确认'),
@@ -557,12 +600,14 @@ class TransactionDetails extends Component {
           .then(res => {
             if (res) {
               const index = _.findIndex(copyList, v => v.orderId === orderId);
+
               if (index > -1) {
                 copyList[index] = {
                   ...copyList[index],
                   status: 7,
                 };
               }
+
               this.setState({
                 list: copyList,
               });
@@ -662,6 +707,7 @@ class TransactionDetails extends Component {
       {
         key: 'payTimeInfo',
         type: 'selectTime',
+        dateFormat: getCurrentProject(this.props.projectId).dateFormat,
         label: _l('支付时间'),
         placeholder: _l('选择日期范围'),
         suffixIcon: <Icon icon="person" className="Font16" />,
@@ -684,7 +730,9 @@ class TransactionDetails extends Component {
         allowClear: true,
         value: payOrderType,
         maxTagCount: 'responsive',
-        options: PAY_METHOD,
+        options: getPayMethods().filter(
+          item => !item.type || (window.platformENV.isOverseas && !window.platformENV.isLocal),
+        ),
       },
       {
         key: 'merchantNo',
@@ -717,11 +765,16 @@ class TransactionDetails extends Component {
       {
         key: 'merchantPaymentChannel',
         type: 'select',
-        label: _l('支付通道'),
+        label: _l('支付渠道'),
         placeholder: _l('请选择'),
         allowClear: true,
         value: merchantPaymentChannel,
-        options: Object.keys(PAY_CHANNEL_TXT).map(v => ({ value: v, label: PAY_CHANNEL_TXT[v] })),
+        options: Object.keys(PAY_CHANNEL_TXT)
+          .filter(
+            v =>
+              Number(v) !== PAY_CHANNEL_TYPE.STRIPE || (window.platformENV.isOverseas && !window.platformENV.isLocal),
+          )
+          .map(v => ({ value: v, label: PAY_CHANNEL_TXT[v] })),
       },
       // {
       //   key: 'type',
@@ -818,7 +871,7 @@ class TransactionDetails extends Component {
         endPaidTime: endDate, //更新时间 结束
         payOrderType,
         sourceType,
-        merchantPaymentChannel: merchantPaymentChannel ? Number(merchantPaymentChannel) : undefined,
+        merchantPaymentChannel: _.isUndefined(merchantPaymentChannel) ? undefined : Number(merchantPaymentChannel),
         pageFilter: {
           pageIndex, //页码
           pageSize: 50, //每页条数
@@ -847,6 +900,7 @@ class TransactionDetails extends Component {
       startDate,
       endDate,
       searchValues,
+      isSummarySupported,
     } = this.state;
 
     if (showPaymentDetails) {
@@ -878,68 +932,71 @@ class TransactionDetails extends Component {
 
     return (
       <TransactionDetailsWrap className="flex">
-        <IncomeWrap className="pLeft16">
-          {INCOME_INFO.filter(v =>
-            window.platformENV.isOverseas || window.platformENV.isLocal ? v.id !== 'realAmount' : true,
-          ).map(item => {
-            const { id, text } = item;
-            const dateTxt =
-              dateItem !== 'custom'
-                ? (_.find(DATE_CONFIG, v => v.id === dateItem) || {}).text
-                : `${startDate}-${endDate}`;
+        {isSummarySupported && (
+          <IncomeWrap className="pLeft16">
+            {INCOME_INFO.filter(v =>
+              window.platformENV.isOverseas || window.platformENV.isLocal ? v.id !== 'realAmount' : true,
+            ).map(item => {
+              const { id, text } = item;
+              const dateTxt =
+                dateItem !== 'custom'
+                  ? (_.find(DATE_CONFIG, v => v.id === dateItem) || {}).text
+                  : `${formatProjectDate(startDate, projectId)}-${formatProjectDate(endDate, projectId)}`;
 
-            return (
-              <div key={id} className="flexRow alignItemsBaseline mRight60">
-                {id === 'dateRangeTotalAmount' && (
-                  <DatePickerFilter
-                    dataConfig={DATE_CONFIG}
-                    updateData={data => {
-                      this.setState(
-                        {
-                          ...data,
-                          startDate: data.startDate ? data.startDate : moment().format('YYYY-MM-DD'),
-                          endDate: data.endDate ? data.endDate : moment().format('YYYY-MM-DD'),
-                          dateItem: data.dateItem ? data.dateItem : 'today',
-                        },
-                        this.getPayOrderSummary,
-                      );
-                    }}
-                  >
-                    <span className="dateTxt">
-                      <span>{`${dateTxt} ¥`}</span>
-                      <Icon icon="arrow-down-border" className=" textTertiary Hand mLeft6 mRight12" />
+              return (
+                <div key={id} className="flexRow alignItemsBaseline mRight60">
+                  {id === 'dateRangeTotalAmount' && (
+                    <DatePickerFilter
+                      dateFormat={getCurrentProject(projectId).dateFormat}
+                      dataConfig={DATE_CONFIG}
+                      updateData={data => {
+                        this.setState(
+                          {
+                            ...data,
+                            startDate: data.startDate ? data.startDate : moment().format('YYYY-MM-DD'),
+                            endDate: data.endDate ? data.endDate : moment().format('YYYY-MM-DD'),
+                            dateItem: data.dateItem ? data.dateItem : 'today',
+                          },
+                          this.getPayOrderSummary,
+                        );
+                      }}
+                    >
+                      <span className="dateTxt">
+                        <span>{`${dateTxt} ¥`}</span>
+                        <Icon icon="arrow-down-border" className=" textTertiary Hand mLeft6 mRight12" />
+                      </span>
+                    </DatePickerFilter>
+                  )}
+                  {id !== 'dateRangeTotalAmount' && (
+                    <span>
+                      {text}
+                      {_.includes(['totalAmount', 'realAmount'], id) && (
+                        <Tooltip
+                          title={
+                            id === 'totalAmount'
+                              ? _l('交易金额的总和')
+                              : _l('总收入-手续费-退款金额，微信/支付宝直连无法获取手续费')
+                          }
+                        >
+                          <i className="icon icon-info textTertiary Font14 mRight5" />
+                        </Tooltip>
+                      )}
+                      <span className="mLeft3">¥</span>
                     </span>
-                  </DatePickerFilter>
-                )}
-                {id !== 'dateRangeTotalAmount' && (
-                  <span>
-                    {text}
-                    {_.includes(['totalAmount', 'realAmount'], id) && (
-                      <Tooltip
-                        title={
-                          id === 'totalAmount'
-                            ? _l('交易金额的总和')
-                            : _l('总收入-手续费-退款金额，微信/支付宝直连无法获取手续费')
-                        }
-                      >
-                        <i className="icon icon-info textTertiary Font14 mRight5" />
-                      </Tooltip>
-                    )}
-                    <span className="mLeft3">¥</span>
+                  )}
+                  <span
+                    className={cx('Font26 bold mLeft10', {
+                      colorPrimary: _.includes(['totalAmount', 'dateRangeTotalAmount', 'realAmount'], id),
+                    })}
+                    zw
+                  >
+                    {!_.isUndefined(this.state[id]) ? <MaskText text={formatNumberThousand(this.state[id])} /> : '-'}
                   </span>
-                )}
-                <span
-                  className={cx('Font26 bold mLeft10', {
-                    colorPrimary: _.includes(['totalAmount', 'dateRangeTotalAmount', 'realAmount'], id),
-                  })}
-                  zw
-                >
-                  {!_.isUndefined(this.state[id]) ? <MaskText text={formatNumberThousand(this.state[id])} /> : '-'}
-                </span>
-              </div>
-            );
-          })}
-        </IncomeWrap>
+                </div>
+              );
+            })}
+          </IncomeWrap>
+        )}
         <SearchWrap
           wrapClassName="pTop0"
           projectId={projectId}
@@ -968,5 +1025,7 @@ class TransactionDetails extends Component {
 }
 
 export default withOpeners(TransactionDetails, {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openConfirm: useAdminConfirm,
   openWithdrawReimburseDialog: useWithdrawReimburseDialog,
 });

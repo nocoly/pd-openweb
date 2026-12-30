@@ -1,7 +1,8 @@
-import React, { Component, createRef } from 'react';
+import React, { Component, useRef } from 'react';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Dropdown, Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getCurrentProject } from 'src/utils/services/project';
@@ -27,6 +28,7 @@ const getDefaultSelectUserSettings = () => ({
   filterFriend: false,
   filterAccountIds: [],
   prefixAccountIds: [],
+  selectedUsers: [], // 打开时已选中的人员，可在弹层内取消
   filterOtherProject: false,
   dataRange: 0,
   unique: false,
@@ -248,6 +250,9 @@ class DialogSelectUser extends Component {
       showTabs: settings.showTabs,
       extraTabs: settings.extraTabs,
       selectedAccountIds: settings.selectedAccountIds,
+      selectedUsers: settings.selectedUsers,
+      allowSelectNull: settings.allowSelectNull,
+      maxCount: settings.maxCount,
       hideResignedTab: settings.hideResignedTab,
       hideOftenUsers: settings.hideOftenUsers,
       hideManageOftenUsers: settings.hideManageOftenUsers,
@@ -278,7 +283,9 @@ class DialogSelectUser extends Component {
         groupSettings={SelectGroupSettings}
         isChat={isChat}
         handleCancel={this.props.onCancel}
-        dialogSelectUser={dialogSelectUser}
+        openDialogSelectUser={this.props.openDialogSelectUser}
+        listTitle={this.props.listTitle}
+        footerLeftElement={this.props.footerLeftElement}
       />
     );
   };
@@ -301,41 +308,57 @@ class DialogSelectUser extends Component {
   }
 }
 
-export function dialogSelectUser(options = {}) {
-  const selectUserOptions = getSelectUserOptions(options);
-  const dialogProps = getDialogProps(options);
-  const dialogRef = createRef();
-  let modal;
-  const handlePopState = () => modal.destroy();
+const getDialogSelectUserProps = props => ({
+  ...props,
+  onSelectCancel: props.onCancel,
+  closeFnName: 'onDestroy',
+});
+
+export function DialogSelectUserModal(props) {
+  const dialogRef = useRef(null);
+  const { holder: nestedDialogHolder, open: openDialogSelectUser } = useDialogSelectUser();
+  const { onClose, onDestroy, onSelectCancel } = props;
+  const selectUserOptions = getSelectUserOptions(props);
+  const dialogProps = getDialogProps(props);
+
+  React.useEffect(() => {
+    const handlePopState = () => onDestroy?.();
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
 
   const handleCancel = (...args) => {
-    modal.destroy();
-
-    if (_.isFunction(options.onCancel)) {
-      options.onCancel(...args);
-    }
+    onSelectCancel?.(...args);
+    onClose();
   };
 
-  modal = Modal.info({
-    ...dialogProps,
-    afterOpenChange: open => {
-      if (open) dialogRef.current?.focusSearchInput();
-    },
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    footer: null,
-    title: null,
-    content: <DialogSelectUser {...selectUserOptions} ref={dialogRef} onCancel={handleCancel} />,
-    onCancel: () => {
-      if (_.isFunction(options.onCancel)) {
-        options.onCancel();
-      }
-    },
-  });
-
-  window.addEventListener('popstate', handlePopState);
-
-  return modal;
+  // Portal 内的点击仍会沿 React 树冒泡，需要隔离底层入口的点击事件。
+  return (
+    <div onClick={event => event.stopPropagation()}>
+      <Modal
+        {...dialogProps}
+        open={props.visible}
+        centered
+        footer={null}
+        title={null}
+        onCancel={handleCancel}
+        afterOpenChange={open => {
+          if (open) dialogRef.current?.focusSearchInput();
+        }}
+      >
+        {nestedDialogHolder}
+        <DialogSelectUser
+          ref={dialogRef}
+          {...selectUserOptions}
+          onCancel={handleCancel}
+          openDialogSelectUser={openDialogSelectUser}
+        />
+      </Modal>
+    </div>
+  );
 }
 
-export default dialogSelectUser;
+export function useDialogSelectUser() {
+  return useFunctionWrapComponent(DialogSelectUserModal, getDialogSelectUserProps);
+}

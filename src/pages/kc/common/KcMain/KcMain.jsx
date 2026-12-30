@@ -10,6 +10,11 @@ import { Icon, ScrollView } from 'ming-ui';
 import { Drawer, Popover, Tooltip } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
 import LoadDiv from 'ming-ui/components/LoadDiv';
+import { useAddLinkFile } from 'ming-ui/functions/addLinkFile';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useCreateShare } from 'src/components/createShare/createShare';
+import { useFolderSelectDialog } from 'src/components/kc/folderSelectDialog/folderSelectDialog';
+import { useShareAttachment } from 'src/components/shareAttachment/shareAttachment';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import AttachmentsPreview from '../../common/AttachmentsPreview';
 import VersionList from '../../common/AttachmentsPreview/versionList';
@@ -39,6 +44,7 @@ import {
   handleDragSelectFromGap,
   registerNodeItemEvent,
 } from '../../utils/kcevent';
+import { useKcConfirm } from '../useKcConfirm';
 import './KcMain.less';
 
 class KcMain extends Component {
@@ -74,6 +80,7 @@ class KcMain extends Component {
     shareNode: PropTypes.func,
     starNode: PropTypes.func,
     moveOrCopyClick: PropTypes.func,
+    openFolderSelectDialog: PropTypes.func,
     removeNode: PropTypes.func,
     selectItem: PropTypes.func,
     selectSingleItem: PropTypes.func,
@@ -115,6 +122,8 @@ class KcMain extends Component {
     bindEvent(
       this.jqns,
       Object.assign({}, this.props, {
+        moveOrCopyClick: (type, rootId) =>
+          this.props.moveOrCopyClick(type, rootId, this.props.openCreateShare, this.props.openFolderSelectDialog),
         showDetail: this.showDetail,
         handlePreview: this.handlePreview,
         getRootNameAndLink,
@@ -302,6 +311,10 @@ class KcMain extends Component {
       loadListById,
       batchDownload,
     } = this.props;
+    const moveOrCopyClickWithShare = (type, rootId) =>
+      moveOrCopyClick(type, rootId, this.props.openCreateShare, this.props.openFolderSelectDialog);
+    const shareNodeWithShare = item => shareNode(item, this.props.openCreateShare, this.props.openShareAttachment);
+    const addLinkFileWithOpener = (isEdit, item) => addLinkFile(isEdit, item, this.props.openAddLinkFile);
     const { keywords, sortBy, sortType } = params.toObject();
     let kclist;
     const {
@@ -428,17 +441,17 @@ class KcMain extends Component {
                         handlePreview={this.handlePreview}
                         selectedItems={selectedItems}
                         removeNode={removeNode}
-                        moveOrCopyClick={moveOrCopyClick}
+                        moveOrCopyClick={moveOrCopyClickWithShare}
                         restoreNode={restoreNode}
                         updateNodeName={updateNodeName}
                         updateNodeItem={updateNodeItem}
-                        onShareNode={shareNode}
+                        onShareNode={shareNodeWithShare}
                         loadListById={loadListById}
                         handleAddLinkFile={this.handleAddLinkFile}
                         showDetail={this.showDetail}
                         download={() => handleDownloadOne(item)}
                         onStarNode={starNode}
-                        onAddLinkFile={addLinkFile}
+                        onAddLinkFile={addLinkFileWithOpener}
                       />
                     ),
                 )
@@ -517,7 +530,7 @@ class KcMain extends Component {
             onSelectAllItems={selectAllItems}
             onShowAddNewFolder={() => this.handleAddNewFolder(true)}
             changeKcView={this.changeKcView}
-            addLinkFile={addLinkFile}
+            addLinkFile={addLinkFileWithOpener}
             loadRecycleBin={reloadList}
             toggleDetailAndTogglePin={this.toggleDetailAndTogglePin}
           />
@@ -593,7 +606,7 @@ class KcMain extends Component {
                     <i
                       className="icon-task-replace colorPrimary pointer"
                       onClick={() =>
-                        moveOrCopyClick(
+                        moveOrCopyClickWithShare(
                           NODE_OPERATOR_TYPE.MOVE,
                           typeof currentRoot === 'object' &&
                             currentRoot.permission != ROOT_PERMISSION_TYPE.OWNER &&
@@ -609,7 +622,7 @@ class KcMain extends Component {
                   <span className={cx({ hide: isRecycle })}>
                     <i
                       className="icon-knowledge-more-folder colorPrimary pointer"
-                      onClick={() => moveOrCopyClick(NODE_OPERATOR_TYPE.COPY)}
+                      onClick={() => moveOrCopyClickWithShare(NODE_OPERATOR_TYPE.COPY)}
                     />
                   </span>
                 </Tooltip>
@@ -636,11 +649,11 @@ class KcMain extends Component {
               isRecycle={isRecycle}
               isMulti={rightMenuOption && rightMenuOption.isMulti}
               removeNode={removeNode}
-              moveOrCopyClick={moveOrCopyClick}
+              moveOrCopyClick={moveOrCopyClickWithShare}
               restoreNode={restoreNode}
               updateNodeName={updateNodeName}
               performUpdateItem={updateNodeItem}
-              onShareNode={shareNode}
+              onShareNode={shareNodeWithShare}
               changeFolder={item => {
                 navigateTo('/apps/kc' + item.position.replace(md.global.Account.accountId, 'my'));
               }}
@@ -648,7 +661,7 @@ class KcMain extends Component {
               download={selectedItems.size === 1 ? handleDownloadOne : batchDownload}
               showDetail={this.showDetail}
               onStarNode={starNode}
-              onAddLinkFile={addLinkFile}
+              onAddLinkFile={addLinkFileWithOpener}
             >
               {kclist}
             </RightMenu>
@@ -721,7 +734,7 @@ const mapStateToProps = state => ({
   selectedItems: state.kc.selectedItems,
 });
 
-const mapDispatchToProps = dispatch => ({
+const mapDispatchToProps = (dispatch, ownProps) => ({
   updateKcListElement: bindActionCreators(kcActions.updateKcListElement, dispatch),
   changeFolder: bindActionCreators(kcActions.changeFolder, dispatch),
   changeSortBy: bindActionCreators(kcActions.changeSortBy, dispatch),
@@ -735,10 +748,10 @@ const mapDispatchToProps = dispatch => ({
   updateNodeItem: bindActionCreators(kcActions.updateNodeItem, dispatch),
   updateKcBaseUrl: bindActionCreators(kcActions.updateKcBaseUrl, dispatch),
   removeNodeItem: bindActionCreators(kcActions.removeNodeItem, dispatch),
-  removeNode: bindActionCreators(kcActions.removeNode, dispatch),
+  removeNode: nodeStatus => dispatch(kcActions.removeNode(nodeStatus, ownProps.openConfirm)),
   shareNode: bindActionCreators(kcActions.shareNode, dispatch),
   starNode: bindActionCreators(kcActions.starNode, dispatch),
-  restoreNode: bindActionCreators(kcActions.restoreNode, dispatch),
+  restoreNode: () => dispatch(kcActions.restoreNode(ownProps.openConfirm)),
   moveOrCopyClick: bindActionCreators(kcActions.moveOrCopyClick, dispatch),
   selectItem: bindActionCreators(selectActions.selectItem, dispatch),
   selectItems: bindActionCreators(selectActions.selectItems, dispatch),
@@ -749,4 +762,12 @@ const mapDispatchToProps = dispatch => ({
   batchDownload: bindActionCreators(kcActions.batchDownload, dispatch),
 });
 
-export default connect(mapStateToProps, mapDispatchToProps)(KcMain);
+const ConnectedKcMain = connect(mapStateToProps, mapDispatchToProps)(KcMain);
+
+export default withOpeners(ConnectedKcMain, {
+  openConfirm: useKcConfirm,
+  openAddLinkFile: useAddLinkFile,
+  openCreateShare: useCreateShare,
+  openFolderSelectDialog: useFolderSelectDialog,
+  openShareAttachment: useShareAttachment,
+});

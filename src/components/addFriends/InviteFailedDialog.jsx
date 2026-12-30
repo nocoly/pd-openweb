@@ -1,10 +1,18 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Modal } from 'ming-ui/antd-components';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { useAddUserFeedback } from 'src/pages/Admin/user/membersDepartments/structure/components/AddUserFeedback';
 import { INVITE_FAILED_REASON } from './enum';
+
+const FAILED_ACCOUNT_KEYS = [
+  'existAccountInfos',
+  'removedAccountInfos',
+  'limitAccountInfos',
+  'forbidAccountInfos',
+  'failedAccountInfos',
+];
 
 const UserItemWrap = styled.div`
   height: 28px;
@@ -65,7 +73,7 @@ function InviteFailedDialog(props) {
           {accountInfos.map(user => {
             if (failedType === 'removed') {
               return (
-                <div className="flexRow">
+                <div key={user.accountId} className="flexRow">
                   <UserItem {...user} key={user.accountId} />
                   <span
                     className="mLeft20 LineHeight28 Hand colorPrimary Hover_51"
@@ -98,7 +106,6 @@ function InviteFailedDialog(props) {
   };
 
   if (!failedTotal) {
-    alert(_l('邀请成功'));
     return null;
   }
 
@@ -129,5 +136,20 @@ function InviteFailedDialog(props) {
 }
 
 export function useInviteFailedDialog() {
-  return useFunctionWrapComponent(InviteFailedDialog);
+  const { open, holder } = useFunctionWrapComponent(InviteFailedDialog);
+  const openResult = useCallback(
+    ({ result, onSuccess, ...props }) => {
+      // 失败明细由当前邀请弹层持有，只有全部成功时才通知调用方关闭父层。
+      if (FAILED_ACCOUNT_KEYS.some(key => _.get(result, ['results', 0, key, 'length'], 0))) {
+        open({ ...props, result });
+        return;
+      }
+
+      alert(_l('邀请成功'));
+      onSuccess?.();
+    },
+    [open],
+  );
+
+  return { open: openResult, holder };
 }

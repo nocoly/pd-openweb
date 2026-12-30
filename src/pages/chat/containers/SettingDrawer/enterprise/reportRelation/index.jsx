@@ -3,7 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import projectSettingController from 'src/api/projectSetting';
 import structureController from 'src/api/structure';
 import { hasBackStageAdminAuth } from 'src/components/checkPermission';
@@ -109,7 +109,7 @@ export class ReportRelation extends Component {
     const { projectId } = this.state;
     const _this = this;
     var accountId = md.global.Account.accountId;
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       title: _l('添加下属'),
       showMoreInvite: false,
       SelectUserSettings: {
@@ -326,11 +326,13 @@ export class ReportRelation extends Component {
 
 export default function ReportRelationWithModal(props) {
   const [modal, modalContextHolder] = Modal.useModal();
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
 
   return (
     <React.Fragment>
       {modalContextHolder}
-      <ReportRelation {...props} modal={modal} />
+      {dialogSelectUserHolder}
+      <ReportRelation {...props} modal={modal} openDialogSelectUser={openDialogSelectUser} />
     </React.Fragment>
   );
 }

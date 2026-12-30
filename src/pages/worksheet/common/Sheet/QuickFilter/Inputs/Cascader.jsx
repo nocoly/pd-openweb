@@ -18,7 +18,7 @@ export default function RelateRecord(props) {
     <CascaderDropdown
       notLimitCount={true}
       treePopupAlign={{
-        offset: [7, -28],
+        offset: [0, 4],
         overflow: {
           adjustX: true,
           adjustY: true,

@@ -1,10 +1,21 @@
-import React, { Component } from 'react';
+import React, { Component, lazy, Suspense } from 'react';
 import _ from 'lodash';
+import moment from 'moment';
 import { Input, Modal, Select } from 'ming-ui/antd-components';
 import fixedDataAjax from 'src/api/fixedData';
 import projectController from 'src/api/project';
+import { getDateToEn } from 'src/utils/domain/control/date';
+import { DATE_SHOW_TYPES } from 'src/utils/domain/control/setting';
 import OrgNameMultipleLanguages from '../../../components/OrgNameMultipleLanguages';
 import './common.less';
+
+const ShowFormatDialog = lazy(() =>
+  import('src/pages/widgetConfig/widgetSetting/components/WidgetHighSetting/ControlSetting/DateConfig').then(
+    module => ({
+      default: module.ShowFormatDialog,
+    }),
+  ),
+);
 
 const checkFuncs = {
   companyDisplayName: companyDisplayName => {
@@ -37,6 +48,9 @@ export default class SetInfoDialog extends Component {
       langType: window.getCurrentLangCode(),
       geoCountryRegionCode: props.geoCountryRegionCode,
       timeZone: props.timeZone,
+      dateFormat: props.dateFormat || 'YYYY-MM-DD',
+      showDateFormatDialog: false,
+      saving: false,
       timeZones: [],
       regionConfigInfo: [],
       country: [],
@@ -200,10 +214,12 @@ export default class SetInfoDialog extends Component {
       geographyId,
       geoCountryRegionCode,
       timeZone,
+      dateFormat,
       timeZones,
       country,
     } = this.state;
     this.requestPending = true;
+    this.setState({ saving: true });
     return Promise.all([
       fixedDataAjax.checkSensitive({ content: companyDisplayName }),
       fixedDataAjax.checkSensitive({ content: companyName }),
@@ -221,6 +237,7 @@ export default class SetInfoDialog extends Component {
               projectId,
               geoCountryRegionCode,
               timeZone: String(timeZone),
+              dateFormat,
             })
             .then(data => {
               if (data == 0) {
@@ -236,6 +253,7 @@ export default class SetInfoDialog extends Component {
                   geographyId,
                   geoCountryRegionCode,
                   timeZone,
+                  dateFormat,
                   timeZoneName,
                   geoCountryRegionName,
                 });
@@ -253,6 +271,7 @@ export default class SetInfoDialog extends Component {
       })
       .finally(() => {
         this.requestPending = false;
+        this.setState({ saving: false });
       });
   }
 
@@ -272,8 +291,21 @@ export default class SetInfoDialog extends Component {
   }, 500);
 
   renderPreferences = () => {
-    const { geoCountryRegionCode, country = [], timeZone, timeZones, keywords, searchResultCountry = [] } = this.state;
+    const {
+      geoCountryRegionCode,
+      country = [],
+      timeZone,
+      timeZones,
+      dateFormat,
+      keywords,
+      searchResultCountry = [],
+    } = this.state;
     const currentCountry = _.find(country, v => v.id === geoCountryRegionCode) || {};
+    const isCustomDateFormat = !DATE_SHOW_TYPES.some(item => item.format === dateFormat);
+    const dateFormatOptions = DATE_SHOW_TYPES.map(({ format, text }) => ({
+      value: format,
+      label: `${moment().format(format)}${text ? `（${text}）` : ''}`,
+    }));
 
     return (
       <div className="org-preferences">
@@ -305,6 +337,25 @@ export default class SetInfoDialog extends Component {
             onChange={value => this.setState({ timeZone: value })}
           />
         </div>
+        <div className="formGroup">
+          <span className="formLabel">{_l('日期格式')}</span>
+          <div className="formDescribe LineHeight20">
+            {_l('作为平台默认日期格式，支持应用内（日期字段、表单系统时间）及打印导出')}
+          </div>
+          <Select
+            className="w100"
+            value={isCustomDateFormat ? 'custom' : dateFormat}
+            options={dateFormatOptions.concat({ value: 'custom', label: _l('自定义') })}
+            labelRender={({ label }) => (isCustomDateFormat ? `${_l('自定义')}（${getDateToEn(dateFormat)}）` : label)}
+            onSelect={value => {
+              if (value === 'custom') {
+                this.setState({ showDateFormatDialog: true });
+              } else {
+                this.setState({ dateFormat: value });
+              }
+            }}
+          />
+        </div>
       </div>
     );
   };
@@ -321,13 +372,14 @@ export default class SetInfoDialog extends Component {
   }
 
   render() {
-    const { visible } = this.state;
+    const { visible, dateFormat, showDateFormatDialog, saving } = this.state;
     return (
       <Modal
         open={visible}
         title={<span className="Font17 Bold">{_l('修改组织信息')}</span>}
         cancelText={_l('取消')}
         okText={_l('确定')}
+        confirmLoading={saving}
         width={480}
         mask={{ closable: false }}
         keyboard
@@ -338,6 +390,16 @@ export default class SetInfoDialog extends Component {
       >
         {this.renderOrgName()}
         {this.renderPreferences()}
+        {showDateFormatDialog && (
+          <Suspense fallback={null}>
+            <ShowFormatDialog
+              type={15}
+              showformat={dateFormat}
+              onClose={() => this.setState({ showDateFormatDialog: false })}
+              onOk={value => this.setState({ dateFormat: value, showDateFormatDialog: false })}
+            />
+          </Suspense>
+        )}
       </Modal>
     );
   }

@@ -4,8 +4,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView, SvgIcon, UserHead } from 'ming-ui';
-import { DeleteReconfirm, Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Input, Modal, Tooltip, useDeleteReconfirm } from 'ming-ui/antd-components';
 import sheetAjax from 'src/api/worksheet';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
+import { getWorksheetButtonDisplayName } from 'src/utils/services/translation/app';
 
 const Wrap = styled.div`
   height: 650px;
@@ -92,6 +95,32 @@ const Wrap = styled.div`
     }
   }
 `;
+
+function DeleteAction({ data, displayName, onDelete }) {
+  const { open: openDeleteReconfirm, holder } = useDeleteReconfirm();
+  return (
+    <>
+      {holder}
+      <Tooltip title={_l('彻底删除')} placement="bottom">
+        <i
+          className="icon icon-trash mLeft25"
+          onClick={() => {
+            openDeleteReconfirm({
+              title: _l('将彻底删除动作“%0”', displayName),
+              description: _l('彻底删除该数据后，将无法恢复。'),
+              data: [{ text: _l('我确定执行此操作'), value: true }],
+              okText: _l('彻底删除'),
+              buttonType: 'danger',
+              onOk: () => {
+                onDelete(data.btnId);
+              },
+            });
+          }}
+        ></i>
+      </Tooltip>
+    </>
+  );
+}
 
 //回收站
 export default function TrashDialog(props) {
@@ -184,25 +213,14 @@ export default function TrashDialog(props) {
     const data = _.uniq([...list, ...dt]);
 
     if (data.length > 0) {
-      if (isTxt) {
-        return data
-          .map(item => {
-            let view = views.find(o => o.viewId === item) || {};
-            return view.name || _l('该视图已删除');
-          })
-          .join(',');
-      }
+      const viewNames = data
+        .map(viewId => {
+          const view = views.find(item => item.viewId === viewId);
+          return view?.translate_name ?? (view?.name || _l('该视图已删除'));
+        })
+        .join(',');
 
-      return (
-        <span className="">
-          {data
-            .map(item => {
-              let view = views.find(o => o.viewId === item) || {};
-              return view.name || _l('该视图已删除');
-            })
-            .join(',')}
-        </span>
-      );
+      return isTxt ? viewNames : <span>{viewNames}</span>;
     }
 
     return _l('未分配视图');
@@ -214,6 +232,8 @@ export default function TrashDialog(props) {
       className: 'nameWrapTr',
       name: _l('动作名称'),
       render: data => {
+        const displayName = getWorksheetButtonDisplayName(appId, data);
+
         return (
           <div className="flexRow flex alignItemsCenter">
             <div
@@ -237,8 +257,8 @@ export default function TrashDialog(props) {
                 />
               )}
             </div>
-            <div className="flex name Font14 mLeft10 mRight24 WordBreak overflow_ellipsis" title={data.name}>
-              {data.name}
+            <div className="flex name Font14 mLeft10 mRight24 WordBreak overflow_ellipsis" title={displayName}>
+              {displayName}
             </div>
           </div>
         );
@@ -293,7 +313,9 @@ export default function TrashDialog(props) {
       name: _l('删除时间'),
       sorter: true,
       render: data => {
-        return data.updateTime;
+        return getCurrentProject(projectId).dateFormat
+          ? formatProjectDate(data.updateTime, projectId, 'HH:mm:ss')
+          : data.updateTime;
       },
     },
     {
@@ -311,23 +333,7 @@ export default function TrashDialog(props) {
                 }}
               ></i>
             </Tooltip>
-            <Tooltip title={_l('彻底删除')} placement="bottom">
-              <i
-                className="icon icon-trash mLeft25"
-                onClick={() => {
-                  DeleteReconfirm({
-                    title: _l('将彻底删除动作“%0”', data.name),
-                    description: _l('彻底删除该数据后，将无法恢复。'),
-                    data: [{ text: _l('我确定执行此操作'), value: true }],
-                    okText: _l('彻底删除'),
-                    buttonType: 'danger',
-                    onOk: () => {
-                      removeBtn(data.btnId);
-                    },
-                  });
-                }}
-              ></i>
-            </Tooltip>
+            <DeleteAction data={data} displayName={getWorksheetButtonDisplayName(appId, data)} onDelete={removeBtn} />
           </div>
         );
       },
@@ -336,9 +342,13 @@ export default function TrashDialog(props) {
 
   const renderList = item => {
     return (
-      <div className="flexRow trashLi alignItemsCenter">
+      <div key={item.btnId} className="flexRow trashLi alignItemsCenter">
         {columns.map(o => {
-          return <div className={cx('flex flexRow alignItemsCenter', o.className)}>{o.render(item)}</div>;
+          return (
+            <div key={o.id} className={cx('flex flexRow alignItemsCenter', o.className)}>
+              {o.render(item)}
+            </div>
+          );
         })}
       </div>
     );
@@ -348,7 +358,11 @@ export default function TrashDialog(props) {
     return (
       <div className="flexRow trashHeader alignItemsCenter">
         {columns.map(o => {
-          return <div className={cx('flex', o.className)}>{o.id !== 'option' ? o.name : ''}</div>;
+          return (
+            <div key={o.id} className={cx('flex', o.className)}>
+              {o.id !== 'option' ? o.name : ''}
+            </div>
+          );
         })}
       </div>
     );
@@ -392,7 +406,12 @@ export default function TrashDialog(props) {
           onChange={event => {
             const value = event.target.value;
 
-            setState({ keyWords: value, list: allList.filter(item => item.name.indexOf(value) >= 0) });
+            setState({
+              keyWords: value,
+              list: allList.filter(item =>
+                [getWorksheetButtonDisplayName(appId, item), item.name].some(name => name?.includes(value)),
+              ),
+            });
           }}
         />
       }

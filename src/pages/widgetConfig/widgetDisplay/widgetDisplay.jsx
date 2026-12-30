@@ -56,8 +56,7 @@ export default function WidgetDisplay(props) {
 
   const Component = displayTypes[enumWidgetType[type]];
 
-  const { isValid, text: verifyText } = getVerifyInfo(data, { controls: allControls });
-  // 非激活状态或保存后校验字段是否配置正常
+  const { isValid, text: verifyText } = getVerifyInfo(data, { controls: allControls, checkConfig: true });
   const isInvalid = !isValid && !isActive;
   const controlName = isSpecialControl ? data.controlName : data.controlName || _l('字段名称');
   const showTitle = isSpecialControl ? hidetitle !== '1' && controlName : hidetitle !== '1';
@@ -115,6 +114,7 @@ export default function WidgetDisplay(props) {
           <TabHeaderItem {...props} />
         </div>
         <Component {...props} isTab={true} />
+        {isInvalid && <div className="verifyInfo">{verifyText}</div>}
       </TitleContentWrap>
     );
   }

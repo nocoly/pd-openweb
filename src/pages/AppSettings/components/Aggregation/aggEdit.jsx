@@ -3,7 +3,7 @@ import { useSetState } from 'react-use';
 import homeAppApi from 'api/homeApp';
 import _ from 'lodash';
 import { FullScreenCurtain } from 'ming-ui';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import Info from 'src/pages/AppSettings/components/Aggregation/components/Info';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -11,6 +11,8 @@ import { setFavicon } from 'src/utils/services/app';
 import { getFeatureStatus } from 'src/utils/services/project';
 
 export default function AggregationEdit(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { appId, aggTableId } = _.get(props, 'match.params');
   const [{ loading, projectId, name }, setState] = useSetState({
     loading: true,
@@ -52,18 +54,21 @@ export default function AggregationEdit(props) {
   };
 
   return (
-    !loading && (
-      <FullScreenCurtain>
-        <Info
-          id={aggTableId}
-          projectId={projectId}
-          appId={appId}
-          onClose={() => {
-            navigateTo(`/app/${appId}/settings/aggregations${location.search}`);
-          }}
-          appName={name}
-        />
-      </FullScreenCurtain>
-    )
+    <>
+      {buriedUpgradeVersionHolder}
+      {!loading && (
+        <FullScreenCurtain>
+          <Info
+            id={aggTableId}
+            projectId={projectId}
+            appId={appId}
+            onClose={() => {
+              navigateTo(`/app/${appId}/settings/aggregations${location.search}`);
+            }}
+            appName={name}
+          />
+        </FullScreenCurtain>
+      )}
+    </>
   );
 }

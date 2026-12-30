@@ -128,7 +128,7 @@ export default function SheetGroupSelect(props) {
             <div className="contentWrapper">
               <ScrollView>
                 {groups.map(group => (
-                  <React.Fragment>
+                  <React.Fragment key={group.appSectionId}>
                     {renderGroupItem(group)}
                     {group.subVisible && group.childSections.map(subGroup => renderGroupItem(subGroup))}
                   </React.Fragment>

@@ -2,18 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import styled, { keyframes } from 'styled-components';
 import { Icon } from 'ming-ui';
-import { useAgentBus } from '../../agentBus';
 
 // mingo_embed_data_ask 渲染器：通用「向用户提问」卡片。尺寸/颜色严格对齐设计稿 ask-user frame（untangle 语义树）。
-// 入参 { data, docked }：data = { appName?, questions:[{ id, title, multiple?, options:[{ label, isRecommended? }] }] }。
+// 入参 { data, docked, respond, onStop }：data = { appName?, questions:[{ id, title, multiple?, options:[{ label, isRecommended? }] }] }。
 // docked=true：待回答态固定在底部输入区（由 ChatPanel 在最后一条未作答的 ask 上启用）。
 // 单题：问题 + 选项 + 「其他」输入 + 跳过/提交；多题：右上分页器 ← n/N →，单选选中自动进下一题，末题按钮变「提交」。
 // 单选末题（含单题）选中选项即自动提交；多选末题只高亮，仍需手动点「提交」。
-// 提交：经 agentBus('ask:submit') 把作答交给 ChatPanel 打包成 ask_reply 用户消息发回。
+// 提交：经 respond(answers) 回传（会话打包成 ask_reply 用户消息发回）；停止经 onStop。未传回调（如只读分享页）时不可交互。
 
 // 设计 token：卡片 #fafafa / 边框 #cccccc / r12；选项 260x56 r5 / 边框 #eaeaea / 选中 mingo 边框 + mingo 透明浅底；
 // 文字统一 14px（标题 weight 500、选项 400、按钮 700），徽标 11/400，分页计数 13/400。
-const Card = styled.div`
+export const Card = styled.div`
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -23,7 +22,7 @@ const Card = styled.div`
   ${({ $docked }) => ($docked ? 'max-height: 100%;' : 'margin: 16px 0;')}
 `;
 
-const Header = styled.div`
+export const Header = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -37,7 +36,7 @@ const HelpIcon = styled.i`
   color: var(--color-mingo);
 `;
 
-const Pager = styled.div`
+export const Pager = styled.div`
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -62,7 +61,7 @@ const Pager = styled.div`
   }
 `;
 
-const Body = styled.div`
+export const Body = styled.div`
   display: flex;
   flex-direction: column;
   padding: 0 12px;
@@ -72,7 +71,7 @@ const Body = styled.div`
   ${({ $docked }) => $docked && 'flex: 1 1 auto; min-height: 0; overflow-y: auto;'}
 `;
 
-const Title = styled.div`
+export const Title = styled.div`
   margin-top: 8px;
   font-size: 14px;
   font-weight: 500;
@@ -93,7 +92,7 @@ const optionsIn = keyframes`
   }
 `;
 
-const OptionList = styled.div`
+export const OptionList = styled.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -101,7 +100,7 @@ const OptionList = styled.div`
   animation: ${optionsIn} 0.24s ease-in;
 `;
 
-const Option = styled.div`
+export const Option = styled.div`
   display: flex;
   align-items: center;
   gap: 8px;
@@ -145,7 +144,7 @@ const Option = styled.div`
   }
 `;
 
-const Custom = styled.textarea`
+export const Custom = styled.textarea`
   box-sizing: border-box;
   display: block;
   margin-top: 8px;
@@ -172,7 +171,7 @@ const Custom = styled.textarea`
   }
 `;
 
-const Footer = styled.div`
+export const Footer = styled.div`
   display: flex;
   align-items: center;
   /* 设计稿：跳过 + 主按钮右侧成组（非两端对齐），间距约 20px。
@@ -196,7 +195,7 @@ const StopLink = styled.span`
   }
 `;
 
-const SkipLink = styled.span`
+export const SkipLink = styled.span`
   font-size: 14px;
   line-height: 20px;
   color: var(--color-text-secondary);
@@ -208,7 +207,7 @@ const SkipLink = styled.span`
   }
 `;
 
-const PrimaryButton = styled.button`
+export const PrimaryButton = styled.button`
   height: 32px;
   padding: 0 20px;
   border: 0;
@@ -242,12 +241,11 @@ function normalizeQuestions(data) {
     }));
 }
 
-export default function Ask({ data, docked = false }) {
+export default function Ask({ data, docked = false, respond, onStop }) {
   const questions = useMemo(() => normalizeQuestions(data), [data]);
   // appName 为可选上下文（卡片头不展示，沿用聊天窗标题），此处不消费
   const multi = questions.length > 1;
 
-  const bus = useAgentBus();
   const [current, setCurrent] = useState(0);
   const submittedRef = useRef(false);
   // answers 按题目位置 index 键入（不用 q.id：上游数据可能给出重复 id，否则会多题共用同一份作答而串选）
@@ -334,17 +332,18 @@ export default function Ask({ data, docked = false }) {
   }
 
   function submit(skipCurrent, answersOverride) {
-    if (submittedRef.current) return;
+    // 先判断可回传再置位：无回传通道时不能把卡片锁死在「已提交」
+    if (submittedRef.current || !respond) return;
     submittedRef.current = true;
-    bus.emit('ask:submit', { answers: collect(skipCurrent, answersOverride) });
+    respond(collect(skipCurrent, answersOverride));
   }
 
   // 停止：作答前的逃生口。不作答也不跳过（跳过=继续下一步），直接结束这轮设计与搭建，
   // 由 ChatPanel 终止服务端 run 并收掉提问卡、把底部还给输入框。
   function handleStop() {
-    if (submittedRef.current) return;
+    if (submittedRef.current || !onStop) return;
     submittedRef.current = true;
-    bus.emit('ask:stop');
+    onStop();
   }
 
   function handleSkip() {
@@ -419,6 +418,8 @@ export default function Ask({ data, docked = false }) {
 Ask.propTypes = {
   data: PropTypes.object,
   docked: PropTypes.bool,
+  respond: PropTypes.func,
+  onStop: PropTypes.func,
 };
 
 // —— 流式骨架：ask 围栏一出现（JSON 还没流完）就先占住底部，给「提问卡即将到来」的结构反馈。
@@ -433,7 +434,7 @@ const shimmer = keyframes`
   }
 `;
 
-const Skel = styled.div`
+export const Skel = styled.div`
   flex-shrink: 0;
   height: ${p => p.$h}px;
   width: ${p => p.$w || '100%'};
@@ -485,13 +486,13 @@ const SummaryCard = styled.div`
   background: var(--color-background-card);
   overflow: hidden;
   .qa {
-    padding: 12px;
+    padding: ${({ $compact }) => ($compact ? '10px 12px' : '12px')};
   }
   .qa + .qa {
     border-top: 1px solid var(--color-border-primary);
   }
   .qa .q {
-    font-size: 14px;
+    font-size: ${({ $compact }) => ($compact ? '13px' : '14px')};
     font-weight: 500;
     line-height: 22px;
     color: var(--color-text-primary);
@@ -499,20 +500,20 @@ const SummaryCard = styled.div`
   }
   .qa .a {
     margin-top: 2px;
-    font-size: 14px;
+    font-size: ${({ $compact }) => ($compact ? '13px' : '14px')};
     line-height: 22px;
     color: var(--color-text-secondary);
     word-break: break-word;
   }
 `;
 
-export function AskReply({ data }) {
+export function AskReply({ data, compact = false }) {
   const items = data && Array.isArray(data.answers) ? data.answers : [];
 
   if (!items.length) return null;
 
   return (
-    <SummaryCard>
+    <SummaryCard $compact={compact}>
       {items.map((item, idx) => {
         const parts = [...(Array.isArray(item.selected) ? item.selected : [])];
 
@@ -532,4 +533,5 @@ export function AskReply({ data }) {
 
 AskReply.propTypes = {
   data: PropTypes.object,
+  compact: PropTypes.bool,
 };

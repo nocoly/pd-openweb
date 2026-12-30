@@ -3,8 +3,9 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import merchantInvoiceApi from 'src/api/merchantInvoice';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -16,7 +17,7 @@ import InvoiceList from './components/InvoiceList';
 import TaxNumber from './components/TaxNumber';
 import { TABS } from './config';
 
-export default class Invoice extends Component {
+class Invoice extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -53,6 +54,8 @@ export default class Invoice extends Component {
   }
 
   render() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const {
       loading,
       currentTab,
@@ -190,3 +193,4 @@ export default class Invoice extends Component {
     );
   }
 }
+export default withOpeners(Invoice, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });

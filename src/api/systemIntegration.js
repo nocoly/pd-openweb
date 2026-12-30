@@ -1,8 +1,8 @@
 export default {
   /**
-   * 获取工作表云打印绑定状态
+   * 供工作表打印设置查询云打印是否已绑定，不返回集成对象或凭据。
    * @param {Object} args 请求参数
-   * @param {string} args.worksheetId 工作表 Id
+   * @param {string} args.worksheetId 用于校验打印设置权限并解析所属组织的工作表 Id。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}

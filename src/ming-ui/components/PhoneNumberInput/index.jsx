@@ -128,12 +128,18 @@ export default function PhoneNumberInput({
   );
 
   const showValue = useMemo(() => {
-    return editing ? numberValue : formatPhoneDisplay(value, numberValue);
+    if (editing) {
+      return numberValue.replace(/[\s().-]/g, '');
+    }
+
+    return formatPhoneDisplay(value, numberValue);
   }, [numberValue, editing, value]);
 
   const emitIfChanged = nextValue => {
-    if (nextValue !== value) {
-      onChange(nextValue);
+    const normalizedValue = nextValue.replace(/\s+/g, '');
+
+    if (normalizedValue !== value) {
+      onChange(normalizedValue);
     }
   };
 
@@ -181,8 +187,11 @@ export default function PhoneNumberInput({
 
   useEffect(() => {
     if (isSelectingCountryRef.current) return;
-
-    const parsed = parsePhoneValue({ value, defaultCountry, code: codeRef.current });
+    // 编辑中清空号码时保留刚选的区号，同时清空本地号码。
+    const parsed =
+      !value && editing && codeRef.current
+        ? { code: codeRef.current, numberValue: '' }
+        : parsePhoneValue({ value, defaultCountry, code: codeRef.current });
 
     codeRef.current = parsed.code;
     setCode(prevCode => (parsed.code !== prevCode ? parsed.code : prevCode));
@@ -190,7 +199,7 @@ export default function PhoneNumberInput({
       const nextNumberValue = parsed.numberValue || '';
       return nextNumberValue !== prevNumberValue ? nextNumberValue : prevNumberValue;
     });
-  }, [value, defaultCountry]);
+  }, [value, defaultCountry, editing]);
 
   useEffect(() => {
     if (editing) {
@@ -293,12 +302,13 @@ export default function PhoneNumberInput({
               return;
             }
 
-            onBlur(getNumberValue());
+            // 失焦仅切换展示，不能用解析后的本地号码重新拼接并覆盖原值。
+            onBlur(value);
             setIsEditing(false);
           }}
           onKeyDown={onKeyDown}
           onChange={e => {
-            const inputValue = (e.target.value || '').trim();
+            const inputValue = (e.target.value || '').replace(/[\s().-]/g, '');
 
             if (hiddenCountry) {
               setNumberValue(inputValue);
@@ -310,7 +320,7 @@ export default function PhoneNumberInput({
 
             if (parsed) {
               const nextCode = parsed.code;
-              const nextNumber = parsed.numberValue || '';
+              const nextNumber = inputValue.slice(nextCode.length).trim();
 
               if (nextCode !== code) {
                 codeRef.current = nextCode;
@@ -318,7 +328,8 @@ export default function PhoneNumberInput({
               }
 
               setNumberValue(nextNumber);
-              emitIfChanged(parsed.e164);
+              // 输入完整号码时保留原值，号码库的 e164 可能移除本地前导 0。
+              emitIfChanged(inputValue);
 
               return;
             }

@@ -4,14 +4,14 @@ import { includes } from 'lodash';
 import _ from 'lodash';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import { formatFormulaDate } from 'src/utils/domain/control/date';
-import { getShowFormat } from 'src/utils/domain/control/date';
+import { formatFormulaDate, getShowFormat, getTimeZoneText } from 'src/utils/domain/control/date';
 import { formatStrZero, toFixed } from 'src/utils/domain/control/number';
 import { UNIT_TO_TEXT } from 'src/utils/domain/control/setting';
-import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { getAppTimeZone } from 'src/utils/platform/runtime/config';
+import { dateConvertToUserZone, dateServerZoneToAppZone } from 'src/utils/platform/runtime/timeZone';
 
 const DateCalc = props => {
-  const { value, enumDefault, unit, advancedSetting, dot, formDisabled } = props;
+  const { value, enumDefault, unit, advancedSetting, dot, formDisabled, appId } = props;
 
   const getContent = () => {
     let content;
@@ -33,16 +33,26 @@ const DateCalc = props => {
       content = hideUnit ? [prefix, formatValue, suffix].filter(Boolean).join(' ') : formatValue;
     } else {
       const showFormat = getShowFormat({ advancedSetting: { ...advancedSetting, showtype: unit || '1' } });
+      const appTimeZone = getAppTimeZone(appId);
+      const useAppTimeZone =
+        enumDefault === 2 && unit === '1' && advancedSetting.timezonetype === '1' && appTimeZone !== undefined;
+      const convertTimeZone = useAppTimeZone
+        ? date => dateServerZoneToAppZone(date, appTimeZone)
+        : dateConvertToUserZone;
 
       if (includes(showFormat, ':')) {
         content = moment(value).year()
-          ? moment(dateConvertToUserZone(moment(moment(value), showFormat))).format(showFormat)
-          : moment(dateConvertToUserZone(moment(value, showFormat))).format(showFormat);
+          ? moment(convertTimeZone(moment(moment(value), showFormat))).format(showFormat)
+          : moment(convertTimeZone(moment(value, showFormat))).format(showFormat);
       } else {
         content = moment(value).year()
           ? moment(moment(moment(value), showFormat)).format(showFormat)
           : moment(moment(value, showFormat)).format(showFormat);
       }
+
+      const timeZoneText =
+        useAppTimeZone && advancedSetting.showtimezone === '1' ? getTimeZoneText({ advancedSetting }, appId) : '';
+      if (timeZoneText) content += ` ${timeZoneText}`;
     }
 
     return content;
@@ -62,8 +72,12 @@ DateCalc.propTypes = {
   advancedSetting: PropTypes.object,
   dot: PropTypes.number,
   formDisabled: PropTypes.bool,
+  appId: PropTypes.string,
 };
 
 export default memo(DateCalc, (prevProps, nextProps) => {
-  return _.isEqual(_.pick(prevProps, ['value', 'formDisabled']), _.pick(nextProps, ['value', 'formDisabled']));
+  return _.isEqual(
+    _.pick(prevProps, ['value', 'formDisabled', 'enumDefault', 'unit', 'advancedSetting', 'appId']),
+    _.pick(nextProps, ['value', 'formDisabled', 'enumDefault', 'unit', 'advancedSetting', 'appId']),
+  );
 });

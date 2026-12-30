@@ -1,6 +1,9 @@
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { addSubPathOfRoutes } from 'src/utils/platform/navigation/path';
 
+const enableHapComponents =
+  process.env.NODE_ENV === 'development' || window.location.origin === 'https://sandbox.mingdao.com';
+
 export const ROUTE_CONFIG = addSubPathOfRoutes({
   chatWindow: {
     path: '/chat_window',
@@ -148,6 +151,17 @@ export const ROUTE_CONFIG = addSubPathOfRoutes({
     component: () => import('src/pages/Admin'),
     title: _l('组织管理'),
   },
+  oauthConfig: {
+    path: '/oauthConfig/:projectId/:oAuthAppId',
+    exact: true,
+    component: () => import('src/pages/Admin/integration/oauth/configLandingPage'),
+  },
+  connectAi: {
+    path: '/connect-ai/:projectId',
+    exact: true,
+    component: () => import('src/pages/ConnectAi/ConnectAiPage'),
+    title: _l('连接 AI'),
+  },
   dingSyncCourse: {
     path: '/dingSyncCourse/:projectId?',
     component: () => import('src/pages/Admin/integration/platformIntegration/ding/dingSyncCourse/dingSyncCourse'),
@@ -180,7 +194,7 @@ export const ROUTE_CONFIG = addSubPathOfRoutes({
   },
   print: {
     path: '/print/:printType/:typeId',
-    component: () => import('src/components/print'),
+    component: () => import('src/pages/task/containers/print'),
   },
   workflowEdit: {
     path: '/workflowedit/:flowId/:type?/:operator?/:operatorId?',
@@ -205,6 +219,10 @@ export const ROUTE_CONFIG = addSubPathOfRoutes({
     component: () => import('src/pages/worksheet/views/GunterView/components/GunterExport'),
     title: _l('正在导出，请稍候...'),
   },
+  compute: {
+    path: '/compute',
+    component: () => import('src/pages/compute'),
+  },
   home: {
     path: ['/dashboard', '/app/my/(group|owned)?/:projectId?/:groupType?/:groupId?', '/favorite', '/app/lib/'],
     component: () =>
@@ -220,11 +238,13 @@ export const ROUTE_CONFIG = addSubPathOfRoutes({
     component: () => import('../layouts/ApplicationShell'),
     title: _l('应用'),
   },
-  view: {
-    path: '/demo',
-    component: () => import('src/pages/Demos'),
-    title: _l('应用'),
-  },
+  ...(enableHapComponents && {
+    hapComponents: {
+      path: '/hap-components',
+      exact: true,
+      component: () => import('src/pages/HapComponents'),
+    },
+  }),
   integrationTask: {
     path: '/integration/taskCon/:id/:type?',
     component: () => import('src/pages/integration/dataIntegration/TaskCon'),
@@ -293,7 +313,9 @@ export const ROUTE_CONFIG = addSubPathOfRoutes({
 });
 
 const withoutHeaderPathList = [
-  'demo',
+  'oauthConfig',
+  'connect-ai',
+  ...(enableHapComponents ? ['hap-components'] : []),
   'apps/kcupload',
   'apps/kcshare',
   'apps/kc/shareFolder',
@@ -320,7 +342,9 @@ const withoutHeaderPathList = [
   'dataMirrorPreview',
 ];
 const withoutChatPathList = [
-  'demo',
+  'oauthConfig',
+  'connect-ai',
+  ...(enableHapComponents ? ['hap-components'] : []),
   'apps/kcupload',
   'apps/kcshare',
   'apps/kc/shareFolder',

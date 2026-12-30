@@ -1,7 +1,6 @@
 ﻿import kcAjax from 'src/api/kc';
 import postAjax from 'src/api/post';
 import 'src/components/autoTextarea/autoTextarea';
-import MentionsInput from 'src/components/MentionsInput';
 import VoteUpdater from '../../voteUpdater/voteUpdater';
 
 let langUploadFiles = _l('上传附件') + '...';
@@ -105,7 +104,7 @@ const MyUpdater = {
         }
       });
 
-    MentionsInput({
+    this.options.openMentionsInput({
       input: textareaUpdaterEl,
       getPopupContainer: () => textareaUpdaterEl.parentNode,
       popupAlignOffset: [0, -10],

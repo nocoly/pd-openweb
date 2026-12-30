@@ -50,6 +50,10 @@ export default function Input(props) {
     <Wrap className={cx({ hideDynamic })}>
       <DynamicDefaultValue
         {..._.pick(props, [
+          'getType',
+          'relationViewId',
+          'pageId',
+          'filterGroupId',
           'allControls',
           'globalSheetInfo',
           'onChange',

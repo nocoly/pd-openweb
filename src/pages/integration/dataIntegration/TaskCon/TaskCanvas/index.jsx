@@ -192,7 +192,7 @@ class TaskCanvas extends Component {
         cb,
       );
       if (!isSucceeded && errorMsgList) {
-        return Modal.confirm({
+        return this.props.modal.confirm({
           title: _l('报错信息'),
           className: 'connectorErrorDialog',
           content: (
@@ -372,4 +372,13 @@ class TaskCanvas extends Component {
   }
 }
 
-export default TaskCanvas;
+export default React.forwardRef(function TaskCanvasWithModal(props, ref) {
+  const [modal, modalContextHolder] = Modal.useModal();
+
+  return (
+    <React.Fragment>
+      {modalContextHolder}
+      <TaskCanvas {...props} ref={ref} modal={modal} />
+    </React.Fragment>
+  );
+});

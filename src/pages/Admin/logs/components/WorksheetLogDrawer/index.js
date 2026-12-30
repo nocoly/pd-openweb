@@ -10,7 +10,7 @@ import WorksheetLog from './WorksheetLog';
 import './index.less';
 
 export default function WorksheetLogDrawer(props) {
-  const { visible, appId, selectWorksheetId: defaultWorksheetId, onClose = () => {} } = props;
+  const { visible, appId, projectId, selectWorksheetId: defaultWorksheetId, onClose = () => {} } = props;
   const worksheetListRef = useRef(null);
   const [{ worksheetLoading, worksheetList, selectWorksheetId, searchValue, searchWorksheetList }, setData] =
     useSetState({
@@ -116,7 +116,7 @@ export default function WorksheetLogDrawer(props) {
             <i className="icon icon-close Font18 Hand" onClick={onClose} />
           </div>
           <div className="flex logContent minHeight0">
-            {selectWorksheetId && <WorksheetLog worksheetId={selectWorksheetId} rowId="" />}
+            {selectWorksheetId && <WorksheetLog projectId={projectId} worksheetId={selectWorksheetId} rowId="" />}
           </div>
         </div>
       </div>

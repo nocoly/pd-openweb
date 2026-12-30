@@ -1,7 +1,7 @@
 import React from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
-import { openAddRecord } from 'mobile/Record/addRecord';
+import { useMobileAddRecord } from 'mobile/Record/addRecord';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getFirstGroupDefaultValue, getSecondGroupDefaultValue } from 'src/utils/services/worksheet/board';
 
@@ -22,6 +22,7 @@ const AddBtnWrap = styled.div`
 `;
 
 const AddRecordBtn = props => {
+  const { open: openMobileAddRecord, holder: mobileAddRecordHolder } = useMobileAddRecord();
   const {
     className,
     appId,
@@ -51,7 +52,7 @@ const AddRecordBtn = props => {
       ...(secondGroupValue === '-1' || !secondGroupValue ? {} : { [secondGroupControlId]: secondGroupValue }),
     };
 
-    openAddRecord({
+    openMobileAddRecord({
       className: 'full',
       worksheetInfo,
       appId: appId,
@@ -83,9 +84,12 @@ const AddRecordBtn = props => {
   };
 
   return (
-    <AddBtnWrap className={`addBoardRecord ${className}`} onClick={handleClick}>
-      <i className="icon icon-add"></i>
-    </AddBtnWrap>
+    <React.Fragment>
+      {mobileAddRecordHolder}
+      <AddBtnWrap className={`addBoardRecord ${className}`} onClick={handleClick}>
+        <i className="icon icon-add"></i>
+      </AddBtnWrap>
+    </React.Fragment>
   );
 };
 

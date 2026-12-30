@@ -1,26 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Textarea } from 'ming-ui';
+import { Input } from 'ming-ui/antd-components';
 
 export default function EditText({ content, onBlur, style }) {
   const [value, setValue] = useState(content);
   const $ref = useRef(null);
+
   useEffect(() => {
-    setTimeout(() => {
-      const $dom = $ref.current;
+    const timer = setTimeout(() => {
+      const $dom = $ref.current?.resizableTextArea?.textArea;
       if (!$dom) return;
-      $dom.setSelectionRange(0, value.length);
       $dom.focus();
+      $dom.select();
     }, 200);
+
+    return () => clearTimeout(timer);
   }, []);
+
   return (
-    <Textarea
-      manualRef={ref => {
-        $ref.current = ref;
-      }}
-      defaultValue={value}
+    <Input.TextArea
+      ref={$ref}
+      autoSize
+      variant="borderless"
       style={{
-        boxShadow: 'none',
-        border: 'none',
         wordBreak: 'break-all',
         minHeight: '22px',
         marginBottom: '-6px',
@@ -29,7 +30,7 @@ export default function EditText({ content, onBlur, style }) {
       }}
       className="editTitleTextInput"
       value={value}
-      onChange={setValue}
+      onChange={event => setValue(event.target.value)}
       onBlur={() => {
         onBlur(value, value !== content);
       }}

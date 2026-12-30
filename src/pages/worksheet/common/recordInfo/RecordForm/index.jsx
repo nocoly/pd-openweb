@@ -20,7 +20,7 @@ import { isPublicLink } from 'src/utils/platform/runtime/shareState';
 import RecordPay from '../RecordPay';
 import Abnormal from './Abnormal';
 import FormCover from './FormCover';
-import FormHeader from './FormHeader';
+import FormHeader, { getWorksheetNameVisible } from './FormHeader';
 import FormSection, { getDefaultIsUnfold } from './FormSection';
 
 export const RecordFormContext = React.createContext();
@@ -44,7 +44,7 @@ const FixedCon = styled.div`
   position: absolute;
   bottom: 0px;
   width: 100%;
-  background: var(--color-background-primary);
+  background: var(--color-background-card);
 `;
 const Bottom = styled.div`
   height: 48px;
@@ -65,7 +65,7 @@ const StickyBar = styled.div`
   color: var(--color-text-title);
   line-height: 32px;
   display: flex;
-  background-color: var(--color-background-primary);
+  background-color: var(--color-background-card);
   cursor: pointer;
   .title {
     color: var(--color-text-secondary);
@@ -383,7 +383,7 @@ function RecordForm(props) {
         $(sectionTabBarElement).css({
           position: 'sticky',
           top: stickyH,
-          background: 'var(--color-background-primary)',
+          background: 'var(--color-background-card)',
           zIndex: 3,
         });
       }
@@ -577,8 +577,12 @@ function RecordForm(props) {
                       }
                     }}
                   >
-                    <div className="title">{recordinfo.worksheetName}</div>
-                    <div className="splitter">/</div>
+                    {getWorksheetNameVisible(recordinfo.roleType, recordinfo.hasWorksheetAccess) && (
+                      <Fragment>
+                        <div className="title">{recordinfo.worksheetName}</div>
+                        <div className="splitter">/</div>
+                      </Fragment>
+                    )}
                     <div className="content ellipsis" title={recordTitle}>
                       {recordTitle}
                     </div>
@@ -616,7 +620,7 @@ function RecordForm(props) {
                     isEditing={iseditting}
                     ignoreLock={ignoreLock}
                     isRecordLock={isRecordLock}
-                    forceFull={formWidth < 500 ? 1 : undefined}
+                    forceFull={formWidth < 500}
                     ref={customwidget}
                     from={from === 21 ? from : recordId ? 3 : isMobile ? 5 : 2}
                     isDraft={from === RECORD_INFO_FROM.DRAFT || isDraft}
@@ -656,6 +660,7 @@ function RecordForm(props) {
                     appId={recordinfo.appId}
                     entityName={recordinfo.entityName}
                     isCharge={get(viewContext, 'isCharge') || recordbase.isCharge}
+                    onFormRenderDataChange={props.onFormRenderDataChange}
                     onFormDataReady={dataFormat => {
                       setRuntimeFormData({
                         recordId,

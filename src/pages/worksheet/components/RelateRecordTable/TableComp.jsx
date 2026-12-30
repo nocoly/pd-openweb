@@ -6,6 +6,7 @@ import { find, findIndex, get, includes, isArray, isEmpty, isEqual, uniq, uniqBy
 import _ from 'lodash';
 import { arrayOf, bool, func, number, shape } from 'prop-types';
 import styled from 'styled-components';
+import { Modal } from 'ming-ui/antd-components';
 import { useBatchEditRecord } from 'worksheet/common/BatchEditRecord';
 import { useAddRecord } from 'worksheet/common/newRecord/addRecord';
 import { getTreeExpandCellWidth } from 'worksheet/common/TreeTableHelper';
@@ -18,6 +19,7 @@ import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { RECORD_INFO_FROM, ROW_HEIGHT, WORKSHEETTABLE_FROM_MODULE } from 'src/utils/domain/worksheet/constants';
 import { getSheetStylesOfRelateRecordTable } from 'src/utils/domain/worksheet/helpers';
 import { getRecordColorConfig } from 'src/utils/domain/worksheet/record';
+import { getRelationMaster } from 'src/utils/domain/worksheet/relationMaster';
 import { getSheetViewRows } from 'src/utils/domain/worksheet/tree';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { addBehaviorLog } from 'src/utils/services/project';
@@ -111,6 +113,7 @@ function getPageRecords({ records = [], pageSize = PAGE_SIZE, pageIndex = 1, isT
 }
 
 function TableComp(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     view,
     iseditting,
@@ -288,10 +291,11 @@ function TableComp(props) {
   }
 
   const renderRowHead = ({ className, style, rowIndex, row, isColumnPopup = false }) => {
-    const isSavedRecord = !!find(originalRecords, { rowid: row.rowid });
+    const isSavedRecord = (!isNewRecord && base.saveSync) || !!find(originalRecords, { rowid: row.rowid });
     const canRemoveRelation = allowRemoveRelation || !isSavedRecord;
     return (
       <RowHead
+        openConfirm={modal.confirm}
         tableId={tableId}
         isColumnPopup={isColumnPopup}
         showNumber={showNumber && !isTreeTableView}
@@ -301,6 +305,7 @@ function TableComp(props) {
         selected={includes(selectedRowIds, row.rowid)}
         allIsSelected={allIsSelected}
         relateRecordControlId={control.controlId}
+        relationMaster={getRelationMaster({ ...base, controlId: control.controlId })}
         allowOpenRecord={allowOpenRecord}
         view={view}
         className={className}
@@ -448,6 +453,7 @@ function TableComp(props) {
 
   return (
     <React.Fragment>
+      {contextHolder}
       {addRecordHolder}
       {batchEditRecordHolder}
       <WorksheetTable
@@ -495,7 +501,7 @@ function TableComp(props) {
         viewId={control.viewId}
         sheetSwitchPermit={sheetSwitchPermit}
         lineEditable={
-          (tableConfig.allowLineEdit || control.type === 51) &&
+          tableConfig.allowLineEdit &&
           !control.disabled &&
           allowEdit &&
           controlPermission.editable &&
@@ -628,6 +634,15 @@ function TableComp(props) {
         }}
         actions={{
           updateTreeNodeExpansion,
+          getTreeDefaultRelatedSheet: () => {
+            if (!recordId || isDraft || control.type !== 29 || worksheetId === relateWorksheetInfo.worksheetId) return;
+            if (!find(controls, { type: 29, dataSource: worksheetId, sourceControlId: control.controlId })) return;
+            return {
+              worksheetId,
+              relateSheetControlId: control.controlId,
+              value: actions.getDefaultRelatedSheetValue(formData, recordId),
+            };
+          },
           onTreeAddRecord: (parentRow, record) => {
             const newRecord = { ...record, pid: parentRow.rowid };
             appendRecords([newRecord]);

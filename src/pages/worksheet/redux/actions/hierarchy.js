@@ -3,6 +3,7 @@ import _, { get, isEmpty, isFunction } from 'lodash';
 import sheetAjax from 'src/api/worksheet';
 import { formatQuickFilter } from 'src/utils/domain/worksheet/filter';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
+import { shouldWaitForMobileHierarchyQuery } from '../hierarchyQuery';
 import { dealData, getCurrentView, getParaIds } from '../util';
 import { updateNavGroup } from './navFilter.js';
 
@@ -60,6 +61,7 @@ const getTotalDataIds = (hierarchyViewData = {}, total = 0) => {
 export function expandedMultiLevelHierarchyData(args, changeFilters) {
   return (dispatch, getState) => {
     const { sheet } = getState();
+    if (shouldWaitForMobileHierarchyQuery(sheet)) return;
     const { quickFilter, navGroupFilters } = sheet;
     const { searchType, ...rest } = sheet.filters || {};
     const params = getParaIds(sheet);
@@ -91,6 +93,7 @@ export function expandedMultiLevelHierarchyData(args, changeFilters) {
 
     hierarchyPromiseObj.then(({ data, count, resultCode }) => {
       hierarchyPromiseViewIds = hierarchyPromiseViewIds.filter(o => o !== params.viewId);
+      if (shouldWaitForMobileHierarchyQuery(getState().sheet)) return;
       if (resultCode === 1) {
         const treeData = dealData(data);
         const totalDataOver = getTotalDataIds(data).length;
@@ -137,6 +140,7 @@ function getHierarchyDataRecursion({ worksheet, records, kanbanKey, index, para 
   const { dispatch, getState, viewControls, level, filters, ...rest } = para;
   // 筛选条件异步加载，重新获取数据时暂停上一次递归请求
   const { sheet } = getState();
+  if (shouldWaitForMobileHierarchyQuery(sheet)) return;
   if (!_.isEqual(_.get(filters, 'filtersGroup') || [], _.get(sheet, 'filters.filtersGroup') || [])) return;
 
   if (records.length >= 1000 || index > level || index > viewControls.length) {
@@ -164,6 +168,7 @@ function getHierarchyDataRecursion({ worksheet, records, kanbanKey, index, para 
       }),
     )
     .then(({ data }) => {
+      if (shouldWaitForMobileHierarchyQuery(getState().sheet)) return;
       if (data.length < 1) {
         const treeData = dealData(records);
         dispatch({ type: 'INIT_HIERARCHY_VIEW_DATA', data: treeData });
@@ -188,6 +193,7 @@ function getHierarchyDataRecursion({ worksheet, records, kanbanKey, index, para 
 export const expandMultiLevelHierarchyDataOfMultiRelate = level => {
   return (dispatch, getState) => {
     const { sheet } = getState();
+    if (shouldWaitForMobileHierarchyQuery(sheet)) return;
     const { worksheetInfo = {}, filters } = sheet;
     const { worksheetId } = worksheetInfo;
     const { viewControls, viewId } = getCurrentView(sheet);
@@ -202,6 +208,7 @@ export const expandMultiLevelHierarchyDataOfMultiRelate = level => {
         }),
       )
       .then(({ data, count }) => {
+        if (shouldWaitForMobileHierarchyQuery(getState().sheet)) return;
         const kanbanKey = genKanbanKeyByData(data);
         dispatch({
           type: 'CHANGE_HIERARCHY_TOP_LEVEL_DATA_COUNT',
@@ -763,7 +770,14 @@ export function initHierarchyRelateSheetControls(payload) {
 export function getDefaultHierarchyData(view, { changeFilters } = {}) {
   return (dispatch, getState) => {
     const { sheet } = getState();
-    const { viewId, viewControl, viewControls, childType } = isEmpty(view) ? getCurrentView(sheet) : view;
+    const currentView = isEmpty(view) ? getCurrentView(sheet) : view;
+
+    if (shouldWaitForMobileHierarchyQuery(sheet, currentView)) {
+      dispatch({ type: 'CHANGE_HIERARCHY_DATA_STATUS', data: { loading: false } });
+      return;
+    }
+
+    const { viewId, viewControl, viewControls, childType } = currentView;
     const pageSize =
       Number(childType) === 2
         ? 50

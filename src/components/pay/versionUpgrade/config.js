@@ -84,7 +84,7 @@ const featureData = [
     className: 'aiWelfarePoint',
     name: _l('AI 福利点'),
     dataTip: _l(
-      '「AI 福利点」（1福利点=1个信用点）可用于抵扣 mingo 中AI搭建和查询功能费用，组织所有用户共享；使用 AI 搭建应用时会优先消耗 AI 福利点，额度用尽后再从通用信用点扣费',
+      '「AI 福利点」（1 福利点 = 1 个信用点）可用于抵扣 Mingo AI 功能及 Compute 费用，组织所有用户共享；使用时优先消耗 AI 福利点，额度用尽后再从通用信用点扣费',
     ),
     value0: _l('一次性赠送50'),
     value1: _l('50/月'),
@@ -238,7 +238,7 @@ const featureData = [
   },
   {
     className: 'watermark',
-    name: _l('附件（图片）水印'),
+    name: _l('附件（图片、Office文档）水印'),
     dataTip: '',
     value0: 'basicNo',
     value1: 'basicNo',

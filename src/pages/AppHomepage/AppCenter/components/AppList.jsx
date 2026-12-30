@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
+import { Modal } from 'ming-ui/antd-components';
 import SortableAppList from './SortableAppList';
 import './AppList.less';
 
@@ -10,10 +11,12 @@ const Con = styled.div`
 `;
 
 export default function AppList(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { projectId, groupType, groupId, apps = [], actions = {} } = props;
   const [newAppItemId, setNewAppItemId] = useState();
   return (
     <Con className="myAppGroupDetail">
+      {modalContextHolder}
       <SortableAppList
         {...props}
         disabled={projectId === 'external'}
@@ -26,19 +29,19 @@ export default function AppList(props) {
           actions.updateApp(app);
         }}
         onAppChange={(app, isUpdateExternalLink) => {
-          actions.saveApp(app, isUpdateExternalLink);
+          return actions.saveApp(app, isUpdateExternalLink);
         }}
         onCopy={({ id, appId }) => {
           actions.copyApp({ id, groupId }, appId);
         }}
         createAppFromEmpty={(app, cb) => {
-          actions.createAppFromEmpty({ ...app, groupId, groupType }, cb || setNewAppItemId);
+          return actions.createAppFromEmpty({ ...app, groupId, groupType }, cb || setNewAppItemId);
         }}
         handleApp={({ mode, ...args }) => {
           if (mode === 'del') {
             actions.deleteApp(args);
           } else if (mode === 'quit') {
-            actions.quitApp(args);
+            actions.quitApp(args, confirmModal.confirm);
           } else if (mode === 'mark') {
             actions.markApp(args);
           }

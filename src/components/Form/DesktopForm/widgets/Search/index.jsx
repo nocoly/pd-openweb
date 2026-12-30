@@ -5,7 +5,7 @@ import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Button, Select } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { checkValueByFilterRegex } from '../../../core/formUtils';
 import {
@@ -27,6 +27,8 @@ const getSearchButtonStyle = (background, borderColor, maxWidth) => {
 };
 
 const Search = props => {
+  const { open: upgradeVersionDialog, holder: upgradeVersionHolder } = useUpgradeVersionDialog();
+
   const {
     advancedSetting = {},
     defaultSelectProps = {},
@@ -43,7 +45,6 @@ const Search = props => {
     enumDefault2,
     onChange,
     isCell,
-    isFormDetail,
   } = props;
   const { itemsource, itemtitle, itemdesc, responsemap, clicksearch, searchfirst, filterregex } = advancedSetting;
   const min = advancedSetting.min || '0';
@@ -224,18 +225,22 @@ const Search = props => {
     const { background, bordercolor } = safeParse(advancedSetting.cardstyle || '{}', 'object') || {};
 
     return (
-      <Button
-        className="customApiSearchButton"
-        color={background || 'default'}
-        variant={background ? 'solid' : 'textBordered'}
-        disabled={disabled}
-        loading={loading}
-        style={getSearchButtonStyle(background, bordercolor, hint.length <= 2 ? 120 : 320)}
-        icon={isSuccess ? <i className="icon-done successIcon" /> : undefined}
-        onClick={handleSearch}
-      >
-        <span className="Bold overflow_ellipsis">{hint || _l('查询')}</span>
-      </Button>
+      <>
+        {upgradeVersionHolder}
+
+        <Button
+          className="customApiSearchButton"
+          color={background || 'default'}
+          variant={background ? 'solid' : 'textBordered'}
+          disabled={disabled}
+          loading={loading}
+          style={getSearchButtonStyle(background, bordercolor, hint.length <= 2 ? 120 : 320)}
+          icon={isSuccess ? <i className="icon-done successIcon" /> : undefined}
+          onClick={handleSearch}
+        >
+          <span className="Bold overflow_ellipsis">{hint || _l('查询')}</span>
+        </Button>
+      </>
     );
   }
 
@@ -302,6 +307,7 @@ const Search = props => {
 
   return (
     <div ref={boxRef}>
+      {upgradeVersionHolder}
       <Select
         ref={searchRef}
         open={open}
@@ -309,8 +315,6 @@ const Search = props => {
         classNames={{ popup: { root: dropdownClassName } }}
         className={cx('w100 customAntSelect', {
           customApiSelect: isSelectBtn,
-          customApiSelectFilled: isSelectBtn && isFormDetail,
-          customSelectIcon: enumDefault === 2,
         })}
         disabled={disabled}
         allowClear={value}
@@ -322,7 +326,7 @@ const Search = props => {
         showSearch={true}
         suffixIcon={suffixIcon}
         {...{ ...defaultSelectProps, ...selectProps }}
-        variant={isFormDetail ? 'filled' : 'outlined'}
+        variant="outlined"
         options={selectOptions}
         optionRender={({ data }) => renderList(data.item)}
         notFoundContent={

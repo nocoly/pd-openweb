@@ -53,7 +53,7 @@ export default class ViewHoverRelateRecordCard extends Component {
 
     const handleClick = e => {
       e.stopPropagation();
-      if (!allowOpenRecord) {
+      if (!e.currentTarget.contains(e.target) || !allowOpenRecord) {
         return;
       }
 

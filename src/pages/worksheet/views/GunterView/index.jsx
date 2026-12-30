@@ -114,7 +114,10 @@ let Gunter = class Gunter extends Component {
         prevProps.updateRecordTimeBlockColor();
       }
 
-      if (view.advancedSetting.clicktype !== prevProps.view.advancedSetting.clicktype) {
+      if (
+        view.advancedSetting.clicktype !== prevProps.view.advancedSetting.clicktype ||
+        view.advancedSetting.hideplandiff !== prevProps.view.advancedSetting.hideplandiff
+      ) {
         prevProps.updateViewConfig();
       }
 
@@ -124,6 +127,9 @@ let Gunter = class Gunter extends Component {
         view.advancedSetting.milepost !== prevProps.view.advancedSetting.milepost ||
         view.advancedSetting.begindate !== prevProps.view.advancedSetting.begindate ||
         view.advancedSetting.enddate !== prevProps.view.advancedSetting.enddate ||
+        view.advancedSetting.enableplantime !== prevProps.view.advancedSetting.enableplantime ||
+        view.advancedSetting.planbegindate !== prevProps.view.advancedSetting.planbegindate ||
+        view.advancedSetting.planenddate !== prevProps.view.advancedSetting.planenddate ||
         view.advancedSetting.showgroupcolor !== prevProps.view.advancedSetting.showgroupcolor ||
         view.advancedSetting.navtitle !== prevProps.view.advancedSetting.navtitle ||
         view.advancedSetting.customitems !== prevProps.view.advancedSetting.customitems
@@ -177,19 +183,21 @@ let Gunter = class Gunter extends Component {
                 min={210}
                 max={maxWidth}
                 onChange={value => {
-                  const { chartScroll, groupingScroll } = this.props;
-                  this.setState({
-                    dragMaskVisible: false,
-                    directoryWidth: value,
-                  });
+                  this.setState(
+                    {
+                      dragMaskVisible: false,
+                      directoryWidth: value,
+                    },
+                    () => {
+                      const { chartScroll } = this.props;
+
+                      if (chartScroll) {
+                        chartScroll.refresh();
+                        chartScroll._execEvent('scroll');
+                      }
+                    },
+                  );
                   safeLocalStorageSetItem(`gunterDirectoryWidth-${view.viewId}`, value);
-                  chartScroll.refresh();
-
-                  chartScroll._execEvent('scroll');
-
-                  groupingScroll.refresh();
-
-                  groupingScroll._execEvent('scroll');
                 }}
               />
             )}
@@ -204,7 +212,7 @@ let Gunter = class Gunter extends Component {
             />
           </Fragment>
         )}
-        <GunterChart isMobile={isMobile} />
+        <GunterChart isMobile={isMobile} mobileQuickFilterElement={this.props.mobileQuickFilterElement} />
         {!loading && !isMobile && <SelectionIndicator />}
       </div>
     );

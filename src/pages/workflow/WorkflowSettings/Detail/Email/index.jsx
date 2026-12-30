@@ -29,7 +29,7 @@ import {
   getMjmlPreviewTheme,
 } from './mjmlUtils';
 
-export default class Email extends Component {
+class Email extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -110,6 +110,8 @@ export default class Email extends Component {
     flowNode
       .getNodeDetail({ processId, nodeId: selectNodeId, flowNodeType: selectNodeType, instanceId })
       .then(result => {
+        if (!this.mounted) return;
+
         const nodeDetail = {
           ...result,
           bcAccounts: _.isArray(result.bcAccounts) && !result.bcAccounts.length ? null : result.bcAccounts,
@@ -222,8 +224,12 @@ export default class Email extends Component {
       try {
         const result = await this.convertMjml(mjmlValue);
 
+        if (!this.mounted) return;
+
         mjmlHtml = result.html;
       } catch (err) {
+        if (!this.mounted) return;
+
         this.setState({ saveRequest: false });
         alert(err.message || _l('MJML 格式错误，请修正后再保存'), 2);
         return;
@@ -247,6 +253,8 @@ export default class Email extends Component {
         mjmlHtml,
       })
       .then(result => {
+        if (!this.mounted) return;
+
         this.props.updateNodeData(result);
         this.props.closeDetail();
       })
@@ -811,4 +819,8 @@ export default class Email extends Component {
       </Fragment>
     );
   }
+}
+
+export default function EmailNode(props) {
+  return <Email key={props.selectNodeId} {...props} />;
 }

@@ -125,7 +125,7 @@ export default function Set(props) {
           {actionList.length > 0 &&
             actionList.map(o => {
               return (
-                <div className="rolePermissionInlineRow">
+                <div key={o.key} className="rolePermissionInlineRow">
                   <Checkbox
                     className="TxtMiddle"
                     checked={(sheet[o.key] || {}).enable}

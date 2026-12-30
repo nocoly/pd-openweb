@@ -18,14 +18,6 @@ const formatWorkflowCount = value => {
   return _l('%0 次', count);
 };
 
-const formatChunkCount = value => {
-  const count = Number(value) || 0;
-
-  if (count >= 100000000) return _l('%0 亿+块', round(count / 100000000, 4));
-  if (count >= 10000) return _l('%0 万块', round(count / 10000, 4));
-  return _l('%0 块', count);
-};
-
 const getPercent = (used, limit) => {
   if (!used || !limit) return 0;
 
@@ -39,8 +31,6 @@ export const getSandboxQuotas = data => {
   const attachmentLimit = Number(quotaData.limitApkStorageCount) || 0;
   const workflowUsed = Number(quotaData.useExecCount) || 0;
   const workflowLimit = Number(quotaData.limitExecCount) || 0;
-  const chunkUsed = Number(quotaData.effectiveVectorKnowledgeChunkCount) || 0;
-  const chunkLimit = Number(quotaData.limitVectorKnowledgeChunkCount) || 0;
 
   return [
     {
@@ -56,13 +46,6 @@ export const getSandboxQuotas = data => {
       usedText: _l('已用：%0', formatWorkflowCount(workflowUsed)),
       limitText: workflowLimit ? formatWorkflowCount(workflowLimit) : '-',
       percent: getPercent(workflowUsed, workflowLimit),
-    },
-    {
-      key: 'vectorKnowledgeChunk',
-      name: _l('向量知识库分块数'),
-      usedText: _l('已用：%0', formatChunkCount(chunkUsed)),
-      limitText: chunkLimit ? formatChunkCount(chunkLimit) : '-',
-      percent: getPercent(chunkUsed, chunkLimit),
     },
   ];
 };

@@ -95,7 +95,7 @@ export default function (props) {
                 {it.map(item => {
                   // if (!defaultRange.includes(item.value)) return '';
                   return (
-                    <React.Fragment>
+                    <React.Fragment key={item.value}>
                       <Checkbox
                         className="checkBox mBottom10 noSelect"
                         disabled={!defaultRange.includes(item.value)}

@@ -6,7 +6,7 @@ export default props => {
   const { name, desc } = currentReport;
 
   return (
-    <div className="mBottom12">
+    <div>
       <div className="mBottom8">{_l('显示标题')}</div>
       <Input
         defaultValue={name}

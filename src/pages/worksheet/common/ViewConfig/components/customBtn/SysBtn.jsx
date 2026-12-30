@@ -63,7 +63,7 @@ export default function ActionBtn(props) {
           .map(o => {
             const data = props.data || [];
             return (
-              <div className="flexRow alignItemsCenter actionLi">
+              <div key={o.value} className="flexRow alignItemsCenter actionLi">
                 <Icon className={cx('Font18 mRight12', o.value !== 'delete' ? 'textSecondary' : 'Red')} type={o.icon} />
                 <span className="flex Bold Font13">{o.text}</span>
                 <Switch

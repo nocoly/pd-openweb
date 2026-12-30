@@ -6,7 +6,7 @@ import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectAjax from 'src/api/project';
 import smsAjax from 'src/api/sms';
 import systemIntegrationAjax from 'src/api/systemIntegration';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { useBindKuaiMaiDialog } from 'src/pages/FormSet/containers/Print/components/BindKuaiMaiDialog.jsx';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -108,6 +108,8 @@ class SystemServices extends Component {
   };
 
   handleCardClick = serviceKey => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { weiXinInfo, printList } = this.state;
 
     if (serviceKey === 'weixin') {
@@ -363,6 +365,7 @@ class SystemServices extends Component {
 
 export default withRouter(
   withOpeners(SystemServices, {
+    openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
     openBindKuaiMaiDialog: useBindKuaiMaiDialog,
   }),
 );

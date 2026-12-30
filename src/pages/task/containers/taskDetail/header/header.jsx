@@ -1,21 +1,22 @@
 import React, { Component } from 'react';
-import { createRoot } from 'react-dom/client';
 import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Checkbox, Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Dropdown, Tooltip } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import ShareFolderOrTask from '../../../components/shareFolderOrTask/shareFolderOrTask';
+import { useShareFolderOrTaskModal } from '../../../components/shareFolderOrTask/shareFolderOrTask';
 import config, { OPEN_TYPE, RELATION_TYPES } from '../../../config/config';
 import {
   addCheckList,
   destroyTask,
   editTaskStatus,
+  refreshTasks,
   taskFoldStatus,
   updateTaskLocked,
   updateTaskNotice,
@@ -30,7 +31,7 @@ import {
   taskTreeAfterDeleteTask,
 } from '../../../utils/taskComm';
 import { checkIsProject, errorMessage, taskStatusDialog } from '../../../utils/utils';
-import CopyTask from '../copyTask/copyTask';
+import { useCopyTaskModal } from '../copyTask/copyTask';
 import './header.less';
 
 const ClickAwayable = ClickAway;
@@ -76,38 +77,42 @@ class Header extends Component {
       }
     };
 
-    taskStatusDialog(status, () => {
-      if (data.subTask.length) {
-        let isAllSubTask = false;
+    taskStatusDialog(
+      status,
+      () => {
+        if (data.subTask.length) {
+          let isAllSubTask = false;
 
-        Modal.confirm({
-          title: status ? _l('标记该任务为已完成') : _l('当前任务下有子任务'),
-          okText: _l('确定'),
-          closable: false,
-          content: (
-            <Checkbox
-              className="textTertiary"
-              defaultChecked={false}
-              onChange={event => {
-                isAllSubTask = event.target.checked;
-              }}
-            >
-              {status ? _l('同时标记该任务下所有任务为已完成') : _l('同时标记该任务下所有任务为未完成')}
-            </Checkbox>
-          ),
-          onOk: () => {
-            if (isAllSubTask && data.auth !== config.auth.Charger) {
-              isAllSubTask = false;
-              alert(status ? _l('仅负责人可一键标记完成所有子任务') : _l('仅负责人可一键标记未完成所有子任务'));
-            }
+          this.props.openConfirm({
+            title: status ? _l('标记该任务为已完成') : _l('当前任务下有子任务'),
+            okText: _l('确定'),
+            closable: false,
+            content: (
+              <Checkbox
+                className="textTertiary"
+                defaultChecked={false}
+                onChange={event => {
+                  isAllSubTask = event.target.checked;
+                }}
+              >
+                {status ? _l('同时标记该任务下所有任务为已完成') : _l('同时标记该任务下所有任务为未完成')}
+              </Checkbox>
+            ),
+            onOk: () => {
+              if (isAllSubTask && data.auth !== config.auth.Charger) {
+                isAllSubTask = false;
+                alert(status ? _l('仅负责人可一键标记完成所有子任务') : _l('仅负责人可一键标记未完成所有子任务'));
+              }
 
-            this.props.dispatch(editTaskStatus(taskId, status, isAllSubTask, '', callback));
-          },
-        });
-      } else {
-        this.props.dispatch(editTaskStatus(taskId, status, false, '', callback));
-      }
-    });
+              this.props.dispatch(editTaskStatus(taskId, status, isAllSubTask, '', callback, this.props.openConfirm));
+            },
+          });
+        } else {
+          this.props.dispatch(editTaskStatus(taskId, status, false, '', callback, this.props.openConfirm));
+        }
+      },
+      this.props.openConfirm,
+    );
   };
 
   /**
@@ -119,6 +124,8 @@ class Header extends Component {
    * 添加子任务
    */
   addSubtask = () => {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     const { taskId } = this.props;
     const { data } = this.props.taskDetails[taskId];
     const isHidden = _.includes(this.props.taskFoldStatus[taskId] || [], 'subTask');
@@ -195,25 +202,22 @@ class Header extends Component {
    * 复制任务
    */
   copyTask = () => {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     const { taskId } = this.props;
     const { data } = this.props.taskDetails[taskId];
 
     this.setState({ showOperator: false });
 
-    expireDialogAsync(data.projectID).then(() => {
-      const root = createRoot(document.createElement('div'));
-
-      root.render(
-        <AntdConfigProvider>
-          <CopyTask
-            name={_l('%0-副本', data.taskName)}
-            taskId={taskId}
-            folderID={data.folderID}
-            projectId={checkIsProject(data.projectID) ? data.projectID : ''}
-            chargeUser={data.charge.accountID}
-          />
-        </AntdConfigProvider>,
-      );
+    return expireDialogAsync(data.projectID).then(() => {
+      this.props.openCopyTask({
+        name: _l('%0-副本', data.taskName),
+        taskId,
+        folderID: data.folderID,
+        projectId: checkIsProject(data.projectID) ? data.projectID : '',
+        chargeUser: data.charge.accountID,
+        onCopied: () => this.props.dispatch(refreshTasks()),
+      });
     });
   };
 
@@ -233,17 +237,11 @@ class Header extends Component {
   shareTask = () => {
     this.setState({ showOperator: false });
 
-    const root = createRoot(document.createElement('div'));
-
-    root.render(
-      <AntdConfigProvider>
-        <ShareFolderOrTask
-          shareUrl={pathCompletion('/apps/task/task_' + this.props.taskId)}
-          shareMessage={_l('打开App扫一扫，在手机上快速显示查看任务详情')}
-          linkText={_l('复制任务链接')}
-        />
-      </AntdConfigProvider>,
-    );
+    this.props.openShareFolderOrTask({
+      shareUrl: pathCompletion('/apps/task/task_' + this.props.taskId),
+      shareMessage: _l('打开App扫一扫，在手机上快速显示查看任务详情'),
+      linkText: _l('复制任务链接'),
+    });
   };
 
   /**
@@ -272,7 +270,7 @@ class Header extends Component {
     const { data } = this.props.taskDetails[taskId];
     let deleteAllSubTask = false;
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('彻底删除任务')}</span>,
       okText: _l('删除'),
       okButtonProps: {
@@ -536,4 +534,9 @@ class Header extends Component {
   }
 }
 
-export default connect(state => state.task)(Header);
+export default withOpeners(connect(state => state.task)(Header), {
+  openExpireDialogAsync: useExpireDialogAsync,
+  openConfirm: useTaskConfirm,
+  openCopyTask: useCopyTaskModal,
+  openShareFolderOrTask: useShareFolderOrTaskModal,
+});

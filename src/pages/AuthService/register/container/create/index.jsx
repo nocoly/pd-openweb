@@ -236,7 +236,10 @@ export default function (props) {
             // （multiple：1代表可多选；0代表单选）
             if (o.type === 3) {
               return (
-                <div className={cx(`mesDiv mesDivDrop mesDivDrop_${o.id}`, renderClassName(o.id, extraDatas[o.id]))}>
+                <div
+                  key={o.id}
+                  className={cx(`mesDiv mesDivDrop mesDivDrop_${o.id}`, renderClassName(o.id, extraDatas[o.id]))}
+                >
                   <CompanyDrop
                     extraDatas={extraDatas || {}}
                     extraList={extraList || []}
@@ -256,7 +259,7 @@ export default function (props) {
               );
             } else {
               return (
-                <div className={cx('mesDiv', renderClassName(o.id, extraDatas[o.id]))}>
+                <div key={o.id} className={cx('mesDiv', renderClassName(o.id, extraDatas[o.id]))}>
                   <input
                     type="text"
                     className={o.id}

@@ -5,6 +5,7 @@ import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
 import { mdNotification } from 'ming-ui/functions';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import attachmentAjax from 'src/api/attachment';
 import homeAppApi from 'src/api/homeApp';
 import webCacheAjax from 'src/api/webCache';
@@ -22,7 +23,7 @@ import { getPssId } from 'src/utils/platform/auth/pssId';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getAppLangDetail, getTranslateInfo } from 'src/utils/services/app';
-import { addBehaviorLog, getFeatureStatus } from 'src/utils/services/project';
+import { addBehaviorLog, getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
 import { replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
 import Header from './components/Header';
 import PrintContentBox from './components/PrintContentBox';
@@ -37,7 +38,8 @@ class PrintForm extends React.Component {
   constructor(props) {
     super(props);
     const { match = {} } = this.props;
-    let { params } = match;
+    const backgroundJobId = new URLSearchParams(window.location.search).get('backgroundJobId');
+    const params = { ...match.params, ...(backgroundJobId ? { backgroundJobId } : {}) };
     const { projectId, worksheetId, viewId, appId } = params;
     this.state = {
       params,
@@ -171,6 +173,8 @@ class PrintForm extends React.Component {
               params: {
                 ...params,
                 ...cacheParams,
+                // 预览地址携带的作业Id优先于缓存，防止再次创建后台作业。
+                ...(params.backgroundJobId ? { backgroundJobId: params.backgroundJobId } : {}),
                 ...(isMobile ? { type: typeForCon.PREVIEW } : {}),
               },
               printData: {
@@ -240,6 +244,16 @@ class PrintForm extends React.Component {
             document.title = `${name}-${isBatch ? _l('批量打印') : renderCellText(attriData) || _l('未命名')}`;
           }
 
+          // 后台作业文件已生成；地址失效时也不能回退到生成接口。
+          if (_.has(currentParams, 'printFilePreviewPath')) {
+            const link = currentParams.printFilePreviewPath;
+            const validLink = typeof link === 'string' && /^(https?:\/\/|\/(?![\\/]))/i.test(link);
+            this.setState({ ajaxUrlStr: validLink ? link : 'error' }, () => {
+              if (validLink) this.getFiles();
+            });
+            return;
+          }
+
           getDownLoadUrl(worksheetInfo.downLoadUrl, currentParams, link => {
             this.setState({ ajaxUrlStr: link }, () => {
               link !== 'error' && this.getFiles();
@@ -265,6 +279,7 @@ class PrintForm extends React.Component {
         worksheetId: worksheetId,
         getSwitchPermit: true,
         getTemplate: true,
+        ...params.relationMaster,
       })
       .then(res => {
         this.setWorksheetInfo(res);
@@ -279,13 +294,27 @@ class PrintForm extends React.Component {
 
   getData = () => {
     const { params, info, cacheData } = this.state;
-    const { printId, worksheetId, viewId, appId, isDefault, from, printType, rowIds, getType, instanceId, workId } =
-      params;
+    const {
+      printId,
+      worksheetId,
+      viewId,
+      appId,
+      isDefault,
+      from,
+      printType,
+      rowIds,
+      getType,
+      instanceId,
+      workId,
+      relationMaster,
+    } = params;
     const cacheShareShortUrls = _.get(cacheData, 'shareShortUrls');
 
     const rowIdsList = rowIds?.[0] ? rowIds : [];
-    const approvePrintParams =
-      getType === 9
+    // 关联记录只继承主记录的鉴权上下文，不能切到 flow 分支覆盖关联表及记录身份。
+    const approvePrintParams = relationMaster
+      ? relationMaster
+      : getType === 9
         ? {
             getType,
             instanceId,
@@ -305,6 +334,7 @@ class PrintForm extends React.Component {
         //系统打印 请求规则
         worksheetId,
         type: 1, // 1字段显隐
+        ...relationMaster,
       }),
     ];
 
@@ -373,9 +403,25 @@ class PrintForm extends React.Component {
           ? res.relationStyle
           : receiveControls.filter(o => isRToC(o)).map(o => ({ controlId: o.controlId, type: 3 }));
 
+        const defaultDateTimeFormat = (getCurrentProject(params.projectId).dateFormat || 'YYYY-MM-DD').replace(
+          /(#EN#)?$/,
+          ' HH:mm:ss$1',
+        );
+        const advanceSettings = [...(res.advanceSettings || [])];
+        ['createTime', 'updateTime', 'printTime'].forEach(key => {
+          const index = advanceSettings.findIndex(item => item.key === key);
+
+          if (index === -1) {
+            advanceSettings.push({ key, value: defaultDateTimeFormat });
+          } else if (!advanceSettings[index].value) {
+            advanceSettings[index] = { ...advanceSettings[index], value: defaultDateTimeFormat };
+          }
+        });
+
         const _printData = {
           ...this.state.printData,
           ...res,
+          advanceSettings,
           receiveControls,
           rules,
           font: Number(res.font || DEFAULT_FONT_SIZE),
@@ -806,7 +852,8 @@ class PrintForm extends React.Component {
     if (!this.state.isChange) {
       this.props.onBack && this.props.onBack();
     } else {
-      return Modal.confirm({
+      return this.props.openConfirm({
+        width: 500,
         title: _l('您是否保存本次修改？'),
         content: _l('当前有尚未保存的修改，你在离开页面前是否需要保存这些修改？'),
         cancelText: _l('否，放弃保存'),
@@ -1036,4 +1083,9 @@ class PrintForm extends React.Component {
   }
 }
 
-export default PrintForm;
+function useConfirm() {
+  const [modal, holder] = Modal.useModal();
+  return { open: modal.confirm, holder };
+}
+
+export default withOpeners(PrintForm, { openConfirm: useConfirm });

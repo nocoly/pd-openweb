@@ -1,0 +1,66 @@
+.buttonTrigger {
+  min-width: 200px;
+  max-width: 400px;
+  padding: 16px;
+  .op {
+    width: 20px;
+  }
+  .buttonSetLi {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    margin-right: 12px;
+    transition: all 0.4s ease;
+    border-style: solid;
+    border-width: 1px;
+    &:last-child {
+      margin-right: 0;
+    }
+
+    .check {
+      color: var(--color-white);
+      vertical-align: middle;
+      font-size: 18px;
+    }
+    &.colorLi {
+      &:hover,
+      &.current {
+        transform: scale(1.22);
+      }
+    }
+    &.iconLi {
+      min-width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      line-height: 27px;
+      color: var(--color-text-tertiary);
+      margin: 4px;
+      font-size: 22px;
+      border: none;
+
+      &:hover {
+        background: var(--color-background-hover);
+      }
+
+      &.current {
+        color: var(--color-white);
+        background: var(--color-primary);
+      }
+    }
+
+    .iconLi:nth-child(1) {
+      font-size: 17px;
+      font-weight: 700;
+    }
+  }
+  .moreIcon {
+    padding: 6px 10px;
+    background: var(--color-background-secondary);
+    border-radius: 3px;
+    color: var(--color-text-tertiary);
+    &:hover {
+      color: var(--color-primary);
+      background: rgba(33, 150, 243, 0.1);
+    }
+  }
+}

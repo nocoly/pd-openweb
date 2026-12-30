@@ -45,6 +45,7 @@ const AppUploadWrap = styled.div`
 
 function SendButtons(
   {
+    isMobile,
     disabled,
     maxFileLength = 5,
     isRecording,
@@ -169,8 +170,8 @@ function SendButtons(
     <Con className="t-flex t-flex-row t-items-center t-space-between">
       <div className="t-flex-1">
         {window.isMingDaoApp && !isRecording && allowUpload && (
-          <AppUploadWrap>
-            <i className="icon icon-attachment" onClick={onMingDaoAppChooseImage} />
+          <AppUploadWrap className={cx({ mobileAttachmentButton: isMobile })}>
+            <i className={cx('icon', isMobile ? 'icon-plus' : 'icon-attachment')} onClick={onMingDaoAppChooseImage} />
           </AppUploadWrap>
         )}
         {!window.isMingDaoApp && !isRecording && allowUpload && (
@@ -252,9 +253,10 @@ function SendButtons(
             }}
           >
             <BgIconButton
+              className={cx({ mobileAttachmentButton: isMobile })}
               disabled={disabled}
               style={{ borderRadius: '8px', padding: '6px' }}
-              icon="attachment"
+              icon={isMobile ? 'plus' : 'attachment'}
               tooltip={uploadFileToolTip || _l('仅支持上传图片，一次消息最多上传 %0 个附件', maxFileLength)}
               popupPlacement="top"
               onClick={() => {}}
@@ -269,6 +271,7 @@ function SendButtons(
           <div className="b-left t-flex t-items-center">
             {/* <BgIconButton icon="icon-ic_attachment_black" /> */}
             <BgIconButton
+              className={cx({ mobileVoiceButton: isMobile })}
               disabled={disabled}
               style={{ borderRadius: '8px', padding: '6px' }}
               icon="microphone"
@@ -319,7 +322,9 @@ function SendButtons(
   );
 }
 
-SendButtons.propTypes = {
+const ForwardedSendButtons = forwardRef(SendButtons);
+
+ForwardedSendButtons.propTypes = {
   isRecording: PropTypes.bool,
   sendDisabled: PropTypes.bool,
   loading: PropTypes.bool,
@@ -330,4 +335,4 @@ SendButtons.propTypes = {
   uploadFileToolTip: PropTypes.string,
 };
 
-export default forwardRef(SendButtons);
+export default ForwardedSendButtons;

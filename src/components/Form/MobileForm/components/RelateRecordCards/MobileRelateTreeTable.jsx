@@ -280,6 +280,7 @@ export default function MobileRelateTreeTable(props) {
                 appId={appId}
                 control={currentControl}
                 isTableCell
+                maxSelectionRows={h5height === '3' ? undefined : h5height === '2' ? 2 : 1}
                 projectId={projectId}
                 row={row}
                 rowHeight={30}

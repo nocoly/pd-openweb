@@ -3,10 +3,10 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, SortableList } from 'ming-ui';
-import { Dropdown as AntdDropdown, Checkbox, Radio, Select, Tooltip } from 'ming-ui/antd-components';
+import { Dropdown as AntdDropdown, Checkbox, Flex, Radio, Select, Tooltip } from 'ming-ui/antd-components';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
 import sheetAjax from 'src/api/worksheet';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
 import { NODE_TYPE, OPERATION_TYPE, RELATION_TYPE, USER_TYPE } from '../../../enum';
@@ -80,6 +80,8 @@ const SortableItemBox = styled.div`
 `;
 
 export default props => {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { companyId, processId, data, updateSource, cacheKey, selectNodeType } = props;
   const [tabIndex, setTabIndex] = useState(1);
   const [selected, setSelected] = useState(!!data.processConfig.requiredIds.length);
@@ -206,11 +208,11 @@ export default props => {
           </Checkbox>
           {data.processConfig.callBackType !== -1 && (
             <div className="mLeft26 flexRow mTop15 alignItemsCenter">
-              {CALLBACK_TYPES.map((item, index) => {
+              {CALLBACK_TYPES.map(item => {
                 return (
-                  <Fragment key={index}>
+                  <Flex key={item.value} align="center" className="mRight40">
                     <Radio
-                      className="mRight40"
+                      style={{ marginInlineEnd: 0 }}
                       checked={data.processConfig.callBackType === item.value}
                       onChange={() =>
                         updateSource({
@@ -225,12 +227,12 @@ export default props => {
                     </Radio>
                     {item.desc && (
                       <Tooltip title={item.desc}>
-                        <span style={{ height: 16, marginLeft: -35 }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', lineHeight: 1 }}>
                           <Icon className="Font16 textTertiary" icon="info" />
                         </span>
                       </Tooltip>
                     )}
-                  </Fragment>
+                  </Flex>
                 );
               })}
             </div>
@@ -343,6 +345,7 @@ export default props => {
 
   return (
     <Fragment>
+      {buriedUpgradeVersionHolder}
       <div className="Font13 mTop20">
         <span className="bold">{_l('待办标题')}</span>
         <span className="textSecondary">{_l('（未设置时显示记录的标题）')}</span>

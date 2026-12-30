@@ -3,11 +3,12 @@ import { getEmptyImage } from 'react-dnd-html5-backend-latest';
 import { useDrag } from 'react-dnd-latest';
 import cx from 'classnames';
 import { Icon } from 'ming-ui';
-import { Dropdown, Input, Modal } from 'ming-ui/antd-components';
+import { Dropdown, Input } from 'ming-ui/antd-components';
 import { getNextOpenMoreKey, ITEM_TYPE_GROUP } from './constants';
 import { renderCustomBtnStyleIcon } from './icon';
 
 export default function GroupHeader({
+  openConfirm,
   segmentIndex,
   layoutId,
   name,
@@ -82,7 +83,7 @@ export default function GroupHeader({
       icon: <Icon icon="trash" className="Font16" />,
       label: _l('删除'),
       onClick: () => {
-        Modal.confirm({
+        openConfirm({
           title: <span className="textError">{_l('确认删除分组？')}</span>,
           content: _l('此操作不会删除分组下的自定义动作，将移至列表末尾'),
           okButtonProps: {

@@ -15,6 +15,7 @@ const SELECT_CONTROLS_POPOVER_STYLES = {
 export default class AddCondition extends Component {
   static propTypes = {
     defaultVisible: PropTypes.bool,
+    placement: PropTypes.string,
     columns: PropTypes.arrayOf(PropTypes.shape({})),
     onAdd: PropTypes.func,
     from: PropTypes.string, // 来源
@@ -43,6 +44,7 @@ export default class AddCondition extends Component {
   render() {
     let {
       disabled,
+      placement = 'bottom',
       from,
       doNotCloseMenuWhenAdd,
       columns = [],
@@ -101,7 +103,7 @@ export default class AddCondition extends Component {
             />
           }
           getPopupContainer={() => (renderInParent && !isAppendToBody ? this.box : document.body)}
-          placement="bottom"
+          placement={placement}
           align={popupAlign}
           noPadding
           styles={SELECT_CONTROLS_POPOVER_STYLES}

@@ -2,14 +2,17 @@ import _ from 'lodash';
 import { dealMaskValue } from 'src/utils/domain/control/mask';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { getTranslateInfo } from 'src/utils/services/app';
-import { normTypes } from '../enum';
+import { normalizeSankeyReport } from '../Charts/SankeyChart/config';
+import { getNormTypes } from '../enum';
 import { isOptionControl, isTimeControl } from './controlUtils';
 
 export function getIsAlienationColor(currentReport) {
   const { reportType, xaxes, yaxisList, split } = currentReport;
   const splitId = split ? split.controlId : null;
   return (
-    [reportTypes.BarChart, reportTypes.PieChart].includes(reportType) &&
+    [reportTypes.BarChart, reportTypes.PieChart, reportTypes.RoseChart, reportTypes.TreemapChart].includes(
+      reportType,
+    ) &&
     !_.isEmpty(xaxes.options) &&
     !isTimeControl(xaxes.controlType) &&
     yaxisList.length === 1 &&
@@ -38,6 +41,10 @@ export const fillValueMap = (result, pageId) => {
     return result;
   }
 
+  if (result.reportType === reportTypes.SankeyChart && !result.lines) {
+    return fillTranslate(normalizeSankeyReport(result), pageId);
+  }
+
   if (_.isNull(result.style)) {
     result.style = {};
   }
@@ -45,7 +52,7 @@ export const fillValueMap = (result, pageId) => {
   const { valueMap = {}, reportType, xaxes, split, rightY } = fillTranslate(result, pageId);
   const splitId = split ? split.controlId : '';
 
-  if ([reportTypes.PivotTable].includes(reportType)) {
+  if ([reportTypes.PivotTable].includes(reportType) || (reportType === reportTypes.SankeyChart && result.lines)) {
     result.map = [];
     return result;
   }
@@ -53,7 +60,7 @@ export const fillValueMap = (result, pageId) => {
   const xaxisValueMap = valueMap[xaxes.controlId];
   const splitIdValueMap = valueMap[splitId];
 
-  if (reportType === reportTypes.PieChart && xaxes.controlId) {
+  if ([reportTypes.PieChart, reportTypes.TreemapChart].includes(reportType) && xaxes.controlId) {
     result.map = result.map.map(data => {
       const value = data.value.map(item => {
         return {
@@ -178,6 +185,12 @@ const fillTranslate = (result, pageId) => {
   };
 
   const chartTranslateInfo = getTranslateInfo(appId, parentId, result.reportId);
+
+  if (result.reportType === reportTypes.SankeyChart) {
+    (result.levels || []).forEach(level => {
+      level.controlName = getTranslateInfo(appId, result.appId, level.controlId).name || level.controlName;
+    });
+  }
 
   if (result.xaxes && result.xaxes.controlId) {
     result.xaxes.rename = result.xaxes.rename
@@ -404,12 +417,15 @@ const fillDealMaskValueMap = result => {
  * 合并拿一些后端计算后的值
  */
 export const mergeReportData = (currentReport, result, id) => {
-  const isBarChart = result.reportType === reportTypes.BarChart;
+  const isBarChart = [reportTypes.BarChart, reportTypes.RoseChart].includes(result.reportType);
   const isPivotTable = result.reportType === reportTypes.PivotTable;
   const param = {};
 
   if (result.status > 0) {
-    if (isPivotTable) {
+    if (result.reportType === reportTypes.SankeyChart) {
+      param.sankey = { ...currentReport.sankey, levels: result.levels };
+      param.summary = result.summary;
+    } else if (isPivotTable) {
       param.pivotTable = {
         showColumnCount: result.showColumnCount,
         showColumnTotal: result.showColumnTotal,
@@ -456,7 +472,7 @@ export const mergeReportData = (currentReport, result, id) => {
 
 export const formatSummaryName = data => {
   if (_.isEmpty(data.name)) {
-    return _.find(normTypes, { value: data.type }).text;
+    return _.find(getNormTypes(), { value: data.type }).text;
   } else {
     return data.name;
   }

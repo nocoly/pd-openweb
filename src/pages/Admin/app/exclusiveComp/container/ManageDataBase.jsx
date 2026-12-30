@@ -1,12 +1,13 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { withRouter } from 'react-router-dom';
 import _ from 'lodash';
-import moment from 'moment';
 import { Icon, SearchInput, UserHead } from 'ming-ui';
 import { Dropdown as AntdDropdown, Button, Select, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectApp } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagement from 'src/api/appManagement';
 import PageTableCon from 'src/pages/Admin/components/PageTableCon';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import IsAppAdmin from '../../../components/IsAppAdmin';
 import ConfirmMoveDialog from '../component/ConfirmMoveDialog';
 import MoveDataBaseDialog from '../component/MoveDataBaseDialog';
@@ -46,7 +47,6 @@ function ManageDataBase(props) {
               appName={record.appName}
               iconUrl={record.iconUrl}
               iconColor={record.iconColor}
-              createType={2}
             />
           </div>
         );
@@ -76,7 +76,7 @@ function ManageDataBase(props) {
       dataIndex: 'ctime',
       classNames: 'ctime',
       width: 140,
-      render: value => moment(value).format('YYYY-MM-DD'),
+      render: value => formatProjectDate(value, projectId),
     },
     {
       title: _l('添加时间'),
@@ -84,7 +84,7 @@ function ManageDataBase(props) {
       classNames: 'migrateTime',
       width: 160,
       render: (value, record) =>
-        value || record.ctime ? moment(value || record.ctime).format('YYYY-MM-DD HH:mm') : '',
+        value || record.ctime ? formatProjectDate(value || record.ctime, projectId, 'HH:mm') : '',
     },
     {
       title: _l('拥有者'),
@@ -195,9 +195,10 @@ function ManageDataBase(props) {
   const handleChangeStatus = value => setAppStatus(value);
 
   const onAdd = () => {
-    dialogSelectApp({
+    props.openDialogSelectApp({
       unique: true,
       projectId,
+      useProjectDateFormat: true,
       title: _l('添加应用'),
       externParam: {
         dbInstanceId: '',
@@ -293,4 +294,4 @@ function ManageDataBase(props) {
   );
 }
 
-export default withRouter(ManageDataBase);
+export default withOpeners(withRouter(ManageDataBase), { openDialogSelectApp: useDialogSelectApp });

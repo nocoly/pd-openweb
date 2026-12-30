@@ -2,8 +2,8 @@ import React, { Component, Fragment, lazy, Suspense } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView, VerifyPasswordInput } from 'ming-ui';
-import { Button, Checkbox, Modal, Popover, Tooltip } from 'ming-ui/antd-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { Button, Checkbox, Modal, Popconfirm, Tooltip } from 'ming-ui/antd-components';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
 import instanceVersion from 'src/pages/workflow/api/instanceVersion';
 import ArchivedList from 'src/components/ArchivedList';
 import Signature from 'src/components/Signature';
@@ -12,7 +12,7 @@ import { pathCompletion } from 'src/utils/platform/navigation/path';
 import Card from './Card';
 import { getStateParam, TABS } from './config';
 import { getTodoCount } from './Entry';
-import FilterConTent from './Filter';
+import FilterConTent, { getCachedCompanyId } from './Filter';
 import FilterNav from './Filter/FilterNav';
 import FilterTrigger from './Filter/FilterTrigger';
 import Sort from './Filter/Sort';
@@ -64,7 +64,7 @@ const SECOND_TABS = {
   ],
 };
 const LoadableExecDialog = lazy(() => import('src/pages/workflow/components/ExecDialog'));
-export default class MyProcess extends Component {
+export class MyProcess extends Component {
   static defaultProps = {
     countData: {},
     updateCountData: () => {},
@@ -74,7 +74,7 @@ export default class MyProcess extends Component {
   constructor(props) {
     super(props);
     let stateTab = props.activeTab || TABS.WAITING_APPROVE;
-    let filter = null;
+    let filter = props.appId ? { apkId: props.appId } : null;
 
     if (props.match) {
       let { type = '0', secondType = '1' } = props.match.params;
@@ -102,6 +102,12 @@ export default class MyProcess extends Component {
       }
     }
 
+    const companyId = getCachedCompanyId();
+
+    if (companyId) {
+      filter = { ...filter, companyId };
+    }
+
     this.state = {
       list: [],
       loading: false,
@@ -112,8 +118,8 @@ export default class MyProcess extends Component {
       filter,
       selectCard: null,
       approveCards: [],
-      param: {},
-      visible: localStorage.getItem('myProcessFilterOpen') || false,
+      param: { ...filter },
+      visible: !!props.appId || localStorage.getItem('myProcessFilterOpen') || false,
       isLoading: true,
       isResetFilter: false,
       countData: {},
@@ -132,7 +138,7 @@ export default class MyProcess extends Component {
   componentDidMount() {
     this.getTodoList();
     getTodoCount().then(countData => {
-      this.updateCountData(countData);
+      this.updateCountData(countData, { isInitialLoad: true });
     });
     this.removeEscEvent = this.bindEscEvent();
   }
@@ -148,9 +154,9 @@ export default class MyProcess extends Component {
     this.removeEscEvent();
   }
 
-  updateCountData(countData, { refreshFilter = false } = {}) {
+  updateCountData(countData, { refreshFilter = false, isInitialLoad = false } = {}) {
     const { stateTab } = this.state;
-    const { updateCountData } = this.props;
+    const { updateCountData, onInitialCountData } = this.props;
     const tabCountMap = {
       [TABS.WAITING_APPROVE]: countData.waitingApproval,
       [TABS.WAITING_FILL]: countData.waitingWrite,
@@ -170,7 +176,11 @@ export default class MyProcess extends Component {
         }
       },
     );
-    updateCountData(countData);
+    if (isInitialLoad && onInitialCountData) {
+      onInitialCountData(countData);
+    } else {
+      updateCountData(countData);
+    }
   }
 
   bindEscEvent = () => {
@@ -254,6 +264,12 @@ export default class MyProcess extends Component {
   };
   handleChangeTab = tab => {
     const { filter, archivedItem } = this.state;
+    let defaultFilter = this.props.appId ? { apkId: this.props.appId } : null;
+
+    if (filter?.companyId) {
+      defaultFilter = { ...defaultFilter, companyId: filter.companyId };
+    }
+
     const isSame = tab === this.state.stateTab;
     this.setState(
       {
@@ -267,8 +283,9 @@ export default class MyProcess extends Component {
         filter: _.isEmpty(archivedItem)
           ? isSame
             ? filter
-            : null
+            : defaultFilter
           : {
+              ...defaultFilter,
               startDate: filter.startDate,
               endDate: filter.endDate,
             },
@@ -433,7 +450,7 @@ export default class MyProcess extends Component {
           return;
         }
 
-        Modal.confirm({
+        this.props.openConfirm({
           width: 480,
           title: _l('批量审批结果'),
           content: (
@@ -577,6 +594,7 @@ export default class MyProcess extends Component {
     const countData = _.isEmpty(this.props.countData) ? this.state.countData : this.props.countData;
     const { waitingApproval, waitingWrite, waitingExamine, mySponsor } = countData;
     const { stateTab, filter, archivedItem } = this.state;
+    const showCount = _.isEmpty(archivedItem);
     return (
       <div className="myProcessheader card">
         <div className="valignWrapper flex title">
@@ -591,7 +609,7 @@ export default class MyProcess extends Component {
             onClick={() => this.handleChangeTab(TABS.WAITING_APPROVE)}
           >
             <span>{_l('审批')}</span>
-            {waitingApproval > 0 ? <span className="processCount darkRed">{waitingApproval}</span> : null}
+            {showCount && waitingApproval > 0 ? <span className="processCount darkRed">{waitingApproval}</span> : null}
           </div>
           <div
             className={cx('item bold ellipsis', {
@@ -602,7 +620,7 @@ export default class MyProcess extends Component {
             }}
           >
             <span>{_l('填写')}</span>
-            {waitingWrite > 0 ? <span className="processCount darkRed">{waitingWrite}</span> : null}
+            {showCount && waitingWrite > 0 ? <span className="processCount darkRed">{waitingWrite}</span> : null}
           </div>
           <div
             className={cx('item bold ellipsis', {
@@ -613,7 +631,7 @@ export default class MyProcess extends Component {
             }}
           >
             <span>{_l('抄送')}</span>
-            {waitingExamine > 0 ? <span className="processCount red">{waitingExamine}</span> : null}
+            {showCount && waitingExamine > 0 ? <span className="processCount red">{waitingExamine}</span> : null}
           </div>
           <div
             className={cx('item bold ellipsis', {
@@ -624,7 +642,7 @@ export default class MyProcess extends Component {
             }}
           >
             <span>{_l('发起')}</span>
-            {mySponsor > 0 ? <span className="processCount">{mySponsor}</span> : null}
+            {showCount && mySponsor > 0 ? <span className="processCount">{mySponsor}</span> : null}
           </div>
           <div className="cuttingLine" />
           <div
@@ -689,7 +707,7 @@ export default class MyProcess extends Component {
                     className="pointer Font22 textSecondary hoverColorPrimary"
                     onClick={() => {
                       if (_.includes([TABS.COMPLETE], stateTab) && filter) {
-                        let secondType;
+                        let secondType = 1;
                         SECOND_TABS[stateTab].forEach((item, index) => {
                           if (item.value.type === filter.type) {
                             secondType = index + 1;
@@ -785,7 +803,7 @@ export default class MyProcess extends Component {
 
     if ([TABS.WAITING_APPROVE, TABS.WAITING_FILL].includes(stateTab)) {
       const isApprove = TABS.WAITING_APPROVE === stateTab;
-      const { passVisible, rejectVisible } = this.state;
+      const { passVisible } = this.state;
       const allowApproveList = getValidApproveCards(list, list);
       const rejectList = approveCards.filter(c => '5' in _.get(c, 'flowNode.btnMap'));
       const approveCardWorkIds = new Set(approveCards.map(item => item.workId));
@@ -838,57 +856,41 @@ export default class MyProcess extends Component {
                   </span>
                 </Checkbox>
               </div>
-              <Popover
+              <Popconfirm
                 styles={{
                   root: {
                     width: 320,
                     maxWidth: 320,
                   },
                 }}
-                align={{
-                  offset: [40, 5],
-                }}
-                placement="bottomRight"
-                trigger={['click']}
-                color="#FFF"
-                content={
-                  <div className="pAll10 flexColumn">
-                    <span className="textPrimary Font15">{_l('您将通过选择的%0个审批事项', approveCards.length)}</span>
-                    <div
-                      className="flexRow mTop10"
-                      style={{
-                        justifyContent: 'flex-end',
-                      }}
-                    >
-                      <Button
-                        color="primary"
-                        variant="link"
-                        onClick={() => {
-                          $('.passApprove').click();
-                        }}
-                      >
-                        {_l('取消')}
-                      </Button>
-                      <Button
-                        color="var(--color-success)"
-                        variant="solid"
-                        onClick={() => {
-                          if (_.isEmpty(approveCards)) {
-                            alert(_l('请先勾选需要处理的审批'), 3);
-                            return;
-                          }
-
-                          this.hanndleApprove(4, 'auth.passTypeList');
-                          $('.passApprove').click();
-                        }}
-                      >
-                        {_l('同意')}
-                      </Button>
-                    </div>
-                  </div>
+                title={
+                  <span className="textPrimary Font15">{_l('您将通过选择的%0个审批事项', approveCards.length)}</span>
                 }
+                okText={_l('同意')}
+                cancelText={_l('取消')}
+                okButtonProps={{
+                  color: 'var(--color-success)',
+                  variant: 'solid',
+                  loading: approveLoading,
+                  disabled: rejectLoading,
+                }}
+                onConfirm={() => {
+                  if (this.state.approveLoading || this.state.rejectLoading) return;
+
+                  if (_.isEmpty(getValidApproveCards(this.state.approveCards, this.state.list))) {
+                    alert(_l('请先勾选需要处理的审批'), 3);
+                    return;
+                  }
+
+                  this.hanndleApprove(4, 'auth.passTypeList');
+                }}
                 open={passVisible}
                 onOpenChange={passVisible => {
+                  if (!passVisible) {
+                    this.setState({ passVisible });
+                    return;
+                  }
+
                   if (approveLoading || rejectLoading) return;
 
                   if (_.isEmpty(approveCards)) {
@@ -900,21 +902,28 @@ export default class MyProcess extends Component {
                   }
                 }}
               >
-                <div
-                  className={cx('passApprove bold pointer', {
-                    active: passVisible,
-                    all: approveCards.length,
-                  })}
+                <Button
+                  className="passApprove bold"
+                  color={approveCards.length ? 'var(--color-success)' : 'default'}
+                  variant={approveCards.length ? 'solid' : 'outlined'}
+                  size="small"
+                  shape="round"
+                  wide
+                  loading={approveLoading}
+                  disabled={rejectLoading}
                 >
                   {approveLoading ? _l('处理中...') : _l('同意')}
-                </div>
-              </Popover>
-              <div
-                className={cx('rejectApprove bold pointer', {
-                  active: rejectVisible,
-                  select: rejectList.length,
-                  all: approveCards.length && rejectList.length === approveCards.length,
-                })}
+                </Button>
+              </Popconfirm>
+              <Button
+                className="bold"
+                color={rejectList.length ? 'var(--color-error)' : 'default'}
+                variant={approveCards.length && rejectList.length === approveCards.length ? 'solid' : 'outlined'}
+                size="small"
+                shape="round"
+                wide
+                loading={rejectLoading}
+                disabled={approveLoading}
                 onClick={() => {
                   if (approveLoading || rejectLoading) return;
 
@@ -933,7 +942,7 @@ export default class MyProcess extends Component {
                 {!(approveCards.length && rejectList.length === approveCards.length) &&
                   !!rejectList.length &&
                   rejectList.length}
-              </div>
+              </Button>
             </div>
           )}
         </div>
@@ -976,14 +985,14 @@ export default class MyProcess extends Component {
     }
 
     if (stateTab === TABS.COMPLETE) {
-      const { filter, doneTypeCount } = this.state;
+      const { filter, doneTypeCount, archivedItem } = this.state;
       return (
         <Fragment>
           <div className="filterWrapper">
             {renderFilterTrigger()}
             <FilterNav
               data={SECOND_TABS[TABS.COMPLETE]}
-              doneTypeCount={doneTypeCount}
+              doneTypeCount={_.isEmpty(archivedItem) ? doneTypeCount : {}}
               checked={filter}
               onChange={value => {
                 const { filter } = this.state;
@@ -1056,7 +1065,7 @@ export default class MyProcess extends Component {
               return;
             }
 
-            verifyPassword({
+            this.props.openVerifyPassword({
               ...verifyInfo,
               showVerifyType: true,
               closeImageValidation: true,
@@ -1105,6 +1114,7 @@ export default class MyProcess extends Component {
             />
           </div>
         )}
+        {this.props.verifyPasswordHolder}
       </Modal>
     );
   }
@@ -1136,6 +1146,7 @@ export default class MyProcess extends Component {
         <div className="mTop10" />
         {rejectCards.map(item => (
           <Card
+            projectId={this.state.filter?.companyId}
             key={item.workId}
             item={item}
             type={filter ? filter.type : null}
@@ -1155,6 +1166,7 @@ export default class MyProcess extends Component {
             </div>
             {noRejectCards.map(item => (
               <Card
+                projectId={this.state.filter?.companyId}
                 key={item.workId}
                 item={item}
                 type={filter ? filter.type : null}
@@ -1186,6 +1198,7 @@ export default class MyProcess extends Component {
         <div className="content">
           {list.map(item => (
             <Card
+              projectId={this.state.filter?.companyId}
               key={item.workId}
               item={item}
               type={filter ? filter.type : null}
@@ -1374,7 +1387,25 @@ export default class MyProcess extends Component {
         ) : null}
         {(approveType || encryptType) && this.renderSignatureDialog()}
         {rejectVisible && this.renderRejectDialog()}
+        {!(approveType || encryptType) && this.props.verifyPasswordHolder}
       </div>
     );
   }
+}
+
+export default function MyProcessWithVerifyPassword(props) {
+  const [modal, contextHolder] = Modal.useModal();
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
+
+  return (
+    <>
+      {contextHolder}
+      <MyProcess
+        {...props}
+        openConfirm={modal.confirm}
+        openVerifyPassword={openVerifyPassword}
+        verifyPasswordHolder={verifyPasswordHolder}
+      />
+    </>
+  );
 }

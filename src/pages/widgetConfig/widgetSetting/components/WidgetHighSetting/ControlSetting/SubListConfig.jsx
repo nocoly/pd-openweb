@@ -6,37 +6,55 @@ import { updateConfig } from 'src/utils/domain/control/editorSetting';
 import SetHiddenControls from '../components/SetHiddenControls';
 import SubListStatisticsConfig from '../components/SubListStatisticsConfig';
 
+function SubListShowCount({ data, onChange, getCheckboxStatus }) {
+  const state = getCheckboxStatus
+    ? getCheckboxStatus('subListShowCount', control => _.get(control, 'advancedSetting.showcount', '0') !== '1')
+    : { checked: _.get(data, 'advancedSetting.showcount', '0') !== '1', indeterminate: false };
+
+  return (
+    <div className="labelWrap">
+      <Checkbox
+        className="allowSelectRecords"
+        checked={state.checked}
+        indeterminate={state.indeterminate}
+        onChange={event => {
+          const getData = checked => handleAdvancedSettingChange(data, { showcount: checked ? '0' : '1' });
+          onChange(
+            getData(event.target.checked),
+            'subListShowCount',
+            getCheckboxStatus ? { sourceData: getData(!event.target.checked) } : undefined,
+          );
+        }}
+        size="small"
+      >
+        {_l('显示计数')}
+        <Tooltip placement="bottom" title={_l('在表单中显示子表的数量')}>
+          <i className="icon icon-help textDisabled Font15 mLeft5 pointer" />
+        </Tooltip>
+      </Checkbox>
+    </div>
+  );
+}
+
 export default function SubListConfig(props) {
-  const { data, onChange } = props;
+  const { data, onChange, capabilities, getCheckboxStatus } = props;
   const { controlId = [], strDefault } = data;
-  const { showcount = '0', layercontrolid, rcsorttype = '2' } = getAdvanceSetting(data);
+  const { layercontrolid, rcsorttype = '2' } = getAdvanceSetting(data);
   const { mode, sheetInfo = {} } = window.subListSheetConfig[controlId] || {};
   const [isHiddenOtherViewRecord] = (strDefault || '000').split('');
   const controls = _.get(sheetInfo, 'template.controls') || _.get(sheetInfo, 'relationControls');
+
+  if (capabilities) {
+    return capabilities.includes('subListShowCount') && !layercontrolid ? (
+      <SubListShowCount data={data} onChange={onChange} getCheckboxStatus={getCheckboxStatus} />
+    ) : null;
+  }
 
   return (
     <Fragment>
       {!layercontrolid && (
         <Fragment>
-          <div className="labelWrap">
-            <Checkbox
-              className="allowSelectRecords"
-              checked={showcount !== '1'}
-              onChange={event =>
-                onChange(
-                  handleAdvancedSettingChange(data, {
-                    showcount: !event.target.checked ? '1' : '0',
-                  }),
-                )
-              }
-              size="small"
-            >
-              {_l('显示计数')}
-              <Tooltip placement="bottom" title={_l('在表单中显示子表的数量')}>
-                <i className="icon icon-help textDisabled Font15 mLeft5 pointer" />
-              </Tooltip>
-            </Checkbox>
-          </div>
+          <SubListShowCount data={data} onChange={onChange} />
           <SubListStatisticsConfig {...props} controls={controls} />
         </Fragment>
       )}

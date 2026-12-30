@@ -1,18 +1,18 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, UpgradeIcon } from 'ming-ui';
 import { Button, Drawer, Tooltip } from 'ming-ui/antd-components';
 import appManagementAjax from 'src/api/appManagement';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
-import { isAppSandboxInProduction } from 'src/utils/domain/app/sandbox';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { isAppSandboxInProduction, isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
 import AppSettingHeader from '../AppSettingHeader';
 import ActionLogs from './components/ActionLogs';
 import BackupFiles from './components/BackupFiles';
 import { useBackupFromFiles } from './components/BackupFromFiles';
-import openRegularBackupModal from './components/RegularBackup';
+import { useRegularBackupDialog } from './components/RegularBackup';
 import CreateAppBackupDialog from './CreateAppBackupDialog';
 import { cycleWeekText } from './enum';
 import './less/manageBackupFiles.less';
@@ -39,6 +39,8 @@ const DrawerWrap = styled(({ className, rootClassName, width, height, size, ...p
 `;
 
 export default function ManageBackupFiles(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { appId, projectId, appName, permissionType, data, sandboxStatus } = props;
   const [validLimit, setValidLimit] = useState(0);
   const [currentValid, setCurrentValid] = useState(0);
@@ -46,16 +48,19 @@ export default function ManageBackupFiles(props) {
   const [showLog, setShowLog] = useState(false);
   const [countLoading, setCountLoading] = useState(true);
   const [backupInfo, setBackupInfo] = useState({ isLoading: true, fileList: [], pageIndex: 1 });
+  const listRequest = useRef(0);
   const [backupTask, setBackupTask] = useState({});
   const [backupTaskText, setBackupTaskText] = useState();
   const { open: openBackupFromFiles, holder: backupFromFilesHolder } = useBackupFromFiles();
+  const { open: openRegularBackupModal, holder: regularBackupHolder } = useRegularBackupDialog();
   const { isLoading } = backupInfo;
   const featureType = getFeatureStatus(projectId, VersionProductType.regularBackup);
   const readonly = isAppSandboxInProduction(sandboxStatus);
 
   const requestList = useCallback(
-    ({ pageIndex = 1, ...rest } = {}) =>
-      appManagementAjax
+    ({ pageIndex = 1, ...rest } = {}) => {
+      const requestId = ++listRequest.current;
+      return appManagementAjax
         .pageGetBackupRestoreOperationLog({
           pageIndex: pageIndex,
           pageSize: 50,
@@ -65,25 +70,42 @@ export default function ManageBackupFiles(props) {
           orderType: rest.orderType || 0,
           ...rest,
         })
-        .then(({ list = [], total }) => {
+        .then(({ list = [], total, expiredTotal = 0 }) => {
+          if (requestId !== listRequest.current) return;
           setBackupInfo(currentBackupInfo => ({
             isLoading: false,
+            hasError: false,
             fileList: pageIndex === 1 ? list : currentBackupInfo.fileList.concat(list),
             pageIndex,
             total,
+            expiredTotal,
+            orderType: rest.orderType || 0,
           }));
         })
         .catch(() => {
-          setBackupInfo(currentBackupInfo => ({ ...currentBackupInfo, isLoading: false }));
-        }),
+          if (requestId !== listRequest.current) return;
+          setBackupInfo(currentBackupInfo => ({
+            ...currentBackupInfo,
+            isLoading: false,
+            hasError: pageIndex === 1,
+          }));
+        });
+    },
     [appId, projectId],
   );
 
   const getList = useCallback(
     ({ pageIndex = 1, ...rest } = {}) => {
-      if (isLoading) return;
-      setBackupInfo(currentBackupInfo => ({ ...currentBackupInfo, isLoading: true }));
-      requestList({ pageIndex, ...rest });
+      if (isLoading && pageIndex !== 1) return;
+      setBackupInfo(currentBackupInfo => ({
+        ...currentBackupInfo,
+        ...(pageIndex === 1
+          ? { fileList: [], pageIndex: 1, total: 0, expiredTotal: 0, orderType: rest.orderType || 0 }
+          : {}),
+        isLoading: true,
+        hasError: false,
+      }));
+      return requestList({ pageIndex, ...rest });
     },
     [isLoading, requestList],
   );
@@ -174,20 +196,25 @@ export default function ManageBackupFiles(props) {
     requestList();
     getBackupCount();
     getBackupTask();
+    return () => {
+      listRequest.current += 1;
+    };
   }, [appId, getBackupCount, getBackupTask, requestList]);
 
   return (
     <div className="manageBackupFilesWrap flexColumn">
+      {buriedUpgradeVersionHolder}
       {backupFromFilesHolder}
+      {regularBackupHolder}
       <AppSettingHeader
         title={_l('备份与还原')}
         addBtnName={_l('备份')}
         description={
           countLoading
             ? ''
-            : validLimit === -1
-              ? _l('支持仅备份应用或者备份应用和数据，备份后的文件可以下载保存')
-              : _l('每个应用最多创建10个备份文件，每个文件仅保留60天有效期。')
+            : _l(
+                '支持仅备份应用，或同时备份应用和数据。备份文件可下载保存，过期文件可在已过期列表中查看和清空，历史记录可在日志中查看',
+              )
         }
         link="https://help.mingdao.com/application/backup-restore"
         extraTitleElement={
@@ -204,7 +231,7 @@ export default function ManageBackupFiles(props) {
         }
         extraElement={
           <div className="flexRow alignItemsCenter">
-            {featureType && !_.isEmpty(backupTask) && (
+            {!isSandboxEnvironment() && featureType && !_.isEmpty(backupTask) && (
               <div className="flexRow alignItemsCenter mRight16">
                 <Button
                   color="primary"

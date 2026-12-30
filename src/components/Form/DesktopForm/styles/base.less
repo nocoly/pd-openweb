@@ -1,0 +1,187 @@
+/* 新建与已有记录共用的交互状态，按非聚焦、聚焦、Tab 聚焦顺序维护。
+ * 只读 / 无边框形态的例外在 controls.less 中后置，避免交互状态覆盖展示态。
+ */
+
+/* 配色在 ../../formTheme.js 的 FORM_CONTROL_COLORS 中维护，由字段容器注入。 */
+
+/* 1. 非聚焦态：默认边框、hover 和输入背景 */
+.customFieldsContainer {
+  .customFormItemControl {
+    /* 输入框、按钮式选择器和数字控件共用默认 / hover 样式。 */
+    .customFormControlBox {
+      border: 1px solid var(--desktop-form-border-color);
+      background: var(--desktop-form-input-background);
+
+      &:not(.controlDisabled):hover {
+        border-color: var(--desktop-form-hover-border-color);
+        .maskIcon {
+          color: var(--color-text-tertiary) !important;
+        }
+      }
+    }
+
+    .customFormControlMobileHover:hover .customFormControlBox {
+      border-color: var(--desktop-form-hover-border-color);
+      background: var(--desktop-form-input-background);
+    }
+
+    /* 文本展示层穿透鼠标事件，由同时承载输入框的父节点接收 hover。 */
+    div:has(> .customFormTextarea):hover > .customFormTextareaBox:not(.controlDisabled) {
+      border-color: var(--desktop-form-hover-border-color);
+    }
+
+    .customFormControlUser .controlAddButton:not(:disabled):hover,
+    .hap-checkbox-wrapper:not(.hap-checkbox-wrapper-disabled):hover
+      .hap-checkbox:not(.hap-checkbox-checked):not(.hap-checkbox-indeterminate):not(.hap-checkbox-disabled),
+    .hap-radio-wrapper:not(.hap-radio-wrapper-disabled):hover
+      .hap-radio:not(.hap-radio-checked):not(.hap-radio-disabled) {
+      border-color: var(--desktop-form-hover-border-color);
+    }
+
+    .customFormControlUser .controlAddButton:not(:disabled):hover {
+      color: var(--hap-button-default-color);
+    }
+  }
+
+  /* 进度、富文本、Markdown、成员和分段；Tab 焦点提示见下方第三组样式。 */
+  .customFormItemControl:not(.customFormItemTabFocus) {
+    .customFormProgressInput:not(:focus) {
+      background: var(--desktop-form-input-background);
+      border-color: var(--desktop-form-border-color);
+      &:hover {
+        border-color: var(--desktop-form-hover-border-color);
+      }
+    }
+
+    .ck.ck-toolbar.ck-toolbar_grouping,
+    .ck.ck-content:not(.ck-focused) {
+      background-color: var(--desktop-form-input-background) !important;
+      border-color: var(--desktop-form-border-color) !important;
+    }
+
+    div:not(.disabled) > .ck-editor:hover .ck.ck-content:not(.ck-focused) {
+      border-color: var(--desktop-form-hover-border-color) !important;
+    }
+
+    .disabled .ck.ck-content:not(.ck-focused) {
+      border: none !important;
+      background-color: transparent !important;
+    }
+
+    .textMarkdown:not([data-readonly='true']) {
+      border: 1px solid var(--desktop-form-border-color) !important;
+      background-color: var(--desktop-form-input-background) !important;
+      .vditor {
+        border: none !important;
+      }
+      .vditor-reset {
+        border: none !important;
+        background-color: var(--desktop-form-input-background) !important;
+      }
+      &:hover {
+        border-color: var(--desktop-form-hover-border-color) !important;
+      }
+      &:focus-within {
+        border-color: var(--desktop-form-focus-border-color) !important;
+      }
+    }
+
+    .customFormControlUser .controlAddButton,
+    .pcSectionItemWrap {
+      background-color: var(--desktop-form-input-background) !important;
+    }
+  }
+}
+
+/* 2. 聚焦态：输入编辑与复合控件内部焦点 */
+/* 有边框控件的聚焦态；置于 hover 之后，避免鼠标停留时覆盖焦点。 */
+.formControlFocus() {
+  border-color: var(--desktop-form-focus-border-color) !important;
+  background-color: var(--desktop-form-input-background) !important;
+  box-shadow: none !important;
+}
+
+.customFieldsContainer {
+  .customFormItemControl {
+    .customFormControlBox {
+      &:focus,
+      &.active {
+        .formControlFocus();
+      }
+    }
+
+    /* 数字和地区的实际输入节点位于控件内部。 */
+    .customFormControlBox.hap-input-number:focus-within,
+    .CityPicker-input-container .customFormButton:focus-within {
+      .formControlFocus();
+    }
+
+    .customFormTextarea,
+    .customFormProgressInput {
+      &:focus {
+        .formControlFocus();
+      }
+    }
+  }
+
+  .customFormItemControl .ck.ck-content.ck-focused {
+    .formControlFocus();
+  }
+}
+
+/* 3. Tab 聚焦态：键盘导航的边框与外轮廓提示 */
+/* 无输入边框的控件，通过外轮廓提示键盘焦点。 */
+.formControlFocusRing() {
+  outline: 3px solid var(--color-primary-focus-outer);
+  outline-offset: 1px;
+  transition:
+    outline-offset 0s,
+    outline 0s;
+}
+
+.customFieldsContainer {
+  /* Tab 聚焦：有边框的选择器使用主色边框，其余操作入口保留外轮廓。 */
+  .customFormItemControl.customFormItemTabFocus {
+    .customFormLocation,
+    .CityPicker-input-container .customFormButton {
+      .formControlFocus();
+    }
+
+    .customFormLocation .icon-location {
+      color: var(--desktop-form-focus-border-color) !important;
+    }
+
+    .relationControlAddButton,
+    .RelateRecordDropdown .hap-select:not(.hap-select-disabled),
+    .customFormControlBox.relateRecordBtn:not(.formBoxNoBorder):not(.controlDisabled),
+    .location,
+    .addRowByLine,
+    .relateRecordMainBtn {
+      .formControlFocusRing();
+    }
+
+    .customFormControlBox,
+    .signature {
+      .customFormCheck {
+        overflow: unset;
+      }
+
+      .customFormCheck > label:first-child {
+        overflow: unset;
+        .ant-radio-label {
+          overflow: hidden;
+        }
+      }
+
+      .signatureDisplay,
+      &.customFormControlSwitch .hap-switch,
+      .addSignature,
+      .relateRecordBtn,
+      &.customFormAttachmentBox .triggerTraget,
+      .customFormCheck > label:first-child .ant-radio-inner,
+      &.customFormControlUser .controlAddButton {
+        .formControlFocusRing();
+      }
+    }
+  }
+}

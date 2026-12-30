@@ -263,7 +263,7 @@ export default class extends PureComponent {
                 </div>
                 <div className="right mLeft40" style={{ display: 'flex', gap: '10px 46px', flexWrap: 'wrap' }}>
                   {optionalControls.map(item => (
-                    <span className="flexRow alignItemsCenter">
+                    <span key={item.id} className="flexRow alignItemsCenter">
                       <Checkbox
                         checked={extendAttrs.indexOf(item.id) > -1}
                         onChange={event => {
@@ -321,7 +321,7 @@ export default class extends PureComponent {
                 <div className="actionListCon">
                   {this.state.actionList.map(o => {
                     return (
-                      <div className="mRight30 mTop20 InlineFlex flexRow alignItemsCenter">
+                      <div key={o.key} className="mRight30 mTop20 InlineFlex flexRow alignItemsCenter">
                         <Checkbox
                           className={'subCheckbox TxtMiddle'}
                           disabled={o.key === 'generalAdd' && PERMISSION_WAYS.OnlyViewAllRecord === permissionWay} //对所有记录只有查看权限 同时 操作权限 不可新增

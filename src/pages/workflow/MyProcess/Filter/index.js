@@ -1,4 +1,5 @@
 import React, { Component, Fragment } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
@@ -6,13 +7,27 @@ import { Icon, LoadDiv, SvgIcon } from 'ming-ui';
 import { DatePicker, Divider, Input, Select } from 'ming-ui/antd-components';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
 import instanceVersion from 'src/pages/workflow/api/instanceVersion';
-import AppFilter from '../AppFilter';
+import { getCurrentProjectId } from 'src/pages/globalSearch/utils';
+import { getCurrentProject } from 'src/utils/services/project';
 import { TABS } from '../config';
 import './index.less';
 
 const { RangePicker } = DatePicker;
 
 const selectArrowIcon = <Icon icon="expand_more" className="textSecondary Font20" />;
+
+const getCompanyCacheKey = () => `myProcessCompanyId_${md.global.Account.accountId}`;
+
+export const getCachedCompanyId = () => {
+  try {
+    const companyId = localStorage.getItem(getCompanyCacheKey());
+    const { projects } = md.global.Account;
+
+    return Array.isArray(projects) && projects.some(item => item.projectId === companyId) ? companyId : '';
+  } catch {
+    return '';
+  }
+};
 
 const operationTypeData = [
   {
@@ -67,18 +82,32 @@ export default class Filter extends Component {
       createAccount: {},
       operationType: {},
       status: {},
-      apkId: '',
-      appId: '',
-      processId: '',
+      apkId: props.param.apkId || '',
+      appId: props.param.appId || '',
+      processId: props.param.processId || '',
       type: null,
       startDate: '',
       endDate: '',
-      companyId: '',
+      companyId: props.param.companyId || '',
     };
   }
 
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
+      if (
+        this.props.param.apkId !== prevProps.param.apkId ||
+        this.props.param.appId !== prevProps.param.appId ||
+        this.props.param.processId !== prevProps.param.processId ||
+        this.props.param.companyId !== prevProps.param.companyId
+      ) {
+        this.setState({
+          apkId: this.props.param.apkId || '',
+          appId: this.props.param.appId || '',
+          processId: this.props.param.processId || '',
+          companyId: this.props.param.companyId || '',
+        });
+      }
+
       if (this.props.stateTab !== prevProps.stateTab) {
         this.setState({ createAccount: {}, startDate: '', endDate: '' });
       }
@@ -105,20 +134,24 @@ export default class Filter extends Component {
         });
       }
 
-      if (this.props.stateTab !== TABS.COMPLETE) {
-        if (
-          (this.props.visible !== prevProps.visible && this.props.visible) ||
-          (this.props.visible &&
-            (this.props.param.type !== prevProps.param.type || this.props.param.complete !== prevProps.param.complete))
-        ) {
+      if (
+        (this.props.visible !== prevProps.visible && this.props.visible) ||
+        (this.props.visible &&
+          (this.props.param.type !== prevProps.param.type ||
+            this.props.param.complete !== prevProps.param.complete ||
+            this.props.param.archivedId !== prevProps.param.archivedId))
+      ) {
+        if (this.props.stateTab === TABS.COMPLETE) {
+          this.getTodoListFilter(this.props);
+        } else {
           this.setState(
             {
               createAccount: {},
               searchValue: '',
-              processId: '',
-              apkId: '',
-              appId: '',
-              companyId: '',
+              processId: this.props.param.processId || '',
+              apkId: this.props.param.apkId || '',
+              appId: this.props.param.appId || '',
+              companyId: this.props.param.companyId || '',
               startDate: '',
               endDate: '',
             },
@@ -197,17 +230,18 @@ export default class Filter extends Component {
           !_.isEmpty(createAccount) ||
           apkId ||
           appId ||
+          processId ||
           companyId ||
           hasDateScope
         );
       }
 
       if (type === 5) {
-        return searchValue || !_.isEmpty(createAccount) || apkId || appId || companyId || hasDateScope;
+        return searchValue || !_.isEmpty(createAccount) || apkId || appId || processId || companyId || hasDateScope;
       }
 
       if (type === 0) {
-        return searchValue || !_.isEmpty(status) || apkId || appId || companyId || hasDateScope;
+        return searchValue || !_.isEmpty(status) || apkId || appId || processId || companyId || hasDateScope;
       }
     }
 
@@ -247,17 +281,8 @@ export default class Filter extends Component {
 
     this.props.onChange(param);
   }, 500);
-  handleAppFilterChange = ({ apkId = '', worksheetId = '', processId = '' }) => {
-    this.setState(
-      {
-        apkId,
-        appId: worksheetId,
-        processId,
-      },
-      this.handleChange,
-    );
-  };
   handleReset = () => {
+    safeLocalStorageSetItem(getCompanyCacheKey(), '');
     this.setState(
       {
         searchValue: '',
@@ -410,6 +435,7 @@ export default class Filter extends Component {
   renderDateScope() {
     const { archivedItem } = this.props;
     const { startDate, endDate } = this.state;
+    const { dateFormat } = getCurrentProject(this.state.companyId || getCurrentProjectId());
 
     return (
       <div className="mBottom16">
@@ -418,7 +444,8 @@ export default class Filter extends Component {
           <RangePicker
             className="w100"
             suffixIcon={null}
-            format="YYYY/MM/DD"
+            format={(dateFormat || 'YYYY/MM/DD').replace(/#EN#$/, '')}
+            locale={dateFormat?.includes('#EN#') ? en_US : undefined}
             disabledDate={current => {
               if (current) {
                 const end = moment(moment().format('YYYY-MM-DD'));
@@ -448,7 +475,8 @@ export default class Filter extends Component {
           <RangePicker
             className="w100"
             suffixIcon={null}
-            format="YYYY/MM/DD"
+            format={(dateFormat || 'YYYY/MM/DD').replace(/#EN#$/, '')}
+            locale={dateFormat?.includes('#EN#') ? en_US : undefined}
             disabledDate={current => {
               if (current) {
                 const start = moment(archivedItem.start);
@@ -484,6 +512,7 @@ export default class Filter extends Component {
           className="w100"
           suffixIcon={selectArrowIcon}
           onChange={projectId => {
+            safeLocalStorageSetItem(getCompanyCacheKey(), projectId);
             this.setState(
               {
                 companyId: projectId,
@@ -524,7 +553,7 @@ export default class Filter extends Component {
                   <div
                     className={cx('flexRow valignWrapper flex pointer content', { active: apkId === item.app.id })}
                     onClick={() => {
-                      this.setState({ apkId: item.app.id, processId: '' }, this.handleChange);
+                      this.setState({ apkId: item.app.id, appId: '', processId: '' }, this.handleChange);
                     }}
                   >
                     <div className="appIcon flexRow valignWrapper" style={{ backgroundColor: item.app.iconColor }}>
@@ -541,7 +570,7 @@ export default class Filter extends Component {
                         key={item.id}
                         className={cx('flexRow valignWrapper processesItem pointer', { active: processId === item.id })}
                         onClick={() => {
-                          this.setState({ processId: item.id, apkId: '' }, this.handleChange);
+                          this.setState({ processId: item.id, apkId: '', appId: '' }, this.handleChange);
                         }}
                       >
                         <div className="flex ellipsis">{item.name}</div>
@@ -587,12 +616,7 @@ export default class Filter extends Component {
               {type === -1 && this.renderResult()}
               {type === 0 && this.renderStatus()}
               {this.renderSelectProjects()}
-              <AppFilter
-                apkId={this.state.apkId}
-                worksheetId={this.state.appId}
-                processId={this.state.processId}
-                onChange={this.handleAppFilterChange}
-              />
+              {this.renderTodoListFilter()}
             </Fragment>
           )}
           {[TABS.WAITING_APPROVE, TABS.WAITING_FILL, TABS.WAITING_EXAMINE, TABS.MY_SPONSOR].includes(stateTab) && (

@@ -1,10 +1,10 @@
 import React, { Fragment, memo, useRef, useState } from 'react';
 import copy from 'copy-to-clipboard';
-import moment from 'moment';
 import { Icon, LoadDiv, ScrollView, SvgIcon } from 'ming-ui';
 import { Button, Checkbox, Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
 import knowledgeAjax from '../../api/knowledge';
 import { useAutoFocus } from 'src/utils/platform/react/interaction';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { KNOWLEDGE_ACTION_VISIBLE_STATUS, STATUS_FROM } from '../../core/config';
 import { useKnowledgeUsage } from '../../core/hooks';
@@ -158,7 +158,7 @@ const KnowledgeList = props => {
                   title={
                     <div className="knowledgeInfoTooltip">
                       <div>{`${_l('使用模型')}：${item.embeddingModel}`}</div>
-                      <div>{`${_l('创建时间')}：${item.creator?.fullname} ${moment(item.createTime).format('YYYY-MM-DD HH:mm:ss')}`}</div>
+                      <div>{`${_l('创建时间')}：${item.creator?.fullname} ${formatProjectDate(item.createTime, projectId, 'HH:mm:ss')}`}</div>
                       {item.description && <div>{`${_l('说明')}：${item.description}`}</div>}
                     </div>
                   }

@@ -285,10 +285,13 @@ let FillRecordControls = class FillRecordControls extends React.Component {
   appScanStarted = false;
   needRunFunctionsAfterDataReady = [];
   handleAppScan = controls => {
-    const { hideDialog = () => {}, worksheetInfo } = this.props;
+    const { hideDialog = () => {}, worksheetInfo, worksheetId, recordId } = this.props;
     handleAPPScanCode({
+      getFormData: () => this.customwidget.current?.dataFormat?.getDataSource(),
       controls,
       worksheetInfo,
+      masterRowId: recordId,
+      parentWorksheetId: worksheetId,
       updateData: data => {
         const form = this.customwidget.current;
         const currentControl = _.find(form.dataFormat.getDataSource(), { controlId: data.controlId });

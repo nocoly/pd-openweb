@@ -29,7 +29,7 @@
             - value [string] 当前字段的值
             - onChange [function] 触发字段值变更
             - formData [shape({ controlId: control })] 字段所在表单的所有字段数据
-            - env [shape({})] 一些组件需要的环境变量 isMobile，isDisabled，字段id 的别名(name: controlId)
+            - env [shape({})] 一些组件需要的环境变量 isMobile、isDisabled、appId、worksheetId、viewId、recordId、projectId、from（表单来源，默认 0）和字段别名(name: controlId)。缺失的 ID 和临时记录 ID 为空字符串。
             - currentControl [shape({}] 当前组件对应的字段数据
         7. 组件分为存储类型和引用类型
             - 存储类型可以存储值，接受 value 和 onChange 属性。

@@ -80,7 +80,8 @@ const RESTORE_ACTION = [VERSION_ACTION.RESTORE];
 export const getVersionActions = ({ from, status, scene = VERSION_ACTION_SCENE.DETAIL }) => {
   const isList = scene === VERSION_ACTION_SCENE.LIST;
   const isOrganization = from === VERSION_DETAIL_FROM.ORGANIZATION_MANAGEMENT;
-  const isSandboxApp = !isOrganization && isSandboxEnvironment();
+  const isSandbox = isSandboxEnvironment();
+  const isSandboxApp = !isOrganization && isSandbox;
 
   if (isSandboxApp && [VERSION_STATUS.PENDING_APPROVAL, VERSION_STATUS.PENDING_UPDATE].includes(status)) {
     return WITHDRAW_ACTION;
@@ -88,7 +89,7 @@ export const getVersionActions = ({ from, status, scene = VERSION_ACTION_SCENE.D
 
   if (!isSandboxApp && status === VERSION_STATUS.PENDING_APPROVAL) return REVIEW_ACTIONS;
   if (isList && !isSandboxApp && status === VERSION_STATUS.PENDING_UPDATE) return UPGRADE_ACTION;
-  if (!isList && (isOrganization || isSandboxApp) && status === VERSION_STATUS.UPGRADED) return RESTORE_ACTION;
+  if (!isList && isSandbox && status === VERSION_STATUS.UPGRADED) return RESTORE_ACTION;
 
   return [];
 };

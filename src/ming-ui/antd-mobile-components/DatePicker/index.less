@@ -1,0 +1,45 @@
+.datePickerPopupBody {
+  background: var(--color-background-card);
+
+  .datePickerCaptions {
+    display: grid;
+    gap: 5px;
+    box-sizing: border-box;
+    padding: 6px 8px 4px;
+
+    > span {
+      color: var(--color-text-primary);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 36px;
+      text-align: center;
+    }
+  }
+
+  .datePickerBody {
+    padding: 0 8px;
+
+    .adm-picker-view {
+      --height: 240px;
+      --item-height: 48px;
+    }
+
+    .adm-picker-view-column-item {
+      color: var(--color-text-secondary);
+      font-size: 15px;
+    }
+
+    .adm-picker-view-column-item-active {
+      color: var(--color-primary);
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    &.dateMode {
+      .adm-picker-view-column:first-child,
+      .adm-picker-view-column:nth-child(3) {
+        flex: 1.42;
+      }
+    }
+  }
+}

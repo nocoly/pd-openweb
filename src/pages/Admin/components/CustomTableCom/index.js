@@ -64,7 +64,7 @@ export default class CustomTableCom extends Component {
         <div className="tableHeader flexRow">
           {columns.map(item => {
             return (
-              <div className={`${item.className} flexRow alignItemsCenter`}>
+              <div key={item.dataIndex} className={`${item.className} flexRow alignItemsCenter`}>
                 <div
                   className={cx({
                     hoverColorPrimary: item.sorter,
@@ -114,12 +114,20 @@ export default class CustomTableCom extends Component {
             <ScrollView className="h100">
               {dataSource.map(item => {
                 return (
-                  <div className="row flexRow alignItemsCenter">
+                  <div key={item[this.props.rowKey || 'id']} className="row flexRow alignItemsCenter">
                     {columns.map(it => {
                       if (it.render) {
-                        return <div className={it.className}>{it.render(item)}</div>;
+                        return (
+                          <div key={it.dataIndex} className={it.className}>
+                            {it.render(item)}
+                          </div>
+                        );
                       } else {
-                        return <div className={it.className}>{item[it.dataIndex]}</div>;
+                        return (
+                          <div key={it.dataIndex} className={it.className}>
+                            {item[it.dataIndex]}
+                          </div>
+                        );
                       }
                     })}
                   </div>
@@ -142,6 +150,7 @@ CustomTableCom.propTypes = {
   loading: PropTypes.bool,
   columns: PropTypes.array,
   dataSource: PropTypes.array,
+  rowKey: PropTypes.string,
   dealSorter: PropTypes.func,
   defaultSorter: PropTypes.object,
 };

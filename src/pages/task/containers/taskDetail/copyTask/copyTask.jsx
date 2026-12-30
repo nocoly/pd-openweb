@@ -1,228 +1,192 @@
-import React, { Component } from 'react';
-import { Checkbox, Modal, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import React, { useRef, useState } from 'react';
+import cx from 'classnames';
+import { Checkbox, Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
 import { errorMessage } from '../../../utils/utils';
 import './less/copyTask.less';
 
-export default class CopyTask extends Component {
-  constructor(props) {
-    super(props);
-    this.state = {
-      accountId: md.global.Account.accountId,
-      avatar: md.global.Account.avatar,
-      visible: true,
-      taskName: props.name,
-      copyChargeUser: false,
-      folderID: !!props.folderID,
+function CopyTask({ visible, onClose, onCopied, name, taskId, folderID, projectId, chargeUser }) {
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+  const submittingRef = useRef(false);
+  const [form, setForm] = useState(() => ({
+    taskName: name,
+    accountId: md.global.Account.accountId,
+    avatar: md.global.Account.avatar,
+    options: {
+      folderID: !!folderID,
+      checklist: true,
       taskDesc: true,
+      chargeUser: false,
       taskAtts: true,
-      tag: true,
       members: false,
+      tag: true,
       time: false,
       subTask: true,
-      checklist: true,
       hasSubTasksChargeUser: false,
-    };
-  }
+    },
+  }));
 
-  selectChargeUser = () => {
-    dialogSelectUser({
-      sourceId: this.props.taskId,
+  const getOptionProps = (key, disabled = false) => ({
+    className: 'Font13',
+    checked: form.options[key],
+    disabled,
+    onChange: event => {
+      if (disabled) return;
+      const { checked } = event.target;
+      setForm(current => ({
+        ...current,
+        options: {
+          ...current.options,
+          [key]: checked,
+          ...(key === 'subTask' ? { hasSubTasksChargeUser: false } : {}),
+        },
+      }));
+    },
+  });
+
+  const selectChargeUser = () => {
+    openDialogSelectUser({
+      sourceId: taskId,
       title: _l('选择负责人'),
       showMoreInvite: false,
       fromType: 2,
       SelectUserSettings: {
         includeUndefinedAndMySelf: true,
-        selectedAccountIds: [this.state.accountId],
-        projectId: this.props.projectId,
+        selectedAccountIds: [form.accountId],
+        projectId,
         unique: true,
         callback: users => {
-          this.setState({
-            accountId: users[0].accountId,
-            avatar: users[0].avatar,
-          });
+          if (!users.length) return;
+          setForm(current => ({ ...current, accountId: users[0].accountId, avatar: users[0].avatar }));
         },
       },
     });
   };
 
-  submit() {
-    ajaxRequest
+  const submit = () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+
+    const request = ajaxRequest
       .duplicateTask({
-        taskID: this.props.taskId,
-        taskName: this.state.taskName,
-        chargeUser: this.state.copyChargeUser ? this.props.chargeUser : this.state.accountId,
-        folderID: this.state.folderID,
-        taskDesc: this.state.taskDesc,
-        taskAtts: this.state.taskAtts,
-        tag: this.state.tag,
-        members: this.state.members,
-        time: this.state.time,
-        subTask: this.state.subTask,
-        checklist: this.state.checklist,
-        hasSubTasksChargeUser: this.state.hasSubTasksChargeUser,
+        ...form.options,
+        taskID: taskId,
+        taskName: form.taskName,
+        chargeUser: form.options.chargeUser ? chargeUser : form.accountId,
       })
       .then(source => {
         if (source.status) {
           alert(_l('复制成功'));
+          onCopied?.();
         } else {
           errorMessage(source.error);
         }
+      })
+      .finally(() => {
+        submittingRef.current = false;
       });
-  }
 
-  render() {
-    return (
-      <Modal
-        open={this.state.visible}
-        mask={{ closable: true }}
-        keyboard
-        onCancel={() => this.setState({ visible: false })}
-        className="copyTask"
-        width={560}
-        title={_l('复制任务')}
-        okText={_l('保存并复制')}
-        onOk={() => {
-          this.submit();
-          this.setState({ visible: false });
-        }}
-      >
-        <div className="copyDesc">{_l('通过复制任务，您可以将日常的任务计划快速复用')}</div>
-        <div className="copyTitleBox">
-          <div className="copyTitle">{_l('任务标题')}</div>
-          <input
-            type="text"
-            id="copyTaskName"
-            value={this.state.taskName}
-            onChange={event => this.setState({ taskName: event.target.value })}
-            className="borderColorPrimary"
-          />
-        </div>
-        <div id="copyOperation">
-          <div className="copyTitle">{_l('同步复制')}</div>
-          <ul>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copyFolderID"
-                checked={this.state.folderID}
-                disabled={!this.props.folderID}
-                onChange={event => this.setState({ folderID: event.target.checked })}
-              >
-                {_l('所属项目')}
-              </Checkbox>
-            </li>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copyChecklist"
-                checked={this.state.checklist}
-                onChange={event => this.setState({ checklist: event.target.checked })}
-              >
-                {_l('清单')}
-              </Checkbox>
-            </li>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copyTaskDesc"
-                checked={this.state.taskDesc}
-                onChange={event => this.setState({ taskDesc: event.target.checked })}
-              >
-                {_l('描述')}
-              </Checkbox>
-            </li>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copyChargeUser"
-                checked={this.state.copyChargeUser}
-                onChange={event => this.setState({ copyChargeUser: event.target.checked })}
-              >
-                {_l('负责人')}
-              </Checkbox>
-              {!this.state.copyChargeUser && (
-                <div className="chargeUserBox">
-                  <img src={this.state.avatar} className="circle chargeAvatar" />
-                  <i className="icon-task-folder-charge pointer" id="chargeUserBtn" onClick={this.selectChargeUser} />
-                </div>
-              )}
-            </li>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copyTaskAtts"
-                checked={this.state.taskAtts}
-                onChange={event => this.setState({ taskAtts: event.target.checked })}
-              >
-                {_l('附件')}
-              </Checkbox>
-            </li>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copyMembers"
-                checked={this.state.members}
-                onChange={event => this.setState({ members: event.target.checked })}
-              >
-                {_l('任务参与者')}
-              </Checkbox>
-            </li>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copyCategory"
-                checked={this.state.tag}
-                onChange={event => this.setState({ tag: event.target.checked })}
-              >
-                {_l('标签')}
-              </Checkbox>
-            </li>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copyDeadline"
-                checked={this.state.time}
-                onChange={event => this.setState({ time: event.target.checked })}
-              >
-                {_l('计划起止时间')}
-              </Checkbox>
-            </li>
-          </ul>
+    onClose();
+    return request;
+  };
 
-          <hr />
+  return (
+    <Modal
+      open={visible}
+      mask={{ closable: true }}
+      keyboard
+      onCancel={onClose}
+      className="copyTask"
+      width={560}
+      title={_l('复制任务')}
+      okText={_l('保存并复制')}
+      onOk={submit}
+    >
+      {dialogSelectUserHolder}
+      <div className="copyDesc">{_l('通过复制任务，您可以将日常的任务计划快速复用')}</div>
+      <div className="copyTitleBox">
+        <div className="copyTitle">{_l('任务标题')}</div>
+        <Input
+          id="copyTaskName"
+          value={form.taskName}
+          onChange={event => setForm(current => ({ ...current, taskName: event.target.value }))}
+        />
+      </div>
+      <div id="copyOperation">
+        <div className="copyTitle">{_l('同步复制')}</div>
+        <ul>
+          <li>
+            <Checkbox {...getOptionProps('folderID', !folderID)} id="copyFolderID">
+              {_l('所属项目')}
+            </Checkbox>
+          </li>
+          <li>
+            <Checkbox {...getOptionProps('checklist')} id="copyChecklist">
+              {_l('清单')}
+            </Checkbox>
+          </li>
+          <li>
+            <Checkbox {...getOptionProps('taskDesc')} id="copyTaskDesc">
+              {_l('描述')}
+            </Checkbox>
+          </li>
+          <li>
+            <Checkbox {...getOptionProps('chargeUser')} id="copyChargeUser">
+              {_l('负责人')}
+            </Checkbox>
+            <div className={cx('chargeUserBox', { Hidden: form.options.chargeUser })}>
+              <img src={form.avatar} className="circle chargeAvatar" />
+              <i className="icon-task-folder-charge pointer" id="chargeUserBtn" onClick={selectChargeUser} />
+            </div>
+          </li>
+          <li>
+            <Checkbox {...getOptionProps('taskAtts')} id="copyTaskAtts">
+              {_l('附件')}
+            </Checkbox>
+          </li>
+          <li>
+            <Checkbox {...getOptionProps('members')} id="copyMembers">
+              {_l('任务参与者')}
+            </Checkbox>
+          </li>
+          <li>
+            <Checkbox {...getOptionProps('tag')} id="copyCategory">
+              {_l('标签')}
+            </Checkbox>
+          </li>
+          <li>
+            <Checkbox {...getOptionProps('time')} id="copyDeadline">
+              {_l('计划起止时间')}
+            </Checkbox>
+          </li>
+        </ul>
 
-          <ul>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="copySubTask"
-                checked={this.state.subTask}
-                onChange={event => this.setState({ subTask: event.target.checked, hasSubTasksChargeUser: false })}
-              >
-                {_l('子任务')}
-                <Tooltip title={_l('子任务将包含以上所选的复制内容')}>
-                  <span className="mLeft5 copyTip">
-                    <i className="icon-info" />
-                  </span>
-                </Tooltip>
-              </Checkbox>
-            </li>
-            <li>
-              <Checkbox
-                className="checkOperation"
-                id="hasSubTasksChargeUser"
-                checked={this.state.hasSubTasksChargeUser}
-                disabled={!this.state.subTask}
-                onChange={event => this.setState({ hasSubTasksChargeUser: event.target.checked })}
-              >
-                {_l('子任务负责人')}
-              </Checkbox>
-            </li>
-          </ul>
-        </div>
-      </Modal>
-    );
-  }
+        <hr />
+
+        <ul>
+          <li>
+            <Checkbox {...getOptionProps('subTask')} id="copySubTask">
+              {_l('子任务')}
+              <Tooltip title={_l('子任务将包含以上所选的复制内容')}>
+                <span className="mLeft5 copyTip">
+                  <i className="icon-info" />
+                </span>
+              </Tooltip>
+            </Checkbox>
+          </li>
+          <li>
+            <Checkbox {...getOptionProps('hasSubTasksChargeUser', !form.options.subTask)} id="hasSubTasksChargeUser">
+              {_l('子任务负责人')}
+            </Checkbox>
+          </li>
+        </ul>
+      </div>
+    </Modal>
+  );
+}
+
+export function useCopyTaskModal() {
+  return useFunctionWrapComponent(CopyTask);
 }

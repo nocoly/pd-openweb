@@ -58,11 +58,101 @@ const renderDefaultFilter = showSplice => {
   );
 };
 
+const addEventRenderKeys = (events, initialKey = 0) => {
+  let nextKey = initialKey;
+
+  const addKeys = items => {
+    const usedKeys = new Set();
+    return items.map(item => {
+      let renderKey = item.renderKey;
+
+      if (renderKey === undefined || usedKeys.has(renderKey)) {
+        while (usedKeys.has(nextKey)) {
+          nextKey += 1;
+        }
+
+        renderKey = nextKey++;
+      }
+
+      usedKeys.add(renderKey);
+      return { ...item, renderKey };
+    });
+  };
+
+  return {
+    events: events.map(event => ({
+      ...event,
+      ...(Array.isArray(event.eventActions)
+        ? {
+            eventActions: addKeys(event.eventActions).map(group => ({
+              ...group,
+              ...(Array.isArray(group.filters) ? { filters: addKeys(group.filters) } : {}),
+              ...(Array.isArray(group.actions) ? { actions: addKeys(group.actions) } : {}),
+            })),
+          }
+        : {}),
+    })),
+    nextKey,
+  };
+};
+
+const removeEventRenderKeys = events =>
+  events.map(event => ({
+    ...event,
+    ...(Array.isArray(event.eventActions)
+      ? {
+          eventActions: event.eventActions.map(group => ({
+            ..._.omit(group, 'renderKey'),
+            ...(Array.isArray(group.filters) ? { filters: group.filters.map(item => _.omit(item, 'renderKey')) } : {}),
+            ...(Array.isArray(group.actions) ? { actions: group.actions.map(item => _.omit(item, 'renderKey')) } : {}),
+          })),
+        }
+      : {}),
+  }));
+
 export default function CustomEvent(props) {
   const { data, onChange, allControls = [] } = props;
   const [visible, setVisible] = useState(false);
 
-  const customEvent = getAdvanceSetting(data, 'custom_event') || [];
+  const eventSource = _.get(data, 'advancedSetting.custom_event');
+  const [eventState, setEventState] = useState(() => ({
+    source: eventSource,
+    ...addEventRenderKeys(getAdvanceSetting(data, 'custom_event') || []),
+  }));
+  let currentEventState = eventState;
+
+  if (eventState.source !== eventSource) {
+    currentEventState =
+      eventState.pendingSource === eventSource
+        ? { ...eventState, source: eventSource }
+        : {
+            source: eventSource,
+            ...addEventRenderKeys(getAdvanceSetting(data, 'custom_event') || [], eventState.nextKey),
+          };
+    setEventState(currentEventState);
+  }
+
+  const customEvent = currentEventState.events;
+
+  const handleEventChange = nextData => {
+    const nextState = addEventRenderKeys(getAdvanceSetting(nextData, 'custom_event') || [], currentEventState.nextKey);
+    const savedData = handleAdvancedSettingChange(nextData, {
+      custom_event: JSON.stringify(removeEventRenderKeys(nextState.events)),
+    });
+    setEventState({
+      ...nextState,
+      source: eventSource,
+      pendingSource: _.get(savedData, 'advancedSetting.custom_event'),
+    });
+    onChange(savedData);
+  };
+
+  const eventProps = {
+    ...props,
+    data: handleAdvancedSettingChange(data, { custom_event: JSON.stringify(customEvent) }),
+    onChange: handleEventChange,
+    prepareEventAction: group => removeEventRenderKeys([{ eventActions: [group] }])[0].eventActions[0],
+  };
   const EVENT_DISPLAY = getEventDisplay(data);
   // 过滤已配置的事件，每个事件只支持配一次
   const FILTER_EVENT_DISPLAY = EVENT_DISPLAY.filter(i => !_.find(customEvent, c => c.eventType === i.value));
@@ -103,7 +193,7 @@ export default function CustomEvent(props) {
 
       return i;
     });
-    onChange(handleAdvancedSettingChange(data, { custom_event: JSON.stringify(newCustomEvent) }));
+    handleEventChange(handleAdvancedSettingChange(data, { custom_event: JSON.stringify(newCustomEvent) }));
   };
 
   /**
@@ -125,7 +215,7 @@ export default function CustomEvent(props) {
 
       return i;
     });
-    onChange(handleAdvancedSettingChange(data, { custom_event: JSON.stringify(newCustomEvent) }));
+    handleEventChange(handleAdvancedSettingChange(data, { custom_event: JSON.stringify(newCustomEvent) }));
   };
 
   /**
@@ -152,14 +242,14 @@ export default function CustomEvent(props) {
             </Tooltip>
           )}
         </span>
-        <EventOptions {...props} eventKey="filters" eventId={item.eventId} index={curIndex} />
+        <EventOptions {...eventProps} eventKey="filters" eventId={item.eventId} index={curIndex} />
         <IconWrap
           className="icon-trash mLeft12"
           $type="danger"
           onClick={e => {
             e.stopPropagation();
             const newCustomEvent = customEvent.filter(i => i.eventId !== item.eventId);
-            onChange(handleAdvancedSettingChange(data, { custom_event: JSON.stringify(newCustomEvent) }));
+            handleEventChange(handleAdvancedSettingChange(data, { custom_event: JSON.stringify(newCustomEvent) }));
           }}
         />
       </div>
@@ -211,7 +301,7 @@ export default function CustomEvent(props) {
           <Fragment>
             {actionItems.map(i => {
               return (
-                <div className="textCon LineHeight30">
+                <div key={i.controlId} className="textCon LineHeight30">
                   <span>{_.get(getTextById(allControls, [i], actionType) || [], '0.name')}</span>
                   <span className="title mLeft10 mRight10">{_l('提示')}</span>
                   {renderDynamicValue(i.value)}
@@ -227,11 +317,15 @@ export default function CustomEvent(props) {
               const controlInfo = _.head(getTextById(allControls, [i], 1)) || {};
 
               if (controlInfo.isDel) {
-                return <div className="textCon LineHeight30 Red">{_l('字段已删除')}</div>;
+                return (
+                  <div key={i.controlId} className="textCon LineHeight30 Red">
+                    {_l('字段已删除')}
+                  </div>
+                );
               }
 
               return (
-                <div className="textCon LineHeight30">
+                <div key={i.controlId} className="textCon LineHeight30">
                   <span className="title">{_l('将')}</span>
                   <span className="Max215 mLeft10 mRight10 overflow_ellipsis" title={_.get(controlInfo, 'name')}>
                     {_.get(controlInfo, 'name')}
@@ -252,7 +346,7 @@ export default function CustomEvent(props) {
         return <div className="textCon breakAll">{refreshArr.map(cur => cur.name).join(', ')}</div>;
       case ACTION_VALUE_ENUM.MESSAGE:
         return (
-          <div className="textCon LineHeight30">
+          <div className="textCon LineHeight30 promptMessageContent">
             <span className="title mRight10">
               [
               {_.get(
@@ -414,7 +508,7 @@ export default function CustomEvent(props) {
           const hasFilters = filters.length > 0;
 
           return (
-            <EventActionWrap $eventColor={color} $bgColor={bgColor}>
+            <EventActionWrap key={item.renderKey} $eventColor={color} $bgColor={bgColor}>
               {isClose ? null : <div className="eventLine" />}
               <div className="eventHeader">
                 <div
@@ -465,13 +559,13 @@ export default function CustomEvent(props) {
                   )}
                 </div>
                 <EventOptions
-                  {...props}
+                  {...eventProps}
                   eventKey="filters"
                   eventId={eventId}
                   index={index}
                   childIndex={filters.length}
                 />
-                <MoreOptions {...props} eventId={eventId} index={index} setFocusKey={setFocusKey} />
+                <MoreOptions {...eventProps} eventId={eventId} index={index} setFocusKey={setFocusKey} />
               </div>
               <div className="eventContent" id={eventActionKey}>
                 {/**渲染默认条件 */}
@@ -479,7 +573,7 @@ export default function CustomEvent(props) {
                 {/**渲染filters */}
                 {filters.map((itemFilter, filterIndex) => {
                   return (
-                    <Fragment>
+                    <Fragment key={itemFilter.renderKey}>
                       <ActionWrap>
                         <div className="actionHeader">
                           <span className="title">
@@ -489,7 +583,7 @@ export default function CustomEvent(props) {
                             )}
                           </span>
                           <EventOptions
-                            {...props}
+                            {...eventProps}
                             eventKey="filters"
                             eventId={eventId}
                             index={index}
@@ -521,11 +615,11 @@ export default function CustomEvent(props) {
                 {/**渲染actions */}
                 {actions.map((itemAction, actionIndex) => {
                   return (
-                    <ActionWrap>
+                    <ActionWrap key={itemAction.renderKey}>
                       <div className="actionHeader">
                         <span className="title">{getActionTextByValue(itemAction.actionType)}</span>
                         <EventOptions
-                          {...props}
+                          {...eventProps}
                           eventKey="actions"
                           eventId={eventId}
                           index={index}
@@ -539,7 +633,7 @@ export default function CustomEvent(props) {
                 })}
                 <div className="mTop12">
                   <EventOptions
-                    {...props}
+                    {...eventProps}
                     eventKey="actions"
                     eventId={eventId}
                     index={index}
@@ -571,7 +665,7 @@ export default function CustomEvent(props) {
             eventActions: [{ eventName: _l('满足条件1'), filters: [], actions: [] }],
           },
         ]);
-        onChange(handleAdvancedSettingChange(data, { custom_event: JSON.stringify(newCustomEvent) }));
+        handleEventChange(handleAdvancedSettingChange(data, { custom_event: JSON.stringify(newCustomEvent) }));
       },
     }));
     return (

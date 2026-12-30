@@ -1,12 +1,21 @@
 import React from 'react';
 import { getPeerEnvironmentUrl, isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 
-export default function DeletedSourceMessage({ worksheetId, deletedText = _l('已删除') }) {
+export default function DeletedSourceMessage({
+  worksheetId,
+  appId,
+  isAggregation = false,
+  deletedText = _l('已删除'),
+}) {
   if (!isSandboxEnvironment()) {
     return <span className="Red Bold">{deletedText}</span>;
   }
 
-  const productionUrl = worksheetId ? getPeerEnvironmentUrl(`/worksheet/${worksheetId}`) : '';
+  const productionUrl = worksheetId
+    ? getPeerEnvironmentUrl(`/${isAggregation ? 'aggregation' : 'worksheet'}/${worksheetId}`)
+    : appId
+      ? getPeerEnvironmentUrl(`/app/${appId}`)
+      : '';
 
   return (
     <span className="Bold">
@@ -14,6 +23,7 @@ export default function DeletedSourceMessage({ worksheetId, deletedText = _l('�
       {productionUrl && (
         <a
           className="colorPrimary hoverColorPrimaryDark mLeft5"
+          style={{ position: 'relative', zIndex: 1 }}
           href={productionUrl}
           target="_blank"
           rel="noopener noreferrer"

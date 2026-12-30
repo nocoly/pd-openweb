@@ -2,6 +2,7 @@ import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
 import { Input, Modal, Popover } from 'ming-ui/antd-components';
+import AdminConfirmScope from 'src/pages/Admin/components/AdminConfirmScope';
 import PaginationWrap from 'src/pages/Admin/components/PaginationWrap';
 import { INTEGRATION_INFO } from '../../config';
 import './index.less';
@@ -22,6 +23,8 @@ export default class SyncDialog extends Component {
     };
     this.ajaxPromise = null;
     this.ajaxWorkWXUsers = null;
+    this.syncPending = false;
+    this.syncFailureOpen = false;
   }
 
   componentDidUpdate(prevProps) {
@@ -44,6 +47,7 @@ export default class SyncDialog extends Component {
           bindQWUserIds: this.props.bindQWUserIds,
           filterMatchPhoneBindUserIds: this.props.filterMatchPhoneBindUserIds,
           logDetailItems: this.props.logDetailItems,
+          loading: false,
         });
       }
     }
@@ -58,15 +62,19 @@ export default class SyncDialog extends Component {
     }
 
     let extraParams = integrationType === 3 ? { workwxKeyword } : { tpKeyword: workwxKeyword };
-    this.ajaxPromise = INTEGRATION_INFO[integrationType].getRelationsAjax({
+    const request = INTEGRATION_INFO[integrationType].getRelationsAjax({
       projectId: this.props.projectId,
       pageIndex,
       pageSize,
       platformKeyword,
       ...extraParams,
     });
+    this.ajaxPromise = request;
 
-    this.ajaxPromise.then(res => {
+    request.then(res => {
+      // 绑定列表关闭或切换到同步预览后，旧请求不能再写入用户列表。
+      if (!this.props.visible || !this.props.isBindRelationship || this.ajaxPromise !== request) return;
+
       const { item3 = [], item4 } = res;
       this.setState({
         mingDaoUserInfos: item3.map(v => ({ ...v, userInfo: integrationType === 3 ? v.wxUserInfo : v.tpUserInfo })),
@@ -76,15 +84,9 @@ export default class SyncDialog extends Component {
     });
   };
 
-  renderConfirmSync = () => {
+  renderConfirmSync = openConfirm => {
     const { projectId, integrationType } = this.props;
-    const { mingDaoUserInfos = [], bindQWUserIds = [], confirmVisible, syncLoading } = this.state;
-    let userMaps = {};
-    mingDaoUserInfos.forEach(item => {
-      if (item.userInfo && !_.isEmpty(item.userInfo)) {
-        userMaps[item.accountId] = item.userInfo.userId;
-      }
-    });
+    const { bindQWUserIds = [], confirmVisible, syncLoading, userMaps } = this.state;
     return (
       <Modal
         open={confirmVisible}
@@ -94,24 +96,30 @@ export default class SyncDialog extends Component {
         width="555px"
         confirmLoading={syncLoading}
         onCancel={() => {
+          if (this.syncPending) return;
           this.setState({ confirmVisible: false });
         }}
         onOk={() => {
+          if (this.syncPending) return;
+          this.syncPending = true;
           this.setState({ syncLoading: true });
-          INTEGRATION_INFO[integrationType]
+          return INTEGRATION_INFO[integrationType]
             .syncAjax({
               projectId,
-              userMaps: userMaps,
+              userMaps,
             })
             .then(res => {
               if (res.item1) {
+                this.props.onCancel();
                 alert(_l('同步成功'));
-                this.setState({ confirmVisible: false, syncLoading: false });
               } else {
-                this.setState({ confirmVisible: false, syncLoading: false });
-                Modal.confirm({
+                this.syncFailureOpen = true;
+                openConfirm({
                   title: _l('同步失败'),
                   content: res.item2 || _l('同步失败'),
+                  afterClose: () => {
+                    this.syncFailureOpen = false;
+                  },
                   cancelButtonProps: {
                     style: {
                       display: 'none',
@@ -120,7 +128,9 @@ export default class SyncDialog extends Component {
                 });
               }
             })
-            .catch(() => {
+            .catch(() => {})
+            .finally(() => {
+              this.syncPending = false;
               this.setState({ confirmVisible: false, syncLoading: false });
             });
         }}
@@ -146,8 +156,7 @@ export default class SyncDialog extends Component {
         userMaps[item.accountId] = item.userInfo.userId;
       }
     });
-    this.props.onCancel();
-    this.setState({ confirmVisible: true, syncLoading: false });
+    this.setState({ confirmVisible: true, userMaps });
   };
   // 选择绑定用户
   bindQWUser = (accountId, userInfo) => {
@@ -292,9 +301,9 @@ export default class SyncDialog extends Component {
     });
   };
   // 解绑
-  cancelBind = (accountId, userId) => {
+  cancelBind = (accountId, userId, openConfirm) => {
     const { projectId, integrationType } = this.props;
-    Modal.confirm({
+    openConfirm({
       title: _l('确定解绑'),
       content:
         _l('%0账号与平台账号解绑后，将不能通过平台官网登录', INTEGRATION_INFO[integrationType].text) +
@@ -371,250 +380,263 @@ export default class SyncDialog extends Component {
         title={isBindRelationship ? _l('绑定关系') : _l('同步账号')}
         okText={_l('同步')}
         onCancel={() => {
+          // 全局 Esc 也会触发预览的关闭回调，子弹层打开时保留预览。
+          if (this.state.confirmVisible || this.syncFailureOpen) return;
           this.props.onCancel();
           this.setState({ mingDaoUserInfos: [], bindQWUserIds: [] });
         }}
         onOk={this.onOk}
         {...extra}
       >
-        {isBindRelationship ? (
-          <div className="searchConditionWrap mBottom24">
-            <Input
-              allowClear
-              placeholder={_l('搜索组织用户')}
-              prefix={<Icon icon="search" />}
-              value={platformKeyword}
-              className="mRight16 searchInput"
-              onChange={e => this.searchProjecUsers(e.target.value)}
-              onKeyUp={e => {
-                let val = e.target.value.trim();
+        <AdminConfirmScope>
+          {openConfirm => (
+            <>
+              {isBindRelationship ? (
+                <div className="searchConditionWrap mBottom24">
+                  <Input
+                    allowClear
+                    placeholder={_l('搜索组织用户')}
+                    prefix={<Icon icon="search" />}
+                    value={platformKeyword}
+                    className="mRight16 searchInput"
+                    onChange={e => this.searchProjecUsers(e.target.value)}
+                    onKeyUp={e => {
+                      let val = e.target.value.trim();
 
-                if (e.keyCode === 13) {
-                  this.setState({ loading: true });
-                  this.getBindList({
-                    pageIndex: 1,
-                    platformKeyword: val,
-                    workwxKeyword: this.state.workwxKeyword,
-                  });
-                }
-              }}
-            />
-            <Input
-              allowClear
-              placeholder={_l('搜索%0用户', INTEGRATION_INFO[integrationType].text)}
-              prefix={<Icon icon="search" />}
-              value={workwxKeyword}
-              className="searchInput"
-              onChange={e => this.searchWorkwxUsers(e.target.value)}
-              onKeyUp={e => {
-                let val = e.target.value.trim();
+                      if (e.keyCode === 13) {
+                        this.setState({ loading: true });
+                        this.getBindList({
+                          pageIndex: 1,
+                          platformKeyword: val,
+                          workwxKeyword: this.state.workwxKeyword,
+                        });
+                      }
+                    }}
+                  />
+                  <Input
+                    allowClear
+                    placeholder={_l('搜索%0用户', INTEGRATION_INFO[integrationType].text)}
+                    prefix={<Icon icon="search" />}
+                    value={workwxKeyword}
+                    className="searchInput"
+                    onChange={e => this.searchWorkwxUsers(e.target.value)}
+                    onKeyUp={e => {
+                      let val = e.target.value.trim();
 
-                if (e.keyCode === 13) {
-                  this.setState({ loading: true });
-                  this.getBindList({
-                    pageIndex: 1,
-                    platformKeyword: this.state.platformKeyword,
-                    workwxKeyword: val,
-                  });
-                }
-              }}
-            />
-          </div>
-        ) : (
-          <Fragment>
-            <div className="syncInfo">
-              <div className="Font15 bold mBottom3">{_l('同步内容')}</div>
-              <div className="textSecondary">
-                {_l('新增组织用户')}
-                <span className="bold textPrimary mLeft3 mRight3">
-                  {this.getCount(4) - bindQWUserIds.length >= 0 ? this.getCount(4) - bindQWUserIds.length : 0}
-                </span>
-                {_l('个；匹配到已有组织用户')}
-                <span className="bold textPrimary mLeft3 mRight3">{bindQWUserIds.length}</span>
-                {_l('个')}
-                {this.getCount(6) ? (
-                  <span>
-                    {_l('; 同步%0用户信息', INTEGRATION_INFO[integrationType].text)}
-                    <span className="bold textPrimary mLeft3 mRight3">{this.getCount(6)}</span>
-                    {_l('个')}
-                  </span>
-                ) : (
-                  ''
-                )}
-                {this.getCount(5) ? (
-                  <span>
-                    {_l('；解除与组织用户绑定关系')}
-                    <span className="bold textPrimary mLeft3 mRight3">{this.getCount(5)}</span>
-                    {_l('个')}
-                  </span>
-                ) : (
-                  ''
-                )}
-                {this.getCount(17) ? (
-                  <span>
-                    {_l('；已恢复离职用户')}
-                    <span className="bold textPrimary mLeft3 mRight3">{this.getCount(17)}</span>
-                    {_l('个')}
-                  </span>
-                ) : (
-                  ''
-                )}
-              </div>
-            </div>
-            <div className="bindInfo mTop20 mBottom15">
-              <div className="Font15 bold mBottom3">{_l('绑定关系')}</div>
-              <div className="">
-                {_l('将未绑定过')}
-                <span className="bold mLeft3">{_l('%0的组织用户', INTEGRATION_INFO[integrationType].text)}</span>
-                {_l('与')}
-                <span className="bold mRight3">{_l('本次同步的%0用户', INTEGRATION_INFO[integrationType].text)}</span>
-                {_l('建立绑定关系')}
-              </div>
-            </div>
-          </Fragment>
-        )}
-        {loading ? (
-          <div className="flexColumn w100 alignItemsCenter justifyContentCenter flex">
-            <LoadDiv />
-          </div>
-        ) : _.isEmpty(mingDaoUserInfos) ? (
-          <div className="emptyWrap flexColumn w100 alignItemsCenter justifyContentCenter flex">
-            <div className="emptyIconWrap">
-              <Icon icon="Empty_data" className="Font40" />
-            </div>
-            <div className="textSecondary Font15">
-              {isBindRelationship
-                ? _l('无数据')
-                : _l('没有查询到未绑定%0用户的组织用户', INTEGRATION_INFO[integrationType].text)}
-            </div>
-          </div>
-        ) : (
-          <div className="bindTable flex">
-            <div className="tableHeader flexRow alignItemsCenter">
-              <div className="flex pLeft12">
-                {isBindRelationship
-                  ? _l('组织用户')
-                  : _l('组织用户（%0/%1）', bindQWUserIds.length, mingDaoUserInfos.length)}
-              </div>
-              <div className="flex pLeft16">{_l('%0用户', INTEGRATION_INFO[integrationType].text)}</div>
-              {isBindRelationship ? <div className="cancelBind">{_l('操作')}</div> : ''}
-            </div>
-            <div className="tableBody">
-              {mingDaoUserInfos.map(item => {
-                let mdJobNames = (item.jobNames || []).join(';');
-                let mdDepartmentNames = (item.departmentNames || []).join(';');
-
-                if (item.userInfo && !_.isEmpty(item.userInfo)) {
-                  let userInfo = item.userInfo;
-                  let qvJobNames = (userInfo.jobNames || []).join(';');
-                  let qwDepartmentNames = (userInfo.departmentNames || []).join(';');
-                  return (
-                    <div className="row flexRow" key={`${item.accountId}-${userInfo.userId}`}>
-                      <div className="flex orgInfo flexRow alignItemsCenter pLeft12">
-                        <UserHead
-                          className="mRight5"
-                          size={24}
-                          user={{ accountId: item.accountId, userHead: item.avatar }}
-                          projectId={projectId}
-                        />
-                        <div className="flex userInfo">
-                          <div className="name bold">{item.fullname}</div>
-                          <div className="textSecondary ellipsis">
-                            {mdJobNames && mdDepartmentNames
-                              ? `${mdJobNames} | ${mdDepartmentNames}`
-                              : mdJobNames || mdDepartmentNames}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex workwxInfo flexRow alignItemsCenter pLeft16">
-                        <div className="flex userInfo">
-                          <div className="name bold">{userInfo.fullname}</div>
-                          <div className="textSecondary ellipsis">
-                            {qvJobNames && qwDepartmentNames
-                              ? `${qvJobNames} | ${qwDepartmentNames}`
-                              : qvJobNames || qwDepartmentNames}
-                          </div>
-                        </div>
-                        {!isBindRelationship && _.includes([1, 2], userInfo.matchType) && (
-                          <div className="matchInfo">
-                            {userInfo.matchType === 1 ? _l('手机匹配') : userInfo.matchType === 2 ? _l('姓名匹配') : ''}
-                          </div>
-                        )}
-                        {!isBindRelationship && (
-                          <div className="remove">
-                            <span className="Hand hoverColorPrimary" onClick={() => this.removeWXUser(item.accountId)}>
-                              {_l('移除')}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      {isBindRelationship ? (
-                        <div
-                          className="Hand hoverColorPrimary cancelBind flexRow alignItemsCenter"
-                          onClick={() => {
-                            this.cancelBind(item.accountId, userInfo.userId);
-                          }}
-                        >
-                          {_l('解绑')}
-                        </div>
+                      if (e.keyCode === 13) {
+                        this.setState({ loading: true });
+                        this.getBindList({
+                          pageIndex: 1,
+                          platformKeyword: this.state.platformKeyword,
+                          workwxKeyword: val,
+                        });
+                      }
+                    }}
+                  />
+                </div>
+              ) : (
+                <Fragment>
+                  <div className="syncInfo">
+                    <div className="Font15 bold mBottom3">{_l('同步内容')}</div>
+                    <div className="textSecondary">
+                      {_l('新增组织用户')}
+                      <span className="bold textPrimary mLeft3 mRight3">
+                        {this.getCount(4) - bindQWUserIds.length >= 0 ? this.getCount(4) - bindQWUserIds.length : 0}
+                      </span>
+                      {_l('个；匹配到已有组织用户')}
+                      <span className="bold textPrimary mLeft3 mRight3">{bindQWUserIds.length}</span>
+                      {_l('个')}
+                      {this.getCount(6) ? (
+                        <span>
+                          {_l('; 同步%0用户信息', INTEGRATION_INFO[integrationType].text)}
+                          <span className="bold textPrimary mLeft3 mRight3">{this.getCount(6)}</span>
+                          {_l('个')}
+                        </span>
+                      ) : (
+                        ''
+                      )}
+                      {this.getCount(5) ? (
+                        <span>
+                          {_l('；解除与组织用户绑定关系')}
+                          <span className="bold textPrimary mLeft3 mRight3">{this.getCount(5)}</span>
+                          {_l('个')}
+                        </span>
+                      ) : (
+                        ''
+                      )}
+                      {this.getCount(17) ? (
+                        <span>
+                          {_l('；已恢复离职用户')}
+                          <span className="bold textPrimary mLeft3 mRight3">{this.getCount(17)}</span>
+                          {_l('个')}
+                        </span>
                       ) : (
                         ''
                       )}
                     </div>
-                  );
-                }
-
-                return (
-                  <div className="row flexRow" key={item.accountId}>
-                    <div className="flex orgInfo flexRow alignItemsCenter pLeft12">
-                      <UserHead
-                        className="mRight5"
-                        size={24}
-                        user={{ accountId: item.accountId, userHead: item.avatar }}
-                        projectId={projectId}
-                      />
-                      <div className="flex userInfo">
-                        <div className="name bold">{item.fullname}</div>
-                        <div className="textSecondary ellipsis">
-                          {mdJobNames && mdDepartmentNames
-                            ? `${mdJobNames} | ${mdDepartmentNames}`
-                            : mdJobNames || mdDepartmentNames}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex workwxInfo flexRow alignItemsCenter pLeft16">
-                      <Popover
-                        trigger="click"
-                        noPadding
-                        onOpenChange={() => {
-                          this.setState({ keywords: undefined });
-                        }}
-                        content={this.renderSelectUsers(item.accountId)}
-                      >
-                        <span className="addUser Hand hoverColorPrimary" onClick={this.getWorkWXUsers}>
-                          <Icon icon="plus" className="mRight6" />
-                          {_l('绑定%0用户', INTEGRATION_INFO[integrationType].text)}
-                        </span>
-                      </Popover>
+                  </div>
+                  <div className="bindInfo mTop20 mBottom15">
+                    <div className="Font15 bold mBottom3">{_l('绑定关系')}</div>
+                    <div className="">
+                      {_l('将未绑定过')}
+                      <span className="bold mLeft3">{_l('%0的组织用户', INTEGRATION_INFO[integrationType].text)}</span>
+                      {_l('与')}
+                      <span className="bold mRight3">
+                        {_l('本次同步的%0用户', INTEGRATION_INFO[integrationType].text)}
+                      </span>
+                      {_l('建立绑定关系')}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {isBindRelationship && allCount > pageSize && (
-          <PaginationWrap total={allCount} pageIndex={pageIndex} pageSize={pageSize} onChange={this.changPage} />
-        )}
+                </Fragment>
+              )}
+              {loading ? (
+                <div className="flexColumn w100 alignItemsCenter justifyContentCenter flex">
+                  <LoadDiv />
+                </div>
+              ) : _.isEmpty(mingDaoUserInfos) ? (
+                <div className="emptyWrap flexColumn w100 alignItemsCenter justifyContentCenter flex">
+                  <div className="emptyIconWrap">
+                    <Icon icon="Empty_data" className="Font40" />
+                  </div>
+                  <div className="textSecondary Font15">
+                    {isBindRelationship
+                      ? _l('无数据')
+                      : _l('没有查询到未绑定%0用户的组织用户', INTEGRATION_INFO[integrationType].text)}
+                  </div>
+                </div>
+              ) : (
+                <div className="bindTable flex">
+                  <div className="tableHeader flexRow alignItemsCenter">
+                    <div className="flex pLeft12">
+                      {isBindRelationship
+                        ? _l('组织用户')
+                        : _l('组织用户（%0/%1）', bindQWUserIds.length, mingDaoUserInfos.length)}
+                    </div>
+                    <div className="flex pLeft16">{_l('%0用户', INTEGRATION_INFO[integrationType].text)}</div>
+                    {isBindRelationship ? <div className="cancelBind">{_l('操作')}</div> : ''}
+                  </div>
+                  <div className="tableBody">
+                    {mingDaoUserInfos.map(item => {
+                      let mdJobNames = (item.jobNames || []).join(';');
+                      let mdDepartmentNames = (item.departmentNames || []).join(';');
+
+                      if (item.userInfo && !_.isEmpty(item.userInfo)) {
+                        let userInfo = item.userInfo;
+                        let qvJobNames = (userInfo.jobNames || []).join(';');
+                        let qwDepartmentNames = (userInfo.departmentNames || []).join(';');
+                        return (
+                          <div className="row flexRow" key={`${item.accountId}-${userInfo.userId}`}>
+                            <div className="flex orgInfo flexRow alignItemsCenter pLeft12">
+                              <UserHead
+                                className="mRight5"
+                                size={24}
+                                user={{ accountId: item.accountId, userHead: item.avatar }}
+                                projectId={projectId}
+                              />
+                              <div className="flex userInfo">
+                                <div className="name bold">{item.fullname}</div>
+                                <div className="textSecondary ellipsis">
+                                  {mdJobNames && mdDepartmentNames
+                                    ? `${mdJobNames} | ${mdDepartmentNames}`
+                                    : mdJobNames || mdDepartmentNames}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex workwxInfo flexRow alignItemsCenter pLeft16">
+                              <div className="flex userInfo">
+                                <div className="name bold">{userInfo.fullname}</div>
+                                <div className="textSecondary ellipsis">
+                                  {qvJobNames && qwDepartmentNames
+                                    ? `${qvJobNames} | ${qwDepartmentNames}`
+                                    : qvJobNames || qwDepartmentNames}
+                                </div>
+                              </div>
+                              {!isBindRelationship && _.includes([1, 2], userInfo.matchType) && (
+                                <div className="matchInfo">
+                                  {userInfo.matchType === 1
+                                    ? _l('手机匹配')
+                                    : userInfo.matchType === 2
+                                      ? _l('姓名匹配')
+                                      : ''}
+                                </div>
+                              )}
+                              {!isBindRelationship && (
+                                <div className="remove">
+                                  <span
+                                    className="Hand hoverColorPrimary"
+                                    onClick={() => this.removeWXUser(item.accountId)}
+                                  >
+                                    {_l('移除')}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                            {isBindRelationship ? (
+                              <div
+                                className="Hand hoverColorPrimary cancelBind flexRow alignItemsCenter"
+                                onClick={() => {
+                                  this.cancelBind(item.accountId, userInfo.userId, openConfirm);
+                                }}
+                              >
+                                {_l('解绑')}
+                              </div>
+                            ) : (
+                              ''
+                            )}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="row flexRow" key={item.accountId}>
+                          <div className="flex orgInfo flexRow alignItemsCenter pLeft12">
+                            <UserHead
+                              className="mRight5"
+                              size={24}
+                              user={{ accountId: item.accountId, userHead: item.avatar }}
+                              projectId={projectId}
+                            />
+                            <div className="flex userInfo">
+                              <div className="name bold">{item.fullname}</div>
+                              <div className="textSecondary ellipsis">
+                                {mdJobNames && mdDepartmentNames
+                                  ? `${mdJobNames} | ${mdDepartmentNames}`
+                                  : mdJobNames || mdDepartmentNames}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex workwxInfo flexRow alignItemsCenter pLeft16">
+                            <Popover
+                              trigger="click"
+                              noPadding
+                              onOpenChange={() => {
+                                this.setState({ keywords: undefined });
+                              }}
+                              content={this.renderSelectUsers(item.accountId)}
+                            >
+                              <span className="addUser Hand hoverColorPrimary" onClick={this.getWorkWXUsers}>
+                                <Icon icon="plus" className="mRight6" />
+                                {_l('绑定%0用户', INTEGRATION_INFO[integrationType].text)}
+                              </span>
+                            </Popover>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {isBindRelationship && allCount > pageSize && (
+                <PaginationWrap total={allCount} pageIndex={pageIndex} pageSize={pageSize} onChange={this.changPage} />
+              )}
+              {this.renderConfirmSync(openConfirm)}
+            </>
+          )}
+        </AdminConfirmScope>
       </Modal>
     );
   };
   render() {
-    return (
-      <Fragment>
-        {this.renderSyncInfo()}
-        {this.renderConfirmSync()}
-      </Fragment>
-    );
+    return this.renderSyncInfo();
   }
 }

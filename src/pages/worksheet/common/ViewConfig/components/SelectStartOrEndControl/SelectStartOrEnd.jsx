@@ -64,7 +64,7 @@ const TimeSelect = ({
       suffixIcon={<Icon icon="arrow-down-border Font14" />}
       classNames={{ popup: { root: 'dropConOption' } }}
       onChange={(selectedValue = {}) => {
-        if (selectedValue.value === (value || {}).controlId) return;
+        if (value?.controlId !== undefined && selectedValue.value === value.controlId) return;
         if (selectedValue.value === 'add') {
           onAddControl();
           return;
@@ -117,6 +117,7 @@ export default function SelectStartOrEnd(props) {
     worksheetId,
     updateWorksheetControls,
     allowClear,
+    allowStartClear = allowClear,
     sheetSwitchPermit = [],
     beginIsDel,
     endIsDel,
@@ -182,6 +183,7 @@ export default function SelectStartOrEnd(props) {
               value={startData}
               options={startControls}
               onChange={handleStartChange}
+              allowClear={allowStartClear}
               isError={beginIsDel || isIllegal(startData)}
               errorMessage={beginIsDel ? _l('该字段已删除') : _l('不支持使用年、年月的字段类型')}
               canAddControl={canAddTimeControl}

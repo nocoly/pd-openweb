@@ -5,7 +5,6 @@ import { PUSH_TYPE } from 'src/pages/workflow/WorkflowSettings/enum';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { equalToLocalPushUniqueId } from 'src/utils/platform/storage/local';
 import { compatibleMDJS } from 'src/utils/services/project';
-import modalMessage from './modalMessage';
 
 const getAppSimpleInfo = workSheetId => {
   return homeAppAjax.getAppSimpleInfo({ workSheetId }, { silent: true });
@@ -21,7 +20,7 @@ const playAudio = audioSrc => {
   window.workflowAudioPlayer.play();
 };
 
-export default () => {
+export default openModalMessage => {
   if (!window.IM) return;
 
   md.global.Config.pushUniqueId = (+new Date()).toString();
@@ -100,7 +99,7 @@ export default () => {
 
       if (pushType === PUSH_TYPE.NOTIFICATION) {
         const functionName = { 1: 'success', 2: 'error', 3: 'warning', 4: 'info' };
-        modalMessage({
+        openModalMessage({
           title,
           type: functionName[promptType],
           description: content,

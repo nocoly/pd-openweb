@@ -5,26 +5,53 @@ import { NOT_NEED_SET_READONLY_CONTROL } from 'src/utils/domain/control/config';
 import { updateConfig } from 'src/utils/domain/control/editorSetting';
 import AutoIcon from '../../components/Icon';
 
-export default ({ from, data, onChange }) => {
+const getPermissionStatus = (controls, index) => {
+  const isAll = controls.every(item => (item.fieldPermission || '111')[index] === '0');
+  const isNotAll = !isAll && controls.some(item => (item.fieldPermission || '111')[index] === '0');
+
+  return { isAll, isNotAll };
+};
+
+const supportsReadonly = item => {
+  const editable = (item.fieldPermission || '111')[1];
+  return (item.type === 43 && editable === '0') || !_.includes(NOT_NEED_SET_READONLY_CONTROL, item.type);
+};
+
+export default ({ from, data, onChange, batchActive = [], batchMode, onBatchChange }) => {
   let { fieldPermission = '111', type } = data || {};
   fieldPermission = fieldPermission || '111';
   const [visible, editable, canAdd] = fieldPermission.split('');
+  const controls = batchMode && batchActive.length ? batchActive : [data];
+
+  const handleChange = (event, index) => {
+    if (batchMode) {
+      onBatchChange({ value: +!event.target.checked, index }, 'fieldPermission');
+      return;
+    }
+
+    onChange({
+      fieldPermission: updateConfig({
+        config: fieldPermission,
+        value: +!event.target.checked,
+        index,
+      }),
+    });
+  };
+
+  const readonlyStatus = getPermissionStatus(controls, 1);
+  const visibleStatus = getPermissionStatus(controls, 0);
+  const canAddStatus = getPermissionStatus(controls, 2);
+  const showReadonly = controls.every(supportsReadonly);
+
   return (
     <Fragment>
-      {((type === 43 && editable === '0') || !_.includes(NOT_NEED_SET_READONLY_CONTROL, type)) && (
+      {showReadonly && (
         <div className="labelWrap">
           <Checkbox
             className="customWidgetCheckbox"
-            checked={editable === '0'}
-            onChange={event =>
-              onChange({
-                fieldPermission: updateConfig({
-                  config: fieldPermission,
-                  value: +!event.target.checked,
-                  index: 1,
-                }),
-              })
-            }
+            checked={batchMode ? readonlyStatus.isAll : editable === '0'}
+            indeterminate={batchMode && readonlyStatus.isNotAll}
+            onChange={event => handleChange(event, 1)}
             size="small"
           >
             <span style={{ marginRight: '4px' }}>{_l('只读')}</span>
@@ -44,16 +71,9 @@ export default ({ from, data, onChange }) => {
       <div className="labelWrap">
         <Checkbox
           className="customWidgetCheckbox"
-          checked={visible === '0'}
-          onChange={event =>
-            onChange({
-              fieldPermission: updateConfig({
-                config: fieldPermission,
-                value: +!event.target.checked,
-                index: 0,
-              }),
-            })
-          }
+          checked={batchMode ? visibleStatus.isAll : visible === '0'}
+          indeterminate={batchMode && visibleStatus.isNotAll}
+          onChange={event => handleChange(event, 0)}
           size="small"
         >
           <span style={{ marginRight: '4px' }}>{_l('隐藏')}</span>
@@ -70,16 +90,9 @@ export default ({ from, data, onChange }) => {
         <div className="labelWrap">
           <Checkbox
             className="customWidgetCheckbox"
-            checked={canAdd === '0'}
-            onChange={event =>
-              onChange({
-                fieldPermission: updateConfig({
-                  config: fieldPermission,
-                  value: +!event.target.checked,
-                  index: 2,
-                }),
-              })
-            }
+            checked={batchMode ? canAddStatus.isAll : canAdd === '0'}
+            indeterminate={batchMode && canAddStatus.isNotAll}
+            onChange={event => handleChange(event, 2)}
             size="small"
           >
             <span style={{ marginRight: '4px' }}>{_l('新增记录时隐藏')}</span>

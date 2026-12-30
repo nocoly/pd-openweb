@@ -7,11 +7,12 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
 import { LoadDiv, ScrollView, Support } from 'ming-ui';
-import { Modal, Select, Switch } from 'ming-ui/antd-components';
+import { Flex, Modal, Select, Switch } from 'ming-ui/antd-components';
 import Remarkable, { escapeHtml, replaceEntities } from 'ming-ui/components/Remarkable';
 import flowNode from '../../../api/flowNode';
 import { sanitizePostMessageHtml } from 'src/utils/core/sanitizeHtml';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import flowNodeV2 from '../../../apiV2/flowNode';
 import { ACTION_ID } from '../../enum';
 import { formatTestParameters, getIcons } from '../../utils';
 import {
@@ -23,6 +24,21 @@ import {
   SelectAIModel,
   TestParameter,
 } from '../components';
+
+const AIRecommend = styled.button`
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+`;
 
 const MarkdownContent = styled.div`
   p {
@@ -74,13 +90,49 @@ export default class AIGC extends Component {
       templateKey: '',
       templateValue: '',
       showTestDialog: false,
+      recommendModelRequest: false,
       testArray: [],
     };
   }
 
   componentDidMount() {
+    this.mounted = true;
     this.getNodeDetail(this.props);
   }
+
+  componentWillUnmount() {
+    this.mounted = false;
+  }
+
+  recommendModel = () => {
+    if (this.recommendModelRequest) return;
+
+    const { data } = this.state;
+    const recommendNodeId = this.props.selectNodeId;
+    this.recommendModelRequest = true;
+    this.setState({ recommendModelRequest: true });
+
+    return flowNodeV2
+      .recommendAigcModel({
+        ..._.omit(data, ['appList', 'promptTemplate', 'result', 'systemTemplate']),
+        processId: this.props.processId,
+        nodeId: recommendNodeId,
+        flowNodeType: this.props.selectNodeType,
+        name: data.name.trim(),
+      })
+      .then(model => {
+        if (this.mounted && model && this.props.selectNodeId === recommendNodeId) {
+          this.updateSource({ appId: model });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        this.recommendModelRequest = false;
+        if (this.mounted) {
+          this.setState({ recommendModelRequest: false });
+        }
+      });
+  };
 
   /**
    * 获取节点详情
@@ -191,19 +243,30 @@ export default class AIGC extends Component {
    * 渲染内容
    */
   renderContent() {
-    const { data, templateKey, templateValue, showTestDialog, testArray, sendRequest } = this.state;
+    const { data, templateKey, templateValue, showTestDialog, testArray, sendRequest, recommendModelRequest } =
+      this.state;
 
     return (
       <Fragment>
         <div className="Font13 bold">{_l('选择AI模型')}</div>
-        {window.platformENV.isPlatform ? (
-          <div className="Font13 textSecondary mTop5">
-            {_l('选择用于 AIGC 的大语言模型。Token 消耗将从组织信用点扣除')}
-            <Support type={3} text={_l('了解模型价格')} href={pathCompletion('/billingrules')} />
+        <Flex align="center" justify="space-between" gap={12} className="Font13 textSecondary mTop5">
+          <div>
+            {window.platformENV.isPlatform ? (
+              <Fragment>
+                {_l('选择用于 AIGC 的大语言模型。Token 消耗将从组织信用点扣除')}
+                <Support type={3} text={_l('了解模型价格')} href={pathCompletion('/billingrules')} />
+              </Fragment>
+            ) : (
+              _l('选择用于 AIGC 的大语言模型。')
+            )}
           </div>
-        ) : (
-          <div className="Font13 textSecondary mTop5">{_l('选择用于 AIGC 的大语言模型。')}</div>
-        )}
+          <AIRecommend type="button" disabled={recommendModelRequest} onClick={this.recommendModel}>
+            <Flex align="center" gap={5}>
+              {recommendModelRequest && <i className="Font13 icon-loading_button" />}
+              {_l('AI 推荐')}
+            </Flex>
+          </AIRecommend>
+        </Flex>
         <SelectAIModel
           projectId={this.props?.companyId}
           appId={this.props?.relationId}

@@ -28,6 +28,7 @@ const PrintItem = styled.div`
 `;
 
 export default function CloudPrint(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { open: openBindKuaiMaiDialog, holder: bindKuaiMaiDialogHolder } = useBindKuaiMaiDialog();
   const { onBack } = props;
   const [printLoading, setPrintLoading] = useState(true);
@@ -63,7 +64,7 @@ export default function CloudPrint(props) {
 
     setCurrentId('');
 
-    Modal.confirm({
+    confirmModal.confirm({
       title: <div className="textError">{_l('确定删除云打印服务吗？')}</div>,
       content: <div>{_l('删除后，云打印服务将无法继续使用，请谨慎操作。')}</div>,
       okButtonProps: {
@@ -92,6 +93,7 @@ export default function CloudPrint(props) {
 
   return (
     <div className="orgManagementWrap adminCloudPrintContainer">
+      {modalContextHolder}
       {bindKuaiMaiDialogHolder}
       <div className="orgManagementHeader">
         <span className="Font17 Bold flexRow alignItemsCenter">

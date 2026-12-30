@@ -6,7 +6,7 @@ import { Icon, SvgIcon } from 'ming-ui';
 import AppStatus from 'src/pages/AppHomepage/AppCenter/components/AppStatus';
 import { getAppOrItemColor } from 'src/pages/AppHomepage/Dashboard/utils.js';
 import { generateRandomPassword } from 'src/utils/core/string';
-import { transferExternalLinkUrl } from 'src/utils/services/appCenter';
+import { openComputePage, transferExternalLinkUrl } from 'src/utils/services/appCenter';
 import { addBehaviorLog } from 'src/utils/services/project';
 
 const AppItemWrap = styled.div`
@@ -70,6 +70,7 @@ export default function ApplicationItem(props) {
   const {
     id,
     createType,
+    configuration,
     urlTemplate,
     projectId,
     icon,
@@ -85,6 +86,7 @@ export default function ApplicationItem(props) {
     onClick,
   } = data || {};
   const isUpgrade = appStatus === 4;
+  const isComputeNewWindow = createType === 2 && (!type || (type === 1 && configuration?.openType === '2'));
   const name = _.get(_.find(myPlatformLang, { key: id }), 'value') || data.name;
   const itemName = _.get(_.find(myPlatformLang, { key: itemId }), 'value') || data.itemName;
 
@@ -107,10 +109,18 @@ export default function ApplicationItem(props) {
         className={cx(`appItem ${className}`, { mRight10: index % 2 === 0 })}
         key={id}
         onClick={e => {
+          if (isComputeNewWindow) {
+            e.stopPropagation();
+            e.preventDefault();
+            addBehaviorLog(type ? 'customPage' : 'app', type ? itemId : id);
+            return openComputePage({ urlTemplate });
+          }
+
           if (type) {
             //应用项
             addBehaviorLog(type === 2 ? 'worksheet' : 'customPage', itemId); // 埋点
-            window.mobileNavigateTo(`/mobile/recordList/${id}/${sectionId}/${itemId}`);
+            const route = type === 1 && createType === 2 ? 'customPage' : 'recordList';
+            window.mobileNavigateTo(`/mobile/${route}/${id}/${sectionId}/${itemId}`);
             return;
           }
 
@@ -170,6 +180,12 @@ export default function ApplicationItem(props) {
         onClick={e => {
           if (id !== 'add') {
             addBehaviorLog('app', id); // 埋点
+          }
+
+          if (isComputeNewWindow) {
+            e.stopPropagation();
+            e.preventDefault();
+            return openComputePage({ urlTemplate });
           }
 
           if (createType === 1) {

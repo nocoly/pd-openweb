@@ -44,7 +44,6 @@ const Time = props => {
     unit,
     compProps = {},
     formItemId,
-    isFormDetail,
     createEventHandler = () => {},
   } = props;
   const {
@@ -155,13 +154,13 @@ const Time = props => {
       $height={height}
       $valueStyle={valueStyle}
       ref={pickerRef}
-      className={cx('timeFormPicker classtabfocus', compClassName, { controlDisabled: disabled })}
+      className={cx('classtabfocus', compClassName, { controlDisabled: disabled })}
       disabled={disabled}
       value={value}
       open={open}
       format={timeFormat}
       placeholder={isFocus ? timeFormat : _l('请选择时间')}
-      variant={isFormDetail ? 'filled' : 'outlined'}
+      variant="outlined"
       allowClear={!disabled}
       suffixIcon={!disabled ? <Icon icon="access_time" className="Font14 textTertiary" /> : null}
       hideDisabledOptions
@@ -266,7 +265,6 @@ Time.propTypes = {
   onBlur: PropTypes.func,
   compProps: PropTypes.object,
   formItemId: PropTypes.string,
-  isFormDetail: PropTypes.bool,
   createEventHandler: PropTypes.func,
 };
 

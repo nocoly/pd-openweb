@@ -3,7 +3,7 @@ import { ActionSheet } from 'antd-mobile';
 import { get, sampleSize } from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { AgentBusProvider } from 'src/components/Agent/agentBus';
-import { HELP_AGENT_NAME, mapAttachmentForRequest } from 'src/components/Agent/agentService';
+import { mapAttachmentForRequest } from 'src/components/Agent/agentService';
 import { claimAnonymousSession, peekAnonHandoff } from 'src/components/Agent/anonymous';
 import ChatPanel from 'src/components/Agent/ChatPanel';
 import { readField, stringValue } from 'src/components/Agent/valueUtils';
@@ -530,35 +530,20 @@ export default function Mingo() {
       ];
   const tryItems = helpMode ? helpTryItems : normalTryItems;
   const showAiGeneratedNotice = window.isMingDaoApp && window.isAndroid;
+  // 通用 / 创建应用 / 帮助三种形态对应场景 mobile / mobileBuild / mobileHelp（能力与文案见 Agent/scenes）
+  const chatScene = helpMode ? 'mobileHelp' : isBuildAppMode ? 'mobileBuild' : 'mobile';
   const chatRuntime = {
     promptInputComponent: MobileMingoPromptInput,
-    enableAttachmentAppPicker: !isBuildAppMode && !helpMode,
-    promptPlaceholder: _l('提问或描述应用需求'),
     ...(!isBuildAppMode && !helpMode ? { onSessionActive: syncLastMingoId } : {}),
     ...(isBuildAppMode
       ? {
-          enableMention: false,
           projectId: isAnonymousSession || isEntrySession ? anonymousProjectId || project.projectId : undefined,
           requireMobileOverviewBuildConfirm: isAnonymousSession,
           autoOpenInitialOverview: initialSessionAutoOpenOverview,
           initialSessionId: entrySessionId || undefined,
         }
       : {}),
-    // 帮助态：钉 help-agent；不传 initialSessionId 即每次都是新会话，
-    // 也不走「恢复上次通用会话」的 localStorage 逻辑（disableSessionRestore）
-    ...(helpMode
-      ? {
-          agentName: HELP_AGENT_NAME,
-          helpMode: true,
-          enableMention: false,
-          // 嵌入页不提供附件与会话分享
-          enableAttachment: false,
-          enableShare: false,
-          rememberHelpSession: false,
-          disableSessionRestore: true,
-          promptPlaceholder: _l('有什么可以帮助您'),
-        }
-      : {}),
+    // 帮助态不传 initialSessionId：每次都是新会话
   };
 
   return (
@@ -612,7 +597,7 @@ export default function Mingo() {
                       onFilesChange={handleOverviewFilesChange}
                     />
                   )}
-                  <ChatPanel runtime={chatRuntime} />
+                  <ChatPanel scene={chatScene} runtime={chatRuntime} />
                   {!helpMode && (
                     <OverviewPopup
                       visible={overviewVisible}

@@ -1,18 +1,21 @@
-import React, { Fragment, useCallback, useEffect } from 'react';
+import React, { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
-import { Icon, LoadDiv, ScrollView, UserHead, VerifyPasswordConfirm } from 'ming-ui';
+import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
 import { Button, Input, Modal, Select, Switch } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import { dialogSelectDept, dialogSelectUser } from 'ming-ui/functions';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import groupAjax from 'src/api/group';
 import invitationController from 'src/api/invitation';
-import addFriends from 'src/components/addFriends';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { useAddFriends } from 'src/components/addFriends';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { existAccountHint } from 'src/utils/services/inviteCommon';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { checkPermission } from 'src/utils/services/security/permission';
 import SelectAvatarTrigger from '../createGroup/SelectAvatarTrigger';
 import { BUTTONS, GROUP_INFOS, USER_ACTION_AJAX, USER_ACTION_MAP, USER_ACTIONS, USER_ACTIONS_MAP } from './config';
@@ -181,9 +184,16 @@ const UserDialogContent = styled.div`
   }
 `;
 
-function SettingGroup(props) {
+export function SettingGroup(props) {
+  const { open: expireDialogAsync, holder: expireDialogHolder } = useExpireDialogAsync();
+
   const { visible, groupID, isApprove = false, onClose, success = () => {} } = props;
   const [modal, modalContextHolder] = Modal.useModal();
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+  const { open: openDialogSelectDept, holder: dialogSelectDeptHolder } = useDialogSelectDept();
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
+  const inviteUsersRequestRef = useRef(null);
 
   let moreUserLoading = false;
   const [groupInfo, setState] = useSetState({
@@ -193,6 +203,7 @@ function SettingGroup(props) {
     pageIndex: 1,
     keywords: '',
     userLoading: true,
+    inviteUsersLoading: false,
     users: undefined,
     hasGroupAuth: false,
     chatOrgId: undefined,
@@ -216,6 +227,24 @@ function SettingGroup(props) {
     getGroupInfo();
     getGroupUsers();
   }, [groupID]);
+
+  const cancelInviteUsersRequest = useCallback(() => {
+    const controller = inviteUsersRequestRef.current;
+    inviteUsersRequestRef.current = null;
+    controller?.abort();
+  }, []);
+
+  useLayoutEffect(() => cancelInviteUsersRequest, [cancelInviteUsersRequest]);
+
+  const closeUserDialog = () => {
+    cancelInviteUsersRequest();
+    setState({ userDialogVisible: false, inviteUsersLoading: false });
+  };
+
+  const closeGroupSettings = () => {
+    closeUserDialog();
+    onClose();
+  };
 
   const getGroupUsers = (params = {}) => {
     setState({ userLoading: true, ...params });
@@ -255,7 +284,7 @@ function SettingGroup(props) {
         });
       } else {
         alert(_l('该群组已关闭或删除'), 3);
-        onClose();
+        closeGroupSettings();
       }
     });
   };
@@ -292,14 +321,37 @@ function SettingGroup(props) {
       });
   };
 
-  const quickInviteEvent = () => {
-    dialogSelectUser({
-      sourceId: groupID,
-      fromType: 1,
-      SelectUserSettings: {
-        callback: addMembers,
-      },
-    });
+  const quickInviteEvent = async () => {
+    if (inviteUsersRequestRef.current) return;
+
+    const controller = new AbortController();
+    inviteUsersRequestRef.current = controller;
+    setState({ inviteUsersLoading: true });
+    try {
+      const users = await groupAjax.getGroupEffectUsers(
+        { groupId: groupID, keywords: '' },
+        { silent: true, abortController: controller },
+      );
+      if (controller.signal.aborted) return;
+
+      openDialogSelectUser({
+        sourceId: groupID,
+        fromType: 1,
+        SelectUserSettings: {
+          selectedAccountIds: users.map(user => user.accountId),
+          callback: addMembers,
+        },
+      });
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        alertIfNotUnauthorized(error, _l('加载失败，请稍后重试'), 2);
+      }
+    } finally {
+      if (inviteUsersRequestRef.current === controller) {
+        inviteUsersRequestRef.current = null;
+        setState({ inviteUsersLoading: false });
+      }
+    }
   };
 
   const updateAvatar = ({ avatar, avatarName }) => {
@@ -360,7 +412,7 @@ function SettingGroup(props) {
       }
     });
 
-    if (close) onClose();
+    if (close) closeGroupSettings();
   };
 
   const updateGroupAbout = () => {
@@ -386,7 +438,7 @@ function SettingGroup(props) {
   };
 
   const inviteFriends = () => {
-    addFriends({
+    openAddFriends({
       projectId: groupID,
       fromType: 1,
       fromText: groupInfo.name,
@@ -406,7 +458,7 @@ function SettingGroup(props) {
             </div>
           ),
           onOk: () => {
-            VerifyPasswordConfirm.confirm({
+            openVerifyPasswordConfirm({
               isRequired: true,
               onOk: () => updateGroup({}, 8, undefined, true),
             });
@@ -421,7 +473,7 @@ function SettingGroup(props) {
             : _l('聊天解散后，将永久删除该聊天。不可恢复'),
           okButtonProps: { danger: true },
           onOk: () => {
-            VerifyPasswordConfirm.confirm({
+            openVerifyPasswordConfirm({
               isRequired: true,
               onOk: () => updateGroup({}, 9, undefined, true),
             });
@@ -447,7 +499,7 @@ function SettingGroup(props) {
 
     if (!projectId || !groupInfo.isAdmin) return;
 
-    dialogSelectDept({
+    openDialogSelectDept({
       projectId: projectId,
       unique: true,
       onClose: isSelect => {
@@ -527,9 +579,7 @@ function SettingGroup(props) {
             alert(_l('操作成功'));
             getGroupInfo();
             getGroupUsers();
-            setState({
-              userDialogVisible: false,
-            });
+            closeUserDialog();
           }
         });
     } else {
@@ -543,9 +593,7 @@ function SettingGroup(props) {
             alert(_l('操作成功'));
             getGroupInfo();
             getGroupUsers();
-            setState({
-              userDialogVisible: false,
-            });
+            closeUserDialog();
           }
         });
     }
@@ -817,7 +865,7 @@ function SettingGroup(props) {
           if (item.require && !_.get(groupInfo, item.key)) return null;
 
           return (
-            <div className="groupItem">
+            <div key={item.key} className="groupItem">
               <div className="label">
                 {item.label}
                 {item.key === 'users' && _l('（%0人）', _.get(groupInfo, 'groupMemberCount'))}
@@ -978,17 +1026,13 @@ function SettingGroup(props) {
         type="fixed"
         title={
           <span className="valignWrapper">
-            <Icon
-              icon="backspace"
-              className="Font20 Bold mRight8 Hand"
-              onClick={() => setState({ userDialogVisible: false })}
-            />
+            <Icon icon="backspace" className="Font20 Bold mRight8 Hand" onClick={closeUserDialog} />
             {groupInfo.isPost ? _l('群成员') : _l('聊天成员')}
             {!loading && _l('（%0人）', _.get(groupInfo, 'groupMemberCount'))}
           </span>
         }
         footer={null}
-        onCancel={() => setState({ userDialogVisible: false })}
+        onCancel={closeUserDialog}
       >
         {loading ? (
           <LoadDiv />
@@ -996,7 +1040,13 @@ function SettingGroup(props) {
           <UserDialogContent>
             {(groupInfo.isAdmin ? true : !groupInfo.isForbidInvite) && (
               <div className="valignWrapper mBottom16">
-                <Button type="primary" icon={<Icon icon="add" />} className="mRight10" onClick={quickInviteEvent}>
+                <Button
+                  type="primary"
+                  icon={<Icon icon="add" />}
+                  className="mRight10"
+                  loading={groupInfo.inviteUsersLoading}
+                  onClick={quickInviteEvent}
+                >
                   {_l('添加成员')}
                 </Button>
                 <Button color="primary" variant="outlined" onClick={inviteFriends}>
@@ -1066,6 +1116,7 @@ function SettingGroup(props) {
 
   return (
     <Fragment>
+      {expireDialogHolder}
       <Modal
         open={visible}
         mask={{ closable: true }}
@@ -1074,9 +1125,13 @@ function SettingGroup(props) {
         width={620}
         title={_l('设置')}
         footer={null}
-        onCancel={onClose}
+        onCancel={closeGroupSettings}
       >
         {modalContextHolder}
+        {dialogSelectUserHolder}
+        {dialogSelectDeptHolder}
+        {addFriendsHolder}
+        {verifyPasswordConfirmHolder}
         {groupInfo.loading && groupInfo.userLoading ? (
           <div style={{ height: 300 }} className="flexRow alignItemsCenter justifyContentCenter">
             <LoadDiv />
@@ -1096,6 +1151,6 @@ function SettingGroup(props) {
   );
 }
 
-export default function settingGroup(props) {
-  functionWrap(SettingGroup, props);
+export function useSettingGroup() {
+  return useFunctionWrapComponent(SettingGroup);
 }

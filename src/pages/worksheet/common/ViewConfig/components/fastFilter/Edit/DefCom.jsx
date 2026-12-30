@@ -4,12 +4,15 @@ import moment from 'moment';
 import { getDaterange } from 'src/utils/domain/worksheet/fastFilter';
 import { DATE_FORMAT_BY_DATERANGETYPE } from 'src/utils/domain/worksheet/fastFilterConfig';
 import { DATE_SHOW_TYPE, DATE_TYPE_M, DATE_TYPE_Y } from 'src/utils/domain/worksheet/fastFilterConfig';
-import { DATE_RANGE_TYPE } from 'src/utils/domain/worksheet/filterConstants';
+import { DATE_RANGE_TYPE, FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
 import DefaultValue from '../DefaultValue';
 
 export default function DefCom(props) {
   const { dataType, control, dataControls, worksheetControls, advancedSetting, view, currentSheetInfo, updateViewSet } =
     props;
+
+  const isScoreCompare =
+    dataType === 28 && [FILTER_CONDITION_TYPE.GTE, FILTER_CONDITION_TYPE.LTE].includes(control.filterType);
 
   const getDefsource = () => {
     const { dynamicSource = [], values = [], maxValue, minValue, value, dateRange } = control;
@@ -33,7 +36,11 @@ export default function DefCom(props) {
       return [{ cid: '', rcid: '', staticValue: '' }];
     }
 
-    if (([6, 8].includes(dataType) && control.filterType === 2) || [15, 16, 17, 18].includes(dataType)) {
+    if (
+      isScoreCompare ||
+      ([6, 8].includes(dataType) && control.filterType === 2) ||
+      [15, 16, 17, 18].includes(dataType)
+    ) {
       if (!value) {
         return '';
       }
@@ -82,6 +89,10 @@ export default function DefCom(props) {
   return (
     <div className={'inputDef Relative'}>
       <DefaultValue
+        getType={32}
+        relationViewId={view?.viewId}
+        pageId={props.pageId}
+        filterGroupId={props.filterGroupId}
         data={{
           ...dataControls,
           type: [9, 10, 11].includes(dataType) && _.get(control, 'advancedSetting.allowitem') === '2' ? 10 : dataType,
@@ -155,7 +166,11 @@ export default function DefCom(props) {
               });
             }
 
-            if (([6, 8].includes(dataType) && control.filterType === 2) || [17, 18].includes(dataType)) {
+            if (
+              isScoreCompare ||
+              ([6, 8].includes(dataType) && control.filterType === 2) ||
+              [17, 18].includes(dataType)
+            ) {
               return updateViewSet({
                 values: [],
                 value: data[0].staticValue,
@@ -253,26 +268,28 @@ export default function DefCom(props) {
           [46].includes(dataType) ||
           ([15, 16, 17, 18].includes(dataType) && control.filterType === 31)
         }
-        withLinkParams={[1, 2, 32, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 46, 9, 10, 11, 36].includes(dataType)}
+        withLinkParams={[1, 2, 32, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 28, 46, 9, 10, 11, 36].includes(dataType)}
         withDY={[15, 16, 17, 18].includes(dataType) && getDaterange(_.get(control, 'advancedSetting') || {}).length > 0}
         hideDynamic={[29, 35].includes(dataType)}
         linkParams={safeParse(view?.advancedSetting?.urlparams, 'array')}
         titleControl={(_.get(dataControls, 'relationControls') || []).find(o => o.attribute === 1)} //关联表的标题字段
         globalSheetInfo={_.pick(currentSheetInfo, ['appId', 'groupId', 'name', 'projectId', 'worksheetId'])}
       />
-      {[6, 8, 15, 16, 17, 18, 9, 10, 11, 36, 46].includes(dataType) && (
+      {[6, 8, 15, 16, 17, 18, 28, 9, 10, 11, 36, 46].includes(dataType) && (
         <div className="textSecondary Font13 mTop8">
           {[6, 8].includes(dataType) && control.filterType === 11
             ? _l('选择链接参数时的参数格式：最小值-最大值')
-            : [15, 16, 17, 18].includes(dataType)
-              ? _l('选择链接参数时的参数格式：yyyy-mm-dd hh:mm:ss')
-              : 46 === dataType
-                ? _l('选择链接参数时的参数格式：开始时间-结束时间。时间格式为hh:mm:ss')
-                : [9, 10, 11].includes(dataType)
-                  ? _l('选择链接参数时，多个选项之间用英文逗号隔开')
-                  : 36 === dataType
-                    ? _l('选择链接参数时的参数格式：0/1，true/false')
-                    : ''}
+            : dataType === 28
+              ? _l('选择链接参数时的参数格式：数值')
+              : [15, 16, 17, 18].includes(dataType)
+                ? _l('选择链接参数时的参数格式：yyyy-mm-dd hh:mm:ss')
+                : 46 === dataType
+                  ? _l('选择链接参数时的参数格式：开始时间-结束时间。时间格式为hh:mm:ss')
+                  : [9, 10, 11].includes(dataType)
+                    ? _l('选择链接参数时，多个选项之间用英文逗号隔开')
+                    : 36 === dataType
+                      ? _l('选择链接参数时的参数格式：0/1，true/false')
+                      : ''}
         </div>
       )}
     </div>

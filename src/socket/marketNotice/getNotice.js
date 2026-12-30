@@ -19,22 +19,28 @@ export default function getNotice() {
         },
       },
     )
-    .then(payload => {
-      if (payload.state === 1) {
-        const { data = [] } = payload;
+    .then(
+      payload => {
+        if (payload.state === 1) {
+          const { data = [] } = payload;
 
-        if (Array.isArray(data) && data.length > 0) {
-          data.forEach(({ data: notice }) => {
-            if ([1, 2].includes(notice.type)) {
-              displaySysNotice(notice);
-              return;
-            }
+          if (Array.isArray(data) && data.length > 0) {
+            data.forEach(({ data: notice }) => {
+              if ([1, 2].includes(notice.type)) {
+                displaySysNotice(notice);
+                return;
+              }
 
-            displayMarketNotice(notice);
-          });
+              displayMarketNotice(notice);
+            });
+          }
+        } else {
+          console.log(payload);
         }
-      } else {
-        console.log(payload);
-      }
-    });
+      },
+      () => {
+        // 获取积压通知失败不影响后续 socket 实时通知，保留明确的失败日志。
+        console.warn('Failed to load unread notices.');
+      },
+    );
 }

@@ -1,6 +1,10 @@
-import React, { Fragment } from 'react';
+import React from 'react';
 import _ from 'lodash';
-import { CustomScore } from 'ming-ui';
+import { Icon } from 'ming-ui';
+import { Rate } from 'ming-ui/antd-components';
+import { getScoreDisplayConfig } from 'src/utils/domain/control/score';
+
+const SCORE_RATE_STYLE = { fontSize: 'inherit' };
 
 export default function ScoreDisplay({ data }) {
   let score = 0;
@@ -15,9 +19,22 @@ export default function ScoreDisplay({ data }) {
     }
   }
 
+  score = +score || 0;
+  const { count, icon, foregroundColor, hover, customTooltips, showText } = getScoreDisplayConfig(data, score);
+
   return (
-    <Fragment>
-      <CustomScore disabled data={data} score={+score} />
-    </Fragment>
+    <Rate
+      className="scoreRate"
+      style={SCORE_RATE_STYLE}
+      count={count}
+      foregroundColor={foregroundColor}
+      hover={hover}
+      {...(customTooltips && { customTooltips })}
+      showText={showText}
+      disabled
+      backgroundColor="var(--color-text-disabled)"
+      score={score}
+      character={<Icon className="Font18" icon={icon} />}
+    />
   );
 }

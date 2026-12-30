@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, LoadDiv } from 'ming-ui';
 import projectSettingController from 'src/api/projectSetting';
+import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
+import { isComputeEnabled } from 'src/utils/platform/runtime/config';
+import { getFeatureStatus } from 'src/utils/services/project';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import PermissionList from './createEditRole/PermissionList';
 import RoleDrawer from './RoleDrawer';
@@ -8,6 +11,7 @@ import { hasPermissionEditChanged } from './utils';
 
 const PERSISTED_FEATURE_KEYS = [
   'onlyManagerCreateApp',
+  'onlyManagerCreateCompute',
   'onlyManagerDeleteApp',
   'apiIntgOnlyManager',
   'pluginsOnlyManager',
@@ -25,7 +29,7 @@ const createLeafPermission = (permissionId, permissionName, options = {}) => ({
   ...options,
 });
 
-const getFeaturePermissions = () => {
+const getFeaturePermissions = projectId => {
   const appPermissions = [
     createLeafPermission('onlyManagerCreateApp', _l('创建应用'), { visible: window.platformENV.isPlatform }),
     createLeafPermission('onlyManagerDeleteApp', _l('删除应用'), { visible: true }),
@@ -33,7 +37,10 @@ const getFeaturePermissions = () => {
       visible: !md.global.SysSettings.hideIntegration,
     }),
     createLeafPermission('pluginsOnlyManager', _l('创建插件'), { visible: !md.global.SysSettings.hidePlugin }),
-    // 创建同步任务权限改由组织角色的 CREATE_SYNC_TASK_FEATURE / CREATE_SYNC_TASK 控制，暂不在全员默认功能中展示。
+    createLeafPermission('onlyManagerCreateCompute', _l('创建 Compute'), {
+      visible: isComputeEnabled() && !!getFeatureStatus(projectId, VersionProductType.compute),
+    }),
+    // 创建同步任务仅由组织角色的 CREATE_SYNC_TASK_FEATURE 控制，暂不在全员默认功能中展示。
     // createLeafPermission('dataPipeOnlyManager', _l('创建同步任务'), {
     //   visible: !md.global.SysSettings.hideIntegration,
     // }),
@@ -84,11 +91,13 @@ const getInitialSelectedIds = (permissions, data) => {
 
 export default function DefaultFeatureDrawer(props) {
   const { projectId, onClose } = props;
-  const permissions = useMemo(() => getFeaturePermissions(), []);
+  const permissions = useMemo(() => getFeaturePermissions(projectId), [projectId]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [initialValue, setInitialValue] = useState();
+  // 同步拦截同一轮渲染中的连续提交，避免重复写入权限设置。
+  const requestPending = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,11 +120,14 @@ export default function DefaultFeatureDrawer(props) {
   const hasUnsavedChanges = hasPermissionEditChanged(initialValue, { selectedIds });
 
   const onSave = async () => {
+    if (loading || requestPending.current) return;
+
     const visibleFeatureKeys = permissions
       .flatMap(item => item.subPermission.map(permission => permission.permissionId))
       .filter(key => PERSISTED_FEATURE_KEYS.includes(key));
     const settings = visibleFeatureKeys.reduce((result, key) => ({ ...result, [key]: !selectedIds.includes(key) }), {});
 
+    requestPending.current = true;
     setSaving(true);
 
     try {
@@ -131,6 +143,7 @@ export default function DefaultFeatureDrawer(props) {
     } catch (_requestError) {
       alertIfNotUnauthorized(_requestError, _l('设置失败'), 2);
     } finally {
+      requestPending.current = false;
       setSaving(false);
     }
   };

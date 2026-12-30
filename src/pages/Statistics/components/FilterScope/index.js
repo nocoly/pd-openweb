@@ -24,6 +24,7 @@ import FilterItemTexts from 'src/pages/widgetConfig/widgetSetting/components/Fil
 import { formatNumberFromInput } from 'src/utils/domain/control/number';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { formatValuesOfOriginConditions } from 'src/utils/domain/worksheet/filterValue';
+import { getCurrentProject } from 'src/utils/services/project';
 import './index.less';
 
 const { RangePicker } = DatePicker;
@@ -497,6 +498,7 @@ let DecoratedComponent = class DecoratedComponent extends Component {
     const filter = _.get(currentReport, 'filter') || {};
     const xAxisisTime = isTimeControl(xaxes.controlType);
     const isPublicShare = window.shareAuthor || _.get(window, 'shareState.shareId');
+    const dateFormat = getCurrentProject(projectId || worksheetInfo.projectId).dateFormat;
 
     return (
       <div className="ChartDialogSetting setting flexColumn ChartFilterPanel">
@@ -533,7 +535,9 @@ let DecoratedComponent = class DecoratedComponent extends Component {
                     <FilterItemTexts
                       className="bgPrimary"
                       loading={false}
-                      filterItemTexts={filterData(worksheetInfo.columns, showFilterConditions)}
+                      filterItemTexts={filterData(worksheetInfo.columns, showFilterConditions, false, [], '', {
+                        dateFormat,
+                      })}
                       filters={showFilterConditions}
                       controls={worksheetInfo.columns}
                       onClear={() => {

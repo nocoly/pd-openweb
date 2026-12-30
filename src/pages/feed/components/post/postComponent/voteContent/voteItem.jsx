@@ -1,8 +1,13 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Checkbox, Image, Radio } from 'ming-ui/antd-components';
-import previewAttachments, { transformQiniuUrl } from 'src/components/previewAttachments/previewAttachments';
+import { transformQiniuUrl } from 'src/components/previewAttachments/previewAttachments';
 import { getVoteFileUrl } from './utils';
+
+const VOTE_OPTION_STYLES = {
+  root: { display: 'flex', alignItems: 'center', color: 'var(--color-text-primary)', lineHeight: '22px' },
+  label: { wordBreak: 'break-word' },
+};
 
 const VOTE_IMAGE_STYLE = {
   objectFit: 'contain',
@@ -13,13 +18,13 @@ const VOTE_IMAGE_STYLE = {
 /**
  * 单条投票项
  */
-function VoteItem({ option, optionType, checked, changeSelect }) {
+function VoteItem({ option, optionType, checked, changeSelect, openPreviewAttachments }) {
   const Selector = optionType === 'checkbox' ? Checkbox : Radio;
 
   return (
     <div>
       <Selector
-        className="voteOptionControl"
+        styles={VOTE_OPTION_STYLES}
         checked={checked}
         onChange={event => changeSelect(option.optionIndex, event)}
       >
@@ -34,7 +39,7 @@ function VoteItem({ option, optionType, checked, changeSelect }) {
             src={option.thumbnailFile}
             alt={option.name}
             style={VOTE_IMAGE_STYLE}
-            onClick={() => previewAttachments(transformQiniuUrl(getVoteFileUrl(option.file)))}
+            onClick={() => openPreviewAttachments(transformQiniuUrl(getVoteFileUrl(option.file)))}
           />
         </div>
       ) : undefined}

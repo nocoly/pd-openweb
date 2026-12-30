@@ -3,6 +3,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import RoleNav from 'src/pages/Role/component/RolePermissions/RoleNav.jsx';
 import 'src/pages/Role/style.less';
+import { RoleItemWorkspaceEnv } from '../RoleWorkspaceEnv';
 import RoleInfoCon from './RoleInfoCon';
 
 const Wrap = styled.div`
@@ -66,6 +67,7 @@ export default class Con extends React.Component {
     const { roleId, roleList, loading, keywords, dataList, roleListClone } = this.state;
     return (
       <Wrap className="flexRow">
+        <RoleItemWorkspaceEnv appId={this.props.appId} roleId={roleId} roleList={roleListClone} />
         <RoleNav
           {...this.props}
           roleList={roleList}

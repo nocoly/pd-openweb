@@ -32,7 +32,7 @@ const SkeletonWrap = styled.div`
   margin-bottom: 10px;
   border: 1px solid var(--color-background-card);
   background-color: var(--color-background-primary);
-  border-radius: 3px;
+  border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
   height: calc(100% - 10px);
 `;

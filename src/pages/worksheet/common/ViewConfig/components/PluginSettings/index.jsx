@@ -7,7 +7,7 @@ import styled from 'styled-components';
 import { Icon, SvgIcon } from 'ming-ui';
 import { Drawer, Dropdown, Input, Switch, Tooltip } from 'ming-ui/antd-components';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import AddDialog from './AddDialog';
 import { controlTypeList, defaultData, PARAM_TYPES } from './config';
 import Edit from './Edit';
@@ -36,6 +36,7 @@ const Wrap = styled.div`
 `;
 
 function PluginSettings(params) {
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const { projectId, worksheetControls, onChangeView, view } = params;
   const [
     { switchSettings, paramSettings, name, icon, iconUrl, iconColor, editInfo, showEdit, addVisible, key },
@@ -146,6 +147,7 @@ function PluginSettings(params) {
 
   return (
     <Wrap className="mTop24">
+      {dialogSelectIconHolder}
       {/* <div className="title Bold mTop24">{_l('提交设置')}</div> */}
       <div className="tit mTop16 Bold">{_l('插件名称')}</div>
       <Input
@@ -154,7 +156,7 @@ function PluginSettings(params) {
           <span
             className="flexRow alignItemsCenter Hand TxtMiddle"
             onClick={() => {
-              dialogSelectIcon({
+              openDialogSelectIcon({
                 hideInput: true,
                 iconColor,
                 icon,

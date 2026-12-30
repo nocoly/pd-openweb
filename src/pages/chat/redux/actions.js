@@ -1408,7 +1408,7 @@ export const newUserMessage = message => (dispatch, getState) => {
 
   if (result.length) {
     const name = isSelf ? _l('我') : message.uname;
-    const count = isWindowSession ? 0 : currentSession.value === id || isSelf ? 0 : 1;
+    const count = message.noCount === true || isWindowSession || currentSession.value === id || isSelf ? 0 : 1;
     dispatch(receiveMessage(id, message));
     dispatch(
       updateSessionList({
@@ -1442,7 +1442,7 @@ export const newUserMessage = message => (dispatch, getState) => {
         ),
       );
     } else {
-      message.count = isWindowSession ? 0 : 1;
+      message.count = message.noCount === true || isWindowSession ? 0 : 1;
       message.isGroup = false;
       dispatch(addSession(message, id));
       if (message.count) {
@@ -1540,7 +1540,7 @@ export const newGroupMessage = message => (dispatch, getState) => {
   if (result.length) {
     const isSelf = md.global.Account.accountId === message.from;
     const name = isSelf ? _l('我') : message.uname;
-    const count = isWindowSession ? 0 : currentSession.value === message.to || isSelf ? 0 : 1;
+    const count = message.noCount === true || isWindowSession || currentSession.value === message.to || isSelf ? 0 : 1;
     dispatch(receiveMessage(message.to, message));
     dispatch(
       updateSessionList({
@@ -1559,7 +1559,7 @@ export const newGroupMessage = message => (dispatch, getState) => {
       utils.sessionListScrollTop();
     }
   } else {
-    message.count = message.sysType ? 0 : isWindowSession ? 0 : 1;
+    message.count = message.noCount === true || message.sysType || isWindowSession ? 0 : 1;
     message.isGroup = true;
     message.isPush = message.sysType ? true : message.isPush;
     dispatch(addSession(message, message.to));

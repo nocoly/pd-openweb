@@ -2,6 +2,7 @@ import React, { Component, lazy, Suspense } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
+import { WaterMark } from 'ming-ui/antd-components';
 import appManagementApi from 'src/api/appManagement';
 import homeAppApi from 'src/api/homeApp';
 import worksheetApi from 'src/api/worksheet';
@@ -177,11 +178,15 @@ export default class ProcessRecordInfo extends Component {
       return <Abnormal errorMsg={errorMsg} onClose={onClose} />;
     }
 
-    return (
+    const content = (
       <Suspense fallback={<Loading />}>
         <LoadableRecordInfo
           isModal={true}
-          className={cx(className, { appProcessRecord: window.isMingDaoApp })}
+          className={cx(className, {
+            appProcessRecord: window.isMingDaoApp,
+            // 与记录详情的 footer 分支一致：带视图时使用普通记录按钮栏，无需流程栏占位。
+            hasProcessRecordFooter: !workItem.viewId,
+          })}
           from={_.get(instance, 'flowNode.type') === 5 ? 6 : 4}
           appId={instance.app.id}
           worksheetId={workItem.worksheetId}
@@ -228,5 +233,14 @@ export default class ProcessRecordInfo extends Component {
         />
       </Suspense>
     );
+
+    // 工作台和记录页已有页面水印，独立详情和流程列表需要自行挂载。
+    const projectId = instance.companyId || appInfo.projectId;
+
+    if (window.isMingDaoApp && projectId && (!this.props.isModal || this.props.withWaterMark)) {
+      return <WaterMark projectId={projectId}>{content}</WaterMark>;
+    }
+
+    return content;
   }
 }

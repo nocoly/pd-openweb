@@ -10,17 +10,18 @@ import _ from 'lodash';
 import { func, oneOf } from 'prop-types';
 import styled from 'styled-components';
 import { Icon, Qr, SvgIcon, UpgradeIcon } from 'ming-ui';
-import { Drawer, Dropdown, Modal, Skeleton, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { Drawer, Dropdown, Flex, Modal, Skeleton, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import { pcNavList } from 'ming-ui/functions/dialogSelectIcon/AppNavStyle';
 import appManagementApi from 'src/api/appManagement';
 import DragMask from 'worksheet/common/DragMask';
-import { refreshSheetList } from 'worksheet/redux/actions/sheetList';
+import { getSheetList, refreshSheetList } from 'worksheet/redux/actions/sheetList';
+import { DELIVERY_OPEN_EVENT, EXECUTION_REFRESH_EVENT } from 'src/components/Agent/host/DeliveryRefresh';
 import ProductLicenseInfo from 'src/components/productLicenseInfo';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import AppAnalytics from 'src/pages/Admin/app/useAnalytics/components/AppAnalytics';
 import CopyApp from 'src/pages/AppHomepage/components/CopyApp';
-import { unlockAppLockPassword } from 'src/pages/AppSettings/components/LockApp/AppLockPasswordDialog';
+import { useUnlockAppLockPassword } from 'src/pages/AppSettings/components/LockApp/AppLockPasswordDialog';
 import GlobalSearch from 'src/pages/PageHeader/components/GlobalSearch';
 import PortalUserSet from 'src/pages/PageHeader/components/PortalUserSet';
 import {
@@ -32,12 +33,7 @@ import {
 } from 'src/pages/PageHeader/redux/action';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { compareProps, getAppConfig, getIds } from 'src/utils/domain/app/model';
-import {
-  getPeerEnvironmentUrl,
-  isAppSandboxEnabled,
-  isSandboxEnvironment,
-  openPeerEnvironment,
-} from 'src/utils/domain/app/sandbox';
+import { isAppSandboxEnabled, isSandboxEnvironment, openPeerEnvironment } from 'src/utils/domain/app/sandbox';
 import { canEditApp, canEditData, isHaveCharge } from 'src/utils/domain/permission/app';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -45,6 +41,7 @@ import { getSheetListFirstId } from 'src/utils/domain/worksheet/helpers';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getAppFeaturesVisible } from 'src/utils/platform/navigation/query';
+import { provideWorkspaceEnv } from 'src/utils/platform/runtime/workspaceEnv';
 import { getTranslateInfo, setFavicon } from 'src/utils/services/app';
 import { getFeatureStatus } from 'src/utils/services/project';
 import { FEATURE_PERMISSION, hasFeaturePermission } from 'src/utils/services/security/permission';
@@ -99,6 +96,7 @@ const mapDispatchToProps = dispatch => ({
   updateNavColor: color => dispatch(changeNavColor(color)),
   setAppStatus: data => dispatch(setAppStatus(data)),
   refreshSheetList: () => dispatch(refreshSheetList()),
+  getSheetList: args => dispatch(getSheetList(args)),
   clearAppDetail: () => dispatch(clearAppDetail()),
 });
 const rowInfoReg = /\/app\/(.*)\/(.*)(\/(.*))?\/row\/(.*)|\/app\/(.*)\/newrecord\/(.*)\/(.*)/;
@@ -131,6 +129,9 @@ let AppInfo = class AppInfo extends Component {
     updateNavColor: _.noop,
     syncAppDetail: _.noop,
   };
+  get ids() {
+    return getIds(this.props);
+  }
   constructor(props) {
     super(props);
     const { appId } = getIds(props);
@@ -180,7 +181,6 @@ let AppInfo = class AppInfo extends Component {
   }
   componentDidMount() {
     this.unmounted = false;
-    this.ids = getIds(this.props);
     this.getData();
     window.updateAppGroups = this.getData;
     const openedApps = safeParse(localStorage.getItem('openedApps'), 'array');
@@ -192,11 +192,12 @@ let AppInfo = class AppInfo extends Component {
 
     emitter.addListener('CHANGE_THEME_MODE', this.handleChangeThemeMode);
     emitter.addListener('REFRESH_APP_DETAIL', this.getData);
+    emitter.addListener(DELIVERY_OPEN_EVENT, this.handleDeliveryOpen);
+    emitter.addListener(EXECUTION_REFRESH_EVENT, this.handleExecutionRefresh);
     document.addEventListener('mousedown', this.handleDocumentMouseDown, true);
   }
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
-      this.ids = getIds(this.props);
       const { data } = this.state;
 
       if (compareProps(this.props.match.params, prevProps.match.params, ['appId'])) {
@@ -237,6 +238,12 @@ let AppInfo = class AppInfo extends Component {
   }
   componentWillUnmount() {
     this.unmounted = true;
+
+    if (this.workspaceEnv) {
+      this.workspaceEnv.release();
+      this.workspaceEnv = null;
+    }
+
     clearTimeout(this.timer);
     $('[rel="icon"]').attr(
       'href',
@@ -250,8 +257,32 @@ let AppInfo = class AppInfo extends Component {
     emitter.removeListener('CHANGE_THEME_MODE', this.handleChangeThemeMode);
     delete window.updateAppGroups;
     emitter.removeListener('REFRESH_APP_DETAIL', this.getData);
+    emitter.removeListener(DELIVERY_OPEN_EVENT, this.handleDeliveryOpen);
+    emitter.removeListener(EXECUTION_REFRESH_EVENT, this.handleExecutionRefresh);
     document.removeEventListener('mousedown', this.handleDocumentMouseDown, true);
   }
+  handleDeliveryOpen = item => {
+    if (item?.appId === this.ids.appId && ['worksheet', 'view', 'custom_page', 'chatbot'].includes(item.type)) {
+      this.props.refreshSheetList();
+    }
+  };
+  handleExecutionRefresh = item => {
+    const { appId, groupId } = this.ids;
+
+    if (
+      !groupId ||
+      item?.groupId !== groupId ||
+      item.appId !== appId ||
+      !(
+        ['worksheet', 'custom_page'].includes(item.type) ||
+        (item.action === 'delete' && ['chatbot', 'app_section'].includes(item.type))
+      )
+    ) {
+      return;
+    }
+
+    this.props.getSheetList({ appId, appSectionId: groupId });
+  };
   checkIsFull = worksheetId => {
     const wrapper = document.querySelector('#wrapper');
     if (!wrapper) return;
@@ -345,6 +376,22 @@ let AppInfo = class AppInfo extends Component {
     if (_.isEmpty(langInfo)) {
       window[`langData-${appId}`] = undefined;
       window[`langVersion-${appId}`] = undefined;
+    }
+
+    // 工作空间环境：贡献「组织 + 应用」维度。应用归属组织，所以进入应用时一并带上
+    // 应用所属组织，覆盖基础层里用户当前选中的组织。
+    // 放在语言包就绪之后：appName 与页面展示名同口径，走应用内多语言替换。
+    const workspaceEnvFragment = {
+      projectId: data.projectId,
+      appId,
+      appName: getTranslateInfo(appId, null, appId).name || data.name,
+      scene: 'app',
+    };
+
+    if (this.workspaceEnv) {
+      this.workspaceEnv.update(workspaceEnvFragment);
+    } else {
+      this.workspaceEnv = provideWorkspaceEnv(workspaceEnvFragment);
     }
 
     data.currentPcNaviStyle =
@@ -662,7 +709,7 @@ let AppInfo = class AppInfo extends Component {
         }
 
         if (_.includes(['appAnalytics', 'appLogs'], type) && getFeatureStatus(projectId, featureId) === '2') {
-          buriedUpgradeVersionDialog(projectId, featureId);
+          this.props.openUpgradeVersion(projectId, featureId);
           return;
         }
 
@@ -683,7 +730,7 @@ let AppInfo = class AppInfo extends Component {
         }
 
         if (type === 'modifyAppLockPassword') {
-          unlockAppLockPassword({
+          this.props.openUnlockAppLockPassword({
             appId,
             sourceType,
             isPassword,
@@ -711,7 +758,7 @@ let AppInfo = class AppInfo extends Component {
         }
 
         if (type === 'modify') {
-          dialogSelectIcon({
+          this.props.openDialogSelectIcon({
             projectId,
             ..._.pick(this.state.data, ['icon', 'iconColor', 'name', 'navColor']),
             onModify: data => {
@@ -731,7 +778,7 @@ let AppInfo = class AppInfo extends Component {
     };
 
     if (type === 'mobileView') {
-      const mobileAppUrl = getPeerEnvironmentUrl(`/mobile/app/${appId}`);
+      const mobileAppUrl = pathCompletion(`/mobile/app/${appId}`, { hasDomain: true, localHasDomain: true });
 
       menuItem.children = [
         {
@@ -766,6 +813,8 @@ let AppInfo = class AppInfo extends Component {
     this.props.refreshSheetList();
   };
   openGlobalSearch = () => {
+    if (isSandboxEnvironment()) return;
+
     this.setState({
       globalSearchVisible: true,
     });
@@ -1007,7 +1056,7 @@ let AppInfo = class AppInfo extends Component {
     };
 
     if ([1, 3].includes(currentPcNaviStyle)) {
-      const renderContent = ({ count, waitingExamine }, onClick) => {
+      const renderContent = ({ count, waitingExamine, scopeTrigger }, onClick) => {
         return (
           <div
             className="flexRow alignItemsCenter pointer backlogWrap"
@@ -1016,10 +1065,12 @@ let AppInfo = class AppInfo extends Component {
             }}
             onClick={onClick}
           >
-            <Icon icon="task_alt" className="Font18" />
-            <div className="mLeft5 mRight5 bold">{_l('待办')}</div>
-            {!!count && <div className="count">{count}</div>}
-            {!!waitingExamine && !count && <div className="weakCount"></div>}
+            <Flex align="center" gap={6}>
+              <Icon icon="task_alt" className="Font18" />
+              {!!count && <div className="count">{count}</div>}
+              {!!waitingExamine && !count && <div className="weakCount"></div>}
+              {scopeTrigger}
+            </Flex>
           </div>
         );
       };
@@ -1032,21 +1083,26 @@ let AppInfo = class AppInfo extends Component {
                 !this.isAIPreview &&
                 renderHomepageIconWrap()}
             </div>
-            {appStatus !== 300016 && !window.isPublicApp && ss && !md.global.Account.isPortal && !this.isAIPreview && (
-              <Tooltip title={_l('超级搜索')} shortcut="F">
-                <div
-                  className="flexRow alignItemsCenter pointer backlogWrap"
-                  style={{
-                    color: 'var(--color-white)',
-                  }}
-                  onClick={this.openGlobalSearch}
-                >
-                  <Icon icon="search" className="Font18" />
-                </div>
-              </Tooltip>
-            )}
+            {appStatus !== 300016 &&
+              !window.isPublicApp &&
+              ss &&
+              !md.global.Account.isPortal &&
+              !this.isAIPreview &&
+              !isSandboxEnvironment() && (
+                <Tooltip title={_l('超级搜索')} shortcut="F">
+                  <div
+                    className="flexRow alignItemsCenter pointer backlogWrap"
+                    style={{
+                      color: 'var(--color-white)',
+                    }}
+                    onClick={this.openGlobalSearch}
+                  >
+                    <Icon icon="search" className="Font18" />
+                  </div>
+                </Tooltip>
+              )}
             {appStatus !== 300016 && !(md.global.Account.isPortal || window.isPublicApp) && td && !this.isAIPreview && (
-              <MyProcessEntry type="appPkg" renderContent={renderContent} />
+              <MyProcessEntry type="appPkg" appId={this.ids?.appId} renderContent={renderContent} />
             )}
           </div>
           <div className="flexRow alignItemsCenter pTop10 Relative">{renderAppDetailWrap()}</div>
@@ -1113,6 +1169,7 @@ let AppInfo = class AppInfo extends Component {
 
     return (
       <Fragment>
+        {this.props.modalContextHolder}
         {[1, 3].includes(currentPcNaviStyle) && (
           <Fragment>
             {dragMaskVisible && (
@@ -1292,6 +1349,7 @@ let AppInfo = class AppInfo extends Component {
           </Modal>
           {copyAppVisible && (
             <CopyApp
+              openCopyFailure={this.props.openCopyFailure}
               title={showName}
               para={{
                 appId,
@@ -1417,5 +1475,29 @@ let AppInfo = class AppInfo extends Component {
     );
   }
 };
-AppInfo = connect(mapStateToProps, mapDispatchToProps)(AppInfo);
-export default AppInfo;
+const ConnectedAppInfo = connect(mapStateToProps, mapDispatchToProps)(AppInfo);
+
+export default function AppInfoWithModal(props) {
+  const { open: openUpgradeVersion, holder: upgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+  const [confirmModal, confirmContextHolder] = Modal.useModal();
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
+  const { open: openUnlockAppLockPassword, holder: unlockAppLockPasswordHolder } = useUnlockAppLockPassword();
+
+  return (
+    <ConnectedAppInfo
+      {...props}
+      openUpgradeVersion={openUpgradeVersion}
+      openCopyFailure={confirmModal.confirm}
+      openDialogSelectIcon={openDialogSelectIcon}
+      openUnlockAppLockPassword={openUnlockAppLockPassword}
+      modalContextHolder={
+        <Fragment>
+          {upgradeVersionHolder}
+          {confirmContextHolder}
+          {dialogSelectIconHolder}
+          {unlockAppLockPasswordHolder}
+        </Fragment>
+      }
+    />
+  );
+}

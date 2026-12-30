@@ -15,13 +15,21 @@ import { covertTime, INSTANCELOG_STATUS } from 'src/pages/workflow/MyProcess/con
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { getTranslateInfo } from 'src/utils/services/app';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate, formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import StepHeader from '../ExecDialog/StepHeader';
+import { getCurrentFlowNodeIds } from '../ExecDialog/utils';
 import WorkflowAction, { TaskRevokeAction } from './Action';
 import './index.less';
 
 const isMobile = browserIsMobile();
 const LoadableMobileProcessRecord = lazy(() => import('src/pages/Mobile/ProcessRecord'));
 const LoadableExecDialog = lazy(() => import('src/pages/workflow/components/ExecDialog'));
+
+const formatWorkflowTime = (value, projectId) => {
+  const time = dateConvertToUserZone(value);
+  return getCurrentProject(projectId).dateFormat ? formatProjectDate(time, projectId, 'HH:mm:ss') : time;
+};
 
 const renderTimeConsuming = (createDate, completeDate) => {
   const timeConsuming = moment(createDate) - moment(completeDate);
@@ -267,7 +275,7 @@ function WorkflowCard(props) {
             {receiveTime && (
               <div className="flexRow valignWrapper mBottom12">
                 <div className="Font13 textSecondary label">{_l('处理开始')}</div>
-                <div>{dateConvertToUserZone(receiveTime)}</div>
+                <div>{formatWorkflowTime(receiveTime, projectId)}</div>
               </div>
             )}
           </Fragment>
@@ -275,7 +283,7 @@ function WorkflowCard(props) {
         {completeDate && (
           <div className="flexRow valignWrapper mBottom12">
             <div className="Font13 textSecondary label">{_l('完成时间')}</div>
-            <div>{dateConvertToUserZone(completeDate)}</div>
+            <div>{formatWorkflowTime(completeDate, projectId)}</div>
           </div>
         )}
         {completed && renderTimeConsuming(createDate, completeDate)}
@@ -283,7 +291,7 @@ function WorkflowCard(props) {
           <Fragment>
             <div className="flexRow valignWrapper mBottom12">
               <div className="Font13 textSecondary label">{_l('完成时间')}</div>
-              <div>{dateConvertToUserZone(revokeDate)}</div>
+              <div>{formatWorkflowTime(revokeDate, projectId)}</div>
             </div>
             {renderTimeConsuming(createDate, revokeDate)}
           </Fragment>
@@ -317,7 +325,7 @@ function WorkflowCard(props) {
               {_l(
                 '%0 于 %1 发起',
                 createAccount.accountId === md.global.Account.accountId ? _l('我') : createAccount.fullName,
-                createTimeSpan(dateConvertToUserZone(createDate)),
+                formatProjectTimeSpan(dateConvertToUserZone(createDate), projectId),
               )}
             </div>
           </div>
@@ -417,6 +425,7 @@ export default function SheetWorkflow(props) {
     isWorksheetRowLand,
     isDetailView,
     reloadRecord,
+    onListUpdate,
   } = props;
   const [loading, setLoading] = useState(true);
   const [list, setList] = useState([]);
@@ -468,6 +477,7 @@ export default function SheetWorkflow(props) {
           );
         setList(list);
         setLoading(false);
+        onListUpdate?.();
 
         if (list.length === 1 && unfinished.length === 1) {
           const firstData = list[0];
@@ -531,7 +541,7 @@ export default function SheetWorkflow(props) {
     });
   };
 
-  const handleAction = ({ action, content, backNodeId, signature, files, nextUserRange }) => {
+  const handleAction = ({ action, content, backNodeId, signature, files, nextUserRange, revokeAndEnd }) => {
     if (_.includes(['pass', 'overrule', 'return', 'submit', 'revoke'], action)) {
       handleRequest(ACTION_TO_METHOD[action === 'return' ? 'overrule' : action], {
         opinion: content,
@@ -539,6 +549,9 @@ export default function SheetWorkflow(props) {
         signature,
         files,
         nextUserRange,
+        ...(action === 'revoke' && currentWorkflow.allowRestart === true
+          ? { revokeAndEnd: revokeAndEnd === true }
+          : {}),
       }).then(data => {
         const { flowNodes } = data;
 
@@ -871,6 +884,13 @@ export default function SheetWorkflow(props) {
     const { processId, cardData = {}, processName, works = [], status } = currentWorkflow;
     const { id, workId, completed, parentCurrents = [] } = cardData;
     const allowTaskRevokeWorks = works.filter((_, index) => index).filter(n => n.allowTaskRevokeBackNodeId && isCharge);
+    const pendingWorks = parentCurrents.length ? parentCurrents : !completed && workId ? [cardData] : [];
+    const currentNodeIds = getCurrentFlowNodeIds({
+      ...currentWorkflow,
+      currentWorkIds:
+        currentWorkflow.currentWorkIds ?? (pendingWorks.length ? pendingWorks.map(work => work.workId) : undefined),
+      works: works.concat(pendingWorks),
+    });
 
     const currentWork = (function () {
       if (allowTaskRevokeBackNodeId) {
@@ -905,6 +925,8 @@ export default function SheetWorkflow(props) {
           processName={processName}
           hasBack={true}
           currentWork={currentWork}
+          currentNodeIds={currentNodeIds}
+          works={works}
           onClose={handleCloseDrawer}
           isApproval
           hideStep={props.hideStep}

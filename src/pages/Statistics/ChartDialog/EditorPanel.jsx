@@ -1,88 +1,54 @@
-import React, { Component, Fragment } from 'react';
+import React, { Component } from 'react';
 import { HTML5Backend } from 'react-dnd-html5-backend-latest';
 import { DndProvider } from 'react-dnd-latest';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, ScrollView } from 'ming-ui';
 import { Tabs, Tooltip } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import store from 'src/redux/configureStore';
-import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
-import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { getFeatureStatus } from 'src/utils/services/project';
-import { chartNav } from '../common/chartNav';
+import { getChartNavigationItems, isChartAnalysisVisible } from '../common/chartRegistry';
 import ChartAnalyse from '../components/ChartAnalyse';
 import ChartSetting from '../components/ChartSetting';
 import ChartStyle from '../components/ChartStyle';
 import DataSource from '../components/DataSource';
 
-export default class EditorPanel extends Component {
+class EditorPanel extends Component {
   renderCharts() {
     const { geoCountryRegionCode, projectId, currentReport, changeCurrentReport, onUpdateReportType } = this.props;
     const { reportType, displaySetup } = currentReport;
+    const chartNavigationItems = getChartNavigationItems({ geoCountryRegionCode });
     return (
       <div className="charts flexRow pLeft20 pRight20">
-        {chartNav
-          .filter(item => {
-            if (item.type === reportTypes.CountryLayer) {
-              return !geoCountryRegionCode || geoCountryRegionCode === 'CN';
-            }
+        {chartNavigationItems.map(item => (
+          <Tooltip title={item.name} key={`${item.type}-${item.showChartType || 'default'}`}>
+            <div
+              onClick={() => {
+                if (item.feature && getFeatureStatus(projectId, item.feature) === '2') {
+                  this.props.openUpgradeVersion(projectId, item.feature);
+                  return;
+                }
 
-            return true;
-          })
-          .map((item, index) => (
-            <Fragment key={index}>
-              <Tooltip title={item.name}>
-                <div
-                  onClick={() => {
-                    if (item.type === reportTypes.BarChart) {
-                      changeCurrentReport({
-                        displaySetup: { ...displaySetup, showChartType: 1 },
-                      });
-                    }
+                if (item.showChartType) {
+                  changeCurrentReport({
+                    displaySetup: { ...displaySetup, showChartType: item.showChartType },
+                  });
+                }
 
-                    if (
-                      item.type === reportTypes.WorldMap &&
-                      getFeatureStatus(projectId, VersionProductType.worldMap) === '2'
-                    ) {
-                      buriedUpgradeVersionDialog(projectId, VersionProductType.worldMap);
-                      return;
-                    }
-
-                    onUpdateReportType(item.type);
-                  }}
-                  className={cx('chartItem', {
-                    active:
-                      item.type === reportTypes.BarChart
-                        ? reportType === reportTypes.BarChart && displaySetup.showChartType === 1
-                        : reportType === item.type,
-                  })}
-                >
-                  <Icon icon={item.icon} />
-                </div>
-              </Tooltip>
-              {item.type === reportTypes.BarChart && (
-                <Tooltip title={_l('横向柱图')}>
-                  <div
-                    onClick={() => {
-                      changeCurrentReport({
-                        displaySetup: { ...displaySetup, showChartType: 2 },
-                      });
-
-                      if (reportType !== reportTypes.BarChart) {
-                        onUpdateReportType(item.type);
-                      }
-                    }}
-                    className={cx('chartItem', {
-                      active: reportType === reportTypes.BarChart && displaySetup.showChartType === 2,
-                    })}
-                  >
-                    <Icon icon="stats_bar_chart1" />
-                  </div>
-                </Tooltip>
-              )}
-            </Fragment>
-          ))}
+                onUpdateReportType(item.type);
+              }}
+              className={cx('chartItem', {
+                active:
+                  reportType === item.type &&
+                  (!item.showChartType || displaySetup.showChartType === item.showChartType),
+              })}
+            >
+              <Icon icon={item.icon} />
+            </div>
+          </Tooltip>
+        ))}
       </div>
     );
   }
@@ -99,19 +65,8 @@ export default class EditorPanel extends Component {
       reportId,
       onToggleChartUnfold,
     } = this.props;
-    const { reportType, xaxes } = currentReport;
-
-    const getAnalyseVisible = (function () {
-      if ([reportTypes.GaugeChart, reportTypes.ProgressChart].includes(reportType)) {
-        return false;
-      }
-
-      if (reportType === reportTypes.WorldMap) {
-        return xaxes.controlType !== 40;
-      }
-
-      return true;
-    })();
+    const { reportType } = currentReport;
+    const analyseVisible = isChartAnalysisVisible(reportType, currentReport);
 
     if (!chartIsUnfold) {
       return (
@@ -157,7 +112,7 @@ export default class EditorPanel extends Component {
                     />
                   ),
                 },
-                ...(getAnalyseVisible
+                ...(analyseVisible
                   ? [
                       {
                         key: 'analyse',
@@ -205,3 +160,5 @@ export default class EditorPanel extends Component {
     );
   }
 }
+
+export default withOpeners(EditorPanel, { openUpgradeVersion: useBuriedUpgradeVersionDialog });

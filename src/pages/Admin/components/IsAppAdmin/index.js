@@ -2,9 +2,9 @@ import React from 'react';
 import cx from 'classnames';
 import styled from 'styled-components';
 import { Icon, SvgIcon } from 'ming-ui';
-import checkIsAppAdmin from 'src/components/checkIsAppAdmin';
+import { useCheckIsAppAdmin } from 'src/components/checkIsAppAdmin';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import { transferExternalLinkUrl } from 'src/utils/services/appCenter';
+import { openComputePage, openExternalLink } from 'src/utils/services/appCenter';
 
 const Wrap = styled.div`
   .iconWrap {
@@ -18,6 +18,7 @@ const Wrap = styled.div`
 `;
 
 export default function IsAppAdmin(props) {
+  const { open: openCheckIsAppAdmin, holder: checkIsAppAdminHolder } = useCheckIsAppAdmin();
   const {
     appId,
     appName,
@@ -35,6 +36,7 @@ export default function IsAppAdmin(props) {
 
   return (
     <Wrap className={`flexRow overflowHidden ${className}`}>
+      {checkIsAppAdminHolder}
       <div className="iconWrap" style={{ backgroundColor: iconColor }}>
         {iconUrl ? <SvgIcon url={iconUrl} fill="#fff" size={16} /> : <Icon icon={defaultIcon} />}
       </div>
@@ -44,15 +46,19 @@ export default function IsAppAdmin(props) {
         })}
         onClick={() => {
           if (!appName || appName === _l('已删除')) return;
+          if (createType === 2) {
+            return openComputePage({ urlTemplate });
+          }
+
           if (createType === 1) {
-            window.open(transferExternalLinkUrl(urlTemplate, projectId, appId));
+            openExternalLink(urlTemplate, projectId, appId);
           } else {
             if (passCheckManager) {
               window.open(pathCompletion(`/app/${appId}`));
               return;
             }
 
-            checkIsAppAdmin({
+            openCheckIsAppAdmin({
               appId,
               appName: appName,
               callback: () => {

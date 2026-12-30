@@ -1,5 +1,6 @@
 import React, { Fragment } from 'react';
 import { SvgIcon, UserHead } from 'ming-ui';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { isUsageResetSupported } from '../utils';
 import LimitValue from './LimitValue';
 
@@ -56,7 +57,7 @@ export default function QuotaCell({
         </div>
       );
     case 'createTime':
-      return createTime;
+      return formatProjectDate(createTime, projectId, { timeFormat: 'HH:mm' });
     case 'user':
       return (
         <Fragment>

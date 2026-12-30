@@ -3,6 +3,7 @@ import { LoadDiv } from 'ming-ui';
 import { Select } from 'ming-ui/antd-components';
 import homeAppAjax from 'src/api/homeApp';
 import worksheetAjax from 'src/api/worksheet';
+import DeletedSourceMessage from 'src/components/AppSandbox/environment/DeletedSourceMessage';
 import { SettingItem } from 'src/pages/widgetConfig/styled';
 import { SearchWorksheetWrap } from 'src/pages/widgetConfig/widgetSetting/components/DynamicDefaultValue/styled';
 import SelectWorksheet from 'src/pages/widgetConfig/widgetSetting/components/SearchWorksheet/SelectWorksheet';
@@ -28,7 +29,9 @@ export default function ReviewFreeByWorksheetWrap(props) {
   const [visible, setVisible] = useState(false);
   const [sheetList, setSheetList] = useState([]);
   const [pendingSheet, setPendingSheet] = useState(null);
+  const [worksheetAppId, setWorksheetAppId] = useState(appId);
   const [loading, setLoading] = useState(true);
+  const [worksheetStatus, setWorksheetStatus] = useState('');
   const requestIdRef = useRef(0);
   const loadedWorksheetKeyRef = useRef('');
   const {
@@ -57,27 +60,42 @@ export default function ReviewFreeByWorksheetWrap(props) {
   }, [appId]);
 
   const loadWorksheet = useCallback(
-    ({ workSheetId, workSheetName, appName: nextAppName = '', clearConditions = false, showPending = true }) => {
+    ({
+      workSheetId,
+      workSheetName,
+      appId: selectedAppId = appId,
+      appName: nextAppName = '',
+      clearConditions = false,
+      showPending = true,
+    }) => {
       if (!workSheetId) return;
 
       const requestId = ++requestIdRef.current;
       loadedWorksheetKeyRef.current = `${appId}:${workSheetId}`;
+      setWorksheetStatus('loading');
       if (showPending) {
-        setPendingSheet({ sheetId: workSheetId, sheetName: workSheetName, appName: nextAppName });
+        setPendingSheet({
+          sheetId: workSheetId,
+          sheetName: workSheetName,
+          appId: selectedAppId,
+          appName: nextAppName,
+        });
       }
 
       return worksheetAjax
-        .getWorksheetInfo({ worksheetId: workSheetId, getTemplate: true, appId })
+        .getWorksheetInfo({ worksheetId: workSheetId, getTemplate: true, appId: selectedAppId })
         .then(res => {
           if (requestId !== requestIdRef.current) return;
 
+          const sourceAppId = res?.appId || selectedAppId;
+          setWorksheetAppId(sourceAppId);
           const nextTemplate = {
-            ...res.template,
-            controls: replaceControlsTranslateInfo(appId, workSheetId, res.template.controls),
+            ...res?.template,
+            controls: replaceControlsTranslateInfo(sourceAppId, workSheetId, res?.template?.controls || []),
           };
           const worksheetData = {
             sourceId: workSheetId,
-            sourceName: res.name,
+            sourceName: res?.name,
             templates: nextTemplate,
             appName: nextAppName,
           };
@@ -86,9 +104,11 @@ export default function ReviewFreeByWorksheetWrap(props) {
             ...query,
             ...(clearConditions ? { ...worksheetData, configs: [], items: [] } : worksheetData),
           });
+          setWorksheetStatus('loaded');
         })
         .catch(_requestError => {
           if (requestId === requestIdRef.current) {
+            setWorksheetStatus('failed');
             alertIfNotUnauthorized(_requestError, _l('获取工作表信息失败'), 2);
           }
         })
@@ -143,16 +163,26 @@ export default function ReviewFreeByWorksheetWrap(props) {
             listHeight={300}
             options={worksheetOptions}
             notFoundContent={<span className="textTertiary">{_l('暂无搜索结果')}</span>}
-            labelRender={({ label }) =>
-              isSheetDelete ? (
-                <span className="Red">{_l('工作表已删除')}</span>
-              ) : (
+            labelRender={({ label }) => {
+              if (isSheetDelete) return <DeletedSourceMessage worksheetId={sheetId} />;
+
+              if (!(sheetName || label)) {
+                if (worksheetStatus === 'failed') return <span className="Red">{_l('加载失败')}</span>;
+
+                return worksheetStatus === 'loading' ? (
+                  <span className="textPrimary">{_l('加载中...')}</span>
+                ) : (
+                  <DeletedSourceMessage worksheetId={sheetId} />
+                );
+              }
+
+              return (
                 <span className="textPrimary">
                   {sheetName || label}
                   {appName && <span>（{appName}）</span>}
                 </span>
-              )
-            }
+              );
+            }}
             onChange={(value, option) => {
               if (value === SELECT_OTHER_WORKSHEET) {
                 setVisible(true);
@@ -212,8 +242,10 @@ export default function ReviewFreeByWorksheetWrap(props) {
       {visible && (
         <SelectWorksheet
           visible={visible}
-          appId={appId}
+          appId={pendingSheet?.appId || worksheetAppId}
+          appName={appName}
           sheetId={sheetId}
+          sheetName={sheetName}
           globalSheetInfo={{ projectId, appId }}
           onClose={() => {
             setVisible(false);
@@ -222,6 +254,7 @@ export default function ReviewFreeByWorksheetWrap(props) {
             loadWorksheet({
               workSheetId: data.sheetId,
               workSheetName: _l('加载中...'),
+              appId: data.appId,
               appName: data.appName,
             });
           }}

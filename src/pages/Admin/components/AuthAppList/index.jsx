@@ -1,9 +1,9 @@
 import React from 'react';
 import _ from 'lodash';
-import moment from 'moment';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { ScrollView, SvgIcon } from 'ming-ui';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const AppListContainer = styled.div`
   width: 100%;
@@ -74,7 +74,16 @@ const AppListContainer = styled.div`
 `;
 
 export default function AuthAppList(props) {
-  const { className, authApps = [], customDateTitle, customAccountTitle, dateFormat, onRemove = () => {} } = props;
+  const {
+    className,
+    authApps = [],
+    customDateTitle,
+    customAccountTitle,
+    projectId,
+    dateFormat,
+    timeFormat = '',
+    onRemove = () => {},
+  } = props;
 
   const columns = [
     {
@@ -97,7 +106,11 @@ export default function AuthAppList(props) {
       dataIndex: 'createTime',
       title: customDateTitle || _l('创建时间'),
       render: item => {
-        return <div>{item.ctime ? moment(item.ctime).format(dateFormat ? dateFormat : 'YYYY-MM-DD') : ''}</div>;
+        return (
+          <div>
+            {formatProjectDate(item.ctime, projectId, { dateFormat, timeFormat, fallbackFormat: 'YYYY-MM-DD' })}
+          </div>
+        );
       },
     },
     {
@@ -186,8 +199,12 @@ AuthAppList.propTypes = {
   customDateTitle: PropTypes.string,
   // 自定义账号列标题。
   customAccountTitle: PropTypes.string,
-  // 时间展示格式，默认 YYYY-MM-DD。
+  // 所属组织，用于读取日期格式。
+  projectId: PropTypes.string,
+  // 保留旧调用的显式格式覆盖；没有组织配置时默认 YYYY-MM-DD。
   dateFormat: PropTypes.string,
+  // 可选的时间精度，不传时保持原有日期格式。
+  timeFormat: PropTypes.string,
   // 移除应用时触发，参数为 appId。
   onRemove: PropTypes.func,
 };

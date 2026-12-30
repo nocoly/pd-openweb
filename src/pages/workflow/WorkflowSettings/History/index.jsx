@@ -9,6 +9,8 @@ import api from '../../api/instance';
 import processVersion from '../../api/processVersion';
 import ArchivedList from 'src/components/ArchivedList';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import chatbot from '../../apiV2/chatbot';
 import Detail from '../Detail';
 import { APP_TYPE } from '../enum';
@@ -317,6 +319,7 @@ let History = class History extends Component {
         <ScrollView className="workflowHistoryWrap flex">
           <div className="workflowHistoryContentWrap">
             <HistoryDetail
+              projectId={flowInfo.companyId}
               isPlugin={isPlugin}
               id={selectActionId}
               moduleType={flowInfo.moduleType}
@@ -356,6 +359,7 @@ let History = class History extends Component {
 
   renderList() {
     const { flowInfo, isPlugin } = this.props;
+    const { dateFormat } = getCurrentProject(flowInfo.companyId);
     const { data, hasMoreData, accumulation, requestPending, batchIds, archivedItem, cacheKey } = this.state;
     const { lastPublishDate, parentId, enabled } = flowInfo;
     return (
@@ -399,7 +403,11 @@ let History = class History extends Component {
                   </Fragment>
                 ) : lastPublishDate ? (
                   <Fragment>
-                    {enabled && <span>{_l('当前运行中流程发布于: %0', createTimeSpan(lastPublishDate))}</span>}
+                    {enabled && (
+                      <span>
+                        {_l('当前运行中流程发布于: %0', formatProjectTimeSpan(lastPublishDate, flowInfo.companyId))}
+                      </span>
+                    )}
                   </Fragment>
                 ) : null}
               </div>
@@ -427,6 +435,7 @@ let History = class History extends Component {
           {this.renderInstanceContent()}
           <HistoryHeader
             key={cacheKey}
+            dateFormat={dateFormat}
             isPlugin={isPlugin}
             processId={flowInfo.id}
             isSerial={_.includes([2, 3, 4], flowInfo.executeType)}
@@ -450,6 +459,7 @@ let History = class History extends Component {
             expireType={flowInfo.expireType}
           />
           <HistoryList
+            dateFormat={dateFormat}
             processId={flowInfo.id}
             isPlugin={isPlugin}
             isChatbot={flowInfo.startAppType === APP_TYPE.CHATBOT}

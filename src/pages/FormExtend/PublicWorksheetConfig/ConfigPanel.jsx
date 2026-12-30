@@ -7,9 +7,10 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { ScrollView } from 'ming-ui';
 import { Button, Modal, Segmented, Skeleton, Switch, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { H2, Hr, Tip9e } from 'worksheet/components/Basics';
 import ShareUrl from 'worksheet/components/ShareUrl';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { isFullLineControl } from 'src/utils/domain/control/editorLayout';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -102,7 +103,7 @@ const ColumnSettingWrap = styled.div`
     }
   }
 `;
-class ConfigPanel extends React.Component {
+class ConfigPanelBase extends React.Component {
   static propTypes = {
     worksheetInfo: PropTypes.shape({}),
     worksheetSettings: PropTypes.shape({}),
@@ -126,7 +127,7 @@ class ConfigPanel extends React.Component {
   }
   resetControls = () => {
     const { resetControls } = this.props;
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('重置公开表单字段'),
       content: _l('公开表单重置为原始表单状态，已有的隐藏字段和排序设置将清除'),
       okText: _l('重置字段'),
@@ -233,6 +234,8 @@ class ConfigPanel extends React.Component {
     });
   };
   render() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const {
       loading,
       worksheetInfo,
@@ -256,7 +259,7 @@ class ConfigPanel extends React.Component {
 
     const onFinishClick = () => {
       if (activeColumn > 0) {
-        Modal.confirm({
+        this.props.openConfirm({
           title: _l('是否应用每行字段数量设置？'),
           content: _l('您已修改「每行字段数量」但尚未应用。'),
           okText: _l('确定'),
@@ -297,7 +300,7 @@ class ConfigPanel extends React.Component {
           {worksheetInfo.visibleType === VISIBLE_TYPE.PUBLIC && (
             <React.Fragment>
               {isDisplayPromptText(worksheetSettings) && (
-                <div className="promptText flexColumn">{renderLimitInfo(worksheetSettings)}</div>
+                <div className="promptText flexColumn">{renderLimitInfo(worksheetSettings, projectId)}</div>
               )}
               <ShareUrlContainer>
                 <ShareUrl
@@ -448,6 +451,7 @@ class ConfigPanel extends React.Component {
     );
   }
 }
+const ConfigPanel = withOpeners(ConfigPanelBase, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });
 const mapStateToProps = state => ({
   ...pick(state.publicWorksheet, [
     'loading',
@@ -460,4 +464,16 @@ const mapStateToProps = state => ({
   ]),
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
-export default connect(mapStateToProps, mapDispatchToProps)(ConfigPanel);
+
+function ConfigPanelWithModal(props) {
+  const [modal, contextHolder] = Modal.useModal();
+
+  return (
+    <>
+      {contextHolder}
+      <ConfigPanel {...props} openConfirm={modal.confirm} />
+    </>
+  );
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(ConfigPanelWithModal);

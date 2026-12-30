@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
 import cx from 'classnames';
 import _ from 'lodash';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import RegisterController from 'src/api/register';
 import {
   ActionResult,
@@ -18,6 +18,7 @@ import { encrypt } from 'src/utils/services/security/encryption';
 let sendVerifyCodeTimer = null;
 
 export default function (props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const {
     warnList = [],
     verifyCode,
@@ -29,6 +30,7 @@ export default function (props) {
     emailOrTel,
     dialCode,
     canSendCodeByTel,
+    registrationTracking,
   } = props;
 
   const [{ verifyCodeLoading, firstSendVerifyCode, verifyCodeText }, setState] = useSetState({
@@ -68,6 +70,7 @@ export default function (props) {
     onChange({ warnList: validationData.warnList });
     if (isV) {
       const { type, sendVerifyCode, appId } = props;
+      registrationTracking?.selectMethod(isTel(emailOrTel) ? 'phone' : 'email');
 
       const callback = res => {
         if (res.ret !== 0) {
@@ -89,6 +92,7 @@ export default function (props) {
 
         const fetchCallBack = data => {
           if (data.actionResult == ActionResult.success) {
+            registrationTracking?.completeStep('verification_code_sent');
             updateWarn([{ tipDom: 'code', warnTxt: _l('验证码发送成功') }]);
             countDown();
           } else if (data.actionResult == ActionResult.userAccountExists) {
@@ -142,6 +146,7 @@ export default function (props) {
           }
 
           if (data.actionResult != ActionResult.success) {
+            registrationTracking?.error('send_verification_code', data.actionResult);
             if (codeType == CodeTypeEnum.message) {
               setState({ verifyCodeLoading: false });
             } else {
@@ -151,6 +156,7 @@ export default function (props) {
         };
 
         const renderErr = error => {
+          registrationTracking?.error('send_verification_code', 'request_failed');
           setState({ verifyCodeLoading: false });
           if (error.errorMessage) {
             updateWarn([{ tipDom: 'inputCode', warnTxt: error.errorMessage, isError: true }]);
@@ -173,7 +179,9 @@ export default function (props) {
         }
       };
 
-      new captcha(callback);
+      openCaptcha({ callback });
+    } else {
+      registrationTracking?.error('send_verification_code', 'validation_failed');
     }
   };
 
@@ -267,6 +275,7 @@ export default function (props) {
         </div>
         {warn && <div className={cx('warnTips')}>{warn.warnTxt}</div>}
       </div>
+      {captchaHolder}
     </React.Fragment>
   );
 }

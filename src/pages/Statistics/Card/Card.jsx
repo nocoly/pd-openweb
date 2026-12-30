@@ -4,7 +4,6 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Popover, Tooltip } from 'ming-ui/antd-components';
-import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
 import reportApi from '../api/report';
 import login from 'src/api/login';
 import { defaultTitleStyles, replaceTitleStyle } from 'src/pages/customPage/components/ConfigSideWrap/util';
@@ -15,11 +14,9 @@ import { VIEW_DISPLAY_TYPE } from 'src/utils/domain/worksheet/constants';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
 import { getTranslateInfo } from 'src/utils/services/app';
-import charts from '../Charts';
-import { chartNav } from '../common/chartNav';
-import { isOptionControl } from '../common/controlUtils';
+import { getReportTypeIcon } from '../common/chartRegistry';
 import { fillValueMap } from '../common/reportDataUtils';
-import { Abnormal, Loading, WithoutData } from '../components/ChartStatus';
+import ChartHost from '../components/ChartHost';
 import Sort from '../components/Sort';
 import MoreOverlay from './MoreOverlay';
 import './Card.less';
@@ -208,10 +205,10 @@ class Card extends Component {
       });
     }
   };
-  renderChart() {
+  renderBody() {
     const {
       projectId,
-      report,
+      report = {},
       mobileCount,
       mobileFontSize,
       layoutType,
@@ -222,86 +219,31 @@ class Card extends Component {
     const { pageEditable = false, linkageMatch = {}, onUpdateLinkageFiltersGroup = _.noop, filtersGroup } = this.props;
     const { id } = report;
     const { loading, reportData } = this.state;
-    const { reportType } = reportData;
-    const Chart = charts[reportType];
-    return (
-      <ErrorBoundary>
-        <Chart
-          projectId={projectId}
-          loading={loading}
-          isThumbnail={true}
-          isViewOriginalData={!this.isPublicShare}
-          isLinkageData={sourceType === 1 && customPageConfig.autoLinkage && !pageEditable}
-          onOpenChartDialog={this.handleOpenChartDialog}
-          onUpdateLinkageFiltersGroup={onUpdateLinkageFiltersGroup}
-          mobileCount={mobileCount}
-          mobileFontSize={mobileFontSize}
-          layoutType={layoutType}
-          sourceType={sourceType}
-          customPageConfig={customPageConfig}
-          filtersGroup={filtersGroup}
-          themeColor={themeColor}
-          reportData={{
-            ...reportData,
-            reportId: id,
-          }}
-          linkageMatch={linkageMatch}
-        />
-      </ErrorBoundary>
-    );
-  }
-  renderContent() {
-    const { xaxes, reportType, map, contrastMap, data } = this.state.reportData;
-    const isDisplayEmptyData =
-      [
-        reportTypes.BarChart,
-        reportTypes.LineChart,
-        reportTypes.DualAxes,
-        reportTypes.RadarChart,
-        reportTypes.PieChart,
-        reportTypes.BidirectionalBarChart,
-      ].includes(reportType) && isOptionControl(xaxes.controlType);
-
-    if (
-      [
-        reportTypes.BarChart,
-        reportTypes.LineChart,
-        reportTypes.RadarChart,
-        reportTypes.FunnelChart,
-        reportTypes.DualAxes,
-        reportTypes.CountryLayer,
-        reportTypes.BidirectionalBarChart,
-        reportTypes.ScatterChart,
-        reportTypes.WordCloudChart,
-        reportTypes.TopChart,
-        reportTypes.WorldMap,
-      ].includes(reportType)
-    ) {
-      return map.length || contrastMap.length || isDisplayEmptyData ? this.renderChart() : <WithoutData />;
-    }
-
-    if ([reportTypes.PieChart].includes(reportType)) {
-      return map.length || isDisplayEmptyData ? this.renderChart() : <WithoutData />;
-    }
-
-    if ([reportTypes.GaugeChart, reportTypes.ProgressChart].includes(reportType)) {
-      return this.renderChart();
-    }
-
-    if ([reportTypes.NumberChart].includes(reportType)) {
-      return this.renderChart();
-    }
-
-    if ([reportTypes.PivotTable].includes(reportType)) {
-      return _.isEmpty(data.data) ? <WithoutData /> : this.renderChart();
-    }
-  }
-  renderBody() {
-    const { loading, reportData } = this.state;
-
     return (
       <div className="content flexColumn">
-        {loading ? <Loading /> : reportData.status > 0 ? this.renderContent() : <Abnormal status={reportData.status} />}
+        <ChartHost
+          chartProps={{
+            projectId,
+            loading,
+            isThumbnail: true,
+            isViewOriginalData: !this.isPublicShare,
+            isLinkageData: sourceType === 1 && customPageConfig.autoLinkage && !pageEditable,
+            onOpenChartDialog: this.handleOpenChartDialog,
+            onUpdateLinkageFiltersGroup,
+            mobileCount,
+            mobileFontSize,
+            layoutType,
+            sourceType,
+            customPageConfig,
+            filtersGroup,
+            themeColor,
+            linkageMatch,
+          }}
+          currentReport={reportData}
+          loading={loading}
+          reportData={reportData}
+          reportId={id}
+        />
       </div>
     );
   }
@@ -430,14 +372,11 @@ class Card extends Component {
                       {_l('作用于图表的条件')} · <span>{initiateChartInfo.length}</span>
                     </div>
                     {initiateChartInfo.map(item => (
-                      <div className="linkageFilter">
+                      <div key={item.widgetId} className="linkageFilter">
                         {item.filters.map((n, index) => (
                           <div className="flexRow alignItemsCenter" key={n.controlId}>
                             {!index && (
-                              <Icon
-                                className="Font16 mRight5 colorPrimary"
-                                icon={_.find(chartNav, { type: item.reportType }).icon}
-                              />
+                              <Icon className="Font16 mRight5 colorPrimary" icon={getReportTypeIcon(item.reportType)} />
                             )}
                             <div
                               className={cx({ mLeft20: index })}
@@ -463,7 +402,7 @@ class Card extends Component {
             )}
           </div>
           <div className="operateIconWrap valignWrapper Relative">
-            {needEnlarge && (sourceType ? reportData.status > 0 : true) && (
+            {needEnlarge && !this.isPublicShare && (sourceType ? reportData.status > 0 : true) && (
               <Tooltip title={_l('筛选')} placement="bottom">
                 <span
                   className="iconItem textTertiary"
@@ -656,7 +595,8 @@ class Card extends Component {
 }
 
 function SingleCard(props, ref) {
-  const store = useMemo(configureStore, []);
+  const { $cardRef, ...cardProps } = props;
+  const store = useMemo(() => configureStore(), []);
 
   useImperativeHandle(ref, () => ({
     dispatch: store.dispatch,
@@ -665,7 +605,7 @@ function SingleCard(props, ref) {
 
   return (
     <Provider store={store}>
-      <Card {...props} ref={props.$cardRef} />
+      <Card {...cardProps} ref={$cardRef} />
     </Provider>
   );
 }

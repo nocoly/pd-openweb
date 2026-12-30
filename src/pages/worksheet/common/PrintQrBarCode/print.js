@@ -74,7 +74,7 @@ function genTextCanvas({
     fontSize = fontSize * pixelScale;
   }
 
-  texts = texts.filter(t => t);
+  texts = texts.filter(t => (typeof t === 'object' ? t?.text : t));
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = fontSize * lineHeight * texts.length;
@@ -86,8 +86,16 @@ function genTextCanvas({
 
   ctx.fillStyle = color;
   ctx.font = `${bolder ? 'bold ' : ''}${fontSize}px PingFang SC`;
-  texts.forEach((t, i) => {
-    if (lineOverEllipsis && ctx.measureText(t).width > width) {
+  texts.forEach((item, i) => {
+    let t = typeof item === 'object' ? item.text : item;
+    const forceInLine = typeof item === 'object' && item.forceInLine;
+    ctx.font = `${bolder ? 'bold ' : ''}${fontSize}px PingFang SC`;
+    if (forceInLine && ctx.measureText(t).width > width) {
+      const compressedSize = (fontSize * width) / ctx.measureText(t).width;
+      ctx.font = `${bolder ? 'bold ' : ''}${compressedSize}px PingFang SC`;
+    }
+
+    if (!forceInLine && lineOverEllipsis && ctx.measureText(t).width > width) {
       t = cutString(t, width, fontSize, 1)[0];
     }
 
@@ -236,7 +244,14 @@ export class QrPdf {
       title: _l('打印二维码'),
     });
     const { col, row } = this.option;
-    const qrPages = _.chunk(this.printData, col && row ? col * row : 1);
+    // 旧版 A4 不处理强制单行，仅在渲染副本中忽略，保留原配置供编辑和保存。
+    const printData = this.config?.useLegacyLayout
+      ? this.printData.map(item => ({
+          ...item,
+          texts: item.texts.map(text => ({ ...text, forceInLine: false })),
+        }))
+      : this.printData;
+    const qrPages = _.chunk(printData, col && row ? col * row : 1);
 
     for (let pageIndex = 0; pageIndex < qrPages.length; pageIndex++) {
       if (pageIndex) {
@@ -265,12 +280,16 @@ export class QrPdf {
           return;
         }
 
-        const texts = printData[qrindex].texts.map(t => t.text);
+        const texts = printData[qrindex].texts;
         const qrdataurl = getQrDataurl(printData[qrindex].value, {
           correctLevel: this.correctLevel || QRErrorCorrectLevel.H,
         });
         const titleTextCanvas = genTextCanvas({
-          text: texts[0] ? cutString(texts[0], (textWidth || width) - 5, secFontSize, topLines) : _l('未命名'),
+          text: texts[0]?.text
+            ? texts[0].forceInLine
+              ? texts[0]
+              : cutString(texts[0].text, (textWidth || width) - 5, secFontSize, topLines)
+            : _l('未命名'),
           fontSize: secFontSize,
           color: '#151515',
           width: textWidth,
@@ -367,9 +386,13 @@ export class QrPdf {
     const { secFontSize, textWidth, width } = this.option;
     const pixelScale = 2;
     const qrdataurl = getQrDataurl(printData[0].value, { correctLevel: this.correctLevel || QRErrorCorrectLevel.H });
-    const texts = printData[0].texts.map(t => t.text);
+    const texts = printData[0].texts;
     const titleTextCanvas = genTextCanvas({
-      text: texts[0] ? cutString(texts[0], textWidth || width, secFontSize) : _l('未命名'),
+      text: texts[0]?.text
+        ? texts[0].forceInLine
+          ? texts[0]
+          : cutString(texts[0].text, textWidth || width, secFontSize)
+        : _l('未命名'),
       fontSize: secFontSize,
       color: '#151515',
       width: textWidth || width,

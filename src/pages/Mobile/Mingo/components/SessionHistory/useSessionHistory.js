@@ -6,11 +6,14 @@ const PAGE_SIZE = 30;
 export default function useSessionHistory() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [sessions, setSessions] = useState([]);
   const [keyword, setKeyword] = useState('');
   const pageRef = useRef(1);
   const seqRef = useRef(0);
   const loadingMoreRef = useRef(false);
+  const loadMoreFailedRef = useRef(false);
   const hasMoreRef = useRef(false);
   const isLoadingRef = useRef(true);
   const keywordRef = useRef('');
@@ -25,6 +28,7 @@ export default function useSessionHistory() {
         if (seq !== seqRef.current) return;
         setSessions(items);
         hasMoreRef.current = hasMore;
+        setHasMore(hasMore);
       })
       .catch(error => console.error('[mobile-mingo] fetch sessions failed', error))
       .finally(() => {
@@ -41,12 +45,15 @@ export default function useSessionHistory() {
   const search = useCallback(value => {
     const nextKeyword = value.trim();
 
-    // MobileSearch 在按回车后还会执行一次防抖回调，相同关键词不能再次清空列表。
+    // 相同关键词重复提交时不清空列表，避免关键词未变化导致无法重新加载。
     if (nextKeyword === keywordRef.current) return;
 
     seqRef.current += 1;
     loadingMoreRef.current = false;
     hasMoreRef.current = false;
+    loadMoreFailedRef.current = false;
+    setLoadMoreFailed(false);
+    setHasMore(false);
     isLoadingRef.current = true;
     keywordRef.current = nextKeyword;
     setIsLoadingMore(false);
@@ -57,11 +64,12 @@ export default function useSessionHistory() {
 
   // ScrollView 初始化后会持有首次 onScrollEnd，保持函数引用稳定并从 ref 读取最新分页状态。
   const loadMore = useCallback(() => {
-    if (isLoadingRef.current || loadingMoreRef.current || !hasMoreRef.current) return;
+    if (isLoadingRef.current || loadingMoreRef.current || loadMoreFailedRef.current || !hasMoreRef.current) return;
 
     const seq = seqRef.current;
     const nextPage = pageRef.current + 1;
     loadingMoreRef.current = true;
+    setLoadMoreFailed(false);
     setIsLoadingMore(true);
 
     fetchAgentSessionPage({ page: nextPage, size: PAGE_SIZE, keyword: keywordRef.current })
@@ -73,8 +81,14 @@ export default function useSessionHistory() {
           return previousSessions.concat(items.filter(item => !existedSessionIds.has(item.sessionId)));
         });
         hasMoreRef.current = hasMore;
+        setHasMore(hasMore);
       })
-      .catch(error => console.error('[mobile-mingo] load more sessions failed', error))
+      .catch(error => {
+        if (seq !== seqRef.current) return;
+        console.error('[mobile-mingo] load more sessions failed', error);
+        loadMoreFailedRef.current = true;
+        setLoadMoreFailed(true);
+      })
       .finally(() => {
         if (seq !== seqRef.current) return;
         loadingMoreRef.current = false;
@@ -95,6 +109,8 @@ export default function useSessionHistory() {
   return {
     isLoading,
     isLoadingMore,
+    hasMore,
+    loadMoreFailed,
     keyword,
     sessions,
     loadMore,

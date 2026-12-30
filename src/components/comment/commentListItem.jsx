@@ -6,10 +6,12 @@ import filterXSS from 'xss';
 import { whiteList } from 'xss/lib/default';
 import { Icon } from 'ming-ui';
 import { LoadDiv, PreferenceTime, UserHead, UserName } from 'ming-ui';
-import { Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import discussionAjax from 'src/api/discussion';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
 import UploadFiles from 'src/components/UploadFiles';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
+import { getCurrentProject } from 'src/utils/services/project';
 import { SOURCE_TYPE } from './config';
 
 const newWhiteList = Object.assign({}, whiteList, { img: ['src', 'alt', 'title', 'width', 'height', 'class'] });
@@ -62,7 +64,7 @@ export default class CommentListItem extends React.Component {
 
     this.setState({ popupVisible: false });
 
-    Modal.confirm({
+    this.props.modal.confirm({
       title: <span className="textError">{_l('您确定要删除该讨论吗？')}</span>,
       okButtonProps: { danger: true },
       onOk: () => {
@@ -134,6 +136,11 @@ export default class CommentListItem extends React.Component {
 
   render() {
     const { comment, sourceType, children } = this.props;
+    const dateProjectId =
+      [SOURCE_TYPE.WORKSHEET, SOURCE_TYPE.WORKSHEETROW].includes(sourceType) &&
+      getCurrentProject(comment.projectId).dateFormat
+        ? comment.projectId
+        : undefined;
     const { popupVisible } = this.state;
     const { createAccount = {}, replyAccount = {}, replyId, location, extendsId } = comment;
     const message = createLinksForMessage({
@@ -184,7 +191,7 @@ export default class CommentListItem extends React.Component {
               </span>
             ) : undefined}
             <div className="Right">
-              <PreferenceTime className="commentDate" value={comment.createTime} />
+              <PreferenceTime className="commentDate" value={comment.createTime} projectId={dateProjectId} />
             </div>
           </div>
           <div
@@ -197,6 +204,7 @@ export default class CommentListItem extends React.Component {
           />
           <UploadFiles
             isUpload={false}
+            hideMore={isSandboxEnvironment()}
             attachmentData={comment.attachments}
             onDeleteAttachmentData={attachments => {
               this.props.updateComment(Object.assign(comment, { attachments }));

@@ -34,6 +34,7 @@ const GuideWrap = styled.div`
   flex-direction: column;
   padding: 20px;
   width: 100%;
+  min-width: 1000px;
   height: 100%;
   min-height: 0;
 
@@ -53,6 +54,8 @@ const GuideWrap = styled.div`
 
 const Guide = styled.div`
   display: flex;
+  align-items: flex-start;
+  gap: 48px;
   flex-shrink: 0;
   padding: 0 40px;
   width: 100%;
@@ -63,12 +66,8 @@ const Intro = styled.section`
 `;
 
 const Content = styled.div`
-  flex: 1;
-  margin-right: 120px;
-
-  @media (max-width: 1440px) {
-    margin-right: 80px;
-  }
+  flex: 1 1 360px;
+  min-width: 360px;
 `;
 
 const Title = styled.h1`
@@ -89,7 +88,7 @@ const Description = styled.p`
 
 const Flow = styled.ol`
   display: grid;
-  grid-template-columns: repeat(3, minmax(44px, 1fr)) 44px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 56px 0 0;
   padding: 0;
   list-style: none;
@@ -99,12 +98,12 @@ const Step = styled.li`
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
 
   &:not(:last-child)::after {
     position: absolute;
     top: 22px;
-    left: 44px;
+    left: calc(50% + 22px);
     width: calc(100% - 44px);
     height: 1px;
     background-color: var(--color-border-primary);
@@ -131,15 +130,17 @@ const StepIcon = styled.div`
 `;
 
 const StepTitle = styled.div`
-  position: relative;
-  left: 22px;
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 6px;
   margin-top: 10px;
   color: var(--color-text-secondary);
   font-size: 14px;
   font-weight: 500;
   line-height: 22px;
-  transform: translateX(-50%);
-  white-space: nowrap;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 `;
 
 const Action = styled.div`
@@ -164,8 +165,9 @@ const ActionTip = styled.div`
 `;
 
 const Rules = styled.section`
+  flex: 1.2 1 440px;
+  min-width: 0;
   min-height: 370px;
-  margin-top: -18px;
   padding: 30px 28px;
   border: 1px solid var(--color-border-secondary);
   border-radius: 40px;
@@ -238,6 +240,7 @@ const RuleDescription = styled.div`
   color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 20px;
+  overflow-wrap: anywhere;
 `;
 
 export default function SandboxGuide({ actionSlot, actionTip }) {

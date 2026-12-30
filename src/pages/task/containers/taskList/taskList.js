@@ -1,13 +1,15 @@
-﻿import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment } from 'react';
 import { connect } from 'react-redux';
 import doT from 'dot';
 import _ from 'lodash';
 import { UserHead } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { useQuickSelectUser } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
-import createTask from 'src/components/createTask/load';
+import { useTaskCreation } from 'src/pages/task/components/TaskCreationScope';
 import config from '../../config/config';
 import { updateMyTaskDataSource, updateSearchTaskCount } from '../../redux/actions';
 import { updateTaskCharge } from '../../redux/actions';
@@ -83,7 +85,9 @@ class TaskList extends Component {
     if (prevProps !== this.props) {
       if (
         !this.props.taskConfig.folderId &&
-        (!_.isEqual(this.props.taskConfig, prevProps.taskConfig) || config.isGetData)
+        (!_.isEqual(this.props.taskConfig, prevProps.taskConfig) ||
+          this.props.taskRefreshVersion !== prevProps.taskRefreshVersion ||
+          config.isGetData)
       ) {
         // 解决props未更新问题
         setTimeout(() => {
@@ -171,7 +175,7 @@ class TaskList extends Component {
                 color="primary"
                 variant="outlined"
                 onClick={() => {
-                  dialogSelectUser({
+                  this.props.openDialogSelectUser({
                     sourceId: folderId,
                     showMoreInvite: false,
                     fromType: 2,
@@ -249,7 +253,13 @@ class TaskList extends Component {
           taskId: '',
         });
         import('../batchTask/batchTask').then(batchTask => {
-          batchTask.default.shiftCtrlKey(_this, metaKeyType);
+          batchTask.default.shiftCtrlKey(
+            _this,
+            metaKeyType,
+            that.props.openDialogSelectUser,
+            that.props.openQuickSelectUser,
+            that.props.openBatchConfirm,
+          );
         });
       }
 
@@ -384,7 +394,7 @@ class TaskList extends Component {
 
     // 绑定创建新任务
     $taskList.on('click', '.creatNewContent', () => {
-      createTask();
+      this.props.openCreateTask();
     });
 
     // document事件
@@ -1180,4 +1190,8 @@ class TaskList extends Component {
   }
 }
 
-export default connect(state => state.task)(TaskList);
+export default withOpeners(connect(state => state.task)(TaskList), {
+  openCreateTask: useTaskCreation,
+  openDialogSelectUser: useDialogSelectUser,
+  openQuickSelectUser: useQuickSelectUser,
+});

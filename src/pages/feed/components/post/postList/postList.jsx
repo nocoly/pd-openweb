@@ -8,6 +8,7 @@ import { focusUpdater, loadMore } from '../../../redux/postActions';
 import PostBody from '../post/postBody';
 import PostCard from '../post/postCard';
 import PostIReply from '../post/postIReply';
+import PostCreationProvider from '../PostCreationProvider';
 import { HomePostFilter } from '../postListHead';
 import PostMoreLoader from './postLoader';
 import './postList.css';
@@ -126,14 +127,16 @@ class PostList extends React.Component {
     }
 
     return (
-      <div className="postList">
-        <ul>{posts}</ul>
-        <PostMoreLoader
-          className={this.props.hasMore ? undefined : 'hide'}
-          loading={this.props.loadingMore}
-          onClick={this.props.loadingMore ? undefined : () => this.props.dispatch(loadMore())}
-        />
-      </div>
+      <PostCreationProvider>
+        <div className="postList">
+          <ul>{posts}</ul>
+          <PostMoreLoader
+            className={this.props.hasMore ? undefined : 'hide'}
+            loading={this.props.loadingMore}
+            onClick={this.props.loadingMore ? undefined : () => this.props.dispatch(loadMore())}
+          />
+        </div>
+      </PostCreationProvider>
     );
   }
 }

@@ -1,11 +1,12 @@
 import React, { Component } from 'react';
 import update from 'immutability-helper';
 import _ from 'lodash';
-import { dialogSelectDept } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { DynamicInput, OtherFieldList, SelectOtherField } from '../components';
 import { DynamicValueInputWrap } from '../styled';
 
-export default class DepartmentInput extends Component {
+class DepartmentInput extends Component {
   // 成员多选数据处理
   removeItem = id => {
     const { dynamicValue, onDynamicValueChange } = this.props;
@@ -29,7 +30,7 @@ export default class DepartmentInput extends Component {
     const { projectId } = globalSheetInfo;
     const unique = data.enumDefault === 0;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       isIncludeRoot: false,
       unique: unique,
@@ -62,3 +63,5 @@ export default class DepartmentInput extends Component {
     );
   }
 }
+
+export default withOpeners(DepartmentInput, { openDialogSelectDept: useDialogSelectDept });

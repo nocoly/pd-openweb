@@ -3,7 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { BuriedUpgradeVersionContent } from 'src/components/upgradeVersion';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -43,7 +43,11 @@ export default class UseAnalytics extends Component {
     if (featureType === '2') {
       return (
         <div className="orgManagementWrap">
-          {buriedUpgradeVersionDialog(params.projectId, VersionProductType.analysis, { dialogType: 'content' })}
+          <BuriedUpgradeVersionContent
+            projectId={params.projectId}
+            featureId={VersionProductType.analysis}
+            {...{ dialogType: 'content' }}
+          />
         </div>
       );
     }

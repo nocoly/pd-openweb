@@ -52,7 +52,7 @@ export default function SearchParams(props) {
       item.type === 27 ? allControls.filter(i => i.type === 27) : allControls.concat(ROW_ID_CONTROL);
     const isSearch = (data.type === 50 && data.enumDefault === 2) || data.type === 43;
     return (
-      <div className={cx('childWrap', { isChild })}>
+      <div key={item.controlId} className={cx('childWrap', { isChild })}>
         <div className="controlLabel ellipsis">
           {item.required && (
             <div
@@ -105,7 +105,7 @@ export default function SearchParams(props) {
           'defsource',
         );
         return (
-          <Fragment>
+          <Fragment key={item.controlId}>
             {renderItem(item)}
             {item.child && hasValue && <div className="childContent">{item.child.map(c => renderItem(c))}</div>}
           </Fragment>

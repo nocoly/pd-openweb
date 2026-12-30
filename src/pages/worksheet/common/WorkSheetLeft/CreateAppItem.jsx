@@ -29,16 +29,17 @@ export default function CreateAppItem(props) {
     return () => {
       delete window.__worksheetLeftReLoad;
     };
-  }, []);
+  }, [getSheetList]);
 
   const handleCreate = (type, args) => {
-    sheetListActions.createAppItem({
+    const request = sheetListActions.createAppItem({
       appId,
       groupId,
       type,
       ...args,
     });
-    setCreateType('');
+    if (args.createType !== 2) setCreateType('');
+    return request;
   };
 
   const handleSwitchCreateType = type => {
@@ -128,9 +129,12 @@ export default function CreateAppItem(props) {
       )}
       {!!createType && (
         <CreateNew
+          groupId={groupId}
+          appId={appId}
+          projectId={projectId}
           type={createType}
-          onImportExcel={() => {
-            handleSwitchCreateType('importExcel');
+          onImportExcel={file => {
+            setDialogImportExcel(file);
             setCreateType('');
           }}
           onCreate={handleCreate}
@@ -140,6 +144,7 @@ export default function CreateAppItem(props) {
       {dialogImportExcel && (
         <Suspense fallback={null}>
           <LoadableDialogImportExcelCreate
+            initialFile={typeof dialogImportExcel === 'object' ? dialogImportExcel : undefined}
             projectId={projectId}
             appId={appId}
             groupId={groupId}

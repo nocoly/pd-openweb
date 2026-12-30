@@ -245,7 +245,9 @@ export default function SummaryCom(props) {
                   viewId={viewId}
                   sheetSwitchPermit={sheetSwitchPermit}
                   appId={appId}
-                  showMultipleValue={shouldShowCardMultipleValue(control)}
+                  showMultipleValue={
+                    control.type !== WIDGETS_TO_API_TYPE_ENUM.ATTACHMENT && shouldShowCardMultipleValue(control)
+                  }
                   canedit={control.canEdit}
                   updateCell={control.updateCell ? data => control.updateCell({ ...data, row }) : undefined}
                 />

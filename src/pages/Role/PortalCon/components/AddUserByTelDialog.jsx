@@ -5,7 +5,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, PriceTip } from 'ming-ui';
-import { Button, Checkbox, Modal, Radio, Select } from 'ming-ui/antd-components';
+import { Button, Checkbox, Input, Modal, Radio, Select } from 'ming-ui/antd-components';
 import externalPortalAjax from 'src/api/externalPortal';
 import { getTranslateInfo } from 'src/utils/services/app';
 import * as actions from '../redux/actions';
@@ -27,26 +27,16 @@ const Wrap = styled.div`
   .row {
     margin-top: 10px;
     display: flex;
-    .rowTel {
+    .telControl,
+    .emailControl {
       width: 200px;
       height: 36px;
-      background: var(--color-background-primary);
-      border: 1px solid var(--color-border-secondary);
-      opacity: 1;
-      border-radius: 3px;
-      &.err {
-        border: 1px solid red;
-      }
     }
     .name {
       height: 36px;
-      background: var(--color-background-primary);
-      border: 1px solid var(--color-border-secondary);
-      opacity: 1;
-      border-radius: 3px;
       flex: 1;
+      min-width: 0;
       margin-left: 16px;
-      padding: 0 12px;
     }
     .role {
       width: 90px;
@@ -173,7 +163,7 @@ function AddUserByTelDialog(props) {
                   <Tel
                     data={o}
                     allowDropdown={true}
-                    inputClassName="rowTel"
+                    className="telControl"
                     onChange={data => {
                       setList(
                         list.map((o, item) => {
@@ -197,7 +187,7 @@ function AddUserByTelDialog(props) {
                 ) : (
                   <EmailInput
                     data={o}
-                    inputClassName="rowTel pLeft8"
+                    inputClassName="emailControl"
                     onChange={data => {
                       setList(
                         list.map((o, item) => {
@@ -219,7 +209,7 @@ function AddUserByTelDialog(props) {
                     }}
                   />
                 )}
-                <input
+                <Input
                   className={cx('name InlineBlock mLeft10 mRight10', { noName: !o.name })}
                   value={o.name}
                   placeholder={_l('姓名')}

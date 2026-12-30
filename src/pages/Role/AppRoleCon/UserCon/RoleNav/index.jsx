@@ -25,7 +25,7 @@ const WrapTips = styled.div`
   border-radius: 24px;
 `;
 
-const navList = [
+const getNavList = () => [
   {
     name: _l('全部'),
     roleId: 'all',
@@ -63,9 +63,10 @@ export default class Con extends React.Component {
           {canEditUser && (
             <div className="navCon bTBorder">
               <ul>
-                {navList.map(o => {
+                {getNavList().map(o => {
                   return (
                     <li
+                      key={o.roleId}
                       className={cx('flexRow alignItemsCenter', { cur: roleId === o.roleId })}
                       onClick={() => {
                         this.props.onChange({
@@ -117,14 +118,14 @@ export default class Con extends React.Component {
             <ul>
               {sysList.length > 0 && <Wrap>{_l('系统')}</Wrap>}
               {sysList.map(o => {
-                return <ItemCon {...this.props} data={o} selectDebugRole={selectDebugRole} />;
+                return <ItemCon {...this.props} key={o.roleId} data={o} selectDebugRole={selectDebugRole} />;
               })}
               {sysList.length > 0 && <div style={{ paddingTop: 6 }}></div>}
               {otherList.length > 0 && (
                 <React.Fragment>
                   <Wrap>{_l('自定义')}</Wrap>
                   {otherList.map(o => {
-                    return <ItemCon {...this.props} data={o} />;
+                    return <ItemCon {...this.props} key={o.roleId} data={o} />;
                   })}
                 </React.Fragment>
               )}
@@ -138,7 +139,7 @@ export default class Con extends React.Component {
                     }, 0);
                   }}
                 >
-                  <i class="ming Icon icon-add icon icon-undefined"></i>
+                  <Icon icon="add" />
                   {_l('创建角色')}
                 </AddWrap>
               )}

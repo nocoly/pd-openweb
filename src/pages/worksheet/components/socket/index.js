@@ -4,7 +4,6 @@ import process from 'src/pages/workflow/api/process';
 import { FLOW_FAIL_REASON } from 'src/pages/workflow/WorkflowSettings/History/config';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { equalToLocalPushUniqueId, getDataFromLocalPushUniqueId } from 'src/utils/platform/storage/local';
-import workflowHistory from './workflowHistory';
 import './index.less';
 
 const STATUS = {
@@ -50,12 +49,12 @@ const getSingleNoticeDescription = ({ cause, causeMsg, type, status = 1, execute
   return isOperate ? _l('正在等待%0', TYPES[type]) : getHint();
 };
 
-export default function initWorksheetSocket() {
+export default function initWorksheetSocket({ openWorkflowResultModal }) {
   const { socket } = window.IM || {};
   let complete = {};
 
   if (!socket) return;
-  socket.on('workflow', data => {
+  const handleWorkflow = data => {
     const {
       pushUniqueId,
       status,
@@ -114,7 +113,7 @@ export default function initWorksheetSocket() {
         btnList = [
           {
             text: _l('查看详情'),
-            onClick: () => workflowHistory({ title, storeId, hideStep }),
+            onClick: () => openWorkflowResultModal({ title, storeId, hideStep }),
           },
         ];
       }
@@ -161,5 +160,8 @@ export default function initWorksheetSocket() {
         key: 'workflow',
       });
     }
-  });
+  };
+
+  socket.on('workflow', handleWorkflow);
+  return () => socket.off('workflow', handleWorkflow);
 }

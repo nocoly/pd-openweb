@@ -100,9 +100,9 @@ function APISetting(props) {
               });
             },
             () => {
-              //无连接权限的页面兼容
+              // 独立页面无连接权限时，仍可按 API 所属组织展示日期。
               setState({
-                apkInfo: {},
+                apkInfo: { companyId: flowNodeData.companyId },
                 loading: false,
                 isConnectOwner: false,
               });

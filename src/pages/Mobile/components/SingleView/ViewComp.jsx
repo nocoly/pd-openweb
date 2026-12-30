@@ -11,7 +11,7 @@ import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
 import homeAppAjax from 'src/api/homeApp';
 import DocumentTitle from 'mobile/components/DocumentTitle';
 import { BatchOperationBtn } from 'mobile/components/RecordActions';
-import { openAddRecord } from 'mobile/Record/addRecord';
+import { useMobileAddRecord } from 'mobile/Record/addRecord';
 import {
   changeBatchOptVisible,
   loadWorksheet,
@@ -30,6 +30,7 @@ import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { mdAppResponse } from 'src/utils/services/project';
 
 const Con = styled.div`
+  ${props => props.$isGunter && 'position: relative;'}
   width: 100%;
   height: 100%;
   display: flex;
@@ -61,9 +62,10 @@ const Header = styled.div`
 `;
 
 const AddBtn = styled.div`
-  position: fixed;
+  position: ${props => (props.$isGunter ? 'absolute' : 'fixed')};
   right: 20px;
-  bottom: 20px;
+  /* 甘特图工具栏距底部 20px、高 40px，按钮与工具栏之间保留 10px。 */
+  bottom: ${props => (props.$isGunter ? '70px' : '20px')};
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -77,6 +79,7 @@ const AddBtn = styled.div`
 `;
 
 function ViewComp(props) {
+  const { open: openMobileAddRecord, holder: mobileAddRecordHolder } = useMobileAddRecord();
   const { showHeader, headerLeft, headerRight } = props;
   const {
     base = {},
@@ -92,6 +95,7 @@ function ViewComp(props) {
   const { views = [], allowAdd } = worksheetInfo;
   const { viewId, appId, worksheetId } = base;
   const view = _.find(views, { viewId }) || (!viewId && views[0]) || {};
+  const isGunter = String(view.viewType) === '5';
   const appNavType = _.get(view, 'advancedSetting.appnavtype');
   const [appColor, setAppColor] = useState('');
   const navData = (_.get(worksheetInfo, 'template.controls') || []).find(
@@ -205,7 +209,7 @@ function ViewComp(props) {
         }
       });
     } else {
-      openAddRecord({
+      openMobileAddRecord({
         className: 'full',
         worksheetInfo,
         appId,
@@ -223,7 +227,8 @@ function ViewComp(props) {
 
   return (
     !workSheetLoading && (
-      <Con className="SingleViewWrap">
+      <Con className="SingleViewWrap" $isGunter={isGunter}>
+        {mobileAddRecordHolder}
         {showPageTitle && worksheetInfo.name && (
           <DocumentTitle title={`${worksheetInfo.name}${view.name ? ` - ${view.name}` : ''}`} />
         )}
@@ -244,7 +249,7 @@ function ViewComp(props) {
           </ViewCon>
         </Fragment>
 
-        <AddBtn>
+        <AddBtn $isGunter={isGunter}>
           {showBatchBtn && (
             <BatchOperationBtn className="Static mTop10" onClick={() => props.changeBatchOptVisible(true)} />
           )}

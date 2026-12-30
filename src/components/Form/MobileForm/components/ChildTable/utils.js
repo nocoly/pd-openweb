@@ -1,10 +1,12 @@
 import _ from 'lodash';
 import DataFormat from 'src/components/Form/core/DataFormat';
 import { checkRulesErrorOfRow } from 'src/components/Form/core/formUtils/checkRulesError';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
+import { formatDepartmentDisplayValue } from 'src/utils/domain/control/department';
+import { getSelectedOptions } from 'src/utils/domain/control/optionSelection';
 import { controlState } from 'src/utils/domain/control/state';
 import { checkCellIsEmpty, getControlCompareValue } from 'src/utils/domain/control/value';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { FORM_ERROR_TYPE, FORM_ERROR_TYPE_TEXT, FROM } from '../../../core/config';
 import { checkRuleLocked } from '../../../core/formUtils';
 import { checkValueByFilterRegex } from '../../../core/formUtils';
@@ -100,7 +102,68 @@ export function getSubListError({ rows, rules }, controls = [], showControls = [
   }
 }
 
+function getCellDisplayContent({ type, options, advancedSetting = {} }, value) {
+  if (![10, 26, 27, 48].includes(type)) return { texts: [value] };
+
+  const parsed = safeParse(value, 'array');
+  const selected = Array.isArray(parsed) ? parsed : [];
+  const items = selected.filter(_.isPlainObject);
+  let labels;
+
+  if (type === 10) {
+    const keys = selected.filter(key => typeof key === 'string');
+    const otherText = keys.find(key => key.startsWith('other:'))?.slice(6);
+    labels = getSelectedOptions(options, keys, { advancedSetting }).map(option =>
+      option.key === 'other' ? otherText || option.value : option.value,
+    );
+  } else if (type === 26) {
+    labels = items.map(item => item.fullname || item.name || '');
+  } else if (type === 27) {
+    labels = formatDepartmentDisplayValue(items, advancedSetting || {}).map(item =>
+      item.deleteCount > 1 ? `${item.departmentName} ${item.deleteCount}` : item.departmentName,
+    );
+  } else {
+    labels = items.map(item => item.organizeName || _l('已删除'));
+  }
+
+  // 标签左右留白 16px；成员另需头像和姓名间距，总计 35px。标签间距为 4px。
+  const tagPadding = type === 26 ? 35 : 16;
+  return { texts: labels, padding: labels.length * tagPadding + Math.max(0, labels.length - 1) * 4 };
+}
+
 export const addWidthToColumns = (columns, dataSource) => {
+  const measuredColumns = [];
+  const newColumns = columns.map(col => {
+    if (_.includes(['select', 'delete'], col.controlId)) return col;
+
+    const control =
+      col.type === 30
+        ? { ...col, type: col.sourceControlType, advancedSetting: _.get(col, 'sourceControl.advancedSetting') }
+        : col;
+
+    // 标签、地区、等级、检查项、富文本、签名、条码及查询按钮等非纯文字单值不参与测量。
+    const isFixedWidth =
+      [9, 11, 19, 23, 24, 28, 36, 41, 42, 47, 49, 50].includes(control.type) ||
+      ([26, 27, 48].includes(control.type) && control.enumDefault !== 1) ||
+      ([29, 51].includes(control.type) && control.enumDefault === 1);
+
+    if (isFixedWidth) {
+      return { ...col, width: 200 };
+    }
+
+    const isMultipleSelection =
+      control.type === 10 || ([26, 27, 48].includes(control.type) && control.enumDefault === 1);
+    const column = { ...col };
+    measuredColumns.push({
+      column,
+      control,
+      maxWidth: control.type === 14 || isMultipleSelection ? 320 : 200,
+    });
+    return column;
+  });
+
+  if (!measuredColumns.length) return newColumns;
+
   // 创建一个隐藏的 div 用来计算文字宽度
   const wrapper = document.createElement('div');
   wrapper.style.position = 'absolute';
@@ -109,44 +172,58 @@ export const addWidthToColumns = (columns, dataSource) => {
   wrapper.style.fontSize = '16px';
   document.body.appendChild(wrapper);
 
-  const tempDiv = document.createElement('div');
-  tempDiv.style.fontSize = '1em';
-  wrapper.appendChild(tempDiv);
-
   const MIN_WIDTH = 80;
-  const MAX_WIDTH = 200;
   const PADDING = 20; // 左右各 10
   const TOLERANCE = 10; // 预留10像素容错，避免计算误差
+  const textWidths = new Map();
 
-  const newColumns = columns.map(col => {
-    if (_.includes(['select', 'delete'], col.controlId)) {
-      return col;
-    }
+  // 同一批先写入全部测量节点，再统一读取宽度，避免每个单元格触发同步布局。
+  const measureWidths = contents => {
+    const pending = new Map();
 
-    // 获取该列的所有值（加上列标题）
-    const values = [col.controlName, ...dataSource.map(row => row[col.controlId] ?? '')];
-    // 计算最大宽度
-    let maxTextWidth = 0;
-    values.forEach(value => {
-      tempDiv.innerText = String(value);
-      maxTextWidth = Math.max(maxTextWidth, tempDiv.offsetWidth);
+    const collectText = value => {
+      const text = String(value ?? '');
+
+      if (!textWidths.has(text) && !pending.has(text)) {
+        const node = document.createElement('div');
+        node.style.fontSize = '1em';
+        node.style.width = 'max-content';
+        node.innerText = text;
+        wrapper.appendChild(node);
+        pending.set(text, node);
+      }
+    };
+
+    contents.forEach(({ texts }) => texts.forEach(collectText));
+    pending.forEach((node, text) => textWidths.set(text, node.offsetWidth));
+    pending.forEach(node => wrapper.removeChild(node));
+    return contents.map(({ texts, padding = 0 }) =>
+      texts.reduce((width, value) => width + textWidths.get(String(value ?? '')), padding),
+    );
+  };
+
+  try {
+    const titleWidths = measureWidths(measuredColumns.map(({ column }) => ({ texts: [column.controlName] })));
+    measuredColumns.forEach((item, index) => {
+      item.column.width = _.clamp(titleWidths[index] + PADDING + TOLERANCE, MIN_WIDTH, item.maxWidth);
     });
 
-    // 加上 padding + 容错
-    let finalWidth = maxTextWidth + PADDING + TOLERANCE;
-    // 限制范围
-    if (finalWidth < MIN_WIDTH) finalWidth = MIN_WIDTH;
-    if (finalWidth > MAX_WIDTH) finalWidth = MAX_WIDTH;
+    // 每行合并一次测量；达到宽度上限的列不再解析、测量后续数据。
+    for (const row of dataSource) {
+      const activeColumns = measuredColumns.filter(({ column, maxWidth }) => column.width < maxWidth);
+      if (!activeColumns.length) break;
+      const widths = measureWidths(
+        activeColumns.map(({ column, control }) => getCellDisplayContent(control, row[column.controlId])),
+      );
+      activeColumns.forEach(({ column, maxWidth }, index) => {
+        column.width = Math.max(column.width, Math.min(widths[index] + PADDING + TOLERANCE, maxWidth));
+      });
+    }
 
-    return {
-      ...col,
-      width: finalWidth,
-    };
-  });
-
-  document.body.removeChild(wrapper);
-
-  return newColumns;
+    return newColumns;
+  } finally {
+    document.body.removeChild(wrapper);
+  }
 };
 
 // 关联类型字段的 dataType 列表，其 values 可能包含对象格式，需转换为纯 ID

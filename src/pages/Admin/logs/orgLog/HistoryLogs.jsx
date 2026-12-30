@@ -4,7 +4,7 @@ import _ from 'lodash';
 import filterXss from 'xss';
 import { Icon, LoadDiv } from 'ming-ui';
 import PaginationWrap from 'src/pages/Admin/components/PaginationWrap';
-import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { completeAdminLogLinks } from '../utils';
 import './style.less';
 
@@ -18,7 +18,7 @@ export default class HistoryLogs extends React.Component {
   }
 
   renderLogs = () => {
-    const { historyLogInfo = {} } = this.props;
+    const { historyLogInfo = {}, projectId } = this.props;
     const { list = [] } = historyLogInfo;
     return (
       <div className="orgManagementContent roleLogListContent">
@@ -29,7 +29,13 @@ export default class HistoryLogs extends React.Component {
                 className="textPrimary"
                 dangerouslySetInnerHTML={{ __html: filterXss(completeAdminLogLinks(log.msg)) }}
               />
-              <span className="mLeft24 textTertiary">{dateConvertToUserZone(log.createTime)}</span>
+              <span className="mLeft24 textTertiary">
+                {formatProjectDate(log.createTime, projectId, {
+                  timeFormat: 'HH:mm:ss',
+                  toUserZone: true,
+                  fallbackFormat: 'YYYY-MM-DD',
+                })}
+              </span>
             </div>
           );
         })}

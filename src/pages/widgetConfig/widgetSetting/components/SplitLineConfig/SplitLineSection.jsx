@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, SvgIcon } from 'ming-ui';
+import { useEventCallback } from 'src/components/Form/core/renderHooks';
 import WidgetStatus from 'src/pages/widgetConfig/widgetDisplay/components/WidgetStatus.jsx';
 import { getAdvanceSetting, getSplitLineTextColor } from 'src/utils/domain/control/advancedSetting';
 import { getExpandWidgetIds } from 'src/utils/domain/control/editorLayout';
@@ -36,6 +37,8 @@ export default function SplitLineSection(props) {
     expandWidgetIds: propsExpandWidgetIds,
     setNavVisible,
     worksheetId,
+    bulkAction,
+    onSectionState,
   } = props;
   const { enumDefault2 = 0, controlName, controlId, sectionId } = data;
   const { theme = '#1677ff', color, icon = '', hidetitle } = getAdvanceSetting(data);
@@ -51,30 +54,7 @@ export default function SplitLineSection(props) {
   const expandTimerRef = useRef();
   const navTimerRef = useRef();
 
-  useEffect(() => {
-    handleExpand(enumDefault2 !== 2);
-    $originIds.current = expandWidgetIds;
-
-    if (_.isFunction(props.registerCell)) {
-      props.registerCell({ handleExpand: value => handleExpand(value) });
-    }
-  }, [controlId]);
-
-  useEffect(() => {
-    if (!_.isEqual($originIds.current, expandWidgetIds)) {
-      $originIds.current = expandWidgetIds;
-      handleExpand(visible);
-    }
-  }, [expandWidgetIds]);
-
-  useEffect(() => {
-    return () => {
-      clearTimeout(expandTimerRef.current);
-      clearTimeout(navTimerRef.current);
-    };
-  }, []);
-
-  const handleExpand = tempVisible => {
+  const handleExpand = useEventCallback(tempVisible => {
     if (hidetitle === '1' && enumDefault2 == 0) return;
     // 不折叠不能点击
     if (enumDefault2 === 0) return;
@@ -117,7 +97,34 @@ export default function SplitLineSection(props) {
         }, 300);
       }
     }
-  };
+  });
+
+  const registerCell = useEventCallback(props.registerCell);
+  useEffect(() => {
+    handleExpand(enumDefault2 !== 2);
+    registerCell({ handleExpand });
+  }, [controlId, enumDefault2, handleExpand, registerCell]);
+
+  useEffect(() => {
+    if (!_.isEqual($originIds.current, expandWidgetIds)) {
+      $originIds.current = expandWidgetIds;
+      handleExpand(visible);
+    }
+  }, [expandWidgetIds, visible, handleExpand]);
+
+  useEffect(() => {
+    if (!onSectionState || enumDefault2 === 0 || !expandWidgetIds.length) return;
+    onSectionState({ visible, handleExpand, element: $ref.current });
+    return () => onSectionState(null);
+  }, [onSectionState, enumDefault2, expandWidgetIds.length, visible, handleExpand]);
+
+  useEffect(
+    () => () => {
+      clearTimeout(expandTimerRef.current);
+      clearTimeout(navTimerRef.current);
+    },
+    [],
+  );
 
   const renderIcon = () => {
     // 隐藏标题+不折叠
@@ -179,6 +186,8 @@ export default function SplitLineSection(props) {
           )}
         </div>
       </div>
+
+      {hidetitle !== '1' && bulkAction}
 
       {enumDefault2 !== 0 && sectionstyle !== '2' && expandWidgetIds.length > 0 && (
         <div className="headerArrow">

@@ -1,5 +1,6 @@
 .createWorkflowHeader {
   position: fixed;
+  z-index: 1;
   top: 0;
   left: 0;
   right: 0;
@@ -28,17 +29,24 @@
 }
 
 .createWorkflowBox {
+  isolation: isolate;
   width: 640px;
-  margin: 80px auto 20px;
-  padding: 30px 26px 30px 36px;
+  margin: 70px auto 32px;
+  padding: 36px 32px 30px;
   background-color: var(--color-background-card);
-  border-radius: 3px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
   h2 {
     text-align: center;
-    margin-top: 0;
+    margin: 0 0 32px;
+    line-height: 32px;
+    font-weight: 500;
+  }
+  .creationEntry + .triggerWorkflowMode .modeName {
+    margin-top: 40px;
   }
   .modeName {
-    margin: 24px 0 16px 0;
+    margin: 40px 0 16px;
   }
   .triggerModeDetail {
     border-radius: 6px;

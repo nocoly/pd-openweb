@@ -94,7 +94,7 @@ export function ResponseError({ className, error, errorCode, onRetry, onRecharge
     primaryAction = { label: _l('充值'), onClick: onRecharge };
   } else if (isQuotaExhausted) {
     primaryAction = { label: _l('升级'), onClick: onUpgrade };
-  } else if (onRetry) {
+  } else if (onRetry && errorCode !== 'agent_handoff_recovery_required') {
     primaryAction = { label: _l('重试'), onClick: onRetry };
   }
 

@@ -7,6 +7,7 @@ import { permitList } from 'src/utils/domain/control/formEnum';
 import { SYS_CONTROLS_WORKFLOW } from 'src/utils/domain/control/widget';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { VIEW_DISPLAY_TYPE, VIEW_TYPE_ICON } from 'src/utils/domain/worksheet/constants';
+import { isTreeTableView } from 'src/utils/domain/worksheet/tree';
 import { baseSetList, manageViewFilter, viewTypeConfig, viewTypeCustomList, viewTypeGroup } from '../config';
 
 const RecordColorSign = styled.div`
@@ -71,8 +72,8 @@ export default function SideNav(props) {
       const detailBtns = btnList.filter(
         o => safeParse(_.get(o, 'advancedSetting.detailviews'), 'array').includes(props.viewId) || o.isAllView === 1,
       );
-      const isSheetView = viewTypeText === 'sheet';
-      btnCount = (isSheetView ? listBtns.length : 0) + detailBtns.length;
+      const isTableView = viewTypeText === 'sheet' || isTreeTableView(view);
+      btnCount = (isTableView ? listBtns.length : 0) + detailBtns.length;
     }
 
     let d = viewTypeConfig.find(o => o.type === type) || {};

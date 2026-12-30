@@ -23,6 +23,7 @@ import './index.less';
 export default class Widgets extends Component {
   static propTypes = {
     disabled: PropTypes.bool,
+    renderAsRecordInfo: PropTypes.bool,
     advancedSetting: PropTypes.object,
     flag: PropTypes.string,
     value: PropTypes.any,
@@ -58,15 +59,11 @@ export default class Widgets extends Component {
     this.state = {
       value: props.value,
       loading: shouldLoadAttachmentDetails(props.value),
-      isComplete: null,
-      uploadStart: false,
       downloadAllLoading: false,
       showType: showtype === '0' ? '1' : showtype,
       mingdaoAppUploading: 0,
       mingdaoAppError: 0,
       mobileFiles: [],
-      mobileCameraFiles: [],
-      mobileCamcorderFiles: [],
       knowledgeAtts: [],
       gettingLocation: false,
       temporaryAttachments: [],
@@ -81,17 +78,21 @@ export default class Widgets extends Component {
     }
   }
 
+  get allowUpload() {
+    return (this.props.advancedSetting?.allowupload || '1') === '1';
+  }
+
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
       if (prevProps.flag !== this.props.flag) {
         const initMobileFiles = {
           mobileFiles: [],
-          mobileCamcorderFiles: [],
-          mobileCameraFiles: [],
+          temporaryAttachments: [],
           knowledgeAtts: [],
         };
         this.setState({
-          value: this.props.value,
+          // 仅刷新表单时保留已加载的详情；附件 ID 变化仍由下方逻辑重新加载。
+          value: shouldLoadAttachmentDetails(this.props.value) ? this.state.value : this.props.value,
           ...initMobileFiles,
         });
       }
@@ -105,6 +106,15 @@ export default class Widgets extends Component {
           });
         }
       }
+    }
+
+    const { temporaryAttachments } = this.state;
+    if (!temporaryAttachments.length || prevProps.flag !== this.props.flag) return;
+    if (this.props.disabled || !this.allowUpload) {
+      this.setState({ temporaryAttachments: [] });
+    } else if (temporaryAttachments.every(file => !('progress' in file))) {
+      this.setState({ temporaryAttachments: [] });
+      this.filesChanged(temporaryAttachments, 'attachments', true);
     }
   }
 
@@ -162,7 +172,7 @@ export default class Widgets extends Component {
 
   id = uuidv4();
 
-  filesChanged = (files, key) => {
+  filesChanged = (files, key, append = false) => {
     const enumDefault = this.props.enumDefault || 3;
     this.setState(
       prev => {
@@ -170,12 +180,13 @@ export default class Widgets extends Component {
         const isArray = _.isArray(value);
 
         const newValue = {
-          attachments: isArray ? [] : value.attachments,
-          knowledgeAtts: isArray ? [] : value.knowledgeAtts,
-          attachmentData: isArray ? value : value.attachmentData,
+          attachments: isArray ? [] : value.attachments || [],
+          knowledgeAtts: isArray ? [] : value.knowledgeAtts || [],
+          attachmentData: isArray ? value : value.attachmentData || [],
         };
 
-        newValue[key] = files.map(file => ({ ...file }));
+        const nextFiles = append ? newValue[key].concat(files) : files;
+        newValue[key] = nextFiles.map(file => ({ ...file }));
 
         // 补充 index
         if ([2, 3].includes(enumDefault)) {
@@ -381,37 +392,32 @@ export default class Widgets extends Component {
                       mobileFiles: _.uniqBy(prev.mobileFiles.concat(nomalAttrs), 'fileName'),
                     }),
                     () => {
-                      this.handleMobileChangeFiles();
+                      this.filesChanged(this.state.mobileFiles, 'attachments');
                     },
                   );
                 }
               }
             },
-            cancel: function () {},
           },
     );
   };
 
-  handleMobileChangeFiles = () => {
-    const { mobileFiles, mobileCameraFiles, mobileCamcorderFiles } = this.state;
-    const files = [...mobileFiles, ...mobileCameraFiles, ...mobileCamcorderFiles];
-    this.filesChanged(files, 'attachments');
-  };
+  handleCheckMobileFiles = file => {
+    if (!file) return;
 
-  handleCheckMobileFiles = deletedFile => {
-    if (deletedFile) {
-      this.setState({
-        mobileFiles: this.state.mobileFiles.filter(n =>
-          n.progress ? n.id !== deletedFile.id : n.fileID !== deletedFile.fileID,
-        ),
-        mobileCameraFiles: this.state.mobileCameraFiles.filter(n =>
-          n.progress ? n.id !== deletedFile.id : n.fileID !== deletedFile.fileID,
-        ),
-        mobileCamcorderFiles: this.state.mobileCamcorderFiles.filter(n =>
-          n.progress ? n.id !== deletedFile.id : n.fileID !== deletedFile.fileID,
-        ),
-      });
+    const id = file.fileID || file.id;
+    const keep = item => (item.fileID || item.id) !== id;
+    const ref = Object.values(this.mobileFileRef).find(ref => ref?.state.files.some(item => !keep(item)));
+
+    if (ref) {
+      if ('progress' in file) ref.currentFile?.removeFile({ id });
+      ref.setState(prev => ({ files: prev.files.filter(keep) }));
     }
+
+    this.setState(prev => ({
+      mobileFiles: prev.mobileFiles.filter(keep),
+      temporaryAttachments: prev.temporaryAttachments.filter(keep),
+    }));
   };
 
   // 获取定位
@@ -462,7 +468,7 @@ export default class Widgets extends Component {
     watermarkNeedLocation,
   }) => {
     const { from, appId, worksheetId, projectId, enumDefault2, advancedSetting, strDefault = '10', hint } = this.props;
-    const { isComplete, uploadStart, mingdaoAppUploading, mingdaoAppError, currentLocation } = this.state;
+    const { mingdaoAppUploading, mingdaoAppError, currentLocation } = this.state;
     const addFileName = customHint ? customHint : hint || _l('添加附件');
 
     const Content = (
@@ -477,7 +483,6 @@ export default class Widgets extends Component {
         {!!mingdaoAppError && (
           <span className="mLeft5 Red fileUpdateLoading Font13">{_l('%0个附件上传失败', mingdaoAppError)}</span>
         )}
-        {isComplete === false && uploadStart && <span className="mLeft5 colorPrimary fileUpdateLoading"></span>}
       </Fragment>
     );
 
@@ -511,55 +516,16 @@ export default class Widgets extends Component {
           formData={this.props.formData}
           currentLocation={currentLocation}
           onChange={(files, isComplete = false) => {
-            this.setState({
-              temporaryAttachments: files,
-              isComplete,
-              uploadStart: isComplete ? false : true,
-            });
-            if (type === 'file') {
-              this.setState(
-                {
-                  mobileFiles: _.uniqBy(
-                    this.state.mobileFiles.filter(n => !('progress' in n)).concat(files),
-                    'fileName',
-                  ),
-                },
-                () => {
-                  this.handleMobileChangeFiles();
-                },
-              );
-            }
-
-            if (type === 'camera') {
-              this.setState(
-                {
-                  mobileCameraFiles: _.uniqBy(
-                    this.state.mobileCameraFiles.filter(n => !('progress' in n)).concat(files),
-                    'fileName',
-                  ),
-                },
-                () => {
-                  this.handleMobileChangeFiles();
-                },
-              );
-            }
-
-            if (type === 'camcorder') {
-              this.setState(
-                {
-                  mobileCamcorderFiles: _.uniqBy(
-                    this.state.mobileCamcorderFiles.filter(n => !('progress' in n)).concat(files),
-                    'fileName',
-                  ),
-                },
-                () => {
-                  this.handleMobileChangeFiles();
-                },
-              );
-            }
-
+            this.setState(prev => ({
+              temporaryAttachments: _.uniqBy(
+                prev.temporaryAttachments
+                  .filter(file => file.uploadType !== type)
+                  .concat(files.map(file => ('progress' in file ? { ...file, uploadType: type } : file))),
+                file => file.fileID || file.id,
+              ),
+            }));
             if (isComplete) {
-              this.mobileFileRef[type].setState({
+              this.mobileFileRef[type]?.setState({
                 files: [],
               });
 
@@ -600,9 +566,10 @@ export default class Widgets extends Component {
       isDraft,
       sourceControlId,
       customButton,
+      renderAsRecordInfo,
     } = this.props;
     const { loading, value, showType, currentLocation, gettingLocation, temporaryAttachments } = this.state;
-    const allowUpload = (advancedSetting.allowupload || '1') === '1';
+    const { allowUpload } = this;
     const allowDelete = (advancedSetting.allowdelete || '1') === '1';
     const allowDownload = (advancedSetting.allowdownload || '1') === '1';
     const mobileDisabled = !allowUpload || disabled;
@@ -624,8 +591,8 @@ export default class Widgets extends Component {
       attachmentData = data.attachmentData || [];
     }
 
-    // 已上传附件总数
-    const originCount = attachments.length + knowledgeAtts.length + attachmentData.length;
+    const savedCount = attachments.length + knowledgeAtts.length + attachmentData.length;
+    const originCount = savedCount + temporaryAttachments.length;
 
     // 下载附件权限
     const recordAttachmentSwitch = isOpenPermit(permitList.recordAttachmentSwitch, sheetSwitchPermit, viewIdForPermit);
@@ -645,7 +612,8 @@ export default class Widgets extends Component {
       controlId,
       sourceControlId,
       controlType: otherSheetControlType,
-      viewMore: !!recordId,
+      viewMore: !!recordId && (disabled || showType !== '4'),
+      confirmBeforeDelete: renderAsRecordInfo,
       allowDownload: allowDownload && (!!_.get(window, 'shareState.shareId') || recordAttachmentSwitch),
       allowShare: allowDownload && !_.get(window, 'shareState.shareId') && !md.global.Account.isPortal,
       allowSort: false,
@@ -655,14 +623,23 @@ export default class Widgets extends Component {
       masterData,
       customButton,
       advancedSetting,
-      attachments,
+      attachments: attachments.concat(temporaryAttachments.map((file, i) => ({ ...file, index: savedCount + i }))),
       knowledgeAtts,
       attachmentData,
-      temporaryAttachments,
       checkValueByFilterRegex: this.checkValueByFilterRegex,
       onAttachmentName: this.handleAttachmentName,
       onChangedAllFiles: this.filesChangedAll,
-      onChangeAttachments: res => this.filesChanged(res, 'attachments'),
+      onChangeAttachments: files => {
+        if (temporaryAttachments.length) {
+          const ids = new Set(temporaryAttachments.map(file => file.fileID || file.id));
+          const [queued, stored] = _.partition(files, file => ids.has(file.fileID || file.id));
+          this.setState({ temporaryAttachments: queued });
+          if (_.isEqual(stored, JSON.parse(this.state.value || '{}').attachments || [])) return;
+          this.filesChanged(stored, 'attachments');
+        } else {
+          this.filesChanged(files, 'attachments');
+        }
+      },
       onChangeKnowledgeAtts: (res = []) => {
         this.filesChanged(res, 'knowledgeAtts');
         this.setState({ knowledgeAtts: res });
@@ -698,6 +675,7 @@ export default class Widgets extends Component {
       >
         {!mobileDisabled ? (
           <div className="flexRow">
+            {temporaryAttachments.some(file => 'progress' in file) && <span className="fileUpdateLoading" />}
             {window.isMingDaoApp ? (
               <Fragment>
                 {this.renderMobileUploadTrigger({ originCount, strDefault, attachments, styles, type: 'file' })}
@@ -765,50 +743,21 @@ export default class Widgets extends Component {
             )}
           </div>
         ) : (
-          !attachmentData.length && <div className="customFormNull" />
+          originCount === 0 && <div className="customFormNull" />
         )}
         <Files
           {...filesProps}
-          showType={['3'].includes(showType) ? '2' : !disabled && showType === '4' ? '1' : showType}
+          showType={showType === '3' ? '2' : showType}
           isDeleteFile={allowDelete && !disabled}
           from={from}
           removeUploadingFile={data => {
-            this.setState({ isComplete: true });
-            if (showFile) {
-              const { currentFile, state } = this.mobileFileRef['file'];
-              currentFile && currentFile.removeFile({ id: data.id });
-              if (_.find(state.files, { id: data.id })) {
-                this.mobileFileRef['file'].setState({
-                  files: state.files.filter(n => n.id !== data.id),
-                });
-              }
+            this.handleCheckMobileFiles(data);
+            if (attachments.some(file => file.id === data.id)) {
+              this.filesChanged(
+                attachments.filter(file => file.id !== data.id),
+                'attachments',
+              );
             }
-
-            if (showCamera) {
-              const { currentFile, state } = this.mobileFileRef['camera'];
-              currentFile && currentFile.removeFile({ id: data.id });
-              if (_.find(state.files, { id: data.id })) {
-                this.mobileFileRef['camera'].setState({
-                  files: state.files.filter(n => n.id !== data.id),
-                });
-              }
-            }
-
-            if (showCamcorder) {
-              const { currentFile, state } = this.mobileFileRef['camcorder'];
-              currentFile && currentFile.removeFile({ id: data.id });
-              if (_.find(state.files, { id: data.id })) {
-                this.mobileFileRef['camcorder'].setState({
-                  files: state.files.filter(n => n.id !== data.id),
-                });
-              }
-            }
-
-            this.handleCheckMobileFiles(_.find(attachments, { id: data.id }));
-            this.filesChanged(
-              attachments.filter(item => item.id !== data.id),
-              'attachments',
-            );
           }}
         />
       </div>

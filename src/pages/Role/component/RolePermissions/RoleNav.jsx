@@ -1,18 +1,28 @@
 import React from 'react';
+import styled from 'styled-components';
 import { Icon, SearchInput } from 'ming-ui';
-import { Button } from 'ming-ui/antd-components';
+import { Button, Flex } from 'ming-ui/antd-components';
+import { MingoCreationInput as CreationInput } from 'src/components/Agent/host';
 import { WrapNav } from 'src/pages/Role/style';
 import RoleList from './RoleList';
+
+const CreationRoleNav = styled(WrapNav)`
+  min-width: 220px;
+  max-width: 220px;
+  .search {
+    padding-inline: 12px;
+  }
+`;
 
 export default class Con extends React.Component {
   render() {
     const { roleList = [], keywords } = this.props;
     return (
-      <WrapNav className="flexColumn">
+      <CreationRoleNav className="flexColumn">
         <React.Fragment>
-          <div className="navCon">
+          <Flex className="navCon" align="center" gap={8}>
             <Button
-              block
+              className="flex"
               shape="round"
               icon={<Icon type="add" />}
               onClick={() => {
@@ -31,7 +41,16 @@ export default class Con extends React.Component {
             >
               {_l('创建角色')}
             </Button>
-          </div>
+            <CreationInput
+              appId={this.props.appId}
+              projectId={this.props.projectId}
+              objectType="role"
+              roleScope={this.props.editType === 1 ? 'externalPortal' : 'general'}
+              existingObjects={this.props.roleListClone}
+              iconOnly
+              placement="rightTop"
+            />
+          </Flex>
           <div className="search">
             <SearchInput
               className="roleSearch w100"
@@ -52,7 +71,7 @@ export default class Con extends React.Component {
             {roleList.length > 0 && <RoleList {...this.props} />}
           </div>
         </React.Fragment>
-      </WrapNav>
+      </CreationRoleNav>
     );
   }
 }

@@ -1,6 +1,7 @@
 ﻿import _ from 'lodash';
 import StructureController from 'src/api/structure';
 import { getCurrentProject } from 'src/utils/services/project';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
 const COMPANY_FAKE_ACCOUNTID = '';
 
@@ -32,7 +33,142 @@ export const UPDATE_HIGHLIGHT = 'UPDATE_HIGHLIGHT';
 export const UPDATE_IS_LOADING = 'UPDATE_IS_LOADING';
 export const UPDATE_FIRST_LEVEL_LOADING = 'UPDATE_FIRST_LEVEL_LOADING';
 
+export const SET_BATCH_MODE = 'SET_BATCH_MODE';
+export const TOGGLE_BRANCH = 'TOGGLE_BRANCH';
+export const RESET_STRUCTURE = 'RESET_STRUCTURE';
+export const FINISH_STRUCTURE_REFRESH = 'FINISH_STRUCTURE_REFRESH';
+export const UPDATE_MOVING_IDS = 'UPDATE_MOVING_IDS';
+
+export const setBatchMode = batchMode => ({ type: SET_BATCH_MODE, payload: { batchMode } }); //切换批量模式
+export const toggleBranchSelection = accountId => ({ type: TOGGLE_BRANCH, payload: { accountId } }); //勾选或取消一个分支
+
 const PAGE_SIZE = 20;
+
+// 只记录从顶层沿展开路径可见的节点，已收起分支中的缓存不参与恢复。
+const getExpandedPages = users => {
+  const pages = Object.create(null);
+
+  const visit = id => {
+    const user = users[id];
+    if (id && user?.collapsed !== false) return;
+
+    pages[id] = user?.pageIndex || 1;
+    user?.subordinates?.forEach(visit);
+  };
+
+  visit(COMPANY_FAKE_ACCOUNTID);
+  return pages;
+};
+
+// 全部或部分写入成功后重置整棵树；失败列表为空时不能推断部分成功。
+const refreshStructure =
+  (accountIds, { success, failedAccountIds }) =>
+  async (dispatch, getState) => {
+    if (
+      success !== true &&
+      (!failedAccountIds.length || accountIds.every(id => failedAccountIds.some(item => item.accountId === id)))
+    ) {
+      return;
+    }
+
+    const state = getState();
+    const expandedPages = state.restoreExpandedPages || getExpandedPages(state.entities.users);
+    dispatch({ type: RESET_STRUCTURE, payload: { expandedPages } });
+    const { treeVersion } = getState();
+    const isCurrent = () => getState().treeVersion === treeVersion;
+
+    // 按新树逐层恢复，每个分支最多读到刷新前的页数。
+    const restoreBranch = async id => {
+      for (let pageIndex = 1; isCurrent() && pageIndex <= expandedPages[id]; pageIndex++) {
+        let source;
+
+        try {
+          source = await dispatch(fetchSubordinates(id, pageIndex, { restoring: true }));
+        } catch {
+          break;
+        }
+
+        if (!isCurrent()) return;
+        const user = getState().entities.users[id];
+        if (!user || !source.length) break;
+
+        if (id && pageIndex === 1) dispatch(updateCollapse(id));
+        if (user.subordinates.length >= user.subTotalCount) break;
+      }
+
+      const { [id]: parent } = getState().entities.users;
+      if (!parent || parent.collapsed) return;
+      for (const childId of parent.subordinates || []) {
+        if (!isCurrent()) return;
+        const child = getState().entities.users[childId];
+
+        if (expandedPages[childId] && (child?.hasSub || child?.subordinates?.length)) {
+          await restoreBranch(childId);
+        }
+      }
+    };
+
+    try {
+      dispatch(initRoot());
+      dispatch(updateCollapse());
+      await restoreBranch(COMPANY_FAKE_ACCOUNTID);
+    } finally {
+      dispatch({ type: FINISH_STRUCTURE_REFRESH, payload: { treeVersion } });
+    }
+  };
+
+// 按成员锁定在途移动；成功后清空旧树，重新查询，避免旧上级残留已移动节点。
+export const moveStructure =
+  ({ accountIds, targetParentId }) =>
+  async (dispatch, getState, { projectId }) => {
+    if (accountIds.some(id => getState().movingIds.includes(id))) return false;
+    dispatch({ type: UPDATE_MOVING_IDS, payload: { accountIds, moving: true } });
+
+    try {
+      const res = await StructureController.moveStructureNode(
+        { projectId, accountIds, targetParentId },
+        { silent: true },
+      );
+
+      const success = res.success === true;
+
+      if (success) {
+        alert(_l('移动成功'));
+      } else {
+        alert(_l('移动失败'), 2);
+      }
+
+      await dispatch(refreshStructure(accountIds, res));
+      return success;
+    } catch (error) {
+      alertIfNotUnauthorized(error, _l('移动失败'), 2);
+      return false;
+    } finally {
+      dispatch({ type: UPDATE_MOVING_IDS, payload: { accountIds, moving: false } });
+    }
+  };
+
+// 批量移除所选分支，复用移动后的整树刷新流程。
+export const removeStructures =
+  ({ accountIds }) =>
+  async (dispatch, getState, { projectId }) => {
+    try {
+      const res = await StructureController.removeParentIDs({ projectId, accountIds }, { silent: true });
+      const success = res.success === true;
+
+      if (success) {
+        alert(_l('移除成功'));
+      } else {
+        alert(_l('移除失败'), 2);
+      }
+
+      await dispatch(refreshStructure(accountIds, res));
+      return success;
+    } catch (error) {
+      alertIfNotUnauthorized(error, _l('移除失败'), 2);
+      return false;
+    }
+  };
 
 // 公司节点
 export const initRoot =
@@ -70,6 +206,7 @@ export const addSubordinates =
       accountIds: _.map(accounts, _ => _.accountId),
     }).then(res => {
       if (res && res.success) {
+        dispatch(setBatchMode(false));
         const { failedAccountIds } = res;
         let successAccounts = accounts;
 
@@ -153,6 +290,7 @@ export const replaceStructure =
       accountId,
     }).then(res => {
       if (res === 1) {
+        dispatch(setBatchMode(false));
         const { accountId } = account;
         callback && callback();
         // 添加实体
@@ -209,6 +347,7 @@ export const removeStructure =
       accountId,
     }).then(res => {
       if (res === 1) {
+        dispatch(setBatchMode(false));
         callback && callback();
         // 父实体修改
         dispatch({
@@ -243,6 +382,7 @@ export const removeStructure =
 export const fetchRootSubordinates =
   (parentId, pageIndex = 1) =>
   (dispatch, getState, { projectId }) => {
+    const version = getState().treeVersion;
     dispatch({ type: SUBORDINATES_REQUEST, payload: { id: parentId } });
     pageIndex <= 1 && dispatch({ type: UPDATE_IS_LOADING, payload: { data: true } });
     pageIndex > 1 && dispatch({ type: UPDATE_FIRST_LEVEL_LOADING, payload: { data: true } });
@@ -253,6 +393,7 @@ export const fetchRootSubordinates =
       parentId: parentId || '',
     }).then(
       ({ totalCount, pagedDatas: source }) => {
+        if (getState().treeVersion !== version) return;
         dispatch({ type: ADD_STRUCTURES, payload: { source } });
         dispatch({
           type: UPDATE_ENTITY_CHILDS,
@@ -268,6 +409,7 @@ export const fetchRootSubordinates =
         dispatch({ type: UPDATE_FIRST_LEVEL_LOADING, payload: { data: false } });
       },
       error => {
+        if (getState().treeVersion !== version) return;
         dispatch({ type: SUBORDINATES_FAILURE, payload: { id: parentId, error } });
         dispatch({ type: UPDATE_IS_LOADING, payload: { data: false } });
       },
@@ -275,15 +417,22 @@ export const fetchRootSubordinates =
   };
 
 export const fetchSubordinates =
-  (parentId, pageIndex = 1) =>
+  (parentId, pageIndex = 1, { restoring = false } = {}) =>
   (dispatch, getState, { projectId }) => {
-    dispatch({ type: UPDATE_ENTITY_CHILDS, payload: { id: parentId, source: [], moreLoading: true } });
+    const version = getState().treeVersion;
+
+    // 恢复时由主树统一显示加载，避免首次查询失败留下空缓存而影响手动展开重试。
+    if (!restoring) {
+      dispatch({ type: UPDATE_ENTITY_CHILDS, payload: { id: parentId, source: [], moreLoading: true } });
+    }
+
     return StructureController.pagedGetAccountList({
       projectId,
       pageIndex,
       pageSize: PAGE_SIZE,
       parentId: parentId || '',
     }).then(({ pagedDatas: source, totalCount }) => {
+      if (getState().treeVersion !== version) return [];
       dispatch({ type: ADD_STRUCTURES, payload: { source } });
       dispatch({
         type: UPDATE_ENTITY_CHILDS,

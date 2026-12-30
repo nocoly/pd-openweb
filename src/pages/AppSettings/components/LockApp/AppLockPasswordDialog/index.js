@@ -1,13 +1,13 @@
-import React, { Component, Fragment, useEffect, useRef, useState } from 'react';
+import React, { Component, Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { VerifyPasswordInput } from 'ming-ui';
 import { Button, Input, Modal, Tooltip } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import { captcha } from 'ming-ui/functions';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import { generateRandomPassword } from 'src/utils/core/string';
 import { isPasswordValid } from 'src/utils/domain/security/verification';
@@ -93,7 +93,7 @@ const handleRequest = (requestName, requestParams, props) => {
 };
 
 // 图形验证
-const graphicVertify = (callback = () => {}) => {
+const graphicVertify = (openCaptcha, callback = () => {}) => {
   let cb = function (res) {
     if (res.ret !== 0) {
       return;
@@ -102,7 +102,7 @@ const graphicVertify = (callback = () => {}) => {
     callback();
   };
 
-  new captcha(cb);
+  openCaptcha({ callback: cb });
 };
 
 // 锁定应用（开启应用锁）
@@ -224,7 +224,9 @@ class UnLockDialog extends Component {
       return;
     }
 
-    graphicVertify(() => handleRequest('unlock', { appId, password: lockPassword }, this.props));
+    graphicVertify(this.props.openCaptcha, () =>
+      handleRequest('unlock', { appId, password: lockPassword }, this.props),
+    );
   };
 
   render() {
@@ -250,7 +252,7 @@ class UnLockDialog extends Component {
                   variant="link"
                   size="small"
                   onClick={() => {
-                    modifyAppLockPassword({ appId, refreshPage: this.props.refreshPage });
+                    this.props.openModifyAppLockPassword({ appId, refreshPage: this.props.refreshPage });
                     onCancel();
                   }}
                 >
@@ -263,7 +265,7 @@ class UnLockDialog extends Component {
                     variant="link"
                     size="small"
                     onClick={() => {
-                      closeLockFunc({ appId, refreshPage: this.props.refreshPage });
+                      this.props.openCloseLock({ appId, refreshPage: this.props.refreshPage });
                       onCancel();
                     }}
                   >
@@ -293,6 +295,7 @@ class UnLockDialog extends Component {
               {_l('您在当前应用下的相关权限已解锁。操作恢复锁定，将重新锁定您在当前应用下的权限。')}
             </div>
           )}
+          {this.props.contextHolder}
         </Modal>
       </Fragment>
     );
@@ -304,6 +307,7 @@ function AppLockPasswordDialog(props) {
   const [originPassword, setOriginPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const passwordInput = useRef(null);
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
 
   useEffect(() => {
     passwordInput.current?.focus();
@@ -317,7 +321,9 @@ function AppLockPasswordDialog(props) {
       return alert(_l('您输入的新密码与旧密码一样'), 3);
     }
 
-    graphicVertify(() => handleRequest('editLockPassword', { newPassword, password: originPassword, appId }, props));
+    graphicVertify(openCaptcha, () =>
+      handleRequest('editLockPassword', { newPassword, password: originPassword, appId }, props),
+    );
   };
 
   return (
@@ -345,6 +351,7 @@ function AppLockPasswordDialog(props) {
         value={newPassword}
         onChange={e => setNewPassword(e.target.value.trim())}
       />
+      {captchaHolder}
     </Modal>
   );
 }
@@ -353,6 +360,7 @@ function AppLockPasswordDialog(props) {
 function CloseLock(props) {
   const { visible, onCancel = () => {}, appId } = props;
   const [userPassword, setUserPassword] = useState('');
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
 
   return (
     <Modal
@@ -363,7 +371,7 @@ function CloseLock(props) {
       keyboard
       onCancel={onCancel}
       onOk={() => {
-        verifyPassword({
+        openVerifyPassword({
           password: userPassword,
           success: () => {
             handleRequest('closeLock', { appId }, props);
@@ -379,11 +387,39 @@ function CloseLock(props) {
         autoFocus={true}
         onChange={({ password }) => setUserPassword(password)}
       />
+      {verifyPasswordHolder}
     </Modal>
   );
 }
 
-export const closeLockFunc = props => functionWrap(CloseLock, { ...props });
-export const modifyAppLockPassword = props => functionWrap(AppLockPasswordDialog, { ...props });
-export const lockAppFunc = props => functionWrap(LockApp, { ...props });
-export const unlockAppLockPassword = props => functionWrap(UnLockDialog, { ...props });
+export const useCloseLock = () => useFunctionWrapComponent(CloseLock);
+export const useModifyAppLockPassword = () => useFunctionWrapComponent(AppLockPasswordDialog);
+export const useLockApp = () => useFunctionWrapComponent(LockApp);
+
+function UnLockDialogWithCaptcha(props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
+
+  return <UnLockDialog {...props} openCaptcha={openCaptcha} contextHolder={captchaHolder} />;
+}
+
+export function useUnlockAppLockPassword() {
+  const { open: openUnlockAppLockPassword, holder: unlockAppLockPasswordHolder } =
+    useFunctionWrapComponent(UnLockDialogWithCaptcha);
+  const { open: openModifyAppLockPassword, holder: modifyAppLockPasswordHolder } = useModifyAppLockPassword();
+  const { open: openCloseLock, holder: closeLockHolder } = useCloseLock();
+  const open = useCallback(
+    props => openUnlockAppLockPassword({ ...props, openModifyAppLockPassword, openCloseLock }),
+    [openCloseLock, openModifyAppLockPassword, openUnlockAppLockPassword],
+  );
+
+  return {
+    open,
+    holder: (
+      <Fragment>
+        {unlockAppLockPasswordHolder}
+        {modifyAppLockPasswordHolder}
+        {closeLockHolder}
+      </Fragment>
+    ),
+  };
+}

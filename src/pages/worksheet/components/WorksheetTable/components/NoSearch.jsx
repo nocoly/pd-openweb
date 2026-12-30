@@ -25,7 +25,7 @@ export default function NoSearch(props) {
     <Con style={{ top: columnHeadHeight }}>
       <div className="colorPrimary">
         {_l('没有搜索到"')}
-        <span class="keyWords green ellipsis">{props.keyWords}</span>
+        <span className="keyWords green ellipsis">{props.keyWords}</span>
         {_l('"相关的记录')}
       </div>
     </Con>

@@ -6,6 +6,7 @@ import IconText from '../../../components/IconText';
 import './BatchOperate.less';
 
 export default function BatchOperate(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { isAll, isCharge, selectedLength, onRestore, onHardDelete, onCancel, entityName } = props;
   const [state, setState] = useState({});
   const { select1000 } = state;
@@ -14,10 +15,13 @@ export default function BatchOperate(props) {
       style={{ marginLeft: -24, marginRight: -24, position: 'relative', zIndex: 2 }}
       visible={!!selectedLength}
     >
+      {modalContextHolder}
       <div className="trashBatchOperateCon">
         <span className="selectedStatus Font14">
           {isAll
-            ? _l(select1000 ? '已选择 1000 条数据' : `已选择”全部“所有 %0 条%1`, selectedLength, entityName)
+            ? select1000
+              ? _l('已选择 %0 条数据', 1000)
+              : _l('已选择"%0"所有 %1 条%2', _l('全部'), selectedLength, entityName)
             : _l('已选择本页 %0 条%1', selectedLength, entityName)}
         </span>
         <IconText
@@ -26,7 +30,7 @@ export default function BatchOperate(props) {
           text={_l('恢复')}
           onClick={() => {
             if (selectedLength > 1000) {
-              Modal.confirm({
+              confirmModal.confirm({
                 title: (
                   <span
                     style={{

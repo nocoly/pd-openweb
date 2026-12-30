@@ -14,6 +14,7 @@ import Emotion from 'src/components/emotion';
 import { useMentionsInput } from 'src/components/MentionsInput';
 import UploadFiles from 'src/components/UploadFiles';
 import { generateRandomPassword } from 'src/utils/core/string';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { AT_ALL_TEXT } from './config';
 import { SOURCE_TYPE } from './config';
@@ -235,7 +236,9 @@ class Commenter extends React.Component {
   }
 
   canShareToPost = () => {
-    return !md.global.Account.isPortal && !_.includes(md.global.SysSettings.forbidSuites, '1');
+    return (
+      !isSandboxEnvironment() && !md.global.Account.isPortal && !_.includes(md.global.SysSettings.forbidSuites, '1')
+    );
   };
 
   handleSubmit() {

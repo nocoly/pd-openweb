@@ -103,22 +103,35 @@ export default props => {
   const [appVisible, setAppVisible] = useState(false);
   const [processVisible, setProcessVisible] = useState(false);
   const [list, setList] = useState([]);
-  const [app, setApp] = useState(null);
+  const { type, complete } = todoListFilterParam;
   const currentSelectAppId = apkId || requestAppId;
 
   useEffect(() => {
-    if (visible && _.isEmpty(list)) {
-      setLoading(true);
-      instanceVersionApi.getTodoListFilter(todoListFilterParam).then(data => {
-        if (requestAppId) {
-          setApp(_.find(data, { app: { id: requestAppId } }));
-        }
+    if (!visible) return;
+
+    let active = true;
+    const request = instanceVersionApi.getTodoListFilter({ type, complete });
+    setLoading(true);
+    request.then(
+      data => {
+        if (!active) return;
 
         setList(data);
         setLoading(false);
-      });
-    }
-  }, [visible]);
+      },
+      () => {
+        if (!active) return;
+
+        setList([]);
+        setLoading(false);
+      },
+    );
+
+    return () => {
+      active = false;
+      request.abort?.();
+    };
+  }, [visible, type, complete]);
 
   const selectAppInfo = _.find(list, { app: { id: currentSelectAppId } });
   const selectProcess = selectAppInfo ? _.find(selectAppInfo.processes, { id: processId }) || {} : {};
@@ -147,13 +160,12 @@ export default props => {
               onChange={item => {
                 const { app } = item;
                 onChange({ apkId: app.id, processId: undefined });
-                setApp(item);
               }}
               list={list}
               onClose={() => setAppVisible(false)}
             />
           )}
-          {currentSelectAppId && (
+          {selectAppInfo && (
             <div className="flexRow alignItemsCenter pTop10 pBottom10" onClick={() => setProcessVisible(true)}>
               <div className={cx('flex Font14 bold', { textTertiary: false })}>{_l('流程')}</div>
               <div className="flexRow alignItemsCenter flex justifyContentRight">
@@ -162,11 +174,11 @@ export default props => {
               </div>
             </div>
           )}
-          {processVisible && (
+          {processVisible && selectAppInfo && (
             <Process
               processId={processId}
-              app={app.app}
-              processes={app.processes}
+              app={selectAppInfo.app}
+              processes={selectAppInfo.processes}
               onChange={onChange}
               onClose={() => setProcessVisible(false)}
             />

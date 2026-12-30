@@ -22,13 +22,13 @@ export const handleExtraOptionClick = ({ event, option, setFn }) => {
   option.onClick?.();
 };
 
-export const openDeleteConfirm = ({ setFn, deleteFn, delTxt, description }) => {
+export const openDeleteConfirm = ({ setFn, deleteFn, delTxt, description, openConfirm }) => {
   setFn({
     isRename: false,
     showMoreOption: false,
   });
 
-  return Modal.confirm({
+  return openConfirm({
     title: <span className="Red textError">{delTxt || _l('删除模板')}</span>,
     content: description || _l('删除后将无法恢复'),
     okButtonProps: {
@@ -51,6 +51,7 @@ export const getMoreOptionItems = ({
   disabled,
   onToggleEnable,
   extraOptions = [],
+  openConfirm,
 }) => {
   const items = [];
 
@@ -125,7 +126,7 @@ export const getMoreOptionItems = ({
     danger: true,
     onClick: event => {
       stopMenuEvent(event);
-      openDeleteConfirm({ setFn, deleteFn, delTxt, description });
+      openDeleteConfirm({ setFn, deleteFn, delTxt, description, openConfirm });
     },
   });
 
@@ -140,16 +141,21 @@ export default function MoreOption({
   children,
   ...menuProps
 }) {
+  const [modal, contextHolder] = Modal.useModal();
+
   return (
-    <Dropdown
-      open={open}
-      trigger={['click']}
-      placement={placement}
-      getPopupContainer={getPopupContainer}
-      onOpenChange={onOpenChange}
-      menu={{ items: getMoreOptionItems(menuProps) }}
-    >
-      {children}
-    </Dropdown>
+    <>
+      {contextHolder}
+      <Dropdown
+        open={open}
+        trigger={['click']}
+        placement={placement}
+        getPopupContainer={getPopupContainer}
+        onOpenChange={onOpenChange}
+        menu={{ items: getMoreOptionItems({ ...menuProps, openConfirm: modal.confirm }) }}
+      >
+        {children}
+      </Dropdown>
+    </>
   );
 }

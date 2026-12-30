@@ -24,7 +24,7 @@ const defaultData = {
 };
 
 export default function Filter(props) {
-  const { ids, widget, onEdit, onClose } = props;
+  const { ids, projectId, widget, onEdit, onClose } = props;
   const { value, filter: filtersGroup } = widget;
   const initialFilter = filtersGroup || defaultData;
 
@@ -142,6 +142,7 @@ export default function Filter(props) {
       <EditWidgetContent>
         <Wrap>
           <Preview
+            projectId={projectId}
             loading={loading}
             filter={filter}
             setFilter={setFilter}

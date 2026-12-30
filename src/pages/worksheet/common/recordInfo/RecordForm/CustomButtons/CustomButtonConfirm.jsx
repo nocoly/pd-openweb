@@ -5,7 +5,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, VerifyPasswordInput } from 'ming-ui';
 import { Dropdown, Input, Modal, Select } from 'ming-ui/antd-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
 import { getVerifyValueError } from 'src/utils/domain/security/verification';
 
 const SectionName = styled.div`
@@ -37,6 +37,7 @@ const REMARK_TEXT_AREA_AUTO_SIZE = { minRows: 1, maxRows: 10 };
 const REMARK_TEXT_AREA_STYLES = { textarea: { paddingBlock: 9, maxHeight: 240 } };
 
 export default function CustomButtonConfirm(props) {
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
   const {
     title,
     description,
@@ -77,7 +78,7 @@ export default function CustomButtonConfirm(props) {
   const remarkRef = useRef();
   useEffect(() => {
     if (verifyPwd) {
-      verifyPassword({
+      openVerifyPassword({
         projectId,
         checkNeedAuth: true,
         success: () => {
@@ -92,7 +93,7 @@ export default function CustomButtonConfirm(props) {
     if (remarkRef.current && !remarkoptions) {
       remarkRef.current.focus();
     }
-  }, [projectId, remarkoptions, setState, verifyPwd]);
+  }, [openVerifyPassword, projectId, remarkoptions, setState, verifyPwd]);
   /**
    * 意见只能选择模板
    */
@@ -177,7 +178,7 @@ export default function CustomButtonConfirm(props) {
         return;
       }
 
-      verifyPassword({
+      openVerifyPassword({
         projectId,
         ...verifyInfo,
         showVerifyType: true,
@@ -230,6 +231,7 @@ export default function CustomButtonConfirm(props) {
           </div>
         </Fragment>
       )}
+      {verifyPasswordHolder}
     </Modal>
   );
 }

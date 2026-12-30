@@ -62,7 +62,7 @@ const WidgetContent = styled.div`
 const fistLetterUpper = str => str.charAt(0).toUpperCase() + str.slice(1);
 
 function WidgetDisplay(props) {
-  const { ids, widget, apk, pageComponents, pageConfig, componentType } = props;
+  const { ids, widget, apk, pageComponents, pageConfig, componentType, adjustScreen = false } = props;
   const { value, name, button, param = [], config = {}, componentConfig = {} } = widget;
 
   const renderContent = () => {
@@ -136,6 +136,7 @@ function WidgetDisplay(props) {
     if (['tabs', 'card'].includes(componentType)) {
       return (
         <TabsContent
+          adjustScreen={adjustScreen}
           widget={widget}
           layoutType="mobile"
           isMobile={true}

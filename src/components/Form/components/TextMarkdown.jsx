@@ -18,7 +18,15 @@ const TextMarkdownWrap = styled.div`
   background: ${props =>
     props.$disabled ? 'transparent' : props.$isEditing ? '#fff' : 'var(--color-background-secondary)'} !important;
 
+  & > div {
+    max-height: ${props =>
+      typeof props.$maxHeight === 'number'
+        ? `${props.$maxHeight - (!props.$disabled && !props.$isMobile ? 2 : 0)}px`
+        : ''};
+  }
+
   .vditor {
+    ${props => (props.$isMobile ? 'border-radius: 8px;' : '')}
     .vditor-reset {
       padding: ${props => (props.$disabled && !props.$isCreate ? '6px 0' : '6px 15px 6px 12px')} !important;
       ${props =>
@@ -149,6 +157,7 @@ export default function TextMarkdown(props) {
       $isCreate={!recordId}
       $isMobile={isMobile}
       className="textMarkdown"
+      data-readonly={!!disabled}
     >
       {!disabled && isEditing && !isMobile && (
         <Tooltip title={_l('全屏编辑')} placement="bottom">

@@ -90,6 +90,24 @@ const BtnContent = styled.div`
 `;
 
 export default class Push extends Component {
+  buttonKeys = new WeakMap();
+
+  nextButtonKey = 0;
+
+  getButtonKey = button => {
+    if (!this.buttonKeys.has(button)) this.buttonKeys.set(button, ++this.nextButtonKey);
+    return this.buttonKeys.get(button);
+  };
+
+  isTriggerAccountDisabled() {
+    const { flowInfo, isApproval } = this.props;
+
+    return (
+      this.state.data.pushType === PUSH_TYPE.AUDIO &&
+      (isApproval || ![APP_TYPE.CUSTOM_ACTION, APP_TYPE.SHEET].includes(flowInfo?.startAppType))
+    );
+  }
+
   constructor(props) {
     super(props);
     this.state = {
@@ -166,7 +184,9 @@ export default class Push extends Component {
     const { data } = this.state;
     const buttons = data.buttons;
 
-    buttons[index] = Object.assign({}, buttons[index], obj);
+    const previousButton = buttons[index];
+    buttons[index] = Object.assign({}, previousButton, obj);
+    this.buttonKeys.set(buttons[index], this.getButtonKey(previousButton));
     this.updateSource(buttons, callback);
   }
 
@@ -240,6 +260,11 @@ export default class Push extends Component {
 
     if (pushType === PUSH_TYPE.AUDIO && promptSound.type === 2 && !promptSound.content) {
       alert(_l('内容不允许为空'), 2);
+      return;
+    }
+
+    if (this.isTriggerAccountDisabled() && !accounts.length) {
+      alert(_l('请选择推送人'), 2);
       return;
     }
 
@@ -400,7 +425,7 @@ export default class Push extends Component {
 
             {(data.buttons || []).map((button, index) => {
               return (
-                <BtnContent>
+                <BtnContent key={this.getButtonKey(button)}>
                   <div className="workflowMessageTitle">{_l('按钮%0', index + 1)}</div>
                   <i
                     className="icon-trash workflowMessageDelete"
@@ -530,7 +555,9 @@ export default class Push extends Component {
    * 渲染推送人
    */
   renderPushUser() {
-    const { data, isCustomAccount, showSelectUserDialog } = this.state;
+    const { data, showSelectUserDialog } = this.state;
+    const triggerAccountDisabled = this.isTriggerAccountDisabled();
+    const isCustomAccount = triggerAccountDisabled || this.state.isCustomAccount;
     const PUSH_ACCOUNTS = [
       { text: _l('触发者'), value: false },
       { text: _l('自定义'), value: true },
@@ -546,6 +573,7 @@ export default class Push extends Component {
                 key={index}
                 className="mRight60"
                 checked={item.value === isCustomAccount}
+                disabled={triggerAccountDisabled && !item.value}
                 onChange={() => {
                   this.setState({
                     isCustomAccount: item.value,
@@ -817,7 +845,7 @@ export default class Push extends Component {
               (_.includes([PUSH_TYPE.CREATE, PUSH_TYPE.VIEW, PUSH_TYPE.PAGE], data.pushType) && data.appId) ||
               (data.pushType === PUSH_TYPE.DETAIL && data.selectNodeId) ||
               (data.pushType === PUSH_TYPE.NOTIFICATION && (data.title || '').trim()) ||
-              data.pushType === PUSH_TYPE.AUDIO) &&
+              (data.pushType === PUSH_TYPE.AUDIO && (!this.isTriggerAccountDisabled() || !!data.accounts.length))) &&
             !_.isEqual(data, this.cacheResult)
           }
           onSave={this.onSave}

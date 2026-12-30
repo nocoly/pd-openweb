@@ -2,7 +2,7 @@ import QRCode from '@mdfe/qrcode-base';
 import JsBarcode from 'jsbarcode';
 import loadScript from 'load-script';
 import localForage from 'localforage';
-import _, { get } from 'lodash';
+import _ from 'lodash';
 import {
   BAR_POSITION,
   LANDSCAPE_QR_CODE_SIZE,
@@ -13,6 +13,8 @@ import {
   QR_LAYOUT,
   QR_POSITION,
 } from 'worksheet/common/PrintQrBarCode/enum';
+import { getQrCodeSize, getQrTopTextNum } from './codeSize';
+import { getTextLineHeight, getTextLineHeightMm, wrapLabelTexts } from './textConfig';
 
 export const QRErrorCorrectLevel = {
   L: 1, // 7%
@@ -108,6 +110,18 @@ export default class Label {
     const { width, height, printType } = this.options;
     this.setLayout();
     this.unitSize = Math.min(width, height) / 30;
+    if (printType === PRINT_TYPE.QR && !this.options.useLegacyLayout) {
+      this.maxLineNumber =
+        this.options.layout === QR_LAYOUT.LANDSCAPE
+          ? width > (this.paddingX * 2 + this.codeSize + 2) * this.unitSize
+            ? Math.floor((25 * this.unitSize) / this.textLineHeight)
+            : 0
+          : Math.max(
+              0,
+              Math.floor((height - (this.paddingY + this.codeSize + 2) * this.unitSize) / this.textLineHeight),
+            );
+    }
+
     await this.loadScript('/staticfiles/pdf/pdfkit.standalone.min.js');
     await this.loadScript('/staticfiles/pdf/blob-stream.js');
     this.PDFDocument = window.PDFDocument;
@@ -136,28 +150,23 @@ export default class Label {
     this.paddingX = 3;
     this.paddingY = 2;
     this.fontSize = 5 * (this.options.fontSize || 1);
-    if (layout === QR_LAYOUT.PORTRAIT) {
-      this.codeSize = {
-        s: 11,
-        m: 16,
-        l: 20,
-        h: 24,
-      }[this.size];
-    } else {
-      this.codeSize = {
-        s: 13,
-        m: 16,
-        l: 20,
-        h: 24,
-      }[this.size];
-    }
-
-    this.topTextNum = {
-      s: 2,
-      m: 1,
-      l: 0,
-      h: 0,
-    }[this.size];
+    const unitSizeMm = Math.min(width, height) / 30;
+    // 未迁移模板继续使用原行高，避免编辑面板的整数值改变历史打印排版。
+    this.textLineHeight = this.options.useLegacyLayout
+      ? (this.options.printType === PRINT_TYPE.BAR ? 5 * getTextLineHeight(this.options.lineHeight) : 5) * unitSizeMm
+      : getTextLineHeightMm(this.options);
+    this.codeSize =
+      getQrCodeSize(
+        this.size,
+        width,
+        height,
+        this.options.qrCodeSizeMm,
+        layout === QR_LAYOUT.PORTRAIT ? 'p' : 'l',
+        this.options.useLegacyLayout,
+      ) / unitSizeMm;
+    this.topTextNum = this.options.useLegacyLayout
+      ? { s: 2, m: 1, l: 0, h: 0 }[this.size]
+      : getQrTopTextNum(height, unitSizeMm, this.textLineHeight, this.codeSize * unitSizeMm);
     this.barHeight =
       (width > height
         ? {
@@ -230,12 +239,14 @@ export default class Label {
 
     if (layout === QR_LAYOUT.PORTRAIT) {
       this.renderTexts(
-        labelData.texts.map((item, i) => ({
-          value: item.text,
-          align: firstIsBold && i === 0 ? 'center' : 'left',
-          isBold: firstIsBold && i === 0,
-          ...item,
-        })),
+        (this.options.useLegacyLayout ? labelData.texts : labelData.texts.slice(0, this.maxLineNumber)).map(
+          (item, i) => ({
+            value: item.text,
+            align: firstIsBold && i === 0 ? 'center' : 'left',
+            isBold: firstIsBold && i === 0,
+            ...item,
+          }),
+        ),
         {
           fontSize: mmToPt(this.fontSize * this.unitSize * 0.59),
           width: Math.ceil(mmToPt(width - this.paddingX * 2 * this.unitSize)),
@@ -247,8 +258,7 @@ export default class Label {
           ),
         },
       );
-    } else {
-      // maxLineNumber
+    } else if (this.options.useLegacyLayout) {
       this.renderTexts(
         labelData.texts.slice(0, this.topTextNum).map((item, i) => ({
           value: item.text,
@@ -279,6 +289,33 @@ export default class Label {
           fontSize: mmToPt(this.fontSize * this.unitSize * 0.59),
         },
       );
+    } else {
+      const fontSize = mmToPt(this.fontSize * this.unitSize * 0.59);
+      const fullWidth = mmToPt(width - this.paddingX * 2 * this.unitSize);
+      const sideWidth = fullWidth - mmToPt((this.codeSize + 2) * this.unitSize);
+      const lines = wrapLabelTexts(
+        labelData.texts.map((item, i) => ({ ...item, isBold: firstIsBold && i === 0 })),
+        {
+          maxLines: this.maxLineNumber,
+          getWidth: index => (index < this.topTextNum ? fullWidth : sideWidth),
+          measureText: (text, item) => {
+            this.doc.font(item.isBold ? 'alibabaBold' : 'alibaba').fontSize(fontSize);
+            return this.doc.widthOfString(text);
+          },
+        },
+      );
+      lines.forEach((line, index) => {
+        this.renderTexts([{ ...line, value: line.text, forceInLine: true }], {
+          left: mmToPt(
+            index >= this.topTextNum && position === QR_POSITION.LEFT
+              ? (this.paddingX + this.codeSize + 2) * this.unitSize
+              : this.paddingX * this.unitSize,
+          ),
+          top: mmToPt(this.paddingY * this.unitSize + this.textLineHeight * index),
+          width: line.width,
+          fontSize,
+        });
+      });
     }
 
     this.renderQrCode(labelData.value);
@@ -386,6 +423,7 @@ export default class Label {
     const { doc } = this;
     doc.fillColor(color);
     let textTop = top;
+    let renderedLines = 0;
 
     function applyFont(isBold, size) {
       doc.font(isBold ? 'alibabaBold' : 'alibaba').fontSize(size);
@@ -393,6 +431,13 @@ export default class Label {
 
     function render(textsForRender) {
       textsForRender.forEach(text => {
+        if (
+          _this.options.printType === PRINT_TYPE.QR &&
+          !_this.options.useLegacyLayout &&
+          renderedLines >= _this.maxLineNumber
+        )
+          return;
+        renderedLines += 1;
         const { value, align = 'left', forceInLine, isBold } = text;
         let textFontSize = fontSize;
         applyFont(isBold, textFontSize);
@@ -407,7 +452,7 @@ export default class Label {
           }
         }
 
-        const normalTextHeight = mmToPt((_this.fontSize * _this.unitSize) / (get(_this, 'options.fontSize') || 1));
+        const normalTextHeight = mmToPt(_this.textLineHeight);
         // 上面已按真实宽度切行 / 压缩字号，每段必定单行
         const textHeight = textFontSize * 1.5;
         // 传了 width 时 PDFKit 一定会走自动折行，这里改为不传 width、自行处理对齐，避免二次折行
@@ -456,10 +501,9 @@ export default class Label {
         position === QR_POSITION.LEFT
           ? this.paddingX * this.unitSize
           : width - (this.paddingX + this.codeSize) * this.unitSize;
-      top =
-        this.size === 'l'
-          ? (height - this.codeSize * this.unitSize) / 2
-          : (this.paddingY + 5 * this.topTextNum + 2) * this.unitSize;
+      top = (this.options.useLegacyLayout ? this.size === 'l' : this.topTextNum === 0)
+        ? (height - this.codeSize * this.unitSize) / 2
+        : (this.paddingY + 2) * this.unitSize + this.textLineHeight * this.topTextNum;
     }
 
     return {

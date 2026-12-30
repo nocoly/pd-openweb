@@ -69,16 +69,6 @@ export const Wrap = styled.div`
       }
     }
   }
-  .Textarea {
-    font-size: 13px;
-    border: 1px solid var(--color-border-primary);
-    &:hover {
-      border-color: var(--color-text-disabled);
-    }
-    &:focus {
-      border-color: var(--color-primary);
-    }
-  }
   .cover {
     position: fixed;
     left: 0;

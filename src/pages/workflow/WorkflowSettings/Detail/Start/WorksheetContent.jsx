@@ -1,6 +1,6 @@
 import React, { Fragment } from 'react';
 import cx from 'classnames';
-import { Radio, Select } from 'ming-ui/antd-components';
+import { Checkbox, Radio, Select } from 'ming-ui/antd-components';
 import { APP_TYPE, TRIGGER_ID } from '../../enum';
 import { SelectFields, TriggerCondition } from '../components';
 
@@ -81,6 +81,15 @@ export default ({
                   <div className="textSecondary mTop5 Font13">
                     {_l('当以上指定的其中一个字段新增或更新时将触发流程，如未指定则表示任何字段新增或更新时都会触发')}
                   </div>
+                  {isSheet && Array.isArray(data.assignFieldIds) && data.assignFieldIds.length > 0 && (
+                    <Checkbox
+                      className="mTop8 Font13"
+                      checked={!!data.onlyValueChanged}
+                      onChange={event => updateSource({ onlyValueChanged: event.target.checked })}
+                    >
+                      {_l('仅单行数据中以上任一字段值变化时触发')}
+                    </Checkbox>
+                  )}
                 </div>
               </Fragment>
             )}

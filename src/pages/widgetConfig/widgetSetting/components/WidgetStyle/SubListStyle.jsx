@@ -25,7 +25,7 @@ const getDisplayOptions = layerControlId => [
 ];
 
 export default function SubListStyle(props) {
-  const { data, onChange } = props;
+  const { data, onChange, capabilities, getCheckboxStatus } = props;
   const {
     showtype = '1',
     blankrow = '1',
@@ -52,23 +52,29 @@ export default function SubListStyle(props) {
     layercontrolid &&
     !_.find(tableData, t => t.value === layercontrolid) &&
     _.find(tableControls, t => t.controlId === layercontrolid);
+  const has = capability => !capabilities || capabilities.includes(capability);
+  const showNumberState = getCheckboxStatus
+    ? getCheckboxStatus('subListShowNumber', control => _.get(control, 'advancedSetting.hidenumber') !== '1')
+    : { checked: hidenumber !== '1', indeterminate: false };
 
   return (
     <Fragment>
       <TableConfig {...props} />
-      <SettingItem hidden={direction === '1'}>
-        <div className="settingItemTitle">{_l('冻结列')}</div>
-        <Select
-          className="w100"
-          value={freezeIds[0] || '0'}
-          listHeight={250}
-          options={DISPLAY_FROZEN_OPTIONS}
-          onChange={value => {
-            onChange(handleAdvancedSettingChange(data, { freezeids: value === '0' ? '' : JSON.stringify([value]) }));
-          }}
-        />
-      </SettingItem>
-      {isRelateTable && direction !== '1' && (
+      {has('subListFreeze') && (
+        <SettingItem hidden={direction === '1'}>
+          <div className="settingItemTitle">{_l('冻结列')}</div>
+          <Select
+            className="w100"
+            value={freezeIds[0] || '0'}
+            listHeight={250}
+            options={DISPLAY_FROZEN_OPTIONS}
+            onChange={value => {
+              onChange(handleAdvancedSettingChange(data, { freezeids: value === '0' ? '' : JSON.stringify([value]) }));
+            }}
+          />
+        </SettingItem>
+      )}
+      {has('subListTree') && isRelateTable && direction !== '1' && (
         <SettingItem>
           <div className="settingItemTitle">
             {_l('树形表格')}
@@ -116,86 +122,98 @@ export default function SubListStyle(props) {
           </div>
         </SettingItem>
       )}
-      {layercontrolid && <TreeTableLevel {...props} />}
-      <SettingItem hidden={direction === '1'}>
-        <div className="settingItemTitle">{_l('显示方式')}</div>
-        <Segmented
-          block
-          value={showtype}
-          options={getDisplayOptions(layercontrolid)}
-          onChange={value => onChange(handleAdvancedSettingChange(data, { showtype: value }))}
-        />
-      </SettingItem>
-      <SettingItem hidden={direction === '1'}>
-        <div className="settingItemTitle">
-          {_l('默认空行')}
-          <Tooltip
-            placement="bottom"
-            title={_l('开启后无论子表中是否存在记录，都会显示固定数量的行数。当子表没有记录时，将显示空白行。')}
-          >
-            <i className="icon-help tipsIcon textTertiary Font16 pointer"></i>
-          </Tooltip>
-        </div>
-        <div className="flexCenter">
-          <AttachmentConfig
-            data={handleAdvancedSettingChange(data, { blankrow })}
-            attr="blankrow"
-            maxNum={Number(rownum) || 15}
-            minCount={0}
-            onChange={value => {
-              let tempRow = getAdvanceSetting(value, 'blankrow');
-
-              if (tempRow > Number(rownum)) {
-                tempRow = Number(rownum) || 0;
-              }
-
-              onChange(handleAdvancedSettingChange(data, { blankrow: tempRow.toString() }));
-            }}
+      {has('subListTree') && layercontrolid && <TreeTableLevel {...props} />}
+      {has('subListPagination') && (
+        <SettingItem hidden={direction === '1'}>
+          <div className="settingItemTitle">{_l('显示方式')}</div>
+          <Segmented
+            block
+            value={showtype}
+            options={getDisplayOptions(layercontrolid)}
+            onChange={value => onChange(handleAdvancedSettingChange(data, { showtype: value }))}
           />
-          <span className="mLeft12">{_l('行')}</span>
-        </div>
-      </SettingItem>
-      <SettingItem hidden={direction === '1'}>
-        <div className="settingItemTitle">
-          {showtype === '1' ? _l('最大高度（滚动方式）') : _l('最大高度（每页行数）')}
-        </div>
-        <div className="flexCenter">
-          <AttachmentConfig
-            data={handleAdvancedSettingChange(data, { rownum })}
-            attr="rownum"
-            maxNum={200}
-            onChange={value => {
-              let tempRowNum = getAdvanceSetting(value, 'rownum');
+        </SettingItem>
+      )}
+      {has('subListBlankRow') && (
+        <SettingItem hidden={direction === '1'}>
+          <div className="settingItemTitle">
+            {_l('默认空行')}
+            <Tooltip
+              placement="bottom"
+              title={_l('开启后无论子表中是否存在记录，都会显示固定数量的行数。当子表没有记录时，将显示空白行。')}
+            >
+              <i className="icon-help tipsIcon textTertiary Font16 pointer"></i>
+            </Tooltip>
+          </div>
+          <div className="flexCenter">
+            <AttachmentConfig
+              data={handleAdvancedSettingChange(data, { blankrow })}
+              attr="blankrow"
+              maxNum={Number(rownum) || 15}
+              minCount={0}
+              onChange={value => {
+                let tempRow = getAdvanceSetting(value, 'blankrow');
 
-              if (tempRowNum < Number(blankrow)) {
-                tempRowNum = Number(blankrow) || 15;
-              }
+                if (tempRow > Number(rownum)) {
+                  tempRow = Number(rownum) || 0;
+                }
 
-              onChange(handleAdvancedSettingChange(data, { rownum: tempRowNum.toString() }));
-            }}
-          />
-          <span className="mLeft12">{_l('行')}</span>
-        </div>
-      </SettingItem>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('其他')}</div>
-        <div className="labelWrap">
-          <Checkbox
-            checked={hidenumber !== '1'}
-            onChange={event => {
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  hidenumber: !event.target.checked ? '1' : '0',
-                }),
-              );
-            }}
-            size="small"
-          >
-            {_l('显示序号')}
-          </Checkbox>
-        </div>
-        {direction !== '1' && <TitleWrapConfig {...props} />}
-      </SettingItem>
+                onChange(handleAdvancedSettingChange(data, { blankrow: tempRow.toString() }));
+              }}
+            />
+            <span className="mLeft12">{_l('行')}</span>
+          </div>
+        </SettingItem>
+      )}
+      {has('subListMaxHeight') && (
+        <SettingItem hidden={direction === '1'}>
+          <div className="settingItemTitle">
+            {showtype === '1' ? _l('最大高度（滚动方式）') : _l('最大高度（每页行数）')}
+          </div>
+          <div className="flexCenter">
+            <AttachmentConfig
+              data={handleAdvancedSettingChange(data, { rownum })}
+              attr="rownum"
+              maxNum={200}
+              onChange={value => {
+                let tempRowNum = getAdvanceSetting(value, 'rownum');
+
+                if (tempRowNum < Number(blankrow)) {
+                  tempRowNum = Number(blankrow) || 15;
+                }
+
+                onChange(handleAdvancedSettingChange(data, { rownum: tempRowNum.toString() }));
+              }}
+            />
+            <span className="mLeft12">{_l('行')}</span>
+          </div>
+        </SettingItem>
+      )}
+      {(has('subListShowNumber') || has('subListTitleWrap')) && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('其他')}</div>
+          {has('subListShowNumber') && (
+            <div className="labelWrap">
+              <Checkbox
+                checked={showNumberState.checked}
+                indeterminate={showNumberState.indeterminate}
+                onChange={event => {
+                  const getData = checked => handleAdvancedSettingChange(data, { hidenumber: checked ? '0' : '1' });
+                  onChange(
+                    getData(event.target.checked),
+                    'subListShowNumber',
+                    getCheckboxStatus ? { sourceData: getData(!event.target.checked) } : undefined,
+                  );
+                }}
+                size="small"
+              >
+                {_l('显示序号')}
+              </Checkbox>
+            </div>
+          )}
+          {has('subListTitleWrap') && direction !== '1' && <TitleWrapConfig {...props} />}
+        </SettingItem>
+      )}
     </Fragment>
   );
 }

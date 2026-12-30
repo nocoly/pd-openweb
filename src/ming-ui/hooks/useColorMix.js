@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useComposeRef } from '@rc-component/util';
+import { fillRef } from '@rc-component/util';
 import { observeColorMix } from 'src/utils/platform/theme/colorMix';
 
 export default function useColorMix(mixes, forwardedRef) {
@@ -25,5 +25,11 @@ export default function useColorMix(mixes, forwardedRef) {
     };
   }, [mixes]);
 
-  return useComposeRef(setRef, forwardedRef);
+  return useCallback(
+    element => {
+      setRef(element);
+      fillRef(forwardedRef, element);
+    },
+    [setRef, forwardedRef],
+  );
 }

@@ -1,5 +1,6 @@
 import React, { Component } from 'react';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { formatFileSize } from 'src/utils/core/file';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import RegExpValidator from 'src/utils/domain/validation/expression';
@@ -8,7 +9,7 @@ import { hasAttachmentData } from '../attachment';
 import { handleMessageFilePreview } from '../MessageToolbar';
 import './index.less';
 
-export default class FileMessage extends Component {
+class FileMessage extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -84,7 +85,7 @@ export default class FileMessage extends Component {
 
     if (type === Constant.SESSIONTYPE_CALENDAR) {
       if (message.kcFile) {
-        previewAttachments(
+        this.props.openPreviewAttachments(
           {
             attachments: [message.kcFile],
             callFrom: 'kc',
@@ -148,3 +149,5 @@ export default class FileMessage extends Component {
     );
   }
 }
+
+export default withOpeners(FileMessage, { openPreviewAttachments: usePreviewAttachments });

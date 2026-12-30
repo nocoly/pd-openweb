@@ -548,7 +548,7 @@ export default function BuildProgress({ steps = {}, appName, startedAt, finished
     finishedAt && startedAt && finishedAt - startedAt >= 1000 ? formatDuration(finishedAt - startedAt) : '';
 
   return (
-    <Card $frozen={aborted}>
+    <Card className="mingo-build-progress" $frozen={aborted}>
       <SectionHeader>{_l('搭建应用')}</SectionHeader>
 
       <SchemePill

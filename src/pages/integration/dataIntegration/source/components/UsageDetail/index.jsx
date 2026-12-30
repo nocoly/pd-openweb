@@ -236,7 +236,7 @@ export default function UsageDetail({ projectId, sourceId }) {
       dataIndex: 'createTime',
       title: _l('创建时间'),
       render: item => {
-        return <span>{formatDate(item.createTime)}</span>;
+        return <span>{formatDate(item.createTime, projectId)}</span>;
       },
     },
   ];

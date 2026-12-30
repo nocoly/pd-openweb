@@ -6,8 +6,11 @@ import _ from 'lodash';
 import { navigateTo } from 'router/navigation/navigateTo';
 import styled from 'styled-components';
 import { SearchInput } from 'ming-ui';
-import { Modal, Tooltip } from 'ming-ui/antd-components';
+import { Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import externalPortalAjax from 'src/api/externalPortal';
+import { RoleItemWorkspaceEnv } from 'src/pages/Role/component/RoleWorkspaceEnv';
+import { useRoleConfirm } from 'src/pages/Role/component/useRoleConfirm';
 import DropOption from 'src/pages/Role/PortalCon/components/DropOption';
 import * as actions from 'src/pages/Role/PortalCon/redux/actions';
 import { AddWrap, WrapNav, WrapTableCon } from 'src/pages/Role/style';
@@ -148,7 +151,7 @@ class Con extends React.Component {
   delDialog = data => {
     const { portal = {}, appId, setPortalRoleList, setFastFilters } = this.props;
     const { roleList = [] } = portal;
-    return Modal.confirm({
+    return this.props.openConfirm({
       title: <span className="Red textError">{_l('你确认删除此角色吗？')}</span>,
       okButtonProps: {
         danger: true,
@@ -193,6 +196,7 @@ class Con extends React.Component {
               {list.map(o => {
                 return (
                   <li
+                    key={o.roleId}
                     className={cx('flexRow alignItemsCenter', { cur: roleId === o.roleId })}
                     onClick={() => {
                       this.setState(
@@ -262,6 +266,7 @@ class Con extends React.Component {
                 const roleDescription = getTranslatedRoleDescription(appId, o);
                 return (
                   <li
+                    key={o.roleId}
                     className={cx('flexRow alignItemsCenter navRoleLi', { cur: roleId === o.roleId })}
                     onClick={() => {
                       this.props.setQuickTag({ roleId: o.roleId, tab: 'user' });
@@ -323,7 +328,7 @@ class Con extends React.Component {
                   }, 0);
                 }}
               >
-                <i class="ming Icon icon-add icon icon-undefined"></i>
+                <i className="ming Icon icon-add icon icon-undefined"></i>
                 {_l('创建角色')}
               </AddWrap>
             )}
@@ -333,8 +338,11 @@ class Con extends React.Component {
     );
   };
   render() {
+    const { appId, portal = {} } = this.props;
+
     return (
       <Wrap className="flexRow">
+        <RoleItemWorkspaceEnv appId={appId} roleId={this.state.roleId} roleList={portal.roleList} />
         <WrapNav className="flexColumn">{this.renderNav()}</WrapNav>
         <WrapTableCon className="flex overflowHidden flexColumn Relative">{this.renderCon()}</WrapTableCon>
       </Wrap>
@@ -347,4 +355,4 @@ const mapStateToProps = state => ({
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
 
-export default connect(mapStateToProps, mapDispatchToProps)(Con);
+export default connect(mapStateToProps, mapDispatchToProps)(withOpeners(Con, { openConfirm: useRoleConfirm }));

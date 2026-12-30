@@ -84,8 +84,22 @@ export const getKeyValueFormData = formData => {
   }, {});
 };
 
-export const getEnv = (reference, { isDisabled = false, isMobile = false } = {}) => {
-  const result = {};
+export const getEnv = (
+  reference,
+  { isDisabled = false, isMobile = false, appId, worksheetId, viewId, recordId, projectId, from } = {},
+) => {
+  // 同名引用别名优先，避免旧组件把环境参数当成字段 ID。
+  const result = {
+    appId: appId || '',
+    worksheetId: worksheetId || '',
+    viewId: viewId || '',
+    recordId:
+      typeof recordId === 'string' && !/^(temp-|default-|empty-|public-|_?FAKE_RECORD_ID)/.test(recordId)
+        ? recordId
+        : '',
+    projectId: projectId || '',
+    from: from ?? 0,
+  };
   reference.forEach(i => {
     if (i.name) {
       result[i.name] = i.cid;

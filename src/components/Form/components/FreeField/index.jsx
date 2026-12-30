@@ -53,6 +53,12 @@ export default function FreeField(props) {
         compReRenderFlag={flag}
         widgetParams={{
           env: getEnv(reference, {
+            appId: props.appId,
+            worksheetId,
+            viewId: props.viewIdForPermit || props.freeFieldViewId,
+            recordId,
+            projectId: props.projectId,
+            from: props.from,
             isMobile: browserIsMobile(),
             isDisabled: disabled,
           }),
@@ -75,7 +81,13 @@ export default function FreeField(props) {
 
 FreeField.propTypes = {
   value: PropTypes.any,
+  appId: PropTypes.string,
+  worksheetId: PropTypes.string,
+  projectId: PropTypes.string,
+  from: PropTypes.number,
   recordId: PropTypes.string,
+  viewIdForPermit: PropTypes.string,
+  freeFieldViewId: PropTypes.string,
   onChange: PropTypes.func,
   advancedSetting: PropTypes.object,
   addRefreshEvents: PropTypes.func,

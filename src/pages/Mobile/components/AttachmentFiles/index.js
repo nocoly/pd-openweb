@@ -3,7 +3,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon, Progress, QiniuUpload } from 'ming-ui';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { checkFileAvailable } from 'src/components/UploadFiles/utils';
 import { getFilesSize } from 'src/utils/core/file';
 import { generateRandomPassword } from 'src/utils/core/string';
@@ -48,6 +49,8 @@ export class UploadFileWrapper extends Component {
     } = self.props;
     const method = {
       async onAdd(uploader, files, nextStart) {
+        if (!self.uploadContainer) return;
+
         if (_.isEmpty(files)) {
           self.props.onChange([]);
           return;
@@ -75,6 +78,8 @@ export class UploadFileWrapper extends Component {
             self.setUploadLock(uploader, false);
             return;
           }
+
+          if (!self.uploadContainer) return;
 
           if (!available) {
             alert(_l('应用附件上传量已到最大值'), 3);
@@ -144,6 +149,7 @@ export class UploadFileWrapper extends Component {
               };
               addFiles.push({ id: item.id, progress: 0, base });
             });
+          self.currentFile = uploader;
           const newFiles = self.state.files.concat(addFiles);
           self.setState({
             files: newFiles,
@@ -214,10 +220,14 @@ export class UploadFileWrapper extends Component {
                 quality: 0.3,
               });
 
+              if (!self.uploadContainer) return;
+              if (newFile === nativeFile) continue;
+
               file.size = newFile.size;
               file.setSource({ size: newFile.size });
               file.getSource().setSource(newFile);
             } catch (error) {
+              if (!self.uploadContainer) return;
               console.error(error);
             }
           }
@@ -281,6 +291,13 @@ export class UploadFileWrapper extends Component {
 
         self.setUploadLock(uploader, false);
         self.removeFile(uploader, error.file);
+        const id = error.file?.id;
+
+        if (id && self.state.files.some(file => file.id === id)) {
+          const files = self.state.files.filter(file => file.id !== id);
+          self.setState({ files });
+          self.props.onChange(files, !files.some(file => 'progress' in file));
+        }
       },
       onInit() {
         const ele = self.uploadContainer && self.uploadContainer.querySelector('input');
@@ -374,7 +391,7 @@ export class UploadFileWrapper extends Component {
   }
 }
 
-export default class AttachmentList extends Component {
+class AttachmentList extends Component {
   static defaultProps = {
     width: 120,
   };
@@ -395,7 +412,7 @@ export default class AttachmentList extends Component {
       hideFunctions.push('download', 'share', 'saveToKnowlege');
     }
 
-    previewAttachments({
+    this.props.openPreviewAttachments({
       index: index || 0,
       attachments: updateTime
         ? attachments
@@ -416,11 +433,14 @@ export default class AttachmentList extends Component {
   renderImage(item, index) {
     const isKc = item.refId ? true : false;
     const path = item.previewUrl || item.viewUrl || item.url || '';
+    const isHeif = /^\.hei[cf]$/i.test(item.fileExt || item.ext);
     const url = isKc
       ? `${item.middlePath + item.middleName}`
-      : path.indexOf('imageView2') > -1
-        ? path.replace(/imageView2\/\d\/w\/\d+\/h\/\d+(\/q\/\d+)?/, 'imageView2/1/w/200/h/140')
-        : `${path}&imageView2/1/w/200/h/140`;
+      : isHeif
+        ? path
+        : path.indexOf('imageView2') > -1
+          ? path.replace(/imageView2\/\d\/w\/\d+\/h\/\d+(\/q\/\d+)?/, 'imageView2/1/w/200/h/140')
+          : `${path}&imageView2/1/w/200/h/140`;
     return (
       <div
         key={item.fileID}
@@ -501,3 +521,5 @@ export default class AttachmentList extends Component {
     );
   }
 }
+
+export default withOpeners(AttachmentList, { openPreviewAttachments: usePreviewAttachments });

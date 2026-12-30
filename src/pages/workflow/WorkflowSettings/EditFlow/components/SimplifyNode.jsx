@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import cx from 'classnames';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 
 const Box = styled.div`
   min-width: 160px;
@@ -85,7 +85,7 @@ export default props => {
       text: _l('删除'),
       icon: 'trash',
       events: () => {
-        Modal.confirm({
+        props.openConfirm({
           title: (
             <span
               style={{

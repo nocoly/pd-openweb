@@ -6,6 +6,7 @@ import { Icon, LoadDiv, ScrollView, SvgIcon, UserHead } from 'ming-ui';
 import { Checkbox, Input, Modal } from 'ming-ui/antd-components';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementApi from 'src/api/appManagement';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const AppDialogContent = styled.div`
   height: calc(100vh - 190px);
@@ -86,6 +87,10 @@ const onSort = data => data.sort((a, b) => new Date(b.ctime) - new Date(a.ctime)
 const SelectApp = props => {
   const {
     projectId,
+    dateFormat,
+    timeFormat,
+    // projectId 原本仅用于查询，显式开启组织格式以保持其他入口的原始日期展示。
+    useProjectDateFormat = false,
     unionId = undefined,
     unique = false,
     ajaxFun = 'getAppsForProject',
@@ -200,7 +205,11 @@ const SelectApp = props => {
       dataIndex: 'createTime',
       title: _l('创建时间'),
       render: item => {
-        return <div>{item.ctime}</div>;
+        return (
+          <div>
+            {formatProjectDate(item.ctime, useProjectDateFormat ? projectId : undefined, { dateFormat, timeFormat })}
+          </div>
+        );
       },
     },
     {
@@ -282,90 +291,31 @@ const SelectApp = props => {
   );
 };
 
-function SelectAppDialog({
-  visible,
-  title,
-  overlayClosable,
-  okButtonProps,
-  extraFooter,
-  zIndex,
-  onOk,
-  onClose,
-  ...options
-}) {
+const getDialogSelectAppProps = props => ({ ...props, closeFnName: 'onDestroy' });
+
+export function DialogSelectAppModal(props) {
+  const { onClose, onDestroy, onOk } = props;
   const [selectedApps, setSelectedApps] = useState([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  useEffect(() => {
+    const handlePopState = () => onDestroy?.();
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
 
   const handleConfirm = async () => {
-    if (submitting) return;
+    if (confirmLoading) return;
 
-    setSubmitting(true);
+    setConfirmLoading(true);
 
     try {
-      if (_.isFunction(onOk)) {
-        await onOk(selectedApps);
-      }
-
+      await onOk?.(selectedApps);
       onClose();
-    } catch (error) {
-      setSubmitting(false);
-      throw error;
+    } catch {
+      setConfirmLoading(false);
     }
-  };
-
-  return (
-    <Modal
-      open={visible}
-      title={title ?? _l('选择应用')}
-      width={700}
-      zIndex={zIndex}
-      mask={{ closable: overlayClosable !== false }}
-      okText={_l('确定')}
-      cancelText={_l('取消')}
-      okButtonProps={{ ...okButtonProps, disabled: !selectedApps.length, loading: submitting }}
-      footerLeftElement={
-        <div className="minWidth0 flexRow alignItemsCenter">
-          {!!selectedApps.length && (
-            <div className="textTertiary Font14 mRight20">{_l('已选择%0个应用', selectedApps.length)}</div>
-          )}
-          {extraFooter}
-        </div>
-      }
-      onOk={handleConfirm}
-      onCancel={onClose}
-    >
-      <SelectApp {...options} onSelectionChange={setSelectedApps} />
-    </Modal>
-  );
-}
-
-export function useSelectAppDialog() {
-  return useFunctionWrapComponent(SelectAppDialog);
-}
-
-export function dialogSelectApp(options = {}) {
-  let modal;
-  let selectedApps = [];
-  const handlePopState = () => modal.destroy();
-
-  const handleCancel = () => {
-    if (_.isFunction(options.onClose)) {
-      options.onClose();
-    }
-  };
-
-  const handleConfirm = () => {
-    const result = _.isFunction(options.onOk) ? options.onOk(selectedApps) : undefined;
-
-    if (result && _.isFunction(result.then)) {
-      return result.then(value => {
-        handleCancel();
-        return value;
-      });
-    }
-
-    handleCancel();
-    return result;
   };
 
   const renderFooterLeftElement = () => (
@@ -373,35 +323,31 @@ export function dialogSelectApp(options = {}) {
       {!!selectedApps.length && (
         <div className="textTertiary Font14 mRight20">{_l('已选择%0个应用', selectedApps.length)}</div>
       )}
-      {options.extraFooter}
+      {props.extraFooter}
     </div>
   );
 
-  const handleSelectionChange = apps => {
-    selectedApps = apps;
-    modal.update({ okButtonProps: { ...options.okButtonProps, disabled: !selectedApps.length } });
-  };
-
-  modal = Modal.info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    cancelText: _l('取消'),
-    content: <SelectApp {...options} onSelectionChange={handleSelectionChange} />,
-    footerLeftElement: renderFooterLeftElement,
-    mask: { closable: options.overlayClosable !== false },
-    okButtonProps: { ...options.okButtonProps, disabled: true },
-    okCancel: true,
-    okText: _l('确定'),
-    onCancel: handleCancel,
-    onOk: handleConfirm,
-    title: options.title ?? _l('选择应用'),
-    width: 700,
-    zIndex: options.zIndex,
-  });
-
-  window.addEventListener('popstate', handlePopState);
-
-  return modal;
+  return (
+    <Modal
+      open={props.visible}
+      centered
+      cancelText={_l('取消')}
+      confirmLoading={confirmLoading}
+      footerLeftElement={renderFooterLeftElement}
+      mask={{ closable: props.overlayClosable !== false }}
+      okButtonProps={{ ...props.okButtonProps, disabled: !selectedApps.length }}
+      okText={_l('确定')}
+      onCancel={onClose}
+      onOk={handleConfirm}
+      title={props.title ?? _l('选择应用')}
+      width={700}
+      zIndex={props.zIndex}
+    >
+      <SelectApp {...props} onSelectionChange={setSelectedApps} />
+    </Modal>
+  );
 }
 
-export default dialogSelectApp;
+export function useDialogSelectApp() {
+  return useFunctionWrapComponent(DialogSelectAppModal, getDialogSelectAppProps);
+}

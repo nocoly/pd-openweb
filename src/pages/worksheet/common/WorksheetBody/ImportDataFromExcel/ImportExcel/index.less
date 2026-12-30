@@ -1,9 +1,4 @@
 ﻿.workSheetUploadExcel {
-  .useHelp {
-    position: absolute;
-    top: 58px;
-    right: 24px;
-  }
   .uploadExcel {
     width: 100%;
     color: var(--color-text-secondary);
@@ -20,125 +15,77 @@
       height: 230px;
       border: 2px dashed;
     }
-    .uploadIcon {
-      font-size: 258px;
-      display: block;
-      margin-top: -26px;
-    }
-    .dropDesc {
-      margin-top: -36px;
-    }
-    .fgSuccess {
-      color: var(--color-success);
-    }
-    .fgError {
-      color: var(--color-error);
-    }
-    .bgSuccess {
-      background: var(--color-success);
-    }
-    .bgError {
-      background: red;
-    }
-    .fileList {
-      width: 100%;
-      box-sizing: border-box;
-      .fileListItem {
-        display: flex;
-        height: 45px;
-        line-height: 45px;
-        border-bottom: 1px solid var(--color-border-primary);
-      }
-      .fileListItem > div {
-        vertical-align: middle;
-        white-space: nowrap;
-        word-wrap: break-word;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .fileListName {
-        min-width: 40px;
-        flex: 1;
-        margin-right: 15px;
-        .type {
-          width: 21px;
-          height: 24px;
-          vertical-align: top;
-          display: inline-block;
-          margin-top: 12px;
-          margin-right: 14px;
-        }
-      }
-      .fileListSize {
-        width: 113px;
-        margin-right: 15px;
-      }
-      .fileListProgress {
-        width: 275px;
-        margin-right: 15px;
-        .uploadPercentage {
-          height: 49px;
-          line-height: 49px;
-          position: relative;
-        }
-        .progressTitle {
-          position: absolute;
-          top: 8px;
-          left: 0;
-          display: block;
-          height: 100%;
-          line-height: inherit;
-        }
-        .progressContainer {
-          height: 4px;
-          width: 170px;
-          margin-top: 15px;
-          background: var(--color-border-primary);
-          float: left;
-        }
-        .uploadPercentageText {
-          width: 40px;
-          margin-left: 10px;
-          float: left;
-          text-align: center;
-        }
-        .uploadPercentageText.Icon {
-          font-size: 16px;
-          margin-top: 16px;
-        }
-      }
-      .fileListPosition {
-        width: 155px;
-        margin-right: 15px;
-      }
-      .fileListAction {
-        width: 60px;
-        .fileListActionBtn {
-          user-select: none;
-          font-size: 18px;
-          color: var(--color-text-tertiary);
-        }
-        .textIcon {
-          font-size: 26px;
-          margin-left: 4px;
-        }
-      }
-    }
-    .fileList.fileListHeader {
-      font-size: 14px;
-      margin-top: 12px;
-      border-top: 1px solid var(--color-border-primary);
-    }
-    .fileList.fileListBody {
-      height: 90px;
-      .fileListItem {
-        height: 49px;
-        line-height: 49px;
-      }
-    }
   }
   .buttons {
     margin-top: 25px;
     text-align: right;
+  }
+}
+
+.worksheetImportTemplateOption {
+  .icon-new_excel {
+    color: var(--color-success);
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+}
+
+.workSheetUploadExcelUnified {
+  .ant-modal-content,
+  .ant-modal-container {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ant-modal-body {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .uploadExcel {
+    min-height: 0;
+    overflow: auto;
+
+    .optionContent {
+      flex: 1;
+      min-height: 160px;
+    }
+
+    .unifiedDropContainer {
+      padding: 24px;
+      height: 100%;
+      margin-bottom: 0;
+      border-color: var(--color-border-primary);
+      border-radius: 8px;
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+
+      .templateExcelIcon {
+        color: var(--color-text-disabled);
+        font-size: 44px;
+
+        &.hasUploadFile {
+          color: var(--color-success);
+        }
+      }
+
+      .uploadedFileName {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+        color: var(--color-text-secondary);
+      }
+    }
+  }
+
+  .noTemplateDescription {
+    margin-top: 14px;
+    line-height: 1.5;
+  }
+
+  .buttons {
+    margin-top: 24px;
   }
 }

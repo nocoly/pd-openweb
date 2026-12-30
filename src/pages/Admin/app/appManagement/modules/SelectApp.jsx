@@ -83,6 +83,7 @@ export default class SelectApp extends React.Component {
           const isSelect = _.findIndex(selectList, app => app.appId === item.appId) > -1;
           return (
             <Checkbox
+              key={item.appId}
               className="TxtMiddle selectAppSortableItem"
               checked={isSelect}
               onChange={() => this.updateSelectList(isSelect, item)}

@@ -3,11 +3,11 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Icon, ScrollView } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import addFriends from 'src/components/addFriends';
+import { useAddFriends } from 'src/components/addFriends';
 import SiderBarTabItem from '../components/SiderBarTabItem';
 import SiderBarTabList from '../components/SiderBarTabList';
 
-export default class SideBar extends React.Component {
+class SideBar extends React.Component {
   static propTypes = {
     type: PropTypes.string.isRequired,
     projectId: PropTypes.string,
@@ -79,7 +79,7 @@ export default class SideBar extends React.Component {
             block
             icon={<Icon icon="plus" />}
             onClick={() => {
-              addFriends({ selectProject: true });
+              this.props.openAddFriends({ selectProject: true });
             }}
           >
             {_l('添加联系人')}
@@ -95,4 +95,15 @@ export default class SideBar extends React.Component {
       </div>
     );
   }
+}
+
+export default function SideBarWithAddFriends(props) {
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
+
+  return (
+    <>
+      {addFriendsHolder}
+      <SideBar {...props} openAddFriends={openAddFriends} />
+    </>
+  );
 }

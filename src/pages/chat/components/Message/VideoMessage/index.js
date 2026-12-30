@@ -1,4 +1,6 @@
 import React, { Component } from 'react';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import * as utils from '../../../utils/';
 import { handleMessageFilePreview } from '../MessageToolbar';
 import './index.less';
@@ -13,7 +15,7 @@ const formatTime = (seconds = 0) => {
   return `${minute}:${second}`;
 };
 
-export default class VideoMessage extends Component {
+class VideoMessage extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -71,3 +73,5 @@ export default class VideoMessage extends Component {
     );
   }
 }
+
+export default withOpeners(VideoMessage, { openPreviewAttachments: usePreviewAttachments });

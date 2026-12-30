@@ -1,5 +1,5 @@
 /* 右键菜单项*/
-import React from 'react';
+import React, { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { Icon } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
@@ -93,14 +93,8 @@ const getMenuItems = props => {
           !isUrl &&
           (isAdmin || canEdit) && {
             key: 'uploadNewVersion',
-            className: 'kcUploadNewVersionMenuItem',
             icon: <Icon icon="attachment" />,
-            label: (
-              <>
-                {_l('上传新版本')}
-                <UploadNewVersion item={item} callback={props.performUpdateItem} />
-              </>
-            ),
+            label: _l('上传新版本'),
           },
         canEdit && {
           key: 'move',
@@ -132,18 +126,28 @@ const getMenuItems = props => {
 
 const RightMenu = props => {
   const { children, hideRightMenu, item } = props;
+  const uploadRef = useRef();
 
   return (
-    <Dropdown
-      trigger={['contextMenu']}
-      disabled={!item}
-      placement="bottomLeft"
-      classNames={{ root: 'rightMenu' }}
-      menu={{ items: getMenuItems(props), style: { minWidth: 180 } }}
-      onOpenChange={open => !open && hideRightMenu()}
-    >
-      {children}
-    </Dropdown>
+    <>
+      <UploadNewVersion ref={uploadRef} />
+      <Dropdown
+        trigger={['contextMenu']}
+        disabled={!item}
+        placement="bottomLeft"
+        classNames={{ root: 'rightMenu' }}
+        menu={{
+          items: getMenuItems(props),
+          style: { minWidth: 180 },
+          onClick: ({ key }) => {
+            if (key === 'uploadNewVersion') uploadRef.current?.open(item, props.performUpdateItem);
+          },
+        }}
+        onOpenChange={open => !open && hideRightMenu()}
+      >
+        {children}
+      </Dropdown>
+    </>
   );
 };
 

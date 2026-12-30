@@ -11,6 +11,7 @@ import * as actions from 'src/pages/Role/AppRoleCon/redux/actions';
 import { getColor, getIcon, getTxtColor } from 'src/pages/Role/AppRoleCon/UserCon/config';
 import Table from 'src/pages/Role/component/Table';
 import DropOption from 'src/pages/Role/PortalCon/components/DropOption';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 
 const pageSize = 1000;
 const SearchInputCon = styled(SearchInput)`
@@ -162,7 +163,7 @@ function Others(props) {
       className: 'timeTr',
       minW: 130,
       render: (text, data) => {
-        return createTimeSpan(data.operateTime);
+        return formatProjectTimeSpan(data.operateTime, projectId);
       },
     },
     {

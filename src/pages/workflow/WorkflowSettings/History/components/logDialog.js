@@ -6,11 +6,12 @@ import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import { LoadDiv, ScrollView } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { Modal, Space } from 'ming-ui/antd-components';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../../../api/flowNode';
 import useGetHelp from 'src/components/Mingo/ChatBot/components/GetHelp';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
+import flowNodeApi from '../../../apiV2/flowNode';
 import { ACTION_ID, AGENT_TOOLS, APP_TYPE } from '../../enum';
 import { getToolName } from '../../utils';
 
@@ -196,11 +197,17 @@ export function normalizeAgentErrorMessage(value) {
   return text;
 }
 
-export const isAgentLogItemFailed = item => item?.failed === true || item?.toolCall?.failed === true;
+const isAgentModelRetry = item => item?.role === 'assistant' && item.metadata?.retry === true;
+
+export const isAgentLogItemFailed = item =>
+  item?.failed === true ||
+  item?.toolCall?.failed === true ||
+  (isAgentModelRetry(item) && item.metadata.failed === true);
 
 const getAgentLogErrorMessage = (item, fallbackErrorMessage) => {
   const values = [
     item?.errorMessage,
+    isAgentModelRetry(item) ? item.metadata.retryMessage : undefined,
     item?.toolCall?.errorMessage,
     item?.toolCall?.responseData,
     item?.text,
@@ -221,6 +228,44 @@ export const decorateFailedAgentHistory = (history = [], fallbackErrorMessage = 
     isAgentLogItemFailed(item) ? { ...item, errorMessage: getAgentLogErrorMessage(item, fallbackErrorMessage) } : item,
   );
 
+const isMergeableAgentReply = item =>
+  item?.role === 'assistant' &&
+  item.isUser &&
+  !item.toolCall &&
+  !isAgentModelRetry(item) &&
+  !isAgentLogItemFailed(item);
+
+const mergeAgentHistoryReplies = history => {
+  const rows = [];
+
+  for (let index = 0; index < history.length; index++) {
+    const item = history[index];
+    const reply = history[index + 1];
+
+    if (item.role !== 'user' || !item.isUser || isAgentLogItemFailed(item) || !isMergeableAgentReply(reply)) {
+      rows.push(item);
+      continue;
+    }
+
+    const replies = [reply.text];
+    index++;
+
+    while (isMergeableAgentReply(history[index + 1])) {
+      index++;
+      replies.push(history[index].text);
+    }
+
+    rows.push({
+      ...item,
+      metadata: reply.metadata,
+      utime: reply.ctime,
+      toolCall: { responseData: replies.join('') },
+    });
+  }
+
+  return rows;
+};
+
 const FailureStatus = ({ item }) => {
   if (item.role === 'agent' && item.failed) {
     return <FailureTag>{_l('本轮未完成')}</FailureTag>;
@@ -230,6 +275,7 @@ const FailureStatus = ({ item }) => {
 };
 
 export const ListIcon = ({ item, model }) => {
+  const isModelLog = item.role === 'user' || (item.role === 'assistant' && (!item.toolCall || isAgentModelRetry(item)));
   const { icon, ...style } = (() => {
     if (item.role === 'memory') {
       return {
@@ -263,7 +309,7 @@ export const ListIcon = ({ item, model }) => {
       };
     }
 
-    if (item.role === 'user' || (item.role === 'assistant' && !item.toolCall)) {
+    if (isModelLog) {
       return {
         ...(_.includes(model, 'GPT')
           ? MODEL_ICON.GPT
@@ -298,7 +344,7 @@ export const ListIcon = ({ item, model }) => {
     }
 
     return {
-      icon: 'icon-tune',
+      icon: item.toolCall?.name === 'get_history_attachment' ? 'icon-attachment' : 'icon-tune',
       color: 'rgba(0, 0, 0, 0.5)',
     };
   })();
@@ -309,16 +355,14 @@ export const ListIcon = ({ item, model }) => {
     model: _l('选择模型'),
   };
 
-  const isTool =
-    !_.includes(['memory', 'agent', 'ocr', 'model', 'user'], item.role) &&
-    !(item.role === 'assistant' && !item.toolCall);
+  const isTool = !_.includes(['memory', 'agent', 'ocr', 'model'], item.role) && !isModelLog;
   const name = _.includes(['memory', 'agent', 'ocr', 'model'], item.role)
     ? TEXT[item.role]
     : !isTool
       ? model
-      : item.flowNode?.id !== item.flowNode?.name
+      : item.flowNode?.name?.trim() && item.flowNode.id !== item.flowNode.name
         ? item.flowNode.name
-        : getToolName(item.toolCall?.name);
+        : getToolName(item.toolCall?.name) || item.toolCall?.name || _l('工具');
   const desc = isTool && typeof item.flowNode?.desc === 'string' ? item.flowNode.desc.trim() : '';
   const title = desc ? `${name}（${desc}）` : name;
 
@@ -337,6 +381,7 @@ export const ListIcon = ({ item, model }) => {
 const LogDialog = props => {
   const { open: openGetHelp, holder: getHelpHolder } = useGetHelp();
   const { processId, nodeId, instanceId, onClose } = props;
+  const showPlatformFeedback = window.platformENV.isPlatform && !window.platformENV.isLocal;
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [folds, setFolds] = useState([]);
   const [list, setList] = useState(null);
@@ -463,33 +508,15 @@ const LogDialog = props => {
           ];
           const modelData = getModel ? [{ ...getModel, role: 'model' }] : [];
           const ocrData = ocr ? [{ ...ocr, role: 'ocr' }] : [];
-          const historyData = decoratedHistory
-            .map((o, index) => {
-              const nextItem = decoratedHistory[index + 1] || {};
-
-              if (o.isUser && nextItem.isUser && nextItem.role === 'assistant' && !isAgentLogItemFailed(nextItem)) {
-                nextItem.isDelete = true;
-
-                return {
-                  ...o,
-                  utime: nextItem.ctime,
-                  toolCall: {
-                    responseData: _.slice(decoratedHistory, index)
-                      .filter(o => o.isUser && o.role === 'assistant')
-                      .map(o => o.text)
-                      .join(''),
-                  },
-                };
-              }
-
-              return o;
-            })
-            .filter(o => !o.isDelete);
+          const historyData = mergeAgentHistoryReplies(decoratedHistory);
 
           setFolds(memoryData.length ? [0] : []);
           setList(memoryData.concat(agentData, modelData, ocrData, historyData));
           setModel(model);
-          setSupport({ totalTokens, price });
+          setSupport({
+            totalTokens: totalTokens ?? _.sumBy(history, item => Number(item.metadata?.totalTokens) || 0),
+            price: price ?? _.sumBy(history, item => Number(item.metadata?.price) || 0),
+          });
         },
       )
       .catch(() => {
@@ -538,13 +565,21 @@ const LogDialog = props => {
                 </ul>
               </ScrollView>
 
-              {window.platformENV.isPlatform && (
+              {showPlatformFeedback ? (
                 <div
                   className="colorPrimary hoverColorPrimaryDark Font14 flexRow alignItemsCenter pointer pLeft16"
                   style={{ height: 40 }}
                   onClick={() => openGetHelp({ type: 2, instanceId, flowNodeId: nodeId, chatbotId: processId })}
                 >
                   {_l('反馈给平台')}
+                </div>
+              ) : (
+                <div
+                  className="colorPrimary hoverColorPrimaryDark Font14 flexRow alignItemsCenter pointer pLeft16"
+                  style={{ height: 40 }}
+                  onClick={() => flowNodeApi.exportAgentNodeLog({ processId, nodeId, instanceId })}
+                >
+                  {_l('导出日志')}
                 </div>
               )}
             </Nav>
@@ -576,9 +611,15 @@ const LogDialog = props => {
                       <FailureStatus item={item} />
                       <div className="flex" />
                       {!_.includes(['memory', 'agent'], item.role) && (
-                        <div className="mLeft5 textSecondary Font12" style={{ flexShrink: 0 }}>
-                          {diffTime(item, list, index, true)}
-                        </div>
+                        <Space size={8} split="·" className="textSecondary Font12" style={{ flexShrink: 0 }}>
+                          {item.metadata?.totalTokens != null && (
+                            <span>{_l('%0 Tokens', formatNumberThousand(item.metadata.totalTokens))}</span>
+                          )}
+                          {window.platformENV.isPlatform && item.metadata?.price != null && (
+                            <span>{_l('%0 信用点', parseFloat(Number(item.metadata.price).toFixed(4)))}</span>
+                          )}
+                          {diffTime(item, list, index, true) || null}
+                        </Space>
                       )}
                     </div>
                     {!_.includes(folds, index) && (
@@ -587,14 +628,16 @@ const LogDialog = props => {
                           <div className={cx('contentMessage', item.failed ? 'error' : 'success')}>
                             <div className="flexRow Font13 textSecondary bold">
                               <div className="flex">{_l('总 TOKEN 数')}</div>
-                              {window.platformENV.isPlatform && <div className="flex">{_l('费用')}</div>}
+                              {window.platformENV.isPlatform && <div className="flex">{_l('总费用')}</div>}
                             </div>
                             <div className="flexRow Font15 bold">
                               <div className="flex">
                                 {_l('%0 Tokens', formatNumberThousand(support.totalTokens) || 0)}
                               </div>
                               {window.platformENV.isPlatform && (
-                                <div className="flex">{_l('%0 信用点', support.price || 0)}</div>
+                                <div className="flex">
+                                  {_l('%0 信用点', parseFloat(Number(support.price || 0).toFixed(4)))}
+                                </div>
                               )}
                             </div>
                           </div>

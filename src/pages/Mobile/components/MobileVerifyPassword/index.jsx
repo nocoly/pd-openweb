@@ -4,8 +4,8 @@ import cx from 'classnames';
 import styled from 'styled-components';
 import { VerifyPasswordInput } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { getVerifyValueError } from 'src/utils/domain/security/verification';
 
 const MobileVerifyPasswordDialogWrap = styled(Popup)`
@@ -14,11 +14,6 @@ const MobileVerifyPasswordDialogWrap = styled(Popup)`
     max-height: calc(100vh - 30px);
     padding: 20px 20px 0px;
   }
-  .ming.Textarea {
-    border: 1px solid var(--color-border-secondary);
-  }
-  .ming.Textarea:hover:not(:disabled),
-  .ming.Textarea:focus,
   .hap-input-affix-wrapper:focus,
   .hap-input-affix-wrapper-focused,
   .hap-input-affix-wrapper:not(.hap-input-affix-wrapper-disabled):hover {
@@ -38,6 +33,7 @@ const MobileVerifyPasswordDialogWrap = styled(Popup)`
 `;
 
 export default function MobileVerifyPassword(props) {
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
   const {
     okText,
     cancelText,
@@ -60,6 +56,7 @@ export default function MobileVerifyPassword(props) {
       onClose={onClose}
       visible={visible}
     >
+      {verifyPasswordHolder}
       <VerifyPasswordInput
         className="mBottom25"
         showSubTitle={showSubTitle}
@@ -90,7 +87,7 @@ export default function MobileVerifyPassword(props) {
               return;
             }
 
-            verifyPassword({
+            openVerifyPassword({
               projectId,
               ...verifyInfo,
               showVerifyType,
@@ -109,4 +106,6 @@ export default function MobileVerifyPassword(props) {
   );
 }
 
-MobileVerifyPassword.confirm = props => functionWrap(MobileVerifyPassword, props);
+export function useMobileVerifyPassword() {
+  return useFunctionWrapComponent(MobileVerifyPassword);
+}

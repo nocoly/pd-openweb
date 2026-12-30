@@ -1,15 +1,15 @@
 import React, { Component } from 'react';
 import { LoadDiv } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import postAjax from 'src/api/post';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
-import PostDetails from 'src/pages/feed/components/post/postDetails/postDetails';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { sanitizePostMessageHtml } from 'src/utils/core/sanitizeHtml';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { formatMsgDate } from '../../utils';
 import * as ajax from '../../utils/ajax';
+import { useFeedDetailDialog } from './useFeedDetailDialog';
 import './index.less';
 
 const classify = files => {
@@ -51,7 +51,7 @@ export const formatFeeds = attachments => {
   });
 };
 
-export class FeesItem extends Component {
+class FeesItemContent extends Component {
   constructor(props) {
     super(props);
   }
@@ -59,7 +59,7 @@ export class FeesItem extends Component {
     event.stopPropagation();
     const { attachments } = this.props.item;
     const { index } = item;
-    previewAttachments(
+    this.props.openPreviewAttachments(
       {
         index: index || 0,
         attachments,
@@ -76,8 +76,6 @@ export class FeesItem extends Component {
   }
   handlePreviewFeed(item) {
     const { postID } = item;
-    let modal;
-    const removeFn = () => modal?.destroy();
 
     postAjax
       .getPostDetail({
@@ -85,18 +83,7 @@ export class FeesItem extends Component {
       })
       .then(postItem => {
         if (postItem.success === '1') {
-          modal = Modal.confirm({
-            width: 800,
-            wrapClassName: 'chatFeedDialog',
-            title: _l('动态详情'),
-            footer: null,
-            styles: {
-              body: {
-                borderTop: '1px solid var(--color-border-primary)',
-              },
-            },
-            content: <PostDetails onRemove={removeFn} postItem={postItem} />,
-          });
+          this.props.openFeedDetailDialog({ postItem });
         } else {
           return alert(_l('您的权限不足或此动态已被删除，无法查看'), 2);
         }
@@ -176,7 +163,7 @@ export class FeesItem extends Component {
   }
 }
 
-export default class Feeds extends Component {
+class Feeds extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -219,7 +206,7 @@ export default class Feeds extends Component {
         </div>
         <div className="ChatPanel-Feeds-body">
           {postList.map(item => (
-            <FeesItem item={item} key={item.autoID} />
+            <FeesItem item={item} key={item.autoID} openFeedDetailDialog={this.props.openFeedDetailDialog} />
           ))}
           {loading ? <LoadDiv size="small" /> : undefined}
           {!loading && !postList.length ? <div className="nodata">{_l('群组中暂无动态')}</div> : undefined}
@@ -228,3 +215,8 @@ export default class Feeds extends Component {
     );
   }
 }
+
+export default withOpeners(Feeds, { openFeedDetailDialog: useFeedDetailDialog });
+
+const FeesItem = withOpeners(FeesItemContent, { openPreviewAttachments: usePreviewAttachments });
+export { FeesItem };

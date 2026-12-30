@@ -4,7 +4,7 @@ import DocumentTitle from 'react-document-title';
 import _ from 'lodash';
 import { Support } from 'ming-ui';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { UpgradeVersionContent } from 'src/components/upgradeVersion';
 import { integrationConfig } from 'src/pages/integration/config.js';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
@@ -61,25 +61,27 @@ const getRoutes = param => {
           component={() => {
             return !md.global.Config.EnableDataPipeline && ENABLE_DATAPIPELINE_KEYS.includes(key) ? (
               <div className="flexColumn alignItemsCenter justifyContentCenter h100">
-                {upgradeVersionDialog({
-                  hint: window.platformENV.isPlatform ? (
-                    _l('数据集成服务未部署，暂不可用')
-                  ) : (
-                    <span>
-                      {_l('数据集成服务未部署，请参考')}
-                      <Support
-                        type={3}
-                        href={
-                          window.platformENV.isOverseas
-                            ? 'https://docs-pd.nocoly.com/faq/integrate/flink'
-                            : 'https://docs-pd.mingdao.com/faq/integrate/flink'
-                        }
-                        text={_l('帮助')}
-                      />
-                    </span>
-                  ),
-                  dialogType: 'content',
-                })}
+                <UpgradeVersionContent
+                  {...{
+                    hint: window.platformENV.isPlatform ? (
+                      _l('数据集成服务未部署，暂不可用')
+                    ) : (
+                      <span>
+                        {_l('数据集成服务未部署，请参考')}
+                        <Support
+                          type={3}
+                          href={
+                            window.platformENV.isOverseas
+                              ? 'https://docs-pd.nocoly.com/faq/integrate/flink'
+                              : 'https://docs-pd.mingdao.com/faq/integrate/flink'
+                          }
+                          text={_l('帮助')}
+                        />
+                      </span>
+                    ),
+                    dialogType: 'content',
+                  }}
+                />
               </div>
             ) : (
               <Component {...param} />
@@ -132,10 +134,7 @@ export default class HubContainer extends React.Component {
     const info = integrationConfig.find(o => o.type === type) || {};
     const { currentProjectId } = this.state;
     const myPermissions = getMyPermissions(currentProjectId);
-    const canCreateTask = hasPermission(myPermissions, [
-      PERMISSION_ENUM.CREATE_SYNC_TASK_FEATURE,
-      PERMISSION_ENUM.CREATE_SYNC_TASK,
-    ]);
+    const canCreateTask = hasPermission(myPermissions, PERMISSION_ENUM.CREATE_SYNC_TASK_FEATURE);
     const canAccessDataMirror = hasPermission(myPermissions, PERMISSION_ENUM.MANAGE_DATA_MIRROR);
     const menuAuth = {
       noCreateTaskMenu: !canCreateTask,

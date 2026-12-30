@@ -84,7 +84,7 @@ export default class SheetMove extends Component {
       })
       .then(res => {
         res = res
-          .filter(item => !item.urlTemplate)
+          .filter(item => !item.urlTemplate && item.createType !== 2)
           .map(item => {
             return {
               label: item.workSheetName,

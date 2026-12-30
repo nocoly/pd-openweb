@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import styled from 'styled-components';
 import { Popover, Tabs, Tooltip } from 'ming-ui/antd-components';
-import { replaceColor } from 'statistics/Charts/NumberChart';
+import { replaceColor } from 'statistics/Charts/NumberChart/transform';
 import Color from './Color';
 import Custom from './Custom';
 import Gradient from './Gradient';

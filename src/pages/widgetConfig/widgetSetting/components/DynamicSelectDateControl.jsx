@@ -1,5 +1,6 @@
 import React, { Fragment } from 'react';
 import { useSetState } from 'react-use';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import { find, get, includes } from 'lodash';
 import _ from 'lodash';
@@ -9,6 +10,7 @@ import styled from 'styled-components';
 import { DatePicker } from 'ming-ui/antd-components';
 import { filterOnlyShowField } from 'src/utils/domain/control/filters';
 import { SYSTEM_DATE_CONTROL } from 'src/utils/domain/control/widget';
+import { getCurrentProject } from 'src/utils/services/project';
 import { ControlTag } from '../../styled';
 import SelectControl from './SelectControl';
 
@@ -61,7 +63,14 @@ const DateInfoWrap = styled.div`
   }
 `;
 
-export default function DynamicSelectDateControl({ value, onChange, allControls, disableTimeControl = false }) {
+export default function DynamicSelectDateControl({
+  value,
+  onChange,
+  allControls,
+  disableTimeControl = false,
+  globalSheetInfo,
+}) {
+  const dateFormat = getCurrentProject(globalSheetInfo?.projectId).dateFormat || 'YYYY-MM-DD';
   const [{ dateControlVisible }, setVisible] = useSetState({
     dateControlVisible: false,
   });
@@ -93,7 +102,8 @@ export default function DynamicSelectDateControl({ value, onChange, allControls,
                 <DatePicker
                   allowClear={false}
                   className="dynamicDatePicker"
-                  format={DATE_TIME_FORMAT}
+                  format={`${dateFormat.replace(/#EN#$/, '')} HH:mm`}
+                  locale={dateFormat.includes('#EN#') ? en_US : undefined}
                   inputReadOnly
                   needConfirm
                   placeholder=""

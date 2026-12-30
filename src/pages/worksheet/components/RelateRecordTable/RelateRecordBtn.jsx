@@ -50,6 +50,7 @@ export default function RelateRecordBtn(props) {
     selectVisible,
     isBatchEditing,
     worksheetInfo,
+    relationMaster,
     refresh,
     onNew,
     onSelect,
@@ -58,6 +59,7 @@ export default function RelateRecordBtn(props) {
   } = props;
   const { enterBatchEdit, deleteRecords, removeRelation, exportRecords, edit, print, customButton, importFromFile } =
     btnVisible;
+  const isWorkflowRelatedRecord = !!(relationMaster?.instanceId && relationMaster?.workId);
   const isShareState = !!get(window, 'shareState.shareId');
   const [menuVisible, setMenuVisible] = useState();
   const selectedRecords = useMemo(
@@ -70,8 +72,9 @@ export default function RelateRecordBtn(props) {
   const iconName = addVisible ? 'icon-plus' : 'icon-link_record';
   const btnClick = addVisible ? onNew : onSelect;
   const noSelected = isEmpty(selectedRowIds);
-  const showSystemPrint = isOpenPermit(permitList.recordPrintSwitch, sheetSwitchPermit, view?.id);
-  const showCodePrint = showSystemPrint && isOpenPermit(permitList.QrCodeSwitch, sheetSwitchPermit, view?.id);
+  const showSystemPrint = isOpenPermit(permitList.QrCodeSwitch, sheetSwitchPermit, view?.id);
+  const showCodePrint = showSystemPrint;
+  const showTemplatePrint = isOpenPermit(permitList.batchPrintTemplate, sheetSwitchPermit, view?.id);
   const canImportSwitch = isOpenPermit(permitList.importSwitch, sheetSwitchPermit, view?.id);
   const showCustomButton = isOpenPermit(permitList.execute, sheetSwitchPermit, view?.id);
 
@@ -214,11 +217,12 @@ export default function RelateRecordBtn(props) {
               {_l('编辑')}
             </Button>
           )}
-          {print && !isShareState && (
+          {print && !isShareState && !isWorkflowRelatedRecord && (
             <PrintList
               disabled={noSelected}
               showCodePrint={showCodePrint}
               showSystemPrint={showSystemPrint}
+              showTemplatePrint={showTemplatePrint}
               isCharge={isCharge}
               appId={appId}
               worksheetId={worksheetId}
@@ -228,6 +232,7 @@ export default function RelateRecordBtn(props) {
               selectedRows={selectedRecords}
               selectedRowIds={selectedRowIds}
               count={selectedRecords.length}
+              downLoadUrl={worksheetInfo?.downLoadUrl}
             >
               <Button
                 className="printButton mRight10"
@@ -295,6 +300,7 @@ export default function RelateRecordBtn(props) {
               recordId={recordId}
               entityName={entityName}
               worksheetInfo={worksheetInfo}
+              relationMaster={relationMaster}
               selectedRows={selectedRecords}
               updateRows={(rowIds, changes) => {
                 updateRowsWithChanges(rowIds, changes);

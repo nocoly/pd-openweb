@@ -1,7 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
 import { Modal } from 'ming-ui/antd-components';
-import FunctionWrap from 'ming-ui/components/FunctionWrap';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const PayDialogWrap = styled(Modal)`
   .confirmBtn {
@@ -42,4 +42,6 @@ function PayDialog(props) {
   );
 }
 
-export const payDialogFunc = props => FunctionWrap(PayDialog, { ...props });
+export function usePayDialog() {
+  return useFunctionWrapComponent(PayDialog);
+}

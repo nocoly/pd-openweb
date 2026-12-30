@@ -113,7 +113,10 @@ export default function BulletinBoard(props) {
               {item.title && (
                 <div
                   className={cx('explain', { pointer: item.link })}
-                  style={{ paddingRight: bulletinBoards.length === 1 ? 16 : bulletinBoards.length * 16 + 12 }}
+                  style={{
+                    paddingRight: isMobile || bulletinBoards.length === 1 ? 16 : bulletinBoards.length * 16 + 12,
+                    paddingBottom: isMobile && bulletinBoards.length > 1 ? 36 : undefined,
+                  }}
                 >
                   <div className="titleText">{item.title}</div>
                 </div>

@@ -1,6 +1,5 @@
 import React, { Fragment } from 'react';
 import { UserCard } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
 import service from '../../api/service';
 import { htmlEncodeReg } from 'src/utils/core/string';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -11,9 +10,9 @@ import './rootLog.less';
 /*
  * 获取日志中成员名称显示@
  */
-function memberLinkHtml(member, logContent) {
+function memberLinkHtml(member, logContent, position) {
   return member ? (
-    <UserCard sourceId={member.accountId} disabled={!member.accountId}>
+    <UserCard key={member.accountId || `member-${position}`} sourceId={member.accountId} disabled={!member.accountId}>
       <span>
         <a
           className="memberName"
@@ -51,8 +50,12 @@ function logDesc(log) {
       return (
         <Fragment>
           <span className="mRight5">{_l('添加了成员')}</span>
-          {log.content.memberArr.map(member => (
-            <UserCard sourceId={member.accountId} disabled={!member.accountId}>
+          {log.content.memberArr.map((member, index) => (
+            <UserCard
+              key={member.accountId || `member-${index}`}
+              sourceId={member.accountId}
+              disabled={!member.accountId}
+            >
               <span>
                 <a
                   className="memberName"
@@ -74,8 +77,12 @@ function logDesc(log) {
       return (
         <Fragment>
           <span className="mRight5">{_l('邀请了成员')}</span>
-          {log.content.memberArr.map(member => (
-            <UserCard sourceId={member.accountId} disabled={!member.accountId}>
+          {log.content.memberArr.map((member, index) => (
+            <UserCard
+              key={member.accountId || `member-${index}`}
+              sourceId={member.accountId}
+              disabled={!member.accountId}
+            >
               <span>
                 <a
                   className="memberName"
@@ -95,8 +102,12 @@ function logDesc(log) {
       return (
         <Fragment>
           <span className="mRight5">{_l('删除了成员')}</span>
-          {log.content.memberArr.map(member => (
-            <UserCard sourceId={member.accountId} disabled={!member.accountId}>
+          {log.content.memberArr.map((member, index) => (
+            <UserCard
+              key={member.accountId || `member-${index}`}
+              sourceId={member.accountId}
+              disabled={!member.accountId}
+            >
               <a
                 className="memberName"
                 href={member.accountId ? pathCompletion(`/user_${member.accountId}`) : 'javascript:void(0);'}
@@ -112,12 +123,12 @@ function logDesc(log) {
     case ROOT_LOG_TYPE.SHARE: {
       return (
         <Fragment>
-          {log.content.changeMemberArr.map(change => {
+          {log.content.changeMemberArr.map((change, index) => {
             if (change.permission === ROOT_PERMISSION_TYPE.OWNER) {
               return (
-                <Fragment>
+                <Fragment key={index}>
                   <span className="mRight5">{_l('将')}</span>
-                  {change.memberArr.map(member => memberLinkHtml(member, log.content))}
+                  {change.memberArr.map((member, position) => memberLinkHtml(member, log.content, position))}
                   <span className="mLeft5">{_l('设为共享文件夹')}</span>
                   <span className="mLeft5 mRight5">{log.content.rootName}</span>
                   {_l('的拥有者')}
@@ -126,9 +137,9 @@ function logDesc(log) {
               );
             } else {
               return (
-                <Fragment>
+                <Fragment key={index}>
                   <span className="mRight5">{_l('将')}</span>
-                  {change.memberArr.map(member => memberLinkHtml(member, log.content))}
+                  {change.memberArr.map((member, position) => memberLinkHtml(member, log.content, position))}
                   {_l('的权限')}
                   {change.originPermission && _l('从 %0', PERMISSION_TYPE_NAME[change.originPermission]) + ' '}
                   {_l('调整为 %0', PERMISSION_TYPE_NAME[change.permission])}
@@ -164,21 +175,23 @@ function logDesc(log) {
  * @param  {[string]} rootName
  * @param  {[string]} rootId
  */
-export function getRootLog(rootName, rootId) {
+export function getRootLog(rootName, rootId, openConfirm) {
   const srv = rootId === PICK_TYPE.MY ? service.getMyLogDetail() : service.getRootLogDetail({ id: rootId });
   srv.then(result => {
-    Modal.confirm({
+    openConfirm({
       title: _l('%0的日志', htmlEncodeReg(rootName)),
       width: 410,
       footer: null,
       className: 'kcDialogBox',
       styles: { body: { overflow: 'hidden' } },
       content: (
-        <ul class="rootLog">
+        <ul className="rootLog">
           {result.logCount ? (
             <Fragment>
-              {result.logContent.map(item => {
+              {/* 本次请求的只读日志快照不会在弹层内编辑、增删或重排。 */}
+              {result.logContent.map((item, index) => {
                 let logTypeName;
+
                 if (item.type === ROOT_LOG_TYPE.CREATE || item.type === ROOT_LOG_TYPE.CHILDADD) {
                   logTypeName = 'icon-plus';
                 } else if (
@@ -191,8 +204,9 @@ export function getRootLog(rootName, rootId) {
                 } else {
                   logTypeName = 'icon-edit';
                 }
+
                 return (
-                  <li>
+                  <li key={index}>
                     <i className={`rootLogType ${logTypeName}`}></i>
                     <div className="rootLogTitle">
                       <UserCard sourceId={item.handleUser.accountId}>

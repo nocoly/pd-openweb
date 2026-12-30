@@ -283,7 +283,7 @@ export default {
    * 保存插件视图使用状态
    * @param {Object} args 请求参数
    * @param {string} args.viewId 视图id
-   * @param {string} args.accountId 用户Id
+   * @param {boolean} args.isGlobal 是否为全局配置
    * @param {object} args.data 插件数据
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
@@ -296,7 +296,7 @@ export default {
    * 获取插件视图使用状态
    * @param {Object} args 请求参数
    * @param {string} args.viewId 视图id
-   * @param {string} args.accountId 用户Id
+   * @param {boolean} args.isGlobal 是否为全局配置
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}

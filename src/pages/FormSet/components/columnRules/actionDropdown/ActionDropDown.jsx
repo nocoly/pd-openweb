@@ -194,7 +194,7 @@ class DropDownItem extends Component {
       <Fragment>
         {currentArr.map(item => {
           return (
-            <span className={cx('valueText', { disabled: item.isDelete })}>
+            <span key={`${item.parentId}:${item.controlId}`} className={cx('valueText', { disabled: item.isDelete })}>
               <Tooltip title={!item.isDel ? '' : <span>{_l('ID: %0', item.controlId)}</span>} placement="bottom">
                 <span className="ellipsis controlNameBox">{item.name}</span>
               </Tooltip>
@@ -372,7 +372,7 @@ class DropDownItem extends Component {
 
     return dropData.map(item => {
       return (
-        <Fragment>
+        <Fragment key={item.controlId}>
           {this.renderItem(item, parentControl, deepIndex)}
           {!_.isEmpty(_.get(item, 'relationControls')) &&
           _.includes(extendId, item.controlId) &&

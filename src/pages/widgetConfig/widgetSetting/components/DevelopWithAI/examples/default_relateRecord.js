@@ -8,9 +8,10 @@ function RelateRecordList({ value, onChange }) {
     getRowsForRelation({ pageSize: 10 }).then(res => setRecords(res.data));
   }, []);
   return (
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(100px,200px))] gap-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,200px))] gap-3">
       {records.map(r => (
         <div
+          key={r.rowid}
           className={
             'p-4 mb-2 border border-gary-400 rounded' +
             (selectedRecordIds.indexOf(r.rowid) > -1 ? ' border-blue-500' : '')

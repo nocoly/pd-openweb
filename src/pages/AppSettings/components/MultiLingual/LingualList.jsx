@@ -5,6 +5,7 @@ import { Icon } from 'ming-ui';
 import { Button, Dropdown, Modal, Select, Tooltip } from 'ming-ui/antd-components';
 import appManagementApi from 'src/api/appManagement';
 import homeAppApi from 'src/api/homeApp';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import AppSettingHeader from '../AppSettingHeader';
 import EmptyStatus from '../EmptyStatus';
 import AddLangModal from './AddLangModal';
@@ -34,13 +35,14 @@ const Wrap = styled.div`
 `;
 
 export default function LingualList(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { app, currentLangKey, langs, allLangList } = props;
   const { onGetAppLangs, onChangeLangInfo } = props;
   const [visible, setVisible] = useState(false);
   const [originalLang, setOriginalLang] = useState(null);
 
   const handleDelete = data => {
-    Modal.confirm({
+    confirmModal.confirm({
       title: <span className="textError">{_l('确认是否删除 %0 ?', renderLangName(data))}</span>,
       content: _l('删除后无法恢复语言'),
       okButtonProps: {
@@ -106,6 +108,7 @@ export default function LingualList(props) {
 
   return (
     <Wrap className="h100 flexColumn" style={{ padding: '20px 40px' }}>
+      {modalContextHolder}
       <AppSettingHeader
         title={_l('语言')}
         addBtnName={_l('添加语言')}
@@ -171,8 +174,8 @@ export default function LingualList(props) {
                   {renderLangName(data)}
                 </div>
                 <div className="flex ellipsis pRight5">{_.get(data, 'creator.fullname')}</div>
-                <div className="flex">{window.createTimeSpan(data.createTime)}</div>
-                <div className="flex">{window.createTimeSpan(data.lastModifyTime)}</div>
+                <div className="flex">{formatProjectTimeSpan(data.createTime, app.projectId)}</div>
+                <div className="flex">{formatProjectTimeSpan(data.lastModifyTime, app.projectId)}</div>
                 <div className="operate">
                   <Dropdown
                     trigger={['click']}

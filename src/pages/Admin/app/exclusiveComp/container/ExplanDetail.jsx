@@ -2,7 +2,6 @@ import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } fr
 import { withRouter } from 'react-router-dom';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import { Icon, UserHead } from 'ming-ui';
 import { Button, ConfigProvider, Dropdown, Empty, Modal, Select } from 'ming-ui/antd-components';
 import appManagement from 'src/api/appManagement';
@@ -12,6 +11,8 @@ import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import Search from 'src/pages/workflow/components/Search';
 import { START_APP_TYPE } from 'src/pages/workflow/WorkflowList/utils';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import IsAppAdmin from '../../../components/IsAppAdmin';
 import PaginationWrap from '../../../components/PaginationWrap';
@@ -39,6 +40,7 @@ const renderEmpty = () => {
 };
 
 function ExplanDetail(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { projectId, id, history, location } = props;
   const isHistoryMode = isHistoryComputingRoute(location.search);
 
@@ -325,7 +327,6 @@ function ExplanDetail(props) {
               iconColor={
                 (START_APP_TYPE[record.process.child ? 'subprocess' : record.process.startAppType] || {}).iconColor
               }
-              createType={2}
               ckeckSuccessCb={() => {
                 window.open(pathCompletion(`/workflowedit/${value}`), '_blank');
               }}
@@ -350,6 +351,8 @@ function ExplanDetail(props) {
       title: _l('添加时间'),
       dataIndex: 'createDate',
       width: 300,
+      render: value =>
+        getCurrentProject(projectId).dateFormat ? formatProjectDate(value, projectId, 'HH:mm:ss') : value,
     },
     {
       title: _l('添加人'),
@@ -413,6 +416,7 @@ function ExplanDetail(props) {
 
   return (
     <Fragment>
+      {modalContextHolder}
       <div className="exclusiveCompHeader explanDetailHeader">
         <span className="icon-backspace Font22 hoverColorPrimary" onClick={() => history.go(-1)}></span>
         <span className="explanDetailLabel">{_l('管理算力')}</span>
@@ -434,7 +438,7 @@ function ExplanDetail(props) {
               {_l(
                 '本专属算力已于 %0 到期',
                 (explanInfo || {}).expirationDatetime
-                  ? moment(explanInfo.expirationDatetime).format(_l('YYYY-MM-DD'))
+                  ? formatProjectDate(explanInfo.expirationDatetime, projectId)
                   : '_',
               )}
               {showHistoryWorkflowActions &&
@@ -512,7 +516,7 @@ function ExplanDetail(props) {
                 className="mRight20"
                 disabled={selectKeys.length === 0}
                 onClick={() => {
-                  Modal.confirm({
+                  confirmModal.confirm({
                     className: '',
                     title: (
                       <span className="textError">

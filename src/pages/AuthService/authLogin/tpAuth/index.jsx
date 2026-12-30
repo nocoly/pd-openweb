@@ -131,16 +131,16 @@ function Container() {
 
   return (
     <Wrap>
-      <div class="main">
+      <div className="main">
         {loading ? (
           <LoadDiv size="big" className="mTop80" />
         ) : (
-          <div class="tpLoginContent">
+          <div className="tpLoginContent">
             {bindSuc && (
-              <div class="tpAutoBind">
-                <div class="Left sucIcon"></div>
-                <div class="Left txt">{_l('绑定成功')}</div>
-                <div class="Clear"></div>
+              <div className="tpAutoBind">
+                <div className="Left sucIcon"></div>
+                <div className="Left txt">{_l('绑定成功')}</div>
+                <div className="Clear"></div>
               </div>
             )}
           </div>

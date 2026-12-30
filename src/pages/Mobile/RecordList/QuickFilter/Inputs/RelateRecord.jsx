@@ -42,7 +42,17 @@ const getDefaultRelateSheetValue = () => {
 };
 
 export default function RelateRecord(props) {
-  const { values = [], advancedSetting, onChange = () => {}, appId, worksheetId, filtersData } = props;
+  const {
+    values = [],
+    advancedSetting,
+    onChange = () => {},
+    appId,
+    worksheetId,
+    relationViewId,
+    pageId,
+    filterGroupId,
+    filtersData,
+  } = props;
   const controlAdvancedSetting = _.get(props, 'control.advancedSetting') || {};
   const control = _.assign({}, props.control, {
     advancedSetting: {
@@ -52,7 +62,7 @@ export default function RelateRecord(props) {
     },
   });
   const { controlId, coverCid, showControls, dataSource, viewId } = control;
-  const { allowitem, nullitemname, shownullitem, navshow, navfilters } = advancedSetting;
+  const { allowitem, nullitemname, shownullitem, navshow, navfilters, direction } = advancedSetting;
 
   if (advancedSetting.clicksearch && navshow !== '2') {
     control.advancedSetting.clicksearch = advancedSetting.clicksearch;
@@ -60,6 +70,7 @@ export default function RelateRecord(props) {
 
   const isMultiple = String(allowitem) === '2';
   const [moreVisible, setMoreVisible] = useState(false);
+  const [moreRecords, setMoreRecords] = useState([]);
   let staticRecords;
 
   if (navshow === '3') {
@@ -82,7 +93,8 @@ export default function RelateRecord(props) {
         ]
       : [];
 
-  const handleSetMoreVisible = () => {
+  const handleSetMoreVisible = (records = []) => {
+    setMoreRecords(records);
     setMoreVisible(!moreVisible);
   };
 
@@ -115,6 +127,9 @@ export default function RelateRecord(props) {
         prefixRecords={prefixRecords}
         staticRecords={staticRecords}
         parentWorksheetId={worksheetId}
+        relationViewId={relationViewId}
+        pageId={pageId}
+        filterGroupId={filterGroupId}
         parentAppId={appId}
         onSetMoreVisible={handleSetMoreVisible}
         onChange={newRecords => {
@@ -125,7 +140,7 @@ export default function RelateRecord(props) {
         <MobileRecordCardListDialog
           getFilterRowsGetType={32}
           maxCount={50}
-          selectedCount={values.length}
+          selectedCount={0}
           from={5}
           control={control}
           allowNewRecord={false}
@@ -137,13 +152,20 @@ export default function RelateRecord(props) {
           viewId={viewId}
           relateSheetId={dataSource}
           parentWorksheetId={worksheetId}
+          relationViewId={relationViewId}
+          pageId={pageId}
+          filterGroupId={filterGroupId}
           filterRelatesheetControlIds={[controlId]}
-          staticRecords={staticRecords}
+          quickFilterScope={{
+            records: moreRecords,
+            ...(String(direction) !== '1' && navshow !== '2' ? { limitToRecords: false } : {}),
+          }}
           defaultRelatedSheet={getDefaultRelateSheetValue()}
           controlId={controlId}
           visible={moreVisible}
           selectedRecords={values}
           onClose={() => setMoreVisible(false)}
+          onClear={() => handleChange({ values: [] })}
           onOk={newRecords => {
             handleChange({ values: newRecords });
           }}

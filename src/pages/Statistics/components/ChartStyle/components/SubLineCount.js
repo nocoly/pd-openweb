@@ -10,9 +10,9 @@ export default class SubLineCount extends Component {
     const { yaxisList = [] } = currentReport;
     const { lines } = currentReport.pivotTable;
     return (
-      <div className="mBottom16">
-        {lines.slice(1, lines.length).map(data => (
-          <div key={data.controlId} className="mBottom16">
+      <div>
+        {lines.slice(1, lines.length).map((data, index) => (
+          <div key={data.controlId} className={index > 0 ? 'mTop16' : undefined}>
             <Checkbox
               className="mBottom10"
               checked={data.subTotal}

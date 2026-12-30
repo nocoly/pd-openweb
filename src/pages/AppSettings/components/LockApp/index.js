@@ -4,7 +4,7 @@ import { Button, Switch } from 'ming-ui/antd-components';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
 import AppSettingHeader from '../AppSettingHeader';
-import { closeLockFunc, lockAppFunc, modifyAppLockPassword, unlockAppLockPassword } from './AppLockPasswordDialog';
+import { useCloseLock, useLockApp, useModifyAppLockPassword, useUnlockAppLockPassword } from './AppLockPasswordDialog';
 
 const Wrap = styled.div`
   .prompt {
@@ -30,6 +30,10 @@ export default function LockAppCom(props) {
   const isNormalApp = sourceType === 1;
   const isOwner = permissionType === APP_ROLE_TYPE.POSSESS_ROLE; // 拥有者
   const refreshPage = () => navigateTo(`/app/${appId}`);
+  const { open: openCloseLock, holder: closeLockHolder } = useCloseLock();
+  const { open: openLockApp, holder: lockAppHolder } = useLockApp();
+  const { open: openModifyAppLockPassword, holder: modifyAppLockPasswordHolder } = useModifyAppLockPassword();
+  const { open: openUnlockAppLockPassword, holder: unlockAppLockPasswordHolder } = useUnlockAppLockPassword();
 
   const recoveryLock = () => {
     return (
@@ -40,7 +44,7 @@ export default function LockAppCom(props) {
             <Button
               type="primary"
               onClick={() => {
-                unlockAppLockPassword({
+                openUnlockAppLockPassword({
                   appId,
                   sourceType,
                   isPassword,
@@ -59,7 +63,7 @@ export default function LockAppCom(props) {
                 color="primary"
                 variant="link"
                 onClick={() =>
-                  modifyAppLockPassword({
+                  openModifyAppLockPassword({
                     appId,
                     refreshPage,
                   })
@@ -75,35 +79,41 @@ export default function LockAppCom(props) {
   };
 
   return (
-    <Wrap>
-      <AppSettingHeader
-        title={_l('锁定')}
-        description={_l(
-          '应用锁定状态下所有用户（包括管理员）不能查看、修改应用的配置，用户验证密码后可解锁其在应用下的操作权限。锁定应用需验证身份',
-        )}
-      />
-      <div className="mBottom20">
-        <Switch
-          disabled={isRecovery && !(isNormalApp && isOwner)}
-          checked={isRecovery}
-          onClick={(checked, event) => {
-            event.stopPropagation();
-            if (checked) {
-              lockAppFunc({
-                appId,
-                refreshPage,
-              });
-            } else {
-              closeLockFunc({
-                appId,
-                refreshPage,
-              });
-            }
-          }}
+    <Fragment>
+      {closeLockHolder}
+      {lockAppHolder}
+      {modifyAppLockPasswordHolder}
+      {unlockAppLockPasswordHolder}
+      <Wrap>
+        <AppSettingHeader
+          title={_l('锁定')}
+          description={_l(
+            '应用锁定状态下所有用户（包括管理员）不能查看、修改应用的配置，用户验证密码后可解锁其在应用下的操作权限。锁定应用需验证身份',
+          )}
         />
-        {isRecovery && <span className="textTertiary mLeft15 TxtMiddle">{_l('开启')}</span>}
-      </div>
-      {isRecovery && recoveryLock()}
-    </Wrap>
+        <div className="mBottom20">
+          <Switch
+            disabled={isRecovery && !(isNormalApp && isOwner)}
+            checked={isRecovery}
+            onClick={(checked, event) => {
+              event.stopPropagation();
+              if (checked) {
+                openLockApp({
+                  appId,
+                  refreshPage,
+                });
+              } else {
+                openCloseLock({
+                  appId,
+                  refreshPage,
+                });
+              }
+            }}
+          />
+          {isRecovery && <span className="textTertiary mLeft15 TxtMiddle">{_l('开启')}</span>}
+        </div>
+        {isRecovery && recoveryLock()}
+      </Wrap>
+    </Fragment>
   );
 }

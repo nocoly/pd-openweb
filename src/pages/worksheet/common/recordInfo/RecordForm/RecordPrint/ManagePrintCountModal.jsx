@@ -56,10 +56,10 @@ const PrintCount = styled.span`
 
 const ResetButton = styled(Button)`
   flex-shrink: 0;
-  width: 48px;
+  min-width: 48px;
   height: 28px;
   margin-left: 15px;
-  padding: 0;
+  padding: 0 10px;
   font-size: 12px;
 `;
 

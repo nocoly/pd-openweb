@@ -2,7 +2,6 @@ import React, { forwardRef, Fragment, useEffect, useImperativeHandle, useState }
 import { useSetState } from 'react-use';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Modal, Select, Tooltip } from 'ming-ui/antd-components';
@@ -15,6 +14,9 @@ import SearchWrap from 'src/pages/Admin/components/SearchWrap';
 import { INVOICE_STATUS, INVOICE_STATUS_OPTIONS } from 'src/pages/invoice/constant';
 import { useInvoiceConfirmDialog } from 'src/pages/invoice/InvoiceConfirm';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
+import { formatCurrencyAmount } from '../../currencyAmount';
 import { INVOICE_TYPE, REVERSAL_REASON, STATISTIC } from '../config';
 import InvoiceDetail from './InvoiceDetail';
 
@@ -184,6 +186,7 @@ const InvoiceList = forwardRef((props, ref) => {
       {
         key: 'applyTime',
         type: 'selectTime',
+        dateFormat: getCurrentProject(projectId).dateFormat,
         label: _l('申请时间'),
         placeholder: _l('选择日期范围'),
         suffixIcon: <Icon icon="person" className="Font16" />,
@@ -385,7 +388,7 @@ const InvoiceList = forwardRef((props, ref) => {
       title: _l('发票金额(含税)'),
       dataIndex: 'price',
       width: 120,
-      render: value => <span className={cx({ textError: value < 0 })}>{value}</span>,
+      render: value => <span className={cx({ textError: value < 0 })}>{formatCurrencyAmount(value)}</span>,
     },
     { title: _l('开票单号'), dataIndex: 'invoiceId', width: 240, ellipsis: true },
     { title: _l('发票号码'), dataIndex: 'invoiceNo', width: 200, ellipsis: true, render: value => value || '-' },
@@ -393,13 +396,15 @@ const InvoiceList = forwardRef((props, ref) => {
       title: _l('申请时间'),
       dataIndex: 'createTime',
       width: 180,
-      render: value => <span>{value ? moment(value).format('YYYY-MM-DD HH:mm:ss') : '-'}</span>,
+      render: value => <span>{value ? formatProjectDate(value, projectId, 'HH:mm:ss') : '-'}</span>,
     },
     {
       title: _l('开票时间'),
       dataIndex: 'invoiceTime',
       width: 180,
-      render: (value, record) => <span>{record.invoiceUrl ? moment(value).format('YYYY-MM-DD HH:mm:ss') : '-'}</span>,
+      render: (value, record) => (
+        <span>{record.invoiceUrl ? formatProjectDate(value, projectId, 'HH:mm:ss') : '-'}</span>
+      ),
     },
     {
       title: _l('发票状态'),

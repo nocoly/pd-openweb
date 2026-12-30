@@ -63,6 +63,7 @@ export default function Remark({ data, onChange }) {
             }}
           >
             <EditIntro
+              fullscreenTitle={_l('备注内容')}
               description={data.dataSource}
               permissionType={100} //可编辑的权限
               isEditing={true}

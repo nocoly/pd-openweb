@@ -1,0 +1,205 @@
+.kcRootSettings {
+  .folderContent {
+    padding-block: 8px;
+  }
+
+  .relatedToApp {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-block-end: 16px;
+    color: var(--color-text-secondary);
+  }
+
+  .folderName,
+  .attribute {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr) 32px;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .attribute {
+    margin-block-start: 16px;
+  }
+
+  .folderNameText,
+  .attribute > .title {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--color-text-primary);
+  }
+
+  .txtFolderName,
+  .projectSelect {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    font-size: 14px;
+  }
+
+  :where(.addFolderStar, .addFriends, .permissionTrigger, .memberActions button) {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+  }
+
+  :where(.addFolderStar, .addFriends, .permissionTrigger, .memberActions button):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  .addFolderStar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    font-size: 20px;
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+    &:hover {
+      background: var(--color-background-secondary);
+      color: var(--color-primary);
+    }
+
+    &.icon-task-star {
+      color: var(--color-warning);
+    }
+  }
+  .folderMembers {
+    margin-block-start: 24px;
+    padding-block-start: 20px;
+    border-top: 1px solid var(--color-border-secondary);
+  }
+
+  .addFriends {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    font-size: 14px;
+    cursor: pointer;
+    &:hover {
+      color: var(--color-primary-light);
+    }
+  }
+  .addMemberIcon {
+    font-size: 18px;
+  }
+
+  .memberScroll {
+    height: auto;
+    max-height: min(300px, 35vh);
+    margin-block-start: 8px;
+  }
+
+  .memberList {
+    margin: 0;
+    padding-block: 0;
+    padding-inline: 0 16px;
+    list-style: none;
+  }
+
+  .memberItem {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    font-size: 13px;
+  }
+
+  .imgMemberBox {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 28px;
+    cursor: pointer;
+  }
+
+  .memberName .added,
+  .inviter {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .memberName {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
+    font-size: 14px;
+    line-height: 22px;
+    .added {
+      min-width: 0;
+    }
+  }
+  .inviter {
+    flex-shrink: 0;
+    max-width: 96px;
+    color: var(--color-text-tertiary);
+    font-size: 12px;
+  }
+
+  .permission {
+    flex: 0 0 84px;
+    line-height: 28px;
+    i {
+      font-size: 12px;
+    }
+
+    .owner {
+      color: var(--color-success);
+    }
+  }
+  .permissionTrigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    &:not(:disabled) {
+      cursor: pointer;
+    }
+
+    &:not(:disabled):hover {
+      color: var(--color-primary);
+    }
+  }
+  .memberActions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 0 96px;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .rootTrust,
+  .remove,
+  .toInvite {
+    flex-shrink: 0;
+    color: var(--color-text-tertiary);
+    cursor: pointer;
+    font-size: 12px;
+  }
+
+  .rootTrust:hover,
+  .toInvite:hover {
+    color: var(--color-primary);
+  }
+
+  .remove:hover {
+    color: var(--color-error);
+  }
+
+  .memberActions button:disabled,
+  .addFriends:disabled {
+    color: var(--color-text-disabled);
+  }
+
+  :where(.addFolderStar, .addFriends, .permissionTrigger, .memberActions button):disabled {
+    cursor: default;
+  }
+}

@@ -90,7 +90,7 @@
   min-height: 100vh;
   padding-bottom: calc(constant(safe-area-inset-bottom) - 20px);
   padding-bottom: calc(env(safe-area-inset-bottom) - 20px);
-  .recordScroll {
+  &.hasProcessRecordFooter .recordScroll {
     margin-bottom: 50px;
   }
   .processRecordFooterHandle {
@@ -100,7 +100,8 @@
 }
 
 .appProcessRecord {
-  .recordScroll {
+  /* 仅独立详情页的绝对定位操作栏需要占位；弹层操作栏已参与 flex 布局。 */
+  &.processRecordInfoPage.hasProcessRecordFooter .recordScroll {
     margin-bottom: 60px;
   }
   .processRecordFooterHandle {

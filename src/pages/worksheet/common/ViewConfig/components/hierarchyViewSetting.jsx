@@ -96,6 +96,10 @@ const HierarchyViewSettingWrap = styled.div(
       .sheetInfo {
         max-width: 140px;
       }
+      .unavailableSheetInfo {
+        max-width: none;
+        white-space: nowrap;
+      }
     }
     .config {
       transition: max-height 0.25s;
@@ -479,7 +483,7 @@ export default function HierarchyViewSetting(props) {
                     </div>
                   </React.Fragment>
                 ) : (
-                  <div className="controlName Font14">
+                  <div className="controlName unavailableSheetInfo Font14">
                     <DeletedSourceMessage worksheetId={item.worksheetId} />
                   </div>
                 )}

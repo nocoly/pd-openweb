@@ -24,14 +24,6 @@ const ContentWrap = styled.div`
   flex-direction: ${props => (props.$isCopyFrom ? 'column' : 'column-reverse')};
   gap: 24px;
   margin-bottom: 14px;
-  .SelectWrap {
-    position: relative;
-    .expandIcon {
-      position: absolute;
-      top: 10px;
-      right: 13px;
-    }
-  }
   .selectViewCon {
     .hap-select-selection-placeholder,
     .hap-select-selection-item > div {
@@ -82,11 +74,17 @@ const SelectItem = styled.div`
 `;
 
 const DialogWrap = styled(Modal)`
+  .hap-modal-container {
+    max-height: calc(100vh - 64px);
+  }
   .hap-modal-header {
     border-bottom: 1px solid var(--color-border-secondary) !important;
   }
   .hap-modal-body {
     padding-top: 16px;
+    padding-inline-end: var(--hap-padding-content-horizontal-lg, 24px);
+    margin-inline-end: calc(0px - var(--hap-padding-content-horizontal-lg, 24px));
+    overflow-y: auto;
   }
 `;
 
@@ -214,7 +212,12 @@ export default function CopyViewConfig(props) {
   };
 
   const onSave = async () => {
-    const targetViewIds = isCopyFrom ? [view.viewId] : viewType === 0 ? otherViews.map(l => l.viewId) : selectViewId;
+    const targetViewIds = isCopyFrom
+      ? [view.viewId]
+      : viewType === 0
+        ? _.uniq([view.worksheetId, ...otherViews.map(l => l.viewId)]).filter(id => id !== view.viewId)
+        : selectViewId;
+
     const param = {
       worksheetId: view.worksheetId,
       targetViewIds,
@@ -309,7 +312,6 @@ export default function CopyViewConfig(props) {
                 ...renderSelectViews(others),
               ].filter(Boolean)}
             />
-            {!isCopyFrom && <Icon icon="expand_more" className="Font18 textTertiary expandIcon" />}
           </div>
         )}
       </div>
@@ -330,11 +332,11 @@ export default function CopyViewConfig(props) {
 
               if (list.length > 0) {
                 return (
-                  <>
+                  <React.Fragment key={o.types[0]}>
                     <div className="pBottom10 textSecondary">{o.title}</div>
                     {list.map(l => {
                       return (
-                        <div className="valignWrapper mBottom12">
+                        <div key={l.key} className="valignWrapper mBottom12">
                           <Checkbox
                             disabled={disabledBtn}
                             checked={selectConfigs.includes(l.key)}
@@ -356,7 +358,7 @@ export default function CopyViewConfig(props) {
                         </div>
                       );
                     })}
-                  </>
+                  </React.Fragment>
                 );
               }
             })}

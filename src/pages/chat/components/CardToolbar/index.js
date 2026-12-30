@@ -4,13 +4,17 @@ import _ from 'lodash';
 import moment from 'moment';
 import { Icon } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import calendar from 'src/api/calendar';
 import taskCenter from 'src/api/taskCenter';
+import { useCreateShare } from 'src/components/createShare/createShare';
+import { useRelationControlModal } from 'src/components/relationControl/useRelationControlModal';
+import { useCreateFeed } from 'src/pages/feed/components/createFeed/load';
 import * as cardSender from '../../utils/cardSender';
 import Constant from '../../utils/constant';
 import './index.less';
 
-const items = [
+const getItems = () => [
   {
     name: _l('任务'),
     icon: 'task',
@@ -37,7 +41,7 @@ const items = [
   },
 ];
 
-export default class CardToolbar extends Component {
+class CardToolbar extends Component {
   constructor(props) {
     super(props);
     const { session } = this.props;
@@ -55,7 +59,7 @@ export default class CardToolbar extends Component {
   get toolItems() {
     const { isGroup } = this.props.session;
     const forbidSuites = _.uniq(md.global.SysSettings.forbidSuites.split('|')).filter(item => item !== '5');
-    return items.filter(item => {
+    return getItems().filter(item => {
       if (item.icon === 'task') {
         return !forbidSuites.includes('2');
       }
@@ -74,39 +78,47 @@ export default class CardToolbar extends Component {
     });
   }
   onSelectTask() {
-    cardSender.selectTask(this.acceptor).then(result => {
-      if (!this.props.session.isGroup) {
-        taskCenter
+    const { session, onSendCardMsg, openRelationControl } = this.props;
+
+    return cardSender.selectTask(openRelationControl).then(result => {
+      if (!result) return;
+
+      if (!session.isGroup) {
+        return taskCenter
           .batchAddTaskMember({
             taskIDstr: result.card.entityid,
-            memberstr: this.acceptor.id,
+            memberstr: session.id,
             specialAccounts: {},
           })
           .then(() => {
-            this.props.onSendCardMsg(result);
+            onSendCardMsg(result);
           });
       } else {
-        this.props.onSendCardMsg(result);
+        onSendCardMsg(result);
       }
     });
   }
   onSelectSchedule() {
-    cardSender.selectSchedule(this.acceptor).then(result => {
-      if (!this.props.session.isGroup) {
+    const { session, onSendCardMsg, openRelationControl } = this.props;
+
+    return cardSender.selectSchedule(openRelationControl).then(result => {
+      if (!result) return;
+
+      if (!session.isGroup) {
         const calendarOpts = result.card.entityid.split('_');
-        calendar
+        return calendar
           .addMembers({
             calendarID: calendarOpts[0],
-            memberIDs: this.acceptor.id,
+            memberIDs: session.id,
             specialAccounts: {},
             isAllCalendar: true,
-            recurTime: calendarOpts[1] ? moment(calendarOpts[1]).toISOString() : '',
+            recurTime: calendarOpts[1] ? moment(calendarOpts[1], 'YYYYMMDDHHmmss', true).toISOString() : '',
           })
           .then(() => {
-            this.props.onSendCardMsg(result);
+            onSendCardMsg(result);
           });
       } else {
-        this.props.onSendCardMsg(result);
+        onSendCardMsg(result);
       }
     });
   }
@@ -114,6 +126,8 @@ export default class CardToolbar extends Component {
     cardSender
       .newVote(this.acceptor, {
         showSuccessTip: false,
+        openCreateFeed: this.props.openCreateFeed,
+        openCreateShare: this.props.openCreateShare,
       })
       .then(result => {
         this.props.onSendCardMsg(result);
@@ -123,6 +137,8 @@ export default class CardToolbar extends Component {
     cardSender
       .newFeed(this.acceptor, {
         showSuccessTip: false,
+        openCreateFeed: this.props.openCreateFeed,
+        openCreateShare: this.props.openCreateShare,
       })
       .then(result => {
         this.props.onSendCardMsg(result);
@@ -164,3 +180,9 @@ export default class CardToolbar extends Component {
     );
   }
 }
+
+export default withOpeners(CardToolbar, {
+  openCreateShare: useCreateShare,
+  openCreateFeed: useCreateFeed,
+  openRelationControl: useRelationControlModal,
+});

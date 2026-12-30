@@ -3,6 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, Progress } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
+import { useCreateShare } from 'src/components/createShare/createShare';
 import { handleDownload, handleShare, loadImage } from '../utils';
 import './index.less';
 
@@ -20,6 +21,7 @@ const renderFileImage = (url, coverType, imgClassName = 'w100') => {
 
 // 渲染明道云附件
 const ImageCard = props => {
+  const { open: openCreateShare, holder: createShareHolder } = useCreateShare();
   const {
     data,
     isMobile,
@@ -125,7 +127,7 @@ const ImageCard = props => {
       label: _l('分享'),
       onClick: ({ domEvent }) => {
         domEvent.stopPropagation();
-        handleShare(data, isDownload, props.attachmentContext);
+        handleShare(data, isDownload, openCreateShare, props.openShareAttachment, props.attachmentContext);
         setDropdownVisible(false);
       },
     },
@@ -143,7 +145,7 @@ const ImageCard = props => {
       className={cx('attachmentFile', { hover: dropdownVisible || isEdit })}
       onClick={e => {
         e.stopPropagation();
-        if (isDeleted) return;
+        if (!e.currentTarget.contains(e.target) || isDeleted) return;
 
         if (browse) {
           if (e.shiftKey && allowNewPage && data.fileID) {
@@ -158,10 +160,11 @@ const ImageCard = props => {
         alert(_l('您权限不足，无法预览，请联系管理员或文件上传者'), 3);
       }}
     >
+      {createShareHolder}
       {isMobile && isDeleteFile && (
         <Icon
-          icon="close"
-          className="closeIcon flexRow alignItemsCenter justifyContentCenter"
+          icon="cancel"
+          className="closeIcon textTertiary Font19"
           onClick={e => {
             e.stopPropagation();
             onDeleteMDFile(data);
@@ -380,8 +383,8 @@ const NotSaveImageCard = props => {
     >
       {isMobile && (
         <Icon
-          icon="close"
-          className="closeIcon flexRow alignItemsCenter justifyContentCenter"
+          icon="cancel"
+          className="closeIcon textTertiary Font19"
           onClick={e => {
             e.stopPropagation();
             isKc ? onDeleteKCFile(data) : onDeleteFile(data);
@@ -493,8 +496,11 @@ export default props => {
       <div className="attachmentImageCard Relative">
         {_.isFunction(removeUploadingFile) && (
           <Icon
-            icon="close"
-            className="closeIcon flexRow alignItemsCenter justifyContentCenter"
+            icon={props.isMobile ? 'cancel' : 'close'}
+            className={cx('closeIcon', {
+              'textTertiary Font19': props.isMobile,
+              'flexRow alignItemsCenter justifyContentCenter': !props.isMobile,
+            })}
             onClick={() => removeUploadingFile(data)}
           />
         )}

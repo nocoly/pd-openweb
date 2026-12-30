@@ -22,7 +22,7 @@
       z-index: 3;
       height: 52px;
       line-height: 52px;
-      background-color: var(--color-background-primary);
+      background-color: var(--color-background-card);
       border-bottom: 1px solid var(--color-border-primary);
 
       .prevRecordBtn,
@@ -87,6 +87,13 @@
       position: relative;
       background: var(--color-background-primary);
       overflow: hidden;
+
+      /* 仅表单与分段导航使用卡片底色，右侧讨论区保留原背景。 */
+      > .recordInfoForm,
+      > .formSection {
+        background-color: var(--color-background-card);
+      }
+
       .recordInfoForm {
         min-width: 450px;
         position: relative;
@@ -113,6 +120,9 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            &.noWorksheetEntry {
+              justify-content: flex-end;
+            }
             .right {
               flex-shrink: 0;
             }
@@ -154,7 +164,9 @@
             }
             .ownerBlock {
               height: 24px;
-              display: inline-block;
+              display: inline-flex;
+              align-items: center;
+              vertical-align: middle;
               border-radius: 24px;
               padding-right: 6px;
               &:not(.disabled):hover {

@@ -8,7 +8,7 @@ import { Collapse, Switch } from 'ming-ui/antd-components';
 import { ContrastValue } from 'statistics/components/ChartStyle/components/NumberStyle';
 import * as actions from 'statistics/redux/actions';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
-import { defaultNumberChartStyle } from '../.../../../enum';
+import { getDefaultNumberChartStyle } from '../.../../../enum';
 import AutoLinkage from './components/AutoLinkage';
 import AuxiliaryLine from './components/AuxiliaryLine';
 import DataContrast from './components/DataContrast';
@@ -113,6 +113,7 @@ let ChartAnalyse = class ChartAnalyse extends Component {
     const contrastVisible =
       mapKeys.length < 2 || [reportTypes.NumberChart, reportTypes.FunnelChart].includes(reportType);
     const switchChecked = displaySetup.contrastType || displaySetup.contrast;
+    const defaultNumberChartStyle = getDefaultNumberChartStyle();
     const { numberChartStyle = defaultNumberChartStyle } = style;
 
     if (!contrastVisible || base.appType === 2) {
@@ -204,8 +205,9 @@ let ChartAnalyse = class ChartAnalyse extends Component {
         this.renderDataContrast(),
       reportType === reportTypes.LineChart && this.renderPeriodTarget(),
       this.renderOriginalData(),
-      [reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes].includes(reportType) &&
-        this.renderAuxiliaryLine(),
+      [reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes, reportTypes.WaterfallChart].includes(
+        reportType,
+      ) && this.renderAuxiliaryLine(),
     ].filter(Boolean);
 
     return (

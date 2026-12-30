@@ -4,10 +4,12 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { LoadDiv, ScrollView, SearchInput, UserHead } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import roleApi from 'src/api/role';
 import PaginationWrap from 'src/pages/Admin/components/PaginationWrap';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const UserListWrapper = styled.div`
   flex: 1;
@@ -67,7 +69,7 @@ const UserListWrapper = styled.div`
   }
 `;
 
-export default function RoleUserList(props) {
+function RoleUserList(props) {
   const { projectId, roleId, isHrVisible, allowManageUser, isRoleSuperAdmin, onUpdateSuccess } = props;
   const [fetchState, setFetchState] = useSetState({
     loading: true,
@@ -119,7 +121,7 @@ export default function RoleUserList(props) {
   };
 
   const onAddMember = () => {
-    dialogSelectUser({
+    props.openDialogSelectUser({
       sourceId: 0,
       fromType: 0,
       fromAdmin: true,
@@ -232,7 +234,7 @@ export default function RoleUserList(props) {
                     <div className="operateName overflow_ellipsis" title={user.operatorName}>
                       {user.operatorName}
                     </div>
-                    <div className="createTime">{user.createTime}</div>
+                    <div className="createTime">{formatProjectDate(user.createTime, projectId, 'HH:mm:ss')}</div>
                     {allowManageUser && (
                       <div className="operateColumn">
                         {!(isOwner && isRoleSuperAdmin) && (
@@ -260,3 +262,5 @@ export default function RoleUserList(props) {
     </UserListWrapper>
   );
 }
+
+export default withOpeners(RoleUserList, { openDialogSelectUser: useDialogSelectUser });

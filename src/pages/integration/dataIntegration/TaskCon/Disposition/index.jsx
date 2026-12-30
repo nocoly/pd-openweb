@@ -5,7 +5,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import Account from 'src/pages/integration/api/account';
 import TaskFlow from 'src/pages/integration/api/taskFlow.js';
 import { DATABASE_TYPE } from 'src/pages/integration/dataIntegration/constant.js';
@@ -268,7 +269,7 @@ function Disposition(props) {
   const addMembers = evt => {
     evt.stopPropagation();
 
-    dialogSelectUser({
+    props.openDialogSelectUser({
       title: _l('选择人员'),
       showMoreInvite: false,
       SelectUserSettings: {
@@ -448,4 +449,4 @@ function Disposition(props) {
   );
 }
 
-export default Disposition;
+export default withOpeners(Disposition, { openDialogSelectUser: useDialogSelectUser });

@@ -3,6 +3,7 @@ import { connect, Provider } from 'react-redux';
 import _, { isFunction } from 'lodash';
 import DataFormat from 'src/components/Form/core/DataFormat';
 import generateStore from 'src/pages/worksheet/components/ChildTable/redux/store';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import ChildTable from './ChildTable';
 import './style.less';
 
@@ -12,7 +13,11 @@ const ChildTableComp = connect(state => ({
   rows: state.rows,
   lastAction: state.lastAction,
 }))(props => {
-  const { baseLoading } = props;
+  const { baseLoading, base = {} } = props;
+
+  if (base.worksheetInfo && isAppSandboxNotEnabled(base.worksheetInfo.resultCode)) {
+    return <span style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</span>;
+  }
 
   if (baseLoading) {
     return (
@@ -45,26 +50,29 @@ export default class extends React.Component {
     this.bindSubscribe();
   }
 
-  componentDidUpdate(prevProps) {
-    if (prevProps !== this.props) {
-      const { onChange } = this.props;
+  componentDidMount() {
+    this.restoreDraftRows();
+  }
 
-      if (this.props.control.store && this.props.control.store !== this.store) {
-        this.store = this.props.control.store;
-        this.store.init();
-        this.bindSubscribe();
-      }
+  // 草稿明细可能在挂载前已预取，也可能稍后才加载完成。每个子表 store 只回填一次，供编辑态主表计算汇总和规则赋值。
+  restoreDraftRows() {
+    const { from, control, recordId, onChange } = this.props;
+    if (from !== 21 || control.formDisabled || this.restoredDraftRows) return;
 
-      const state = this.store.getState() || {};
+    const { base, rows, filterControls } = this.store.getState();
+    if (!base.loaded || base.recordId !== recordId || !_.isEmpty(filterControls)) return;
+    this.restoredDraftRows = true;
+    if (rows.length) onChange({ rows }, control.value || {});
+  }
 
-      if (this.props.from === 21 && !_.isEqual(prevProps.flag, this.props.flag) && !_.isEmpty(state.rows)) {
-        // h5草稿箱已有子表值时编辑赋值
-        onChange({
-          rows: state.rows,
-          lastAction: state.lastAction,
-          originRows: state.originRows,
-        });
-      }
+  componentDidUpdate() {
+    if (this.props.control.store && this.props.control.store !== this.store) {
+      this.unsubscribe();
+      this.restoredDraftRows = false;
+      this.store = this.props.control.store;
+      this.store.init();
+      this.bindSubscribe();
+      this.restoreDraftRows();
     }
   }
 
@@ -82,6 +90,7 @@ export default class extends React.Component {
       if (_.get(state, 'lastAction.type') === 'LOAD_ROWS_COMPLETE') {
         this.store.waitListForLoadRows.forEach(fn => fn());
         this.store.waitListForLoadRows = [];
+        this.restoreDraftRows();
         return;
       }
 

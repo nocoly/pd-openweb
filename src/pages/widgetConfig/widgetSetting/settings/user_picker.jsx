@@ -18,9 +18,48 @@ const DISPLAY_OPTIONS = [
   },
 ];
 
+export function PeopleSelectTypeSetting({ data, onChange }) {
+  return (
+    <SettingItem>
+      <div className="settingItemTitle">{_l('选择方式')}</div>
+      <Radio.Group
+        size="middle"
+        value={data.enumDefault}
+        options={(DISPLAY_OPTIONS || []).map(({ text, ...option }) => ({ ...option, label: text }))}
+        onChange={event =>
+          onChange(
+            {
+              enumDefault: event.target.value,
+              unique: false,
+            },
+            'peopleSelectType',
+          )
+        }
+      />
+    </SettingItem>
+  );
+}
+
 export default function UserPicker(props) {
+  const { data, onChange, capabilities } = props;
+
+  if (capabilities) {
+    return (
+      <Fragment>
+        {capabilities.includes('peopleSelectType') && <PeopleSelectTypeSetting data={data} onChange={onChange} />}
+        {capabilities.includes('userPermission') && (
+          <WidgetUserPermission {...props} onChange={nextData => onChange(nextData, 'userPermission')} />
+        )}
+      </Fragment>
+    );
+  }
+
+  return <UserPickerSetting {...props} />;
+}
+
+function UserPickerSetting(props) {
   const { from, data, onChange, enableState, fromExcel } = props;
-  const { enumDefault, advancedSetting = {}, controlId } = data;
+  const { advancedSetting = {}, controlId } = data;
   const { usertype } = advancedSetting;
   const isSaved = controlId && !controlId.includes('-');
   useEffect(() => {
@@ -30,20 +69,7 @@ export default function UserPicker(props) {
   }, [controlId]);
   return (
     <Fragment>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('选择方式')}</div>
-        <Radio.Group
-          size="middle"
-          value={enumDefault}
-          options={(DISPLAY_OPTIONS || []).map(({ text, ...option }) => ({ ...option, label: text }))}
-          onChange={event =>
-            onChange({
-              enumDefault: event.target.value,
-              unique: false,
-            })
-          }
-        />
-      </SettingItem>
+      <PeopleSelectTypeSetting data={data} onChange={onChange} />
       {fromExcel ? null : (
         <Fragment>
           {enableState && (

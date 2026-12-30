@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import cx from 'classnames';
 import PropTypes from 'prop-types';
+import { Checkbox } from 'ming-ui/antd-components';
 import Icon from 'ming-ui/components/Icon';
 import OpList from './opList';
 import User from './user';
@@ -18,7 +19,6 @@ export default class Item extends Component {
     super(props);
 
     this.state = {
-      isDisabled: props.status !== 1,
       showOpList: false,
     };
     this.timer = null;
@@ -35,15 +35,16 @@ export default class Item extends Component {
       }
     };
 
-    const { add, replace, remove } = this.props;
+    const { add, replace, remove, move, status } = this.props;
     const listProps = {
       toggleList: () => {
         toggleList(false);
       },
-      showAddBtn: !this.state.isDisabled,
+      showAddBtn: status === 1,
       add,
       replace,
       remove,
+      move,
     };
     return (
       <div className="opList">
@@ -60,12 +61,13 @@ export default class Item extends Component {
   }
 
   render() {
-    const { isHighLight, auth } = this.props;
-    const { isDisabled } = this.state;
+    const { isHighLight, auth, status, batchMode, checked, selectionDisabled, onSelect, fullname } = this.props;
+    const isDisabled = status !== 1;
     const itemClassName = cx('node', {
       disabled: isDisabled,
       hoverBorderColorPrimary: !isDisabled,
       'bgColorPrimaryTransparent borderColorPrimary': isHighLight,
+      batchNode: batchMode,
     });
     return (
       <div
@@ -75,9 +77,18 @@ export default class Item extends Component {
         }}
       >
         <div className={itemClassName}>
+          {batchMode && (
+            <Checkbox
+              checked={!!checked}
+              disabled={!!selectionDisabled}
+              onChange={onSelect}
+              aria-label={_l('选择 %0', fullname)}
+              className="reportRelationNodeCheckbox"
+            />
+          )}
           <User {...this.props} />
         </div>
-        {auth ? this.renderOpList() : null}
+        {auth && !batchMode ? this.renderOpList() : null}
       </div>
     );
   }

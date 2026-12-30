@@ -185,10 +185,14 @@ export default class PivotTableFieldColor extends Component {
     const { colorRules = [] } = displaySetup;
     const selectIds = colorRules.map(data => data.controlId);
     const filterYaxisList = yaxisList.filter(data => data.normType !== 7);
+    const addDropdown = this.renderAddDropdown();
     return (
-      <div className="mBottom16">
-        {colorRules.map(data => (
-          <ColorRuleItem key={data.controlId} className="flexRow valignWrapper mBottom10">
+      <div>
+        {colorRules.map((data, index) => (
+          <ColorRuleItem
+            key={data.controlId}
+            className={cx('flexRow valignWrapper', { mBottom10: index < colorRules.length - 1 || !!addDropdown })}
+          >
             <Icon
               icon="trash"
               className="textTertiary Font18 pointer mLeft5 deleteColorRule"
@@ -327,7 +331,7 @@ export default class PivotTableFieldColor extends Component {
             </Tooltip>
           </ColorRuleItem>
         ))}
-        {this.renderAddDropdown()}
+        {addDropdown}
         {this.renderRuleColorModal()}
         {this.renderDataBarModal()}
       </div>

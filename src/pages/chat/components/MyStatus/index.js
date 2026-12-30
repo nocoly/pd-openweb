@@ -81,6 +81,144 @@ const ModalWrap = styled(Modal)`
   }
 `;
 
+function StatusList({ statusList, currentStatus, setCurrentIndex, setStatusList, getStatus }) {
+  const [modal, contextHolder] = Modal.useModal();
+
+  // 删除状态
+  const deleteStatus = (e, statusId) => {
+    e.stopPropagation();
+    modal.confirm({
+      title: <span className="textError">{_l('确认删除此状态？')}</span>,
+      content: _l('状态删除后，无法恢复'),
+      okText: _l('确认'),
+      cancelText: _l('取消'),
+      okButtonProps: { danger: true },
+      onOk: () => {
+        if (statusId === 'new_id') {
+          alert(_l('删除成功'));
+          setStatusList(prevList => prevList.filter(item => item.statusId !== statusId));
+        } else {
+          return personalStyleApi.deletePersonalStatus({ statusId }).then(res => {
+            if (res) {
+              alert(_l('删除成功'));
+              getStatus();
+            } else {
+              alert(_l('删除失败'), 2);
+            }
+          });
+        }
+      },
+    });
+  };
+
+  return (
+    <>
+      {contextHolder}
+      <div className="listWrap">
+        {statusList.map((item, index) => {
+          const isDefaultStatus = index < 4;
+          const statusIcon = (
+            <div
+              className={cx('emojiWrap flexRow alignItemsCenter Relative', {
+                transparentBg: defaultStatusInfo[item.statusId],
+              })}
+              onClick={event => !isDefaultStatus && event.stopPropagation()}
+            >
+              <PersonalStatusIcon className="singeText paddingLeft27" icon={item.icon} />
+              {!isDefaultStatus && (
+                <div className="Absolute editIcon">
+                  <Icon icon="edit" className="textDisabled Font14" />
+                </div>
+              )}
+            </div>
+          );
+
+          return (
+            <div key={item.statusId}>
+              <div
+                className={cx('statusItem flexRow alignItemsCenter Hand', {
+                  active: item.statusId === currentStatus.statusId,
+                })}
+                onClick={() => setCurrentIndex(index)}
+              >
+                {isDefaultStatus ? (
+                  statusIcon
+                ) : (
+                  <Emotion
+                    defaultGroup={EMOTION_GROUP_IDS.PEOPLE}
+                    hideClassic
+                    history={false}
+                    placement="bottomLeft"
+                    onSelect={({ text }) => {
+                      setCurrentIndex(index);
+                      setStatusList(prevList =>
+                        prevList.map((status, statusIndex) =>
+                          statusIndex === index ? { ...status, icon: text } : status,
+                        ),
+                      );
+                    }}
+                  >
+                    {statusIcon}
+                  </Emotion>
+                )}
+                <div className="flex minWidth0">
+                  <div className="statusItemName Font14 textPrimary mBottom3">{item.remark}</div>
+                  <div className="statusItemDate textSecondary">
+                    {item.durationOption == 1000
+                      ? ''
+                      : (_.find(dateOptions, v => v.value == item.durationOption) || {}).label}
+                  </div>
+                </div>
+                {!_.includes(Object.keys(defaultStatusInfo), item.statusId) && (
+                  <Icon icon="delete1" className="Red Font16 Hand" onClick={e => deleteStatus(e, item.statusId)} />
+                )}
+              </div>
+              {currentStatus.statusId === item.statusId && (
+                <div className="formWrap mTop10 pBottom20">
+                  <div className="formItem mBottom20">
+                    <div className="formItemLabel mBottom8">{_l('持续时间')}</div>
+                    <div className="formItemInput">
+                      <CustomDatePicker
+                        {...item}
+                        changeDate={({ startDate, endDate, fixedValue }) => {
+                          const copyList = _.cloneDeep(statusList);
+                          const obj = copyList[index] || {};
+                          copyList[index] = {
+                            ...obj,
+                            durationOption: fixedValue || obj.durationOption,
+                            beginTime: startDate ? startDate.format('YYYY-MM-DD HH:mm:ss') : obj.startDate,
+                            endTime: endDate ? endDate.format('YYYY-MM-DD HH:mm:ss') : obj.endTime,
+                          };
+                          setStatusList(copyList);
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="formItem">
+                    <div className="formItemLabel mBottom8">{_l('备注')}</div>
+                    <div className="formItemInput">
+                      <Input
+                        className="w100"
+                        status={currentStatus.statusId === item.statusId && !currentStatus.remark ? 'error' : undefined}
+                        value={item.remark || ''}
+                        onChange={event => {
+                          const copyList = _.cloneDeep(statusList);
+                          copyList[index] = { ...copyList[index], remark: event.target.value };
+                          setStatusList(copyList);
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export default function MyStatus() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({});
@@ -130,33 +268,6 @@ export default function MyStatus() {
     };
     setCurrentIndex(statusList.length);
     setStatusList(copyList.concat(status));
-  };
-
-  // 删除状态
-  const deleteStatus = (e, statusId) => {
-    e.stopPropagation();
-    Modal.confirm({
-      title: <span className="textError">{_l('确认删除此状态？')}</span>,
-      content: _l('状态删除后，无法恢复'),
-      okText: _l('确认'),
-      cancelText: _l('取消'),
-      okButtonProps: { danger: true },
-      onOk: () => {
-        if (statusId === 'new_id') {
-          alert(_l('删除成功'));
-          setStatusList(prevList => prevList.filter(item => item.statusId !== statusId));
-        } else {
-          return personalStyleApi.deletePersonalStatus({ statusId }).then(res => {
-            if (res) {
-              alert(_l('删除成功'));
-              getStatus();
-            } else {
-              alert(_l('删除失败'), 2);
-            }
-          });
-        }
-      },
-    });
   };
 
   // 添加/修改&设置个人状态
@@ -255,109 +366,13 @@ export default function MyStatus() {
         }
       >
         <div className="mBottom10">{_l('设置您的个人状态，让所有协作的同事及时知晓')}</div>
-        <div className="listWrap">
-          {statusList.map((item, index) => {
-            const isDefaultStatus = index < 4;
-            const statusIcon = (
-              <div
-                className={cx('emojiWrap flexRow alignItemsCenter Relative', {
-                  transparentBg: defaultStatusInfo[item.statusId],
-                })}
-                onClick={event => !isDefaultStatus && event.stopPropagation()}
-              >
-                <PersonalStatusIcon className="singeText paddingLeft27" icon={item.icon} />
-                {!isDefaultStatus && (
-                  <div className="Absolute editIcon">
-                    <Icon icon="edit" className="textDisabled Font14" />
-                  </div>
-                )}
-              </div>
-            );
-
-            return (
-              <div key={item.statusId}>
-                <div
-                  className={cx('statusItem flexRow alignItemsCenter Hand', {
-                    active: item.statusId === currentStatus.statusId,
-                  })}
-                  onClick={() => setCurrentIndex(index)}
-                >
-                  {isDefaultStatus ? (
-                    statusIcon
-                  ) : (
-                    <Emotion
-                      defaultGroup={EMOTION_GROUP_IDS.PEOPLE}
-                      hideClassic
-                      history={false}
-                      placement="bottomLeft"
-                      onSelect={({ text }) => {
-                        setCurrentIndex(index);
-                        setStatusList(prevList =>
-                          prevList.map((status, statusIndex) =>
-                            statusIndex === index ? { ...status, icon: text } : status,
-                          ),
-                        );
-                      }}
-                    >
-                      {statusIcon}
-                    </Emotion>
-                  )}
-                  <div className="flex minWidth0">
-                    <div className="statusItemName Font14 textPrimary mBottom3">{item.remark}</div>
-                    <div className="statusItemDate textSecondary">
-                      {item.durationOption == 1000
-                        ? ''
-                        : (_.find(dateOptions, v => v.value == item.durationOption) || {}).label}
-                    </div>
-                  </div>
-                  {!_.includes(Object.keys(defaultStatusInfo), item.statusId) && (
-                    <Icon icon="delete1" className="Red Font16 Hand" onClick={e => deleteStatus(e, item.statusId)} />
-                  )}
-                </div>
-                {currentStatus.statusId === item.statusId && (
-                  <div className="formWrap mTop10 pBottom20">
-                    <div className="formItem mBottom20">
-                      <div className="formItemLabel mBottom8">{_l('持续时间')}</div>
-                      <div className="formItemInput">
-                        <CustomDatePicker
-                          {...item}
-                          changeDate={({ startDate, endDate, fixedValue }) => {
-                            const copyList = _.cloneDeep(statusList);
-                            const obj = copyList[index] || {};
-                            copyList[index] = {
-                              ...obj,
-                              durationOption: fixedValue || obj.durationOption,
-                              beginTime: startDate ? startDate.format('YYYY-MM-DD HH:mm:ss') : obj.startDate,
-                              endTime: endDate ? endDate.format('YYYY-MM-DD HH:mm:ss') : obj.endTime,
-                            };
-                            setStatusList(copyList);
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <div className="formItem">
-                      <div className="formItemLabel mBottom8">{_l('备注')}</div>
-                      <div className="formItemInput">
-                        <Input
-                          className="w100"
-                          status={
-                            currentStatus.statusId === item.statusId && !currentStatus.remark ? 'error' : undefined
-                          }
-                          value={item.remark || ''}
-                          onChange={event => {
-                            const copyList = _.cloneDeep(statusList);
-                            copyList[index] = { ...copyList[index], remark: event.target.value };
-                            setStatusList(copyList);
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <StatusList
+          statusList={statusList}
+          currentStatus={currentStatus}
+          setCurrentIndex={setCurrentIndex}
+          setStatusList={setStatusList}
+          getStatus={getStatus}
+        />
       </ModalWrap>
     </Fragment>
   );

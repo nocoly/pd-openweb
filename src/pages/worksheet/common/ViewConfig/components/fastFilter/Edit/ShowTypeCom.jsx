@@ -25,6 +25,7 @@ export default function ShowTypeCom(props) {
         {data.types.map(o => {
           return (
             <Radio
+              key={o.value}
               value={o.value}
               // disabled={data.key === 'direction' && Number(advancedSetting.allowitem) === 1 && o.value === 1} // 平铺类型只支持多选
             >

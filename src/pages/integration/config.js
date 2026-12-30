@@ -1,4 +1,5 @@
 import moment from 'moment';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 export const list = [
   {
@@ -94,7 +95,7 @@ export const publishStatus2Text = {
 /**
  * format 日期
  */
-export const formatDate = date => {
+export const formatDate = (date, projectId) => {
   // 今天
   if (moment(date).format('YYYY-MM-DD') === moment().format('YYYY-MM-DD')) {
     return `${_l('今天')} ${moment(date).format('HH:mm')}`;
@@ -110,7 +111,7 @@ export const formatDate = date => {
     return moment(date).format('MMMDo HH:mm');
   }
 
-  return moment(date).format('YYYY-MM-DD HH:mm');
+  return formatProjectDate(date, projectId, 'HH:mm');
 };
 
 export const formatStr = str => {

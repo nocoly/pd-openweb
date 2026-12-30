@@ -93,8 +93,8 @@ const Wrap = styled.div`
 const customizeRenderEmpty = () => (
   <div className="emptyCon">
     <div className="TxtCenter">
-      <i class="iconBox mBottom12"></i>
-      <span class="textTertiary Block mBottom20 TxtCenter Font17 textTertiary">{_l('暂无数据')}</span>
+      <i className="iconBox mBottom12"></i>
+      <span className="textTertiary Block mBottom20 TxtCenter Font17 textTertiary">{_l('暂无数据')}</span>
     </div>
   </div>
 );

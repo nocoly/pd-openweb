@@ -59,6 +59,7 @@ export default {
   /**
    * 校验税号是否存在
    * @param {Object} args 请求参数
+   * @param {string} args.projectId 当前组织 Id。
    * @param {string} args.taxNo 开票税号
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
@@ -299,7 +300,8 @@ export default {
   /**
    * 主动同步百望开票状态
    * @param {Object} args 请求参数
-   * @param {string} args.orderId
+   * @param {string} args.projectId 当前组织 Id。
+   * @param {string} args.orderId 支付订单 Id。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}

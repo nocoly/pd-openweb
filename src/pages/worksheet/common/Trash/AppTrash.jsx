@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import _ from 'lodash';
-import moment from 'moment';
 import { bool, func, string } from 'prop-types';
 import styled from 'styled-components';
-import { SvgIcon, UserHead, VerifyPasswordConfirm } from 'ming-ui';
+import { SvgIcon, UserHead } from 'ming-ui';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import homeAppAjax from 'src/api/homeApp';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import BaseTrash from './BaseTrash';
 
@@ -26,6 +27,7 @@ export default function AppTrash(props) {
   const [loadOuted, setLoadOuted] = useState();
   const [apps, setApps] = useState([]);
   const [keyword, setKeyword] = useState();
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
 
   function setPendingCache(key, value) {
     cache.current['pending_' + key] = value;
@@ -67,6 +69,7 @@ export default function AppTrash(props) {
 
   return (
     <div>
+      {verifyPasswordConfirmHolder}
       <BaseTrash
         loading={loading}
         title={_l('回收站（应用）')}
@@ -96,7 +99,7 @@ export default function AppTrash(props) {
         keyword={keyword}
         data={apps.map(app => [
           [
-            <AppIcon $color={app.iconColor}>
+            <AppIcon key={'icon'} $color={app.iconColor}>
               <SvgIcon
                 url={
                   app.iconUrl.startsWith('http')
@@ -108,7 +111,7 @@ export default function AppTrash(props) {
                 className="InlineBlock"
               />
             </AppIcon>,
-            <span className="mLeft20 ellipsis" style={{ maxWidth: 250 }}>
+            <span key={'name'} className="mLeft20 ellipsis" style={{ maxWidth: 250 }}>
               {app.appName}
             </span>,
           ],
@@ -116,6 +119,7 @@ export default function AppTrash(props) {
           app.deletePerson
             ? [
                 <UserHead
+                  key={'delete-person-avatar'}
                   projectId={projectId}
                   className="cellUserHead"
                   user={{
@@ -125,13 +129,19 @@ export default function AppTrash(props) {
                   appId={app.appId}
                   size={24}
                 />,
-                <span className="mLeft8 ellipsis">{app.deletePerson.fullname || app.deletePerson.fullName}</span>,
+                <span key={'delete-person-name'} className="mLeft8 ellipsis">
+                  {app.deletePerson.fullname || app.deletePerson.fullName}
+                </span>,
               ]
             : [
-                <i className="icon icon-system Font24 textSecondary" />,
-                <span className="mLeft8 LineHeight24">{_l('系统')}</span>,
+                <i key={'system-icon'} className="icon icon-system Font24 textSecondary" />,
+                <span key={'system-name'} className="mLeft8 LineHeight24">
+                  {_l('系统')}
+                </span>,
               ],
-          <span className="textTertiary">{moment(app.deleteTime).format('YYYY-MM-DD HH:mm:ss')}</span>,
+          <span key={'delete-time'} className="textTertiary">
+            {formatProjectDate(app.deleteTime, projectId, 'HH:mm:ss')}
+          </span>,
         ])}
         onScrollEnd={() => {
           if (!loading && !loadOuted) {
@@ -172,7 +182,7 @@ export default function AppTrash(props) {
         }}
         onDelete={appIndex => {
           const app = apps[appIndex];
-          VerifyPasswordConfirm.confirm({
+          openVerifyPasswordConfirm({
             title: (
               <div className="Bold" style={{ color: 'var(--color-error)' }}>
                 <i className="icon-error error" style={{ fontSize: '28px', marginRight: '8px' }}></i>

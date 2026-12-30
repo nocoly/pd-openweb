@@ -38,6 +38,130 @@ const Con = styled.div`
   &.useAppThemeColor.focused {
     border-color: var(--app-primary-color, var(--color-mingo));
   }
+
+  &.mobileChatbotComposer {
+    position: relative;
+    min-height: 60px;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 30px;
+    background: var(--color-background-secondary);
+    transition:
+      min-height 0.2s ease,
+      border-radius 0.2s ease;
+
+    textarea {
+      box-sizing: border-box;
+      min-height: 60px;
+      height: 60px;
+      padding: 19px 60px;
+      line-height: 22px;
+      transition:
+        min-height 0.2s ease,
+        padding 0.2s ease;
+    }
+
+    .sendFooter {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 60px;
+      pointer-events: none;
+
+      > div {
+        height: 60px;
+        padding: 0 15px 0 20px;
+
+        > div {
+          gap: 0;
+          pointer-events: none;
+
+          > * {
+            pointer-events: auto;
+          }
+        }
+      }
+    }
+
+    .mobileAttachmentButton,
+    .mobileVoiceButton,
+    .sendButton {
+      width: 32px;
+      height: 32px;
+      flex: none;
+      padding: 0 !important;
+      border-radius: 50% !important;
+    }
+
+    .mobileAttachmentButton {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+
+      .btnIcon,
+      > .icon {
+        color: var(--color-text-secondary);
+        font-size: 24px;
+      }
+    }
+
+    .mobileVoiceButton {
+      background: var(--app-primary-color, var(--color-mingo));
+
+      .btnIcon {
+        color: var(--color-white);
+        font-size: 18px;
+      }
+    }
+
+    .sendButton {
+      .btnIcon {
+        font-size: 20px;
+      }
+    }
+
+    &:not(.sendable):not(.recording) .sendButton {
+      display: none;
+    }
+
+    &:not(.expanded) textarea {
+      height: 60px !important;
+    }
+
+    &.sendable,
+    &.recording,
+    &.loading {
+      .mobileVoiceButton {
+        display: none;
+      }
+    }
+
+    &.loading .b-right > div:last-child {
+      display: flex;
+      width: 32px;
+      height: 32px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+
+    &.expanded {
+      min-height: 110px;
+      border-radius: 20px;
+
+      textarea {
+        min-height: 110px;
+        height: 110px;
+        padding: 14px 22px 60px;
+      }
+    }
+
+    &.disabled {
+      background: var(--color-background-disabled);
+    }
+  }
 `;
 
 const SendTextArea = styled(AutoHeightTextArea)`
@@ -118,6 +242,8 @@ function Send(
       !files.filter(f => f.status === 'uploaded').length) ||
     loading ||
     files.some(f => f.status !== 'uploaded');
+  const mobileExpanded = focused || !!value.trim() || !!files.length || isRecording;
+  const mobileSendable = !sendDisabled;
   useEffect(() => {
     if (chatId) {
       setValue('');
@@ -144,7 +270,18 @@ function Send(
     },
   }));
   return (
-    <Con className={cx('textAreaCon t-flex t-flex-col', { disabled, focused, useAppThemeColor })}>
+    <Con
+      className={cx('textAreaCon t-flex t-flex-col', {
+        disabled,
+        focused,
+        useAppThemeColor,
+        mobileChatbotComposer: isMobile,
+        expanded: isMobile && mobileExpanded,
+        sendable: isMobile && mobileSendable,
+        recording: isMobile && isRecording,
+        loading: isMobile && loading,
+      })}
+    >
       {focused && sendHeader && cloneElement(sendHeader, { onFocus: () => sendTextAreaRef.current.focus() })}
       {!!files.length && (
         <AddedFiles
@@ -235,8 +372,9 @@ function Send(
           handSend();
         }}
       />
-      <Footer>
+      <Footer className="sendFooter">
         <SendButtons
+          isMobile={isMobile}
           useAppThemeColor={useAppThemeColor}
           disabled={disabled}
           chatbotId={chatbotId}
@@ -306,7 +444,9 @@ function Send(
   );
 }
 
-Send.propTypes = {
+const ForwardedSend = forwardRef(Send);
+
+ForwardedSend.propTypes = {
   loading: PropTypes.bool,
   isChatting: PropTypes.bool,
   onSend: PropTypes.func,
@@ -315,4 +455,4 @@ Send.propTypes = {
   uploadFileToolTip: PropTypes.string,
 };
 
-export default forwardRef(Send);
+export default ForwardedSend;

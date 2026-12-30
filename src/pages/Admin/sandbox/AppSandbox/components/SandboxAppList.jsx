@@ -6,11 +6,11 @@ import { Button, Checkbox } from 'ming-ui/antd-components';
 import TableEmpty from 'src/pages/Admin/common/TableEmpty';
 import SelectApp from 'src/pages/Admin/components/SelectApp';
 import SelectUser from 'src/pages/Admin/components/SelectUser';
-import { SANDBOX_LIST_ORDER } from 'src/utils/domain/app/sandbox';
 import { openPeerEnvironment } from 'src/utils/domain/app/sandbox';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import SandboxList, {
   AppInfo,
-  SANDBOX_LIST_ACTION_COLUMN_WIDTH,
   SANDBOX_LIST_CHECKBOX_COLUMN_WIDTH,
   SandboxListCheckboxCell,
   SandboxListRow,
@@ -18,7 +18,7 @@ import SandboxList, {
   useSandboxListSelection,
 } from '../../components/SandboxList';
 import { SandboxPageContent } from '../../components/SandboxPageLayout';
-import { PAGE_SIZE, REVIEW_RULE_LABEL, SANDBOX_NOTICE_LINES } from '../constants';
+import { PAGE_SIZE, REVIEW_RULE_LABEL, SANDBOX_APP_UPGRADE_ORDER, SANDBOX_NOTICE_LINES } from '../constants';
 import { useSandboxApps } from '../hooks/useSandboxAdmin';
 
 const HeaderActionButton = styled(Button)`
@@ -60,13 +60,17 @@ const Toolbar = styled.div`
 `;
 
 const RowAction = styled.button`
-  padding: 0;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   color: ${({ disabled }) => (disabled ? 'var(--color-text-disabled)' : 'var(--color-primary)')};
   cursor: ${({ disabled }) => (disabled ? 'not-allowed' : 'pointer')};
   font: inherit;
-  white-space: nowrap;
+  line-height: 20px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 
   &:hover {
     color: ${({ disabled }) => (disabled ? 'var(--color-text-disabled)' : 'var(--color-primary-dark)')};
@@ -86,7 +90,7 @@ const OwnerInfo = styled.div`
   }
 `;
 
-const APP_LIST_COLUMNS = `${SANDBOX_LIST_CHECKBOX_COLUMN_WIDTH} minmax(260px, 1.5fr) minmax(160px, 0.8fr) minmax(180px, 0.8fr) minmax(180px, 0.8fr) ${SANDBOX_LIST_ACTION_COLUMN_WIDTH}`;
+const APP_LIST_COLUMNS = `${SANDBOX_LIST_CHECKBOX_COLUMN_WIDTH} minmax(260px, 1.5fr) minmax(160px, 0.8fr) minmax(180px, 0.8fr) minmax(180px, 0.8fr) 160px`;
 const EMPTY_APP_DETAIL = { icon: 'icon-worksheet_public', desc: _l('暂无数据') };
 
 export default function SandboxAppList({
@@ -100,7 +104,7 @@ export default function SandboxAppList({
 }) {
   const [appId, setAppId] = useState('');
   const [owners, setOwners] = useState([]);
-  const [order, setOrder] = useState(SANDBOX_LIST_ORDER.DESC);
+  const [order, setOrder] = useState(SANDBOX_APP_UPGRADE_ORDER.DESC);
   const [pageIndex, setPageIndex] = useState(1);
   const { selectedIds: selectedAppIds, updateSelection, clearSelection } = useSandboxListSelection();
   const selectedAppIdSet = useMemo(() => new Set(selectedAppIds), [selectedAppIds]);
@@ -129,7 +133,12 @@ export default function SandboxAppList({
       <div className="orgManagementHeader">
         <div className="tabBox">{_l('应用沙盒')}</div>
         <HeaderActions>
-          <HeaderActionButton icon={<Icon icon="launch" />} onClick={() => openPeerEnvironment('/dashboard')}>
+          <HeaderActionButton
+            icon={<Icon icon="launch" />}
+            onClick={() =>
+              openPeerEnvironment(projectId ? `/dashboard?projectId=${encodeURIComponent(projectId)}` : '/dashboard')
+            }
+          >
             {_l('访问沙盒环境')}
           </HeaderActionButton>
         </HeaderActions>
@@ -206,15 +215,19 @@ export default function SandboxAppList({
                     : () => {
                         // 排序会改变跨页数据顺序，清空已有选择，避免批量操作命中用户当前不可见的旧顺序数据。
                         clearSelection();
-                        setOrder(order === SANDBOX_LIST_ORDER.DESC ? SANDBOX_LIST_ORDER.ASC : SANDBOX_LIST_ORDER.DESC);
+                        setOrder(
+                          order === SANDBOX_APP_UPGRADE_ORDER.DESC
+                            ? SANDBOX_APP_UPGRADE_ORDER.ASC
+                            : SANDBOX_APP_UPGRADE_ORDER.DESC,
+                        );
                         setPageIndex(1);
                       }
                 }
               >
                 {_l('最近升级时间')}
                 <span className="sortIcons">
-                  <Icon icon="arrow-up" className={order === SANDBOX_LIST_ORDER.ASC ? 'colorPrimary' : ''} />
-                  <Icon icon="arrow-down" className={order === SANDBOX_LIST_ORDER.DESC ? 'colorPrimary' : ''} />
+                  <Icon icon="arrow-up" className={order === SANDBOX_APP_UPGRADE_ORDER.ASC ? 'colorPrimary' : ''} />
+                  <Icon icon="arrow-down" className={order === SANDBOX_APP_UPGRADE_ORDER.DESC ? 'colorPrimary' : ''} />
                 </span>
               </SandboxListSortHeader>
               <div>{_l('拥有者')}</div>
@@ -241,7 +254,13 @@ export default function SandboxAppList({
                 </SandboxListCheckboxCell>
                 <AppInfo {...app} />
                 <div>{REVIEW_RULE_LABEL[app.reviewMode]}</div>
-                <div>{app.updateTime}</div>
+                <div>
+                  {app.updateTime && app.updateTime !== '—'
+                    ? getCurrentProject(projectId).dateFormat
+                      ? formatProjectDate(app.updateTime, projectId, 'HH:mm:ss')
+                      : app.updateTime
+                    : '—'}
+                </div>
                 <OwnerInfo>
                   {/* 企业小秘书没有普通成员 accountId，仍需交给 UserHead 渲染其头像和悬浮名片。 */}
                   <UserHead

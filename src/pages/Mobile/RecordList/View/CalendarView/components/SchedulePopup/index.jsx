@@ -1,7 +1,7 @@
 import React, { Fragment, memo, useEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
-import { Icon, LoadDiv, MobileSearch, ScrollView } from 'ming-ui';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import { Icon, LoadDiv, ScrollView } from 'ming-ui';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
 import RecordCard from 'mobile/RecordList/RecordCard';
 import { getFormateView } from '../../util';
 import EmptyStatus from '../EmptyStatus';
@@ -77,7 +77,7 @@ const ScheduleModal = props => {
           headerType="withIcon"
         >
           <div className="h100 flexColumn">
-            <MobileSearch placeholder={_l('搜索记录')} onSearch={handleSearch} />
+            <SearchBar placeholder={_l('搜索记录')} onSearch={handleSearch} />
             <ScrollView className="flex" ref={scrollViewRef} onScrollEnd={onScrollEnd}>
               {list.length > 0 && (
                 <div className="eventListBox">

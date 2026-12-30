@@ -245,6 +245,8 @@ export default function FilterControl(props) {
         {filterObjectControls.map((item, index) => renderSelect(item, index))}
         {[29, 11, 10, 9, 26].includes(dataType) && (
           <FilterShowItem
+            pageId={props.pageId}
+            filterGroupId={props.filterGroupId}
             dataType={dataType}
             sheet={firstSheet}
             allControls={props.allControls}
@@ -282,6 +284,8 @@ export default function FilterControl(props) {
           />
 
           <FilterDefaultValue
+            pageId={props.pageId}
+            filterGroupId={props.filterGroupId}
             firstControlData={_.cloneDeep(firstControlData)}
             dataType={dataType}
             filter={filter}

@@ -5,14 +5,14 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { EditingBar } from 'ming-ui';
 import { Button, Modal, WaterMark } from 'ming-ui/antd-components';
-import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useFunctionWrapOpener, withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import externalPortalAjax from 'src/api/externalPortal';
 import paymentAjax from 'src/api/payment.js';
 import worksheetAjax from 'src/api/worksheet';
 import DragCore from 'worksheet/common/DragCore';
 import DragMask from 'worksheet/common/DragMask';
 import { checkRuleLocked } from 'src/components/Form/core/formUtils';
-import { openPreviewAttachments as openPreviewAttachmentsWith } from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import SheetWorkflow from 'src/pages/workflow/components/SheetWorkflow';
 import { getTitleTextFromControls } from 'src/utils/domain/control/display';
 import { permitList } from 'src/utils/domain/control/formEnum';
@@ -160,6 +160,7 @@ class RecordInfo extends Component {
     sheetSwitchPermit: PropTypes.arrayOf(PropTypes.shape({})),
     isSubList: PropTypes.bool,
     allowEdit: PropTypes.bool,
+    disableDelete: PropTypes.bool,
     updateSuccess: PropTypes.func,
     updateWorksheetControls: PropTypes.func,
     projectId: PropTypes.string,
@@ -484,10 +485,12 @@ class RecordInfo extends Component {
       hideRows,
       hideRecordInfo,
       disableOpenRecordFromRelateRecord,
+      disableDelete,
       isRelateRecord,
       onError = _.noop,
       notDialog,
       disableAutoClose,
+      relationMaster,
     } = props || this.props;
     // 记录落地页本身就是整页 URL，关掉只剩空白，一直是渲染异常态而非关闭；
     // disableAutoClose 让没有列表上下文的入口（如聊天正文里的记录链接）沿用同样的处理
@@ -513,6 +516,7 @@ class RecordInfo extends Component {
         getRules: !rules,
         controls,
         relationWorksheetId,
+        relationMaster,
         discussId: this.discussId,
       });
       !isRelateRecord &&
@@ -607,7 +611,7 @@ class RecordInfo extends Component {
 
       this.setState(
         {
-          editLockedUser: this.recordEditLock?.lockData.lockAccount,
+          editLockedUser: this.recordEditLock?.lockedUser,
           ...portalConfigSet,
           sideVisible:
             data.resultCode !== 71 &&
@@ -624,6 +628,7 @@ class RecordInfo extends Component {
           recordinfo: {
             ...data,
             allowAdd,
+            ...(disableDelete ? { allowDelete: false } : {}),
             ...(data.rules ? {} : { rules }),
             isWorksheetQuery: isWorksheetQuery || _.isUndefined(isWorksheetQuery),
           },
@@ -687,7 +692,9 @@ class RecordInfo extends Component {
       e.stopPropagation();
     }
 
-    const { hideRecordInfo, deleteRows, onDeleteSuccess = () => {} } = this.props;
+    const { hideRecordInfo, deleteRows, disableDelete, relationMaster, onDeleteSuccess = () => {} } = this.props;
+    if (disableDelete) return;
+
     const { recordId, worksheetId } = this.state;
 
     if (_.isFunction(deleteRows)) {
@@ -697,7 +704,7 @@ class RecordInfo extends Component {
     }
 
     try {
-      await deleteRecord({ worksheetId, recordId });
+      await deleteRecord({ worksheetId, recordId, relationMaster });
       hideRecordInfo();
       onDeleteSuccess();
       if (window.customWidgetViewIsActive) {
@@ -977,6 +984,7 @@ class RecordInfo extends Component {
       allowEmptySubmit,
       view = {},
       isRelateRecord,
+      relationMaster,
     } = this.props;
     const { appId, viewId, worksheetId, recordId, recordinfo } = this.state;
     let hasError;
@@ -1068,6 +1076,7 @@ class RecordInfo extends Component {
         projectId,
         instanceId,
         workId,
+        relationMaster,
         data,
         updateControlIds,
         updateSuccess,
@@ -1264,8 +1273,6 @@ class RecordInfo extends Component {
     });
   };
 
-  openPreviewAttachments = (...args) => openPreviewAttachmentsWith(this.props.openFunctionWrap, ...args);
-
   handleUnMask = () => {
     this.setState({ forceShowFullValue: true });
   };
@@ -1429,7 +1436,9 @@ class RecordInfo extends Component {
       recordId,
       instanceId,
       workId,
+      // 从关联表格打开时所在的主记录，记录内的关联表格取数需带上
       relationMaster: this.props.relationMaster,
+      workflowRelationOwnerEditable: this.props.workflowRelationOwnerEditable,
       from,
       notDialog,
       isSubList,
@@ -1507,7 +1516,7 @@ class RecordInfo extends Component {
               updateWorksheetControls(newControls);
             },
             recordBaseInfo: recordbase,
-            openPreviewAttachments: this.openPreviewAttachments,
+            openPreviewAttachments: this.props.openPreviewAttachments,
           }}
         >
           {this.renderDialogs()}
@@ -1744,7 +1753,7 @@ class RecordInfo extends Component {
                   updateRelationControls: (controlId, newControls) => {
                     if (!this.recordform?.current) return;
                     this.recordform.current.dataFormat.data = this.recordform.current.dataFormat.data.map(item => {
-                      if (item.type === 34 && item.controlId === controlId) {
+                      if ([29, 34].includes(item.type) && item.controlId === controlId) {
                         return { ...item, relationControls: newControls };
                       } else {
                         return item;
@@ -1796,7 +1805,12 @@ class RecordInfo extends Component {
                     .filter(c => c.type === 37 && _.includes(c.dataSource, controlId))
                     .forEach(c => {
                       worksheetAjax
-                        .getRowDetail({ worksheetId, rowId: recordId, getType: isDraft ? 21 : 1 })
+                        .getRowDetail({
+                          worksheetId,
+                          rowId: recordId,
+                          getType: isDraft ? 21 : 1,
+                          ...this.props.relationMaster,
+                        })
                         .then(data => {
                           const controlValue = safeParse(data.rowData)[c.controlId];
                           const newFormData = tempFormData.map(cc =>
@@ -1973,4 +1987,7 @@ const RecordInfoWithModal = React.forwardRef(function RecordInfoWithModal(props,
   );
 });
 
-export default withOpeners(RecordInfoWithModal);
+export default withOpeners(RecordInfoWithModal, {
+  openFunctionWrap: useFunctionWrapOpener,
+  openPreviewAttachments: usePreviewAttachments,
+});

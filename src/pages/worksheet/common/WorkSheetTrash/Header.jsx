@@ -82,6 +82,7 @@ const Close = styled.span`
 `;
 
 function Header(props, ref) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     entityName,
     title,
@@ -125,13 +126,14 @@ function Header(props, ref) {
   }, [props.searchText]);
   return (
     <Con>
+      {modalContextHolder}
       <div className="flex flexRow overflow_ellipsis">
         <Title className="overflow_ellipsis">{title}</Title>
         <Tip> {_l('%0%1天后将被自动删除', entityName, md.global.SysSettings.worksheetRowRecycleDays || 60)} </Tip>
         {isCharge && errorCode !== 300016 && (
           <Clear
             onClick={() => {
-              Modal.confirm({
+              confirmModal.confirm({
                 title: (
                   <span
                     style={{
@@ -212,7 +214,9 @@ function Header(props, ref) {
   );
 }
 
-Header.propTypes = {
+const ForwardedHeader = forwardRef(Header);
+
+ForwardedHeader.propTypes = {
   isCharge: bool,
   searchText: string,
   title: string,
@@ -231,4 +235,4 @@ Header.propTypes = {
   changePageIndex: func,
 };
 
-export default forwardRef(Header);
+export default ForwardedHeader;

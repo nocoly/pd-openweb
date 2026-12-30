@@ -1,9 +1,9 @@
 import React, { Component, Fragment } from 'react';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
 import workWeiXinAjax from 'src/api/workWeiXin';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const orderTypes = { 1: _l('购买账号'), 2: _l('续期账号'), 5: _l('历史企业迁移订单') };
 const orderStatus = {
@@ -303,7 +303,10 @@ export default class InterfaceLicense extends Component {
           )}
         </div>
         <div className="Font14 mBottom30">
-          {_l('接口许可到期时间：')} <span className="bold">{licenseDetail.expireDate}</span>
+          {_l('接口许可到期时间：')}{' '}
+          <span className="bold">
+            {formatProjectDate(licenseDetail.expireDate, this.props.projectId, { timeFormat: '' })}
+          </span>
           {/* {licenseDetail.isShowBuy && (
             <span className="mLeft10 Hand themeColor" onClick={this.clickRenewal}>
               {_l('续期')}
@@ -333,7 +336,12 @@ export default class InterfaceLicense extends Component {
                     <div className="bodyItem ellipsis">{_l('%0天', item.accountDuration)}</div>
                     <div className="bodyItem ellipsis TxtRight pRight20">{item.price}</div>
                     <div className="bodyItem ellipsis">{orderStatus[item.orderStatus]}</div>
-                    <div className="bodyItem ellipsis">{moment(item.createTime).format('YYYY-MM-DD')}</div>
+                    <div className="bodyItem ellipsis">
+                      {formatProjectDate(item.createTime, this.props.projectId, {
+                        timeFormat: '',
+                        fallbackFormat: 'YYYY-MM-DD',
+                      })}
+                    </div>
                     <div className="bodyItem ellipsis">{item.operatorName}</div>
                   </div>
                 );

@@ -278,7 +278,7 @@ export default class Message extends Component {
               </SmsServiceTipsCard>
             </div>
           ) : null
-        ) : data.messageTemplate.companySignature ? (
+        ) : data.messageTemplate.id ? (
           this.renderTemplateContent()
         ) : (
           this.renderTemplateList()
@@ -308,8 +308,12 @@ export default class Message extends Component {
           )}
 
           <div className="pLeft16 pRight16 pTop15 pBottom20">
-            <div className="bold">{_l('短信签名：')}</div>
-            <div className="mTop5">{data.messageTemplate.companySignature}</div>
+            {data.messageTemplate.companySignature && (
+              <Fragment>
+                <div className="bold">{_l('短信签名：')}</div>
+                <div className="mTop5">{data.messageTemplate.companySignature}</div>
+              </Fragment>
+            )}
 
             <div className="mTop15 bold">{_l('类型：')}</div>
             {data.messageTemplate.type === 2
@@ -424,7 +428,7 @@ export default class Message extends Component {
     const { data, keywords } = this.state;
     const templates = data.templates.filter(
       item =>
-        item.companySignature.toLocaleLowerCase().indexOf(keywords.toLocaleLowerCase()) > -1 ||
+        (item.companySignature || '').toLocaleLowerCase().indexOf(keywords.toLocaleLowerCase()) > -1 ||
         item.messageContent.toLocaleLowerCase().indexOf(keywords.toLocaleLowerCase()) > -1,
     );
 
@@ -466,7 +470,7 @@ export default class Message extends Component {
                   </TagBox>
                   <div className="alignItemsCenter workflowMessageListItem">
                     {this.getTemplateListContent(
-                      `【${item.companySignature}】${item.messageContent}`,
+                      `${item.companySignature ? `【${item.companySignature}】` : ''}${item.messageContent}`,
                       item.referenceValue,
                     )}
                   </div>
@@ -616,7 +620,7 @@ export default class Message extends Component {
             onClick={() => {
               const newTestArray = _.uniq(messageContent.match(/\$[^ \r\n]+?\$/g) || []);
 
-              if (!sign) {
+              if (!window.platformENV.isOverseas && !sign) {
                 alert(_l('签名不能为空'), 2);
                 return;
               }
@@ -649,7 +653,7 @@ export default class Message extends Component {
             formulaMap={data.formulaMap}
             testMap={data.referenceValue || {}}
             isRequired
-            previewContent={`【${sign}】${messageContent}`}
+            previewContent={`${sign ? `【${sign}】` : ''}${messageContent}`}
           />
         )}
       </div>
@@ -660,10 +664,10 @@ export default class Message extends Component {
    * 统计字数
    */
   statisticalWordNumber() {
-    const { sign = '', messageContent } = this.state;
+    const { sign, messageContent } = this.state;
     const tagSize = (messageContent.match(/\$[^ \r\n]+?\$/g) || []).length * 8;
 
-    return sign.length + messageContent.replace(/\$[^ \r\n]+?\$/g, '').length + tagSize;
+    return (sign?.length || 0) + messageContent.replace(/\$[^ \r\n]+?\$/g, '').length + tagSize;
   }
 
   /**
@@ -676,12 +680,14 @@ export default class Message extends Component {
       return;
     }
 
-    const request = flowNode
+    this.setState({ saveRequest: true, showTestDialog: false });
+
+    return flowNode
       .createSMSTemplate({
         companyId: this.props.companyId,
         processId: this.props.processId,
         nodeId: this.props.selectNodeId,
-        companySignature: sign,
+        companySignature: sign || '',
         messageContent,
         type,
         templateId,
@@ -709,9 +715,6 @@ export default class Message extends Component {
       .finally(() => {
         this.setState({ saveRequest: false });
       });
-
-    this.setState({ saveRequest: true, showTestDialog: false });
-    return request;
   };
 
   /**

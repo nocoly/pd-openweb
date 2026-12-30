@@ -16,6 +16,7 @@ import VersionCard from './components/VersionCard';
 import { HomePageWrap } from './styled';
 
 export default function HomePage({ match, location: routerLocation, authority }) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { projectId } = _.get(match, 'params');
   const { companyName } = getCurrentProject(projectId);
   const [data, setData] = useSetState({ basicLoading: true, hideBalance: true });
@@ -102,7 +103,7 @@ export default function HomePage({ match, location: routerLocation, authority })
     };
 
     if (_.includes(routerLocation.hash, 'paySuccess')) {
-      Modal.confirm({
+      confirmModal.confirm({
         width: 420,
         wrapClassName: 'paySuccessDialog',
         cancelButtonProps: {
@@ -124,7 +125,7 @@ export default function HomePage({ match, location: routerLocation, authority })
         ),
       });
     }
-  }, [routerLocation.hash]);
+  }, [confirmModal, routerLocation.hash]);
 
   const refreshHomePageData = useCallback(() => {
     return Promise.all([getBaseData(), getUsageData(), getVersionInfo(), getBalanceLimitNoticeSettings()]);
@@ -159,6 +160,7 @@ export default function HomePage({ match, location: routerLocation, authority })
 
   return (
     <HomePageWrap>
+      {modalContextHolder}
       <div className="basicInfo">
         <VersionCard {...params} refreshing={refreshing} onRefresh={handleRefreshHomePageData} />
         <UserCard {...params} />

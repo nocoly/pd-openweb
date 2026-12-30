@@ -3,8 +3,10 @@ import { connect } from 'react-redux';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { LoadDiv, UserName } from 'ming-ui';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import postAjax from 'src/api/post';
 import { loadMoreComments } from '../../../redux/postActions';
+import usePostConfirm from '../usePostConfirm';
 import PostComment from './postComment';
 import PostCommentInput from './postCommentInput';
 
@@ -85,6 +87,7 @@ class PostCommentList extends React.Component {
       .slice(0, count)
       .map((c, i) => (
         <PostComment
+          openConfirm={this.props.openConfirm}
           last={i === count - 1 && this.state.isExpand}
           key={c.commentID}
           commentItem={c}
@@ -134,4 +137,4 @@ class PostCommentList extends React.Component {
   }
 }
 
-export default connect()(PostCommentList);
+export default connect()(withOpeners(PostCommentList, { openConfirm: usePostConfirm }));

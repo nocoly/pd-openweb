@@ -92,7 +92,7 @@ const TitleStyle = props => {
   };
 
   return (
-    <Wrap className="mBottom16">
+    <Wrap>
       {renderAlign()}
       {type === 'cell' ? (
         <Fragment>
@@ -246,11 +246,11 @@ const TitleStyle = props => {
             </ColorPicker>
           </div>
           {type === 'line' ? (
-            <div className="mBottom12">
+            <div>
               <div className="lable mBottom10">{_l('冻结行标题')}</div>
               <div className="flexRow valignWrapper mBottom5">
                 <Checkbox
-                  style={{ width: 60 }}
+                  style={{ width: 80 }}
                   checked={style.pivotTableLineFreeze}
                   onChange={event => {
                     const { checked } = event.target;
@@ -259,7 +259,7 @@ const TitleStyle = props => {
                     });
                   }}
                 >
-                  {_l('PC')}
+                  {_l('PC端')}
                 </Checkbox>
                 <Select
                   style={{ width: 130 }}
@@ -284,7 +284,7 @@ const TitleStyle = props => {
               </div>
               <div className="flexRow valignWrapper">
                 <Checkbox
-                  style={{ width: 60 }}
+                  style={{ width: 80 }}
                   checked={style.mobilePivotTableLineFreeze}
                   onChange={event => {
                     const { checked } = event.target;
@@ -293,7 +293,7 @@ const TitleStyle = props => {
                     });
                   }}
                 >
-                  {_l('移动')}
+                  {_l('移动端')}
                 </Checkbox>
                 <Select
                   style={{ width: 130 }}
@@ -328,7 +328,7 @@ const TitleStyle = props => {
               </div>
             </div>
           ) : (
-            <div className="flexRow mBottom12">
+            <div className="flexRow">
               <div className="lable">{_l('冻结列标题')}</div>
               <div className="flexRow valignWrapper">
                 <Checkbox

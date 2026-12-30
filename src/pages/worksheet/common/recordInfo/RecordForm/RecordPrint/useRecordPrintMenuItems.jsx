@@ -7,6 +7,7 @@ import { Tooltip } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
 import { getPrintCardInfoOfTemplate } from 'worksheet/common/PrintQrBarCode/enum';
 import { useGeneratePdf } from 'worksheet/common/PrintQrBarCode/GeneratingPdf';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PRINT_TEMP, PRINT_TYPE, PRINT_TYPE_STYLE } from 'src/pages/Print/core/config';
 import { getDownLoadUrl } from 'src/pages/Print/core/util';
 import { permitList } from 'src/utils/domain/control/formEnum';
@@ -52,19 +53,20 @@ const MANAGE_PRINT_COUNT_ICON_STYLE = {
 };
 
 const PrintTemplateLabel = styled.div`
-  position: relative;
-  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
+  padding-inline-end: 4px;
 
   .templateName {
-    max-width: 142px;
+    flex: 1;
+    min-width: 0;
   }
 
   .detail {
-    position: absolute;
-    top: 50%;
-    right: 4px;
-    transform: translateY(-50%);
+    flex: none;
+    white-space: nowrap;
     color: var(--color-text-tertiary);
     font-size: 12px;
 
@@ -155,6 +157,7 @@ export default function useRecordPrintMenuItems({
   worksheetId,
   workId,
   instanceId,
+  relationMaster,
   controls = EMPTY_LIST,
   projectId,
   sheetSwitchPermit = EMPTY_LIST,
@@ -168,6 +171,7 @@ export default function useRecordPrintMenuItems({
   const [printCountState, setPrintCountState] = useState({ contextKey: '', value: {} });
   const [printStatus, setPrintStatus] = useState({ contextKey: '', templateId: '', printLoading: false });
   const [managePrintCountContext, setManagePrintCountContext] = useState();
+  const { open: openBuriedUpgradeVersionDialog, holder: upgradeVersionHolder } = useBuriedUpgradeVersionDialog();
   const { open: openGeneratePdf, holder: generatePdfHolder } = useGeneratePdf();
   const tempList = templateState.contextKey === contextKey ? templateState.list : EMPTY_LIST;
   const templateLoading = templateState.contextKey === contextKey && templateState.loading;
@@ -335,8 +339,9 @@ export default function useRecordPrintMenuItems({
       workId,
       instanceId,
       rowIds: [recordId],
+      relationMaster,
     });
-  }, [appId, instanceId, projectId, recordId, viewId, workId, worksheetId]);
+  }, [appId, instanceId, projectId, recordId, relationMaster, viewId, workId, worksheetId]);
 
   const handleDownload = useCallback(
     async (template, event) => {
@@ -390,6 +395,7 @@ export default function useRecordPrintMenuItems({
       }
 
       handleTemplateRecordPrint({
+        openBuriedUpgradeVersionDialog,
         worksheetId,
         viewId,
         recordId,
@@ -404,7 +410,19 @@ export default function useRecordPrintMenuItems({
         updatePrintStatus,
       });
     },
-    [appId, controls, instanceId, openGeneratePdf, projectId, recordId, updatePrintStatus, viewId, workId, worksheetId],
+    [
+      appId,
+      controls,
+      instanceId,
+      openGeneratePdf,
+      openBuriedUpgradeVersionDialog,
+      projectId,
+      recordId,
+      updatePrintStatus,
+      viewId,
+      workId,
+      worksheetId,
+    ],
   );
 
   const printCountTemplates = useMemo(
@@ -636,6 +654,7 @@ export default function useRecordPrintMenuItems({
 
   const holder = (
     <React.Fragment>
+      {upgradeVersionHolder}
       {generatePdfHolder}
       {managePrintCountContext === contextKey && !!printCountTemplates.length && (
         <Suspense fallback={null}>

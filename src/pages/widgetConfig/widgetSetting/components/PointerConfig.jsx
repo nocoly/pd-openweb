@@ -4,7 +4,7 @@ import { Checkbox, InputNumber, Select, Tooltip } from 'ming-ui/antd-components'
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { SettingItem } from '../../styled';
 
-const ROUND_TYPE = [
+const getRoundTypes = () => [
   {
     label: _l('向上舍入'),
     value: '1',
@@ -19,7 +19,7 @@ const ROUND_TYPE = [
   },
 ];
 
-export default function PointConfig({ data = {}, onChange }) {
+export default function PointConfig({ data = {}, onChange, capabilities, getCheckboxStatus }) {
   const { dot = 2 } = data;
   const {
     numshow,
@@ -27,13 +27,20 @@ export default function PointConfig({ data = {}, onChange }) {
     roundtype = _.includes([6, 8, 31, 37], data.type) ? '2' : '0',
   } = getAdvanceSetting(data);
   const maxDot = _.includes([6, 31, 37], data.type) && numshow === '1' ? 12 : 14;
+  const has = capability => !capabilities || capabilities.includes(capability);
+  const supportsDot = has('dot');
+  const dotFormatState = getCheckboxStatus
+    ? getCheckboxStatus('dotFormat', control => _.get(control, 'advancedSetting.dotformat') === '1')
+    : { checked: dotformat === '1', indeterminate: false };
 
   // 百分比配置小数点最大12
   useEffect(() => {
-    if (dot > maxDot) {
-      onChange({ dot: 12 });
+    if (supportsDot && dot > maxDot) {
+      onChange({ dot: 12 }, 'dot');
     }
-  }, [dot, maxDot, onChange]);
+  }, [dot, maxDot, onChange, supportsDot]);
+
+  if (!supportsDot) return null;
 
   return (
     <SettingItem>
@@ -44,26 +51,31 @@ export default function PointConfig({ data = {}, onChange }) {
           min={0}
           max={maxDot}
           precision={0}
-          onChange={value => onChange({ dot: value ?? '' })}
+          onChange={value => onChange({ dot: value ?? '' }, 'dot')}
         />
         {_.includes([6, 8], data.type) ? null : (
           <Select
             className="mLeft12 flex"
             value={roundtype}
-            options={ROUND_TYPE}
+            options={getRoundTypes()}
             onChange={value => onChange(handleAdvancedSettingChange(data, { roundtype: value }))}
           />
         )}
       </div>
-      {dot ? (
+      {dot && has('dotFormat') ? (
         <Checkbox
           className="mTop8"
-          checked={dotformat === '1'}
+          checked={dotFormatState.checked}
+          indeterminate={dotFormatState.indeterminate}
           onChange={event =>
             onChange(
               handleAdvancedSettingChange(data, {
                 dotformat: !event.target.checked ? '0' : '1',
               }),
+              'dotFormat',
+              getCheckboxStatus
+                ? { sourceData: handleAdvancedSettingChange(data, { dotformat: event.target.checked ? '0' : '1' }) }
+                : undefined,
             )
           }
           size="small"

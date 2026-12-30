@@ -1,11 +1,12 @@
 import React from 'react';
 import { ScrollView } from 'ming-ui';
-import { addFriendConfirm } from 'ming-ui/functions';
+import { useAddFriendConfirm } from 'ming-ui/functions/addFriendConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import user from 'src/api/user';
 import { getAppFeaturesVisible } from 'src/utils/platform/navigation/query';
 import UserProfile from './components/Profile';
 
-export default class UserEntryPoint extends React.PureComponent {
+class UserEntryPoint extends React.PureComponent {
   state = {
     accountId: '',
     isMe: false,
@@ -48,7 +49,7 @@ export default class UserEntryPoint extends React.PureComponent {
             isFriend: true,
           });
           if (rp) {
-            addFriendConfirm({
+            this.props.openAddFriendConfirm({
               accountId: accountId,
             });
           }
@@ -103,3 +104,5 @@ export default class UserEntryPoint extends React.PureComponent {
     );
   }
 }
+
+export default withOpeners(UserEntryPoint, { openAddFriendConfirm: useAddFriendConfirm });

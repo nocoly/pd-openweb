@@ -9,7 +9,11 @@ const verificationDataLength = Component => {
       const { reportData } = this.props;
       const { map = [], contrastMap = [] } = reportData;
 
-      if ([reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes].includes(reportData.reportType)) {
+      if (
+        [reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes, reportTypes.WaterfallChart].includes(
+          reportData.reportType,
+        )
+      ) {
         const max = 10000;
         const length = map.length * (_.get(map[0], ['value', 'length']) || 1);
         return length > max;
@@ -21,7 +25,7 @@ const verificationDataLength = Component => {
         return length > max;
       }
 
-      if ([reportTypes.RadarChart].includes(reportData.reportType)) {
+      if ([reportTypes.RadarChart, reportTypes.RoseChart].includes(reportData.reportType)) {
         const max = 5000;
         const length = map.length * (_.get(map[0], ['value', 'length']) || 1);
         return length > max;

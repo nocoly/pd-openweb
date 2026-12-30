@@ -4,8 +4,10 @@ import cx from 'classnames';
 import styled from 'styled-components';
 import { Icon, LoadDiv, PersonalStatus } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import GroupController from 'src/api/group';
-import settingGroup from 'src/pages/Group/settingGroup';
+import { useSettingGroup } from 'src/pages/Group/settingGroup';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import * as actions from '../../redux/actions';
 import Constant from '../../utils/constant';
@@ -20,7 +22,7 @@ const PersonalStatusWrap = styled(PersonalStatus)`
 
 const { GROUPACTION } = Constant;
 
-class ChatPanelHeader extends Component {
+export class ChatPanelHeader extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -115,7 +117,7 @@ class ChatPanelHeader extends Component {
 
   handleSettingGroup = () => {
     const { session } = this.props;
-    settingGroup({
+    this.props.openSettingGroup({
       groupID: session.id,
       isApprove: false,
       isChat: true,
@@ -170,7 +172,7 @@ class ChatPanelHeader extends Component {
   }
   handleAddSession() {
     const { session } = this.props;
-    createDiscussion(session.id, () => {});
+    createDiscussion(session.id, () => {}, this.props.openDialogSelectUser);
   }
   handleOpenChatWindow() {
     const { session } = this.props;
@@ -397,7 +399,7 @@ class ChatPanelHeader extends Component {
   }
 }
 
-export default connect(state => {
+const ConnectedChatPanelHeader = connect(state => {
   const { currentSession, isWindow, socketState } = state.chat;
 
   return {
@@ -406,3 +408,18 @@ export default connect(state => {
     socketState,
   };
 })(ChatPanelHeader);
+
+const ChatPanelHeaderWithOpeners = withOpeners(ConnectedChatPanelHeader, {
+  openDialogSelectUser: useDialogSelectUser,
+});
+
+export default function ChatPanelHeaderWithSettingGroup(props) {
+  const { open: openSettingGroup, holder: settingGroupHolder } = useSettingGroup();
+
+  return (
+    <>
+      {settingGroupHolder}
+      <ChatPanelHeaderWithOpeners {...props} openSettingGroup={openSettingGroup} />
+    </>
+  );
+}

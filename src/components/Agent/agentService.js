@@ -1,6 +1,11 @@
 import agentAjax from 'src/api/agent';
 import { withCaptcha as withAnonymousCaptcha } from './anonymous';
-import { extractEmbedSegments, isSilentEmbedSegment } from './ui/embed/protocol';
+import { getCreationSessionTitle } from './creationRecommendation';
+import { getMockCardReply, playMockCardReply } from './mockCardStream';
+import { normalizeProgressSummary, pendingHistoryParts } from './progress/history';
+import { restoreExecutionParts } from './progress/model';
+import { getUserMessageSegments } from './runtime/messages';
+import { getDeliveryData, isSilentEmbedSegment, isTurnReplySegment } from './ui/embed/protocol';
 import { isRecord, readField, stringValue } from './valueUtils';
 import { splitWorkPartsFromText } from './workParts';
 
@@ -82,7 +87,7 @@ export const AGENT_HEADER_EVENT = {
   SESSION_ACTIVE: 'AGENT_SESSION_ACTIVE',
   // ChatPanel 请求抽屉回到 MingoWelcome 首页（如删除了当前正在查看的会话）。
   BACK_TO_WELCOME: 'AGENT_BACK_TO_WELCOME',
-  // 抽屉关闭 / 切走（X、popstate）：ChatPanel 据此中断在途流并调取消接口终止服务端 run。
+  // 抽屉关闭 / 切走（X、popstate）：支持后台运行的入口把会话留在后台，其余入口中断在途流并调取消接口终止服务端 run。
   // 比依赖组件 unmount 更可靠：关闭动作里同步广播，监听器在面板卸载前就跑完。
   SESSION_CLOSE: 'AGENT_SESSION_CLOSE',
   // ChatPanel 广播 AppBuilder（搭建/预览）显隐：落地页据此切换三栏布局并默认收起会话列表。
@@ -245,6 +250,14 @@ export function pickAgentMessageArtifact(message, { anonymousPlan = false } = {}
   );
 }
 
+// 消息的交付清单里是否有该 artifact 的文件：服务端 delivery 字段优先，没有再读正文里的交付卡片
+function isDeliveredFileArtifact(message, text, artifactId) {
+  const delivery = parseRecord(readField(message, 'delivery')) || getDeliveryData(text);
+  const items = delivery && Array.isArray(delivery.items) ? delivery.items : [];
+
+  return !!artifactId && items.some(item => item && item.type === 'file' && item.artifactId === artifactId);
+}
+
 // 搭建应用的 agent：历史里 plan-card 消息的紧邻下一条 assistant 消息若是它，说明该 plan 版本已用于搭建。
 const BUILD_AGENT_NAME = 'build-app-agent';
 
@@ -293,6 +306,14 @@ function pickBuiltAppId(message) {
 
   if (fromFields) return fromFields;
 
+  // 新版搭建回复用交付卡代替「打开应用」链接。总结里可能出现其它对象的 GUID。
+  const delivery = parseRecord(readField(message, 'delivery')) || getDeliveryData(text);
+  const items = readField(delivery, 'items');
+  const deliveredApp = Array.isArray(items) && items.find(item => readField(item, 'type') === 'app');
+  const deliveredAppId = firstAppId(readField(deliveredApp, 'id'));
+
+  if (deliveredAppId) return deliveredAppId;
+
   // 结构化字段取不到再从原文兜底：先认 /app/<GUID> 链接，最后才退化到首个裸 GUID
   const linked = text.match(APP_LINK_REGEX);
 
@@ -331,31 +352,46 @@ function toTimestamp(value) {
 }
 
 // 拉取当前用户的会话分页。hasMore 基于过滤前的接口结果计算，避免 session-bot 会话被过滤后误判为末页。
-export async function fetchAgentSessionPage({ page = 1, size = 50, keyword = '', agentName = '' } = {}) {
+export async function fetchAgentSessionPage({
+  page = 1,
+  size = 50,
+  keyword = '',
+  agentName = '',
+  appId = '',
+  projectId = '',
+} = {}) {
   const args = { page, size };
   if (keyword) args.keyword = keyword;
   // 帮助中心等钉住 agent 的场景：按 agentName 精确过滤，只取该 agent 名下会话
   if (agentName) args.agentName = agentName;
+  if (appId) args.appId = appId;
+  if (projectId) args.projectId = projectId;
   const res = await agentAjax.getAgentSessions(args, { silent: true });
   const body = res && res.data !== undefined ? res.data : res;
   const rawItems = pickList(body, ['items', 'sessions', 'list', 'data']);
 
   return {
     items: rawItems
-      .map(item => ({
-        sessionId: stringValue(readField(item, 'sessionId')) || stringValue(readField(item, 'id')) || '',
-        title:
+      .map(item => {
+        const title =
           stringValue(readField(item, 'firstMessage')) ||
           stringValue(readField(item, 'title')) ||
           stringValue(readField(item, 'summary')) ||
-          _l('未命名会话'),
-        updateTime:
-          readField(item, 'lastActiveTime') ||
-          readField(item, 'updateTime') ||
-          readField(item, 'lastMessageTime') ||
-          readField(item, 'createTime') ||
-          null,
-      }))
+          _l('未命名会话');
+
+        return {
+          sessionId: stringValue(readField(item, 'sessionId')) || stringValue(readField(item, 'id')) || '',
+          appId: stringValue(readField(item, 'appId')) || '',
+          appName: stringValue(readField(item, 'appName')) || '',
+          title: getCreationSessionTitle(title) || title,
+          updateTime:
+            readField(item, 'lastActiveTime') ||
+            readField(item, 'updateTime') ||
+            readField(item, 'lastMessageTime') ||
+            readField(item, 'createTime') ||
+            null,
+        };
+      })
       // session-bot- 前缀为单轮 bot 工具调用（建表 / 填记录 / 生成示例数据 / 优化应用信息等旧功能）的会话，
       // 不属于可续接的主对话，历史会话列表里排除（见 genBotSessionId）。
       .filter(item => item.sessionId && !item.sessionId.startsWith('session-bot-'))
@@ -485,7 +521,7 @@ export async function fetchSharedSessionMessages({ shareId, clientId, page = 1, 
   const rawItems = pickList(body, ['items', 'messages', 'list', 'data']);
 
   // 交给同一套归一化，拿到与登录态渲染层完全一致的 message/parts 结构（传 rawItems 不再发请求）
-  return fetchAgentSessionMessages(shareId, { rawItems, includeUsage: false });
+  return fetchAgentSessionMessages(shareId, { rawItems, includeUsage: false, shared: true });
 }
 
 // 分享页「继续对话」：登录态 + clientId 双要素（clientId 证明确实合法过闸看到过内容）。
@@ -545,12 +581,40 @@ export async function fetchAgentSessionMessagePage(sessionId, { page = 1, size =
   };
 }
 
+// 新增端点尚未生成到 src/api/agent，复用现有薄客户端的环境、鉴权和取消链路。
+export async function fetchAgentMessageProgress(sessionId, messageId, abortController) {
+  if (!sessionId || !messageId) throw new Error('Missing progress identity');
+  try {
+    const body = await window.agentAPI(
+      {},
+      {
+        url: `/api/agent/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/progress`,
+        method: 'GET',
+        silent: true,
+        abortController,
+      },
+    );
+    // axios 对 204 返回空字符串，无需 JSON.parse。
+    if (body === '' || body == null) return null;
+    if (!isRecord(body) || ![1, 2].includes(readField(body, 'version'))) {
+      const error = new Error('Unsupported execution progress');
+      error.status = 501;
+      throw error;
+    }
+
+    return body;
+  } catch (err) {
+    if (abortController?.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    throw buildShareError(err);
+  }
+}
+
 // 拉取指定会话的全部消息，返回与渲染层一致的 message/parts 结构（接口按时间倒序，反转为正序）。
 // includeUsage=true：已结算轮的 assistant 消息附带 usage.credits，历史里直接展示本轮消耗的信用点。
 // includeAnonymousPlanArtifact=true：仅官网免登录 plan 历史使用，兼容匿名接口的 artifactId/artifactVersionId。
 export async function fetchAgentSessionMessages(
   sessionId,
-  { page = 1, size = 50, includeUsage = true, includeAnonymousPlanArtifact = false, rawItems } = {},
+  { page = 1, size = 50, includeUsage = true, includeAnonymousPlanArtifact = false, rawItems, shared = false } = {},
 ) {
   const rawList = Array.isArray(rawItems)
     ? rawItems
@@ -559,7 +623,10 @@ export async function fetchAgentSessionMessages(
   const rawOrdered = rawList.slice().reverse();
   const messages = rawOrdered.map((m, index) => {
     const role = (readField(m, 'role') || '').toLowerCase() === 'user' ? 'user' : 'assistant';
-    const text = stringValue(readField(m, 'content')) || stringValue(readField(m, 'text')) || '';
+    const content = readField(m, 'content');
+    const fallbackText = readField(m, 'text');
+    // 步骤偏移基于原始 UTF-16 正文，裁掉空白会让历史锚点偏移或超出长度。
+    const text = typeof content === 'string' ? content : typeof fallbackText === 'string' ? fallbackText : '';
     const rawAttachments = readField(m, 'attachments');
     const attachments = Array.isArray(rawAttachments)
       ? rawAttachments
@@ -572,12 +639,21 @@ export async function fetchAgentSessionMessages(
           .filter(a => a.url)
       : [];
     const parts = [];
+    const progress = readField(m, 'executionProgress');
+    const legacyProgress = readField(m, 'revisionProgress');
+    const summary =
+      !shared && role === 'assistant' && normalizeProgressSummary(readField(m, 'executionProgressSummary'));
+    const messageId = stringValue(readField(m, 'messageId'));
+    const historyProgress =
+      summary && messageId && !progress && !legacyProgress ? { sessionId, messageId, text, summary } : null;
+    let turnReply = false;
 
     if (attachments.length) parts.push({ kind: 'attachment', items: attachments, ts: index });
     // 用户消息不走 markdown：把 ```mingo_embed_data_*``` 还原为独立 embed part；assistant 仍保留整段交给 markdown
     if (text && role === 'user') {
-      extractEmbedSegments(text).forEach(seg => {
+      getUserMessageSegments(text).forEach(seg => {
         if (seg.type === 'embed') {
+          if (isTurnReplySegment(seg.suffix)) turnReply = true;
           // 静默 embed（系统触发语 trigger_build_summary，或全部跳过的 ask_reply）：整段跳过——
           // 消息 parts 为空时末尾 filter 会把整条消息从列表里去掉。
           if (isSilentEmbedSegment(seg.suffix, seg.data)) return;
@@ -586,15 +662,21 @@ export async function fetchAgentSessionMessages(
           parts.push({ kind: 'text', text: seg.text, ts: index });
         }
       });
-    } else if (text) {
+    } else if (role === 'assistant' && (text || progress || legacyProgress || historyProgress)) {
       // assistant 历史文本里可能含 <workEnd />：切出折叠的工作阶段 part（无时间戳，不显示时长）
-      splitWorkPartsFromText(text, index).forEach(part => parts.push(part));
+      (
+        (historyProgress && pendingHistoryParts(text, summary)) ||
+        restoreExecutionParts(text, progress || legacyProgress, !progress && !!legacyProgress) ||
+        splitWorkPartsFromText(text, index)
+      ).forEach(part => parts.push(part));
     }
 
     // 历史里若本轮 assistant 提交过 artifact（plan 产出），还原一张 plan-card，
-    // 点击可重新打开 AppBuilder 并加载该已提交版本的文件。
-    const artifact =
+    // 点击可重新打开 AppBuilder 并加载该已提交版本的文件。生成的 PPT / 表格等文件也是 artifact，
+    // 已作为文件交付的不是方案，不出卡片（由交付卡片展示）
+    const picked =
       role === 'assistant' ? pickAgentMessageArtifact(m, { anonymousPlan: includeAnonymousPlanArtifact }) : null;
+    const artifact = picked && !isDeliveredFileArtifact(m, text, picked.artifactId) ? picked : null;
 
     if (role === 'assistant' && artifact) {
       parts.push({
@@ -610,14 +692,17 @@ export async function fetchAgentSessionMessages(
 
     return {
       id: `history-${index}`,
-      // 后端消息 id：选择性分享（messageIds）与消息去重的唯一依据。实时流出的消息没有，故不可参与勾选
+      // 持久化消息 id：选择性分享的依据；流中预分配的 streamMessageId 需另行核实。
       messageId: stringValue(readField(m, 'messageId')),
       // 历史消息若带 traceId，反馈时优先使用；匿名分享接口会按后端契约返回空值。
       traceId: stringValue(readField(m, 'traceId')) || '',
       role,
+      historyProgress,
       // 用户消息保留原始文本（含 embed 段原文）：恢复历史后意图弹层选"都不是"(none_of_these)时，
       // 须把用户最后一条原始 message 原样回传后端供重路由；从 parts 反拼会丢 embed 原文。
       rawText: role === 'user' ? text || '' : undefined,
+      // 卡片作答回传（提问卡作答 / 确认卡同意执行）：不单独成轮，与前后回复合并展示
+      turnReply: role === 'user' ? turnReply : undefined,
       name: role === 'user' ? _l('你') : 'Mingo',
       // 本轮解析到的 agent；用于历史加载时判断"是否搭建过 / 最后一条是否搭建"（build-app-agent）
       agentName: stringValue(readField(m, 'agentName')),
@@ -627,6 +712,16 @@ export async function fetchAgentSessionMessages(
       time: readField(m, 'createTime') || readField(m, 'time') || null,
       parts,
     };
+  });
+
+  // 同一 trace 下多条 assistant 是同请求多段；仅用于禁止重放，不用 trace 作为消息身份。
+  // 单可见段无法据此识别转交，仍由服务端重新生成校验兜底。
+  const traceCounts = new Map();
+  messages.forEach(m => {
+    if (m.role === 'assistant' && m.traceId) traceCounts.set(m.traceId, (traceCounts.get(m.traceId) || 0) + 1);
+  });
+  messages.forEach(m => {
+    if (m.role === 'assistant' && traceCounts.get(m.traceId) > 1) m.handoff = true;
   });
 
   // 在 filter 前按完整顺序检测「已搭建」（messages 与 rawOrdered 下标对齐，便于从原始消息解析 appId）
@@ -723,6 +818,14 @@ export async function fetchArtifactAppMeta({ artifactId, versionId } = {}) {
 export function cancelAgentRun(sessionId) {
   if (!sessionId) return Promise.resolve();
   return agentAjax.agentCancel({ sessionId }, { silent: true }).catch(() => {});
+}
+
+const delayedStreamAborts = new WeakSet();
+
+// 「停止」先取消本地这一轮，底层请求收到信号后延迟断开。
+export function abortAgentStreamAfterCancel(controller) {
+  delayedStreamAborts.add(controller.signal);
+  controller.abort();
 }
 
 // 从服务端取会话的 build 快照（SSE 断连/页面刷新后的兜底通道），返回 { resumable, pendingConfirmation, appId }：
@@ -853,6 +956,7 @@ export async function requestAgentStream(
     message,
     agentName,
     projectId,
+    appId,
     forceReroute,
     forceRefresh,
     attachments,
@@ -864,15 +968,18 @@ export async function requestAgentStream(
     captchaRandstr,
     regenerateFromMessageId,
   },
-  { onEvent, enableCaptcha = false } = {},
+  { onEvent, enableCaptcha = false, openCaptcha } = {},
   externalSignal,
 ) {
+  const abortError = () => new DOMException('Aborted', 'AbortError');
+  if (externalSignal?.aborted) throw abortError();
+
   const abortController = new AbortController();
 
-  if (externalSignal) {
-    if (externalSignal.aborted) abortController.abort();
-    else externalSignal.addEventListener('abort', () => abortController.abort(), { once: true });
-  }
+  // 【临时 mock，上线前删除】见 ./mockCardStream
+  const mockReply = getMockCardReply(message);
+
+  if (mockReply) return playMockCardReply(mockReply, { onEvent, signal: externalSignal || abortController.signal });
 
   const createStreamRequestError = async response => {
     const errorText = response ? await response.text().catch(() => '') : '';
@@ -887,20 +994,24 @@ export async function requestAgentStream(
     const payload = (event && event.payload) || {};
     const errorCode = stringValue(readField(payload, 'errorCode'));
     const errorMessage = stringValue(readField(payload, 'errorMessage')) || _l('Agent 执行失败');
-    const error = new Error(JSON.stringify({ errorCode, errorMessage }));
+    const error = new Error(errorMessage);
 
+    error.isAgentStreamError = true;
     error.status = errorCode === 'captcha_required' || errorCode === 'captcha_failed' ? 403 : undefined;
     error.data = { errorCode, errorMessage };
     return error;
   };
 
   const requestStream = async extra => {
+    if (externalSignal?.aborted) throw abortError();
+
     const response = await agentAjax.agentExecuteStream(
       {
         sessionId,
         message,
         agentName: agentName || undefined,
         projectId: projectId || undefined,
+        ...(appId ? { appId } : {}),
         forceReroute,
         forceRefresh,
         attachments: attachments && attachments.length ? attachments : undefined,
@@ -919,31 +1030,72 @@ export async function requestAgentStream(
       { abortController, silent: true },
     );
 
-    if (!response || !response.ok) throw await createStreamRequestError(response);
+    if (!response || !response.ok) {
+      const error = await createStreamRequestError(response);
+      if (externalSignal?.aborted) throw abortError();
+      throw error;
+    }
+
     if (!response.body) throw new Error('Streaming response body is empty.');
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
 
-    while (true) {
-      const { done, value } = await reader.read();
+    let ended = false;
 
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split('\n\n');
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
 
-      buffer = blocks.pop() || '';
-      for (const block of blocks) {
-        const parsed = parseSseBlock(block);
+        if (done) {
+          ended = true;
+          break;
+        }
 
-        if (parsed && enableCaptcha && parsed.eventName === 'error') throw createStreamEventError(parsed);
-        if (parsed && onEvent) onEvent(parsed);
+        if (externalSignal?.aborted) continue;
+        buffer += decoder.decode(value, { stream: true });
+        const blocks = buffer.split('\n\n');
+
+        buffer = blocks.pop() || '';
+        for (const block of blocks) {
+          if (externalSignal?.aborted) break;
+          const parsed = parseSseBlock(block);
+
+          // 验证码挑战仍先交匿名重试，不提前污染对话；普通流内错误须通知UI后以失败结束。
+          if (parsed && enableCaptcha && parsed.eventName === 'error') throw createStreamEventError(parsed);
+          if (parsed && onEvent) onEvent(parsed);
+          if (parsed && parsed.eventName === 'error') throw createStreamEventError(parsed);
+        }
       }
+    } finally {
+      if (!ended) await reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
   };
 
-  await (enableCaptcha ? withAnonymousCaptcha(requestStream) : requestStream());
+  const execute = () => (enableCaptcha ? withAnonymousCaptcha(requestStream, openCaptcha) : requestStream());
+  if (!externalSignal) return execute();
+
+  let onAbort;
+  const stopped = new Promise((_, reject) => {
+    onAbort = () => {
+      if (delayedStreamAborts.has(externalSignal)) {
+        // 先让调用方按取消收尾，给后端两秒处理取消请求后再断开这条 SSE。
+        setTimeout(() => abortController.abort(), 2000);
+        reject(abortError());
+      } else {
+        abortController.abort();
+      }
+    };
+  });
+
+  externalSignal.addEventListener('abort', onAbort, { once: true });
+  try {
+    await Promise.race([execute(), stopped]);
+  } finally {
+    externalSignal.removeEventListener('abort', onAbort);
+  }
 }
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'heic', 'heif'];

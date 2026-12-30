@@ -191,6 +191,7 @@ function SelectConfig(props) {
               if (_.includes([3, 4], item.value) && (data.enumDefault === 1 || showtype === '3')) return null;
               return (
                 <div
+                  key={item.value}
                   className={cx('tabItem', { active })}
                   onClick={() => {
                     if (active) return;

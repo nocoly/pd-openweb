@@ -88,7 +88,7 @@ export default function SelectAvatarTrigger(props) {
                 data-name={l}
                 key={`select-avatar-group-${l}-${i}`}
                 src={`${avatarSelect.basePath}${l}?imageView2/1/w/100/h/100/q/90`}
-                class="Hand singleHead"
+                className="Hand singleHead"
                 onClick={() => onChange({ avatar: avatarSelect.basePath + l, avatarName: l })}
               />
             ))}

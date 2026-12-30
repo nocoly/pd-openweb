@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { LoadDiv, Support } from 'ming-ui';
 import { Modal, Radio } from 'ming-ui/antd-components';
 import certificationApi from 'src/api/certification';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 
 const ListWrapper = styled.div`
@@ -28,6 +29,7 @@ const ListWrapper = styled.div`
 
 export default function SmsSignSet(props) {
   const { onOk = () => {}, sign, suffix, projectId } = props;
+  const hideAddSignature = isSandboxEnvironment();
   const [visible, setVisible] = useState(false);
   const [signature, setSignature] = useState(sign);
   const [signList, setSignList] = useState([]);
@@ -87,7 +89,8 @@ export default function SmsSignSet(props) {
           onCancel={() => setVisible(false)}
           onOk={onSave}
           footerLeftElement={() => {
-            return !loading &&
+            return !hideAddSignature &&
+              !loading &&
               !!signList.length &&
               !(window.platformENV.isOverseas && window.platformENV.isPlatform) ? (
               <div
@@ -129,14 +132,20 @@ export default function SmsSignSet(props) {
                 {!signList.length ? (
                   <div className="flexColumn justifyContentCenter alignItemsCenter empty">
                     <div className="textSecondary">
-                      <span>{_l('暂无短信签名,请先前往')}</span>
-                      <span
-                        className="colorPrimary hoverColorPrimaryDark pointer"
-                        onClick={() => window.open(pathCompletion(`/admin/certinfo/${projectId}`))}
-                      >
-                        {_l('组织后台')}
-                      </span>
-                      <span>{_l('添加签名')}</span>
+                      {hideAddSignature ? (
+                        _l('暂无短信签名')
+                      ) : (
+                        <Fragment>
+                          <span>{_l('暂无短信签名,请先前往')}</span>
+                          <span
+                            className="colorPrimary hoverColorPrimaryDark pointer"
+                            onClick={() => window.open(pathCompletion(`/admin/certinfo/${projectId}`))}
+                          >
+                            {_l('组织后台')}
+                          </span>
+                          <span>{_l('添加签名')}</span>
+                        </Fragment>
+                      )}
                     </div>
                   </div>
                 ) : (

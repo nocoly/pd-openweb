@@ -16,7 +16,6 @@ import {
   fetchWorksheetName,
   getChartAppId,
   getChartWorksheetId,
-  saveChart,
 } from './chartSave';
 import { useChartSaveEnv } from './chartSaveContext';
 
@@ -618,12 +617,12 @@ export function Chart({ data: spec, isStreaming }) {
   const [pageDialogVisible, setPageDialogVisible] = useState(false);
   // 选择弹窗要按组织列应用；context 没给就在打开弹窗时兜底取当前组织（读全局，不能放在渲染期）
   const [dialogProjectId, setDialogProjectId] = useState('');
-  const { canSave: envCanSave, projectId } = useChartSaveEnv();
+  const { save, projectId } = useChartSaveEnv();
 
   const title = spec && typeof spec.title === 'string' ? spec.title.trim() : '';
   // 保存入口：环境允许（登录态对话，非分享/嵌入只读）+ 流式结束 + spec 带可用的 _source
   // （没有 _source 就拼不出 createChart 请求体，直接不给入口，避免点了必然失败）
-  const savable = envCanSave && !isStreaming && canSaveChart(spec);
+  const savable = !!save && !isStreaming && canSaveChart(spec);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -783,7 +782,7 @@ export function Chart({ data: spec, isStreaming }) {
     savingRef.current = kind;
     setSaving(kind);
 
-    const res = await saveChart(payload);
+    const res = await save({ payload });
 
     savingRef.current = '';
     if (!mountedRef.current) return res.ok;

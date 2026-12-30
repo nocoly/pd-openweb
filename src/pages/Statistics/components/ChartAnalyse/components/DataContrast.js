@@ -167,7 +167,7 @@ export default class DataContrast extends Component {
     const { displaySetup, filter } = currentReport;
     const contrastTypes = formatLineChartContrastTypes(filter);
     return (
-      <div className="mBottom16">
+      <div>
         <Select
           className="w100"
           value={displaySetup.contrastType || 0}

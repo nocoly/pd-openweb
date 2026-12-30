@@ -5,6 +5,8 @@ import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import * as actions from 'worksheet/redux/actions/gunterview';
+import { getTimeBlockRow } from 'worksheet/views/GunterView/timeMode';
+import { GUNTER_ROW_HEIGHT } from 'worksheet/views/GunterView/virtual';
 
 const TimeDotWrapper = styled.div`
   position: relative;
@@ -19,7 +21,7 @@ const DotWrapper = styled.div`
   z-index: 1;
   background-color: var(--color-primary);
 `;
-const lineHeight = 32;
+const lineHeight = GUNTER_ROW_HEIGHT;
 const rowDotHeight = 10;
 let MonitorTimeDot = class MonitorTimeDot extends Component {
   constructor(props) {
@@ -82,11 +84,11 @@ let MonitorTimeDot = class MonitorTimeDot extends Component {
             const { position } = this.state;
 
             if (position.left) {
-              onPositionRow(row.endTime);
+              onPositionRow(row.endTime || row.startTime);
             }
 
             if (position.right) {
-              onPositionRow(row.startTime);
+              onPositionRow(row.startTime || row.endTime);
             }
           }}
         />
@@ -105,10 +107,14 @@ let TimeDot = class TimeDot extends Component {
   };
 
   renderRow(row, index) {
+    row = getTimeBlockRow(row);
     const { left, right, width } = row;
     const top = index * lineHeight + (lineHeight / 2 - rowDotHeight / 2);
 
-    if (_.isEmpty(row.startTime) || _.isEmpty(row.endTime) || moment(row.startTime).isAfter(row.endTime)) {
+    if (
+      (!row.startTime && !row.endTime) ||
+      (row.startTime && row.endTime && moment(row.startTime).isAfter(row.endTime))
+    ) {
       return null;
     }
 
@@ -122,7 +128,7 @@ let TimeDot = class TimeDot extends Component {
             backgroundColor: row.color,
           }}
           onClick={() => {
-            this.handlePositionRow(row.startTime);
+            this.handlePositionRow(row.startTime || row.endTime);
           }}
         />
       );
@@ -138,7 +144,7 @@ let TimeDot = class TimeDot extends Component {
             backgroundColor: row.color,
           }}
           onClick={() => {
-            this.handlePositionRow(row.endTime);
+            this.handlePositionRow(row.endTime || row.startTime);
           }}
         />
       );
@@ -152,7 +158,7 @@ let TimeDot = class TimeDot extends Component {
     return (
       item.subVisible &&
       item.rows
-        .filter(item => (withoutArrangementVisible ? true : item.diff > 0))
+        .filter(item => (withoutArrangementVisible ? true : (item.chartTime?.diff ?? item.diff) > 0))
         .map((row, index) => this.renderRow(row, item.hide ? index : item.groupingIndex + index + 1))
     );
   }

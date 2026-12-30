@@ -1,14 +1,14 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import cx from 'classnames';
 import _, { get } from 'lodash';
 import * as SignaturePad from 'signature_pad/dist/signature_pad';
 import styled from 'styled-components';
 import { Button, Popover, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import accountSettingAjax from 'src/api/accountSetting';
-import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
 import GenScanUploadQr from 'src/components/GenScanUploadQr';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { CardButton } from 'src/pages/worksheet/components/Basics.jsx';
 import { compatibleMDJS } from 'src/utils/services/project';
 import { getToken } from 'src/utils/services/request/authenticated';
@@ -107,7 +107,7 @@ const ButtonsCon = styled.div`
 `;
 
 const Signature = props => {
-  const { openPreviewAttachments = previewAttachments } = useContext(RecordInfoContext) || props;
+  const { openPreviewAttachments } = props;
   const {
     flag,
     value,
@@ -487,4 +487,4 @@ const Signature = props => {
   );
 };
 
-export default Signature;
+export default withOpeners(Signature, { openPreviewAttachments: usePreviewAttachments });

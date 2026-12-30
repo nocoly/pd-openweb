@@ -1,15 +1,16 @@
 import React, { Component } from 'react';
 import _ from 'lodash';
-import moment from 'moment';
 import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
-import { Button, Dropdown, Input, Modal, Select, Switch, Tooltip } from 'ming-ui/antd-components';
+import { Button, Dropdown, Input, Select, Switch, Tooltip } from 'ming-ui/antd-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectEncryptAjax from 'src/api/projectEncrypt';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import Empty from 'src/pages/Admin/common/TableEmpty';
 import PaginationWrap from 'src/pages/Admin/components/PaginationWrap';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import AddEditRulesDialog from './AddEditRulesDialog';
 import { encryptList, statusList } from './constant';
 import { useEncryptDetail } from './EncryptDetail';
@@ -100,6 +101,8 @@ class EncryptRules extends Component {
   };
 
   render() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { onClose, projectId } = this.props;
     const { searchValues, dataSource = [], showAddEditDialog, loading, pageIndex, totalCount } = this.state;
     const { type, state, name } = searchValues;
@@ -159,7 +162,7 @@ class EncryptRules extends Component {
             <div className="w150">{_l('创建人')}</div>
             <div className="w80"></div>
           </div>
-          <div className="flex flexColumn mTop16 mBottom16 listContent overflowHidden">
+          <div className="flex flexColumn mBottom16 listContent overflowHidden">
             <ScrollView className="flex">
               {loading ? (
                 <LoadDiv className="mTop40" />
@@ -167,7 +170,7 @@ class EncryptRules extends Component {
                 <Empty className="w100 h100" detail={{ icon: 'icon-verify', desc: _l('无数据') }} />
               ) : (
                 dataSource.map(item => (
-                  <div className="flexRow listItem">
+                  <div className="flexRow listItem" key={item.encryptRuleId}>
                     <div className="flex ellipsis">
                       {item.name}
                       {!!item.remark && (
@@ -177,9 +180,8 @@ class EncryptRules extends Component {
                       )}
                       {item.isDefault && <span className="defaultRule bold">{_l('默认')}</span>}
                     </div>
-                    <div className="w150">
+                    <div className="w150 flexRow alignItemsCenter">
                       <Switch
-                        className="mTop18"
                         checked={item.state === 1}
                         checkedChildren={item.state === 1 ? _l('启用') : _l('停用')}
                         unCheckedChildren={item.state === 1 ? _l('启用') : _l('停用')}
@@ -216,8 +218,13 @@ class EncryptRules extends Component {
                     <div className="w150">
                       {_.get(_.find(encryptList, it => it.value === item.type) || {}, 'label')}
                     </div>
-                    <div className="w150">{moment(item.createTime).format('YYYY-MM-DD HH:mm:ss')}</div>
-                    <div className="w150 flexRow">
+                    <div className="w150">
+                      {formatProjectDate(item.createTime, projectId, {
+                        timeFormat: 'HH:mm:ss',
+                        fallbackFormat: 'YYYY-MM-DD',
+                      })}
+                    </div>
+                    <div className="w150 flexRow alignItemsCenter">
                       <UserHead
                         className="circle mRight6"
                         user={{
@@ -280,7 +287,7 @@ class EncryptRules extends Component {
                                     label: _l('删除'),
                                     onClick: () => {
                                       this.setState({ showMoreRuleId: null });
-                                      Modal.confirm({
+                                      this.props.openConfirm({
                                         title: <span className="textError">{_l('删除 %0 加密规则', item.name)}</span>,
                                         content: (
                                           <span className="textPrimary">
@@ -339,5 +346,7 @@ class EncryptRules extends Component {
 }
 
 export default withOpeners(EncryptRules, {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openConfirm: useAdminConfirm,
   openEncryptDetail: useEncryptDetail,
 });

@@ -13,6 +13,7 @@ export const commonPropTypes = {
   data: PropTypes.array,
   recordCreateTime: PropTypes.string,
   disabled: PropTypes.bool,
+  renderAsRecordInfo: PropTypes.bool, // 保持记录详情样式，同时允许可编辑控件响应交互
   forceFull: PropTypes.bool,
   onChange: PropTypes.func,
   onBlur: PropTypes.func,

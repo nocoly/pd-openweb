@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon } from 'ming-ui';
 import { Checkbox, DatePicker, Input, Select } from 'ming-ui/antd-components';
 import { generateRandomPassword } from 'src/utils/core/string';
+import { getDateToEn } from 'src/utils/domain/control/date';
 import './Validity.less';
 
 const alwaysValue = '9999-12-31 23:59:59';
@@ -50,8 +52,9 @@ const validityDateTypes = [
 ];
 
 export default function Validity(props) {
-  const { data, onChange } = props;
+  const { data, onChange, dateFormat } = props;
   const { validTime, password } = data || {};
+  const showFormat = `${(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')} HH:mm`;
   const [type, setType] = useState(alwaysValue);
   const [customDate, setCustomDate] = useState(null);
   const [open, setOpen] = useState(false);
@@ -84,7 +87,8 @@ export default function Validity(props) {
             suffixIcon={null}
             open={open}
             onOpenChange={setOpen}
-            format={'YYYY-MM-DD HH:mm'}
+            format={showFormat}
+            locale={dateFormat?.includes('#EN#') ? en_US : undefined}
             value={customDate}
             disabledDate={current => {
               if (current) {
@@ -106,7 +110,7 @@ export default function Validity(props) {
           />
         ) : (
           <Select
-            value={isAlways ? alwaysValue : validTime ? moment(validTime).format('YYYY-MM-DD HH:mm') : null}
+            value={isAlways ? alwaysValue : getDateToEn(showFormat, validTime, dateFormat || '')}
             className="dateSelect"
             styles={DATE_SELECT_STYLES}
             suffixIcon={<Icon icon="expand_more" className="textTertiary Font20" />}

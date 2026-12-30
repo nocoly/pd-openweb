@@ -20,6 +20,36 @@ export default class QiniuUpload extends React.Component {
   };
 
   componentDidMount() {
+    const upload = this.upload;
+
+    if (!upload) return;
+
+    const { ownerDocument } = upload;
+
+    const initialize = () => {
+      if (!ownerDocument.documentElement.contains(upload)) return;
+
+      this.uploadObserver?.disconnect();
+      this.uploadObserver = null;
+      this.initUploader();
+    };
+
+    const ownerWindow = ownerDocument.defaultView;
+    // 弹层测量后可能将预渲染内容移出文档，等本次挂载提交结束再初始化上传运行时。
+    this.uploadInitFrame = ownerWindow.requestAnimationFrame(() => {
+      this.uploadInitFrame = null;
+
+      if (ownerDocument.documentElement.contains(upload)) {
+        initialize();
+      } else {
+        this.uploadObserver = new ownerWindow.MutationObserver(initialize);
+        this.uploadObserver.observe(ownerDocument.documentElement, { childList: true, subtree: true });
+      }
+    });
+    this.cancelUploadInit = () => ownerWindow.cancelAnimationFrame(this.uploadInitFrame);
+  }
+
+  initUploader() {
     const {
       options,
       onInit = () => {},
@@ -78,8 +108,16 @@ export default class QiniuUpload extends React.Component {
   }
 
   componentWillUnmount() {
+    if (this.uploadInitFrame != null) {
+      this.cancelUploadInit();
+      this.uploadInitFrame = null;
+    }
+
+    this.uploadObserver?.disconnect();
+    this.uploadObserver = null;
     if (this.uploader) {
       this.uploader.destroy();
+      this.uploader = null;
     }
   }
 

@@ -23,10 +23,6 @@ const NumberInput = styled(InputNumber)`
     width: 100%;
     height: 36px;
     padding: 0 0 0 12px !important;
-    border: 1px solid
-      ${props => (props.$isFormDetail ? 'var(--color-background-secondary)' : 'var(--color-border-primary)')} !important;
-    background: ${props =>
-      props.$isFormDetail ? 'var(--color-background-secondary)' : 'var(--color-background-input)'};
     box-shadow: none;
   }
 
@@ -37,14 +33,6 @@ const NumberInput = styled(InputNumber)`
   .maskIcon {
     position: static;
     transform: none;
-  }
-
-  &.customFormControlBox:focus-within,
-  &.customFormControlBox:focus-within:hover {
-    border-color: var(--color-primary) !important;
-    background: ${props =>
-      props.$isFormDetail ? 'var(--color-background-primary)' : 'var(--color-background-input)'} !important;
-    box-shadow: none;
   }
 `;
 
@@ -104,7 +92,6 @@ const NumberComp = props => {
     handleMaskClick = () => {},
     showMaskValue = false,
     isMaskReadonly = false,
-    isFormDetail = false,
     formItemId,
     registerCell,
     flag,
@@ -283,7 +270,6 @@ const NumberComp = props => {
 
   return (
     <NumberInput
-      $isFormDetail={isFormDetail}
       className={cx('customFormControlBox flexCenter flexRow classtabfocus', { controlDisabled: disabled })}
       data-instance-id={formItemId}
       onClick={() => !disabled && numberRef.current?.focus()}
@@ -352,7 +338,6 @@ NumberComp.propTypes = {
   triggerCustomEvent: PropTypes.func,
   showMaskValue: PropTypes.bool,
   isMaskReadonly: PropTypes.bool,
-  isFormDetail: PropTypes.bool,
   flag: PropTypes.any,
 };
 
@@ -364,7 +349,6 @@ export default memo(NumberComp, (prevProps, nextProps) => {
       'disabled',
       'showMaskValue',
       'isMaskReadonly',
-      'isFormDetail',
       'advancedSetting',
       'type',
       'unit',
@@ -377,7 +361,6 @@ export default memo(NumberComp, (prevProps, nextProps) => {
       'disabled',
       'showMaskValue',
       'isMaskReadonly',
-      'isFormDetail',
       'advancedSetting',
       'type',
       'unit',

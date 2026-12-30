@@ -608,7 +608,7 @@ export default {
     return mdyAPI('Marketplace', 'SetSecretKeyForApp', args, options);
   },
   /**
-   * 市场升级插件
+   * 将已购买的市场插件升级到指定版本。
    * @param {Object} args 请求参数
    * @param {string} args.tradeId 已购应用详情id
    * @param {string} args.id 历史版本id

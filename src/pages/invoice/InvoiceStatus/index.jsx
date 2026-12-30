@@ -5,10 +5,63 @@ import moment from 'moment';
 import { Icon } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
 import merchantInvoiceApi from 'src/api/merchantInvoice';
+import { formatCurrencyAmount } from 'src/pages/Admin/pay/currencyAmount';
 import 'src/pages/Mobile/index.less';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { INVOICE_STATUS, STATUS_INFO_APPLY, STATUS_INFO_CONFIRM } from '../constant';
 import './index.less';
+
+function InvoiceStatusFooter({
+  fromType,
+  account,
+  isLandPage,
+  status,
+  statusInfo,
+  syncing,
+  onCancel,
+  onCancelApply,
+  onOk,
+  radius = false,
+}) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  if (
+    fromType === 'apply' &&
+    (status === INVOICE_STATUS.PROCESSING ||
+      (!window.isPublicWorksheet &&
+        status !== INVOICE_STATUS.INVOICED &&
+        md.global.Account.accountId !== account?.accountId))
+  )
+    return isLandPage ? null : (
+      <div className="invoiceStatusFooterBtns">
+        {modalContextHolder}
+        <Button type="primary" shape={radius ? 'round' : undefined} onClick={onCancel}>
+          {_l('关闭')}
+        </Button>
+      </div>
+    );
+
+  return (
+    <div className="invoiceStatusFooterBtns">
+      {modalContextHolder}
+      {(!isLandPage || status === INVOICE_STATUS.UN_INVOICED) && (
+        <Button
+          color="primary"
+          variant="link"
+          shape={radius ? 'round' : undefined}
+          onClick={status === INVOICE_STATUS.UN_INVOICED ? () => onCancelApply(confirmModal.confirm) : onCancel}
+        >
+          {status === INVOICE_STATUS.UN_INVOICED ? _l('取消申请') : _l('取消')}
+        </Button>
+      )}
+
+      {statusInfo.okText && (
+        <Button type="primary" shape={radius ? 'round' : undefined} loading={syncing} onClick={onOk}>
+          {statusInfo.okText}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export default function InvoiceStatus(props) {
   const {
@@ -47,7 +100,7 @@ export default function InvoiceStatus(props) {
 
   const [syncing, setSyncing] = useState(false);
 
-  const onCancelApply = () => {
+  const onCancelApply = openConfirm => {
     const onCancelInvoice = () => {
       merchantInvoiceApi.cancelInvoice({ orderId }).then(res => {
         if (res) {
@@ -93,7 +146,7 @@ export default function InvoiceStatus(props) {
         ),
       });
     } else {
-      Modal.confirm({
+      openConfirm({
         title: _l('取消申请'),
         content: _l('确定取消申请该发票吗？'),
         okButtonProps: {
@@ -147,7 +200,7 @@ export default function InvoiceStatus(props) {
             style={{ color: isLandPage ? 'var(--color-success)' : 'var(--color-text-title)' }}
             className={cx('bold', { Font24: isLandPage })}
           >
-            {'￥' + (price || '0')}
+            {formatCurrencyAmount(price || 0)}
           </span>
         </div>
         <div className="mBottom12">
@@ -182,43 +235,20 @@ export default function InvoiceStatus(props) {
     );
   };
 
-  const renderFooterBtns = (radius = false) => {
-    if (
-      fromType === 'apply' &&
-      (status === INVOICE_STATUS.PROCESSING ||
-        (!window.isPublicWorksheet &&
-          status !== INVOICE_STATUS.INVOICED &&
-          md.global.Account.accountId !== account?.accountId))
-    )
-      return isLandPage ? null : (
-        <div className="invoiceStatusFooterBtns">
-          <Button type="primary" shape={radius ? 'round' : undefined} onClick={onCancel}>
-            {_l('关闭')}
-          </Button>
-        </div>
-      );
-
-    return (
-      <div className="invoiceStatusFooterBtns">
-        {(!isLandPage || status === INVOICE_STATUS.UN_INVOICED) && (
-          <Button
-            color="primary"
-            variant="link"
-            shape={radius ? 'round' : undefined}
-            onClick={status === INVOICE_STATUS.UN_INVOICED ? onCancelApply : onCancel}
-          >
-            {status === INVOICE_STATUS.UN_INVOICED ? _l('取消申请') : _l('取消')}
-          </Button>
-        )}
-
-        {statusInfo.okText && (
-          <Button type="primary" shape={radius ? 'round' : undefined} loading={syncing} onClick={onOk}>
-            {statusInfo.okText}
-          </Button>
-        )}
-      </div>
-    );
-  };
+  const renderFooterBtns = (radius = false) => (
+    <InvoiceStatusFooter
+      fromType={fromType}
+      account={account}
+      isLandPage={isLandPage}
+      status={status}
+      statusInfo={statusInfo}
+      syncing={syncing}
+      onCancel={onCancel}
+      onCancelApply={onCancelApply}
+      onOk={onOk}
+      radius={radius}
+    />
+  );
 
   if (isLandPage) {
     return (

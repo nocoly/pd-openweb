@@ -1,23 +1,24 @@
 import React, { Component } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import { addFriendConfirm } from 'ming-ui/functions';
-import addFriends from 'src/components/addFriends';
+import { useAddFriendConfirm } from 'ming-ui/functions/addFriendConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useAddFriends } from 'src/components/addFriends';
 import Constant from '../../../utils/constant';
 import './index.less';
 
-export default class SystemMessage extends Component {
+class SystemMessage extends Component {
   constructor(props) {
     super(props);
   }
   addFriend() {
     const { session } = this.props;
-    addFriendConfirm({
+    this.props.openAddFriendConfirm({
       accountId: session.id,
     });
   }
   invite() {
-    addFriends({
+    this.props.openAddFriends({
       selectProject: true,
       friendVisible: false,
     });
@@ -83,4 +84,17 @@ export default class SystemMessage extends Component {
       </div>
     );
   }
+}
+
+const SystemMessageWithOpeners = withOpeners(SystemMessage, { openAddFriendConfirm: useAddFriendConfirm });
+
+export default function SystemMessageWithAddFriends(props) {
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
+
+  return (
+    <>
+      {addFriendsHolder}
+      <SystemMessageWithOpeners {...props} openAddFriends={openAddFriends} />
+    </>
+  );
 }

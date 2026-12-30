@@ -60,7 +60,7 @@ export default function Union(props) {
       <div className="con flexRow alignItemsCenter">
         {[leftNode, rightNode].map((o, i) => {
           return (
-            <React.Fragment>
+            <React.Fragment key={i}>
               <div
                 className="flex"
                 onClick={() => {
@@ -85,7 +85,14 @@ export default function Union(props) {
       <ul className="unionC flexRow alignItemsCenter">
         {UNION_TYPE_LIST.map(o => {
           return (
-            <Popover noPadding trigger="hover" content={renderPopup(o)} mouseLeaveDelay={0.2} placement="topLeft">
+            <Popover
+              key={o.type}
+              noPadding
+              trigger="hover"
+              content={renderPopup(o)}
+              mouseLeaveDelay={0.2}
+              placement="topLeft"
+            >
               <li
                 key={o.txt}
                 className={cx('mTop12 Hand flexCloumn alignItemsCenter TxtCenter justifyContentCenter', {

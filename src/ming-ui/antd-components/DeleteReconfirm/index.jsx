@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import theme from 'antd/es/theme';
 import Checkbox from '../Checkbox';
 import Modal from '../Modal';
@@ -37,18 +37,21 @@ function DeleteReconfirmContent({ bodyStyle = {}, description, data = [], onChan
   );
 }
 
-function deleteReconfirm({
-  style,
-  bodyStyle = {},
-  footer,
-  className,
-  description,
-  title,
-  data = [],
-  expandBtn,
-  onOk = noop,
-  onCancel = noop,
-} = {}) {
+function deleteReconfirm(
+  {
+    style,
+    bodyStyle = {},
+    footer,
+    className,
+    description,
+    title,
+    data = [],
+    expandBtn,
+    onOk = noop,
+    onCancel = noop,
+  } = {},
+  openConfirm,
+) {
   const { width = 480, ...modalStyle } = style || {};
   let confirmValue;
   let modal;
@@ -64,7 +67,7 @@ function deleteReconfirm({
     }));
   };
 
-  modal = Modal.confirm({
+  modal = openConfirm({
     className,
     width,
     style: modalStyle,
@@ -89,4 +92,8 @@ function deleteReconfirm({
   });
 }
 
-export default deleteReconfirm;
+export function useDeleteReconfirm() {
+  const [modal, holder] = Modal.useModal();
+  const open = useCallback(options => deleteReconfirm(options, modal.confirm), [modal]);
+  return { open, holder };
+}

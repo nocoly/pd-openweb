@@ -26,6 +26,7 @@ const Wrapper = styled.div`
 `;
 
 export default function OptionColumn({ projectId, record, setTaskList, onRefreshComponents }) {
+  const [modal, modalContextHolder] = Modal.useModal();
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [taskName, setTaskName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -72,7 +73,7 @@ export default function OptionColumn({ projectId, record, setTaskList, onRefresh
   };
 
   const onDelete = () => {
-    Modal.confirm({
+    modal.confirm({
       title: <span className="textError">{_l('删除同步任务')}</span>,
       okButtonProps: {
         danger: true,
@@ -115,6 +116,7 @@ export default function OptionColumn({ projectId, record, setTaskList, onRefresh
 
   return (
     <Wrapper>
+      {modalContextHolder}
       <Dropdown
         trigger={['click']}
         placement="bottomRight"

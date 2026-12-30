@@ -1,12 +1,14 @@
-import React, { memo, useContext, useState } from 'react';
+import React, { memo, useContext, useEffect, useState } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
 import MobileSheetContext from 'mobile/RecordList/MobileSheetContext';
 import { useGeneratePdf } from 'worksheet/common/PrintQrBarCode/GeneratingPdf';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { filterButtonBySheetSwitchPermit } from 'src/pages/worksheet/common/filterButtonBySheetSwitchPermit';
 import { getCoverStyle } from 'src/pages/worksheet/common/ViewConfig/utils';
 import { getTitleTextFromControls } from 'src/utils/domain/control/display';
 import { getSheetOperatesButtons, getSheetOperatesButtonsStyle } from 'src/utils/domain/worksheet/helpers';
+import { emitter } from 'src/utils/platform/browser/dom';
 import CustomButtons from '../CustomButtons';
 import MoreButtonPopup from '../MoreButtonPopup';
 import { filterPrintButton, getRowDetail, getVisibleButtons, setAttrToButtons } from './util';
@@ -41,7 +43,25 @@ const OperateButtons = props => {
   const { coverFillType, coverPosition } = getCoverStyle(view);
   const isGroupView = viewType === 1 || advancedSetting.groupsetting;
   const [btnDisable, setBtnDisable] = useState({});
+  const { open: openBuriedUpgradeVersionDialog, holder: upgradeVersionHolder } = useBuriedUpgradeVersionDialog();
   const { open: openGeneratePdf, holder: generatePdfHolder } = useGeneratePdf();
+  const rowId = row.rowid;
+
+  // 流程执行结束（成功/失败）后解除本行按钮的点击态；能否再次点击仍由刷新后的 buttonsCheckStatus 决定。
+  // 像「界面推送」这类不写记录的流程执行完后行数据不变，不监听推送按钮会一直置灰。
+  useEffect(() => {
+    if (!rowId) return;
+
+    const handleRecordWorkflowUpdate = ({ recordId, status } = {}) => {
+      // status 1 为执行中，非终态不解除
+      if (status === 1 || !_.includes(String(recordId || '').split(','), rowId)) return;
+
+      setBtnDisable({});
+    };
+
+    emitter.on('RECORD_WORKFLOW_UPDATE', handleRecordWorkflowUpdate);
+    return () => emitter.off('RECORD_WORKFLOW_UPDATE', handleRecordWorkflowUpdate);
+  }, [rowId]);
 
   if (_.isEmpty(context)) return null;
 
@@ -85,6 +105,7 @@ const OperateButtons = props => {
     disableCustomButton,
     appDetail,
     openGeneratePdf,
+    openBuriedUpgradeVersionDialog,
   });
   buttons = buttons.filter(button => button.type !== 'group_ref' || !_.isEmpty(button.buttons));
   const showMore = visibleNum < buttons.length;
@@ -120,6 +141,7 @@ const OperateButtons = props => {
       $colorType={advancedSetting.colortype}
     >
       {generatePdfHolder}
+      {upgradeVersionHolder}
       <CustomButtons
         isInCard
         showMore={showMore}

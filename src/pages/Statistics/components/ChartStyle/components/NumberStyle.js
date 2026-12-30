@@ -3,10 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { ColorPicker, Icon, SvgIcon } from 'ming-ui';
-import { Checkbox, Input, InputNumber, Segmented, Select, Switch, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectIcon } from 'ming-ui/functions';
-import { replaceColor } from 'statistics/Charts/NumberChart';
-import { defaultNumberChartStyle, normTypes, sizeTypes } from '../../../enum';
+import { Checkbox, Input, InputNumber, Segmented, Switch, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
+import { replaceColor } from 'statistics/Charts/NumberChart/transform';
+import { getDefaultNumberChartStyle, getNormTypes, getSizeTypes } from '../../../enum';
+import allCountPanelGenerator from './AllCount';
 import BgPicker from './BgPicker';
 import RuleColor from './Color/RuleColor';
 
@@ -110,8 +111,8 @@ const CardLayout = props => {
   const lableStyle = { width: 90 };
 
   return (
-    <Wrap className="mBottom16">
-      <div className="flexRow valignWrapper mBottom12">
+    <Wrap>
+      <div className={cx('flexRow valignWrapper', { mBottom12: xaxes.controlId || yaxisList.length > 0 })}>
         <div style={lableStyle}>{_l('水平对齐方式')}</div>
         <Segmented
           className="bgDisabled"
@@ -158,7 +159,7 @@ const CardLayout = props => {
         </div>
       )}
       {!xaxes.controlId && yaxisList.length === 1 && (
-        <div className="flexRow valignWrapper mBottom12">
+        <div className="flexRow valignWrapper">
           <div className="mRight10">{_l('背景')}</div>
           <BgPicker
             themeColor={themeColor}
@@ -182,18 +183,20 @@ const CardLayout = props => {
 };
 
 const IconSetting = props => {
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const { projectId, themeColor, customPageConfig, numberChartStyle, onChangeNumberStyle } = props;
   const { numberChartColor, numberChartColorIndex = 1 } = customPageConfig;
   const icon = numberChartStyle.icon || '3_1_coins';
   const { iconColor } = replaceColor({ iconColor: numberChartStyle.iconColor || '#1677ff' }, {}, themeColor);
   return (
-    <Wrap className="mBottom16">
+    <Wrap>
+      {dialogSelectIconHolder}
       <div className="flexRow valignWrapper mBottom12">
         <div style={{ width: 60 }}>{_l('图标')}</div>
         <EntranceWrapper
           className="ruleIcon flexRow valignWrapper pointer mLeft0 mRight10"
           onClick={() => {
-            dialogSelectIcon({
+            openDialogSelectIcon({
               hideInput: true,
               hideColor: true,
               projectId,
@@ -229,7 +232,7 @@ const IconSetting = props => {
           </div>
         </ColorPicker>
       </div>
-      <div className="flexRow valignWrapper mBottom12">
+      <div className="flexRow valignWrapper">
         <div style={{ width: 60 }}>{_l('形状')}</div>
         <Segmented
           className="bgDisabled"
@@ -261,6 +264,7 @@ const StatisticsValue = props => {
   const { xaxes, yaxisList, displaySetup } = currentReport;
   const { colorRules } = displaySetup;
   const colorRule = _.get(colorRules[0], 'dataBarRule');
+  const sizeTypes = getSizeTypes();
 
   const onCancel = () => {
     setRuleColorModalVisible(false);
@@ -268,7 +272,7 @@ const StatisticsValue = props => {
 
   const { fontColor, titleColor } = replaceColor(_.pick(numberChartStyle, ['fontColor', 'titleColor']), {}, themeColor);
   return (
-    <Wrap className="mBottom16">
+    <Wrap>
       <div className="mBottom12">{_l('文字')}</div>
       <div className="mBottom16">
         <Segmented
@@ -312,7 +316,7 @@ const StatisticsValue = props => {
           </ColorPicker>
         </div>
       )}
-      <div className="flexRow valignWrapper mBottom12">
+      <div className="flexRow valignWrapper">
         <div style={{ width: 60 }}>{_l('数值颜色')}</div>
         {!colorRule && (
           <ColorPicker
@@ -464,7 +468,7 @@ export const ContrastValue = props => {
           }}
         />
       </div>
-      <div className="mBottom12">
+      <div>
         <div className="mBottom8">{_l('文字')}</div>
         <Input
           className="mBottom12"
@@ -493,89 +497,28 @@ export const ContrastValue = props => {
 };
 
 export function numberSummaryPanelGenerator(props) {
-  const { currentReport, changeCurrentReport, onChangeDisplayValue } = props;
-  const { xaxes, summary, displaySetup } = currentReport;
-  const switchChecked = displaySetup.showTotal;
+  const { xaxes, summary, yaxisList } = props.currentReport;
 
   if (!xaxes.controlId) {
     return null;
   }
 
-  return {
+  const summaryType = _.find(getNormTypes(), { value: summary.type }) || {};
+
+  return allCountPanelGenerator({
+    ...props,
     key: 'numberChartCount',
-    label: _l('总计'),
-    className: cx({ collapsible: !switchChecked }),
-    extra: (
-      <Switch
-        size="small"
-        checked={switchChecked}
-        onClick={(checked, event) => {
-          event.stopPropagation();
-        }}
-        onChange={checked => {
-          onChangeDisplayValue('showTotal', checked, true);
-        }}
-      />
-    ),
-    children: (
-      <Fragment>
-        <div className="mBottom16">
-          <div className="mBottom8">{_l('汇总方式')}</div>
-          <Select
-            className="w100"
-            value={summary.type}
-            suffixIcon={<Icon icon="expand_more" className="textTertiary Font20" />}
-            options={normTypes
-              .filter(n => ![5, 6].includes(n.value))
-              .map(item => ({
-                value: item.value,
-                label: item.alias || item.text,
-              }))}
-            onChange={value => {
-              const item = _.find(normTypes, { value });
-              const isDefault = normTypes.map(item => item.text).includes(summary.name);
-              changeCurrentReport(
-                {
-                  summary: {
-                    ...summary,
-                    type: item.value,
-                    name: isDefault ? item.text : summary.name,
-                  },
-                },
-                true,
-              );
-            }}
-          />
-        </div>
-        <div className="mBottom16">
-          <div className="mBottom8">{_l('提示')}</div>
-          <Input
-            key={`${summary.controlId}-${summary.type}`}
-            defaultValue={summary.name}
-            maxLength={20}
-            className="w100"
-            onPressEnter={event => event.currentTarget.blur()}
-            onBlur={event => {
-              changeCurrentReport(
-                {
-                  summary: {
-                    ...summary,
-                    name: event.target.value,
-                  },
-                },
-                false,
-              );
-            }}
-          />
-        </div>
-      </Fragment>
-    ),
-  };
+    title: _l('总计'),
+    summary: { ...summary, all: summary.all ?? summary.showTotal, controlList: summary.controlList ?? [] },
+    summaryTypeName: summaryType.alias || summaryType.text || _l('求和'),
+    yaxisList,
+  });
 }
 
 export default function numberStylePanelGenerator(props) {
   const { currentReport, onChangeStyle } = props;
   const { style, xaxes, yaxisList } = currentReport;
+  const defaultNumberChartStyle = getDefaultNumberChartStyle();
   const { numberChartStyle = defaultNumberChartStyle } = style;
 
   const onChangeNumberStyle = data => {

@@ -3,7 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, Support } from 'ming-ui';
 import { Button, Input, Radio } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import Requests from 'src/api/addressBook';
 import InviteController from 'src/api/invitation';
@@ -83,7 +83,7 @@ class MobileOrEmailInvite extends Component {
       }
     };
 
-    new captcha(throttled);
+    this.props.openCaptcha({ callback: throttled });
   };
 
   handleAdd = () => {
@@ -108,27 +108,28 @@ class MobileOrEmailInvite extends Component {
   invite = (accounts, cb) => {
     const { projectId, onCancel, fromType } = this.props;
 
-    InviteController.inviteUser({
+    return InviteController.inviteUser({
       sourceId: projectId || md.global.Account.accountId,
       accounts: accounts,
       fromType,
     })
       .then(result => {
-        this.props.openInviteFailedDialog({
-          inviteTotal: _.isObject(accounts) ? Object.keys(accounts).length : accounts.length,
-          projectId,
-          result,
-        });
-
-        // 1代表成功
-        if (result && result.sendMessageResult === 1) {
-          onCancel();
-        }
-
         this.setState({ loading: false });
         if (_.isFunction(cb)) {
           cb();
         }
+
+        this.props.openInviteFailedDialog({
+          inviteTotal: _.isObject(accounts) ? Object.keys(accounts).length : accounts.length,
+          projectId,
+          result,
+          onSuccess: () => {
+            // 1代表成功
+            if (result && result.sendMessageResult === 1) {
+              onCancel();
+            }
+          },
+        });
       })
       .catch(_requestError => {
         alertIfNotUnauthorized(_requestError, _l('邀请失败'), 2);
@@ -145,7 +146,7 @@ class MobileOrEmailInvite extends Component {
     if (this.state.loading) return;
     this.setState({ loading: true });
 
-    this.invite({ [encrypt(this.getValue())]: '' }, () => {
+    return this.invite({ [encrypt(this.getValue())]: '' }, () => {
       this.setState({
         searchData: this.state.searchData.map(i => (i.accountId === item.accountId ? { ...i, disabled: true } : i)),
       });
@@ -180,12 +181,10 @@ class MobileOrEmailInvite extends Component {
       }
     }
 
-    InviteController.getInviteAccountInfo({
+    return InviteController.getInviteAccountInfo({
       accounts: accountObj,
     })
-      .then(() => {
-        this.invite(accountObj);
-      })
+      .then(() => this.invite(accountObj))
       .catch(_requestError2 => {
         alertIfNotUnauthorized(_requestError2, _l('邀请发送失败'), 2);
         this.setState({ loading: false });
@@ -199,14 +198,14 @@ class MobileOrEmailInvite extends Component {
       content = (
         <Tel
           data={item}
-          inputClassName="rowTel"
+          className="phoneInput"
           allowDropdown={true}
           onChange={data => this.handleChange(data, index)}
         />
       );
     } else {
       content = (
-        <EmailInput data={item} inputClassName="rowTel pLeft8" onChange={data => this.handleChange(data, index)} />
+        <EmailInput data={item} inputClassName="emailInput" onChange={data => this.handleChange(data, index)} />
       );
     }
 
@@ -394,5 +393,6 @@ class MobileOrEmailInvite extends Component {
 }
 
 export default withOpeners(MobileOrEmailInvite, {
+  openCaptcha: useCaptcha,
   openInviteFailedDialog: useInviteFailedDialog,
 });

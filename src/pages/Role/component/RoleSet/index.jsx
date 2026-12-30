@@ -13,7 +13,6 @@ export default class RoleSet extends PureComponent {
   static propTypes = {
     appId: PropTypes.string,
     roleId: PropTypes.string,
-    show: PropTypes.bool.isRequired, // 是否显示弹层
     editCallback: PropTypes.func.isRequired, // 编辑创建的回调
   };
 

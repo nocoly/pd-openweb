@@ -1,8 +1,9 @@
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import cx from 'classnames';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { Linkify, Textarea } from 'ming-ui';
+import { Linkify } from 'ming-ui';
+import { Input } from 'ming-ui/antd-components';
 import { ADD_EVENT_ENUM } from 'src/pages/widgetConfig/widgetSetting/components/CustomEvent/config.js';
 import { dealMaskValue } from 'src/utils/domain/control/mask';
 import TextMarkdown from '../../../components/TextMarkdown';
@@ -30,9 +31,21 @@ const TextareaWrap = styled.div`
       props.$disabled || ((props.$showMaskValue || props.$hint) && !props.$isEditing) ? 'display: none;' : ''}
     ${props => (props.$isEditing ? '' : 'border-color: transparent !important;color: transparent;')}
   }
+  /* 紧凑多行文字下移 1px，总内边距不变，保持自动高度和聚焦前后的位置一致。 */
+  ${props =>
+    props.$isCompact &&
+    `
+      .customFormControlBox,
+      .customFormTextarea {
+        padding-top: 7px !important;
+        padding-bottom: 5px !important;
+      }
+    `}
 `;
 
 const LINKIFY_PROPERTIES = { target: '_blank' };
+// 展示层会立即隐藏，文字颜色不能再从透明过渡，否则聚焦时会闪一下。
+const TEXTAREA_STYLES = { textarea: { transition: 'none' } };
 
 const Text = props => {
   const {
@@ -54,16 +67,15 @@ const Text = props => {
     createEventHandler = () => {},
   } = props;
 
+  const editValue = enumDefault === 2 ? value.replace(/\r\n|\n/g, ' ') : value;
+
   const [isEditing, setIsEditing] = useState(false);
+  // 输入草稿交给 TextArea 管理渲染，对外仍在失焦或中文输入结束时提交。
+  const [draft, setDraft] = useState(null);
   const [originValue, setOriginValue] = useState('');
 
   const textRef = useRef(null);
   const boxRef = useRef(null);
-  const valueRef = useRef(value);
-
-  useEffect(() => {
-    valueRef.current = value;
-  }, [value]);
 
   useWidgetEvent(
     formItemId,
@@ -72,20 +84,17 @@ const Text = props => {
 
       switch (triggerType) {
         case 'trigger_tab_enter':
+          setDraft(null);
           setIsEditing(true);
           break;
         case 'trigger_tab_leave':
-          textRef.current && textRef.current.blur();
+          textRef.current?.blur();
           break;
         default:
           break;
       }
     }, []),
   );
-
-  const getEditValue = useCallback(() => {
-    return enumDefault === 2 ? value.replace(/\r\n|\n/g, ' ') : value;
-  }, [enumDefault, value]);
 
   // 穿透pointer-events：none;禁用滚动事件
   const syncScroll = useCallback(event => {
@@ -96,42 +105,9 @@ const Text = props => {
     }
   }, []);
 
-  useEffect(() => {
-    if (enumDefault !== 2 && textRef.current) {
-      textRef.current.addEventListener('scroll', syncScroll);
-
-      return () => {
-        // 穿透pointer-events禁用滚动
-        textRef.current && textRef.current.removeEventListener('scroll', syncScroll);
-      };
-    }
-  }, [enumDefault, syncScroll]);
-
-  useEffect(() => {
-    const textarea = textRef.current;
-
-    if (textarea) {
-      textarea.value = getEditValue();
-
-      if (disabled) {
-        const syncHeightTimer = setTimeout(() => {
-          const box = boxRef.current;
-
-          if (box && $(textarea).outerHeight() !== $(box).outerHeight()) {
-            $(textarea).css('height', $(box).outerHeight());
-          }
-        }, 0);
-
-        return () => clearTimeout(syncHeightTimer);
-      }
-
-      $(textarea).trigger('input');
-    }
-  }, [disabled, getEditValue, isEditing, recordId]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isEditing) {
-      textRef.current && textRef.current.focus({ preventScroll: true });
+      textRef.current?.focus({ preventScroll: true });
     }
   }, [isEditing]);
 
@@ -139,12 +115,7 @@ const Text = props => {
     // 只读不激活输入框
     if (disabled) return;
 
-    // 单多行均有此问题
-    // 文本框 tab键聚焦或shift+tab键聚焦 值不写入问题
-    if (textRef.current && textRef.current.value !== value) {
-      e.target.value = getEditValue();
-    }
-
+    setDraft(null);
     setOriginValue(e.target.value.trim());
     setIsEditing(true);
     if (typeof triggerCustomEvent === 'function') {
@@ -153,6 +124,7 @@ const Text = props => {
   };
 
   const handleBlur = newValue => {
+    setDraft(null);
     setIsEditing(false);
     if (window.isWeiXin) {
       // 处理微信webview键盘收起 网页未撑开
@@ -164,7 +136,7 @@ const Text = props => {
 
   const getShowValue = hint => {
     const isUnLink = advancedSetting.analysislink !== '1';
-    const currentValue = getEditValue();
+    const currentValue = editValue;
 
     if (currentValue) {
       if (showMaskValue) {
@@ -200,6 +172,7 @@ const Text = props => {
       a.click();
       evt.preventDefault();
     } else if (!disabled && advancedSetting.dismanual !== '1') {
+      setDraft(null);
       setIsEditing(true);
     }
   };
@@ -227,12 +200,15 @@ const Text = props => {
   const minHeight = Number(advancedSetting.minheight || '90');
   const maxHeight = advancedSetting.maxheight ? Number(advancedSetting.maxheight) : 'auto';
   const isSingleLine = enumDefault === 2;
+  const textareaValue =
+    isEditing && draft?.recordId === recordId && draft?.sourceValue === editValue ? draft.value : editValue;
 
   return (
     <TextareaWrap
       id={`textareaPointEvents-${controlId}`}
       $isEditing={isEditing}
       $isSingleLine={isSingleLine}
+      $isCompact={((enumDefault === 1 && minHeight === 36) || enumDefault === 0) && !disabled}
       $disabled={disabled}
       $showMaskValue={showMaskValue}
       $hint={!value && hint}
@@ -258,17 +234,23 @@ const Text = props => {
         </span>
       </div>
 
-      <Textarea
-        isFocus={isEditing}
+      <Input.TextArea
+        ref={textRef}
+        autoSize
         className="customFormTextarea escclose"
-        minHeight={enumDefault === 1 ? minHeight : 36}
-        {...(isSingleLine ? {} : { maxHeight })}
-        manualRef={con => (textRef.current = con)}
         placeholder={isEditing ? hint : ''}
         spellCheck={false}
+        styles={TEXTAREA_STYLES}
+        style={{
+          minHeight: enumDefault === 1 ? minHeight : 36,
+          ...(isSingleLine ? {} : { maxHeight }),
+        }}
+        value={textareaValue}
+        onChange={event => setDraft({ recordId, sourceValue: editValue, value: event.target.value })}
         onFocus={handleFocus}
         onBlur={handleTextareaBlur}
         onKeyDown={createEventHandler}
+        onScroll={isSingleLine ? undefined : syncScroll}
         {...compositionOptions}
       />
     </TextareaWrap>

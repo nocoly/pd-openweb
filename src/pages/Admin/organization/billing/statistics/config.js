@@ -54,6 +54,7 @@ export const PIE_OPTIONS = {
     content: {
       formatter: (_, data = []) => formatNumberThousand(sumStatisticsValues(data.map(item => Number(item.value || 0)))),
       style: {
+        color: 'var(--color-text-primary)',
         fontSize: 20,
         fontWeight: 500,
       },
@@ -65,8 +66,8 @@ export const PIE_OPTIONS = {
 };
 
 // 两个消费柱状图统一按 type 堆叠，并根据时间粒度格式化坐标轴和 tooltip。
-export const createStackedColumnOptions = (granularity, startDate, endDate) => {
-  const dateOptions = { granularity, startDate, endDate };
+export const createStackedColumnOptions = (granularity, startDate, endDate, projectId) => {
+  const dateOptions = { granularity, startDate, endDate, projectId };
 
   return {
     xField: 'date',

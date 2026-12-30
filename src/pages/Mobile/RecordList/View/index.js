@@ -2,10 +2,13 @@ import React, { Component, lazy, Suspense } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import _, { identity } from 'lodash';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
+import { useModalMessage } from 'mobile/components/socket/modalMessage';
 import workflowPushSoket from 'mobile/components/socket/workflowPushSoket';
 import QuickFilterSearch from 'mobile/RecordList/QuickFilter/QuickFilterSearch';
 import * as actions from 'mobile/RecordList/redux/actions';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import { filterButtonBySheetSwitchPermit } from 'src/pages/worksheet/common/filterButtonBySheetSwitchPermit';
 import * as worksheetActions from 'src/pages/worksheet/redux/actions';
 import * as navFilterActions from 'src/pages/worksheet/redux/actions/navFilter';
@@ -92,7 +95,7 @@ class View extends Component {
     emitter.addListener('MOBILE_RELOAD_RECORD_INFO', this.refreshList);
 
     if (base.type !== 'single') {
-      workflowPushSoket();
+      workflowPushSoket(this.props.openModalMessage);
     }
 
     this.props.handleLoadOperateButtons({ worksheetInfo: this.props.worksheetInfo });
@@ -158,6 +161,8 @@ class View extends Component {
   };
 
   checkWorksheetRowsBtn = ({ worksheetId, rowIds, btnIds, updateButtonsCheckStatus = () => {} }) => {
+    if (_.get(window, 'shareState.shareId')) return;
+
     const requestKey = [worksheetId, rowIds.join(','), btnIds.join(',')].join('|');
     this.buttonsCheckRequestKey = requestKey;
 
@@ -276,7 +281,9 @@ class View extends Component {
 
     const sheetControls = _.get(worksheetInfo, ['template', 'controls']);
 
-    const quickFilter = _.includes([customize], String(viewType)) ? this.props.pcQuickFilter : this.props.quickFilter;
+    const quickFilter = _.includes([customize, structure, map, gunter], String(viewType))
+      ? this.props.pcQuickFilter
+      : this.props.quickFilter;
     const isFilter = quickFilter.length;
     const lastSheetSwitchPermit =
       isHaveCharge(_.get(appDetail, 'detail.permissionType')) && base.viewId === worksheetInfo.worksheetId
@@ -304,11 +311,17 @@ class View extends Component {
         className={
           String(viewType) === calendar
             ? 'calendarQuickFilter'
-            : String(viewType) === customize
-              ? `fixedMobileQuickFilter ${isBottomNav ? 'bottom70' : ''}`
-              : ''
+            : String(viewType) === structure
+              ? 'hierarchyQuickFilter'
+              : String(viewType) === map
+                ? 'mapQuickFilter'
+                : String(viewType) === gunter
+                  ? 'gunterQuickFilter'
+                  : String(viewType) === customize
+                    ? `fixedMobileQuickFilter ${isBottomNav ? 'bottom70' : ''}`
+                    : ''
         }
-        showSearch={!_.includes([customize, calendar], String(viewType))}
+        showSearch={!_.includes([customize, calendar, structure, map, gunter], String(viewType))}
         isFilter={isFilter}
         filters={filters}
         detail={detail}
@@ -331,7 +344,7 @@ class View extends Component {
         key={String(viewType) === calendar ? `${base.worksheetId}:${base.viewId}` : undefined}
         ref={this.viewComRef}
         {...viewProps}
-        {...(String(viewType) === calendar ? { quickFilterElement } : {})}
+        {...(_.includes([calendar, structure, map, gunter], String(viewType)) ? { quickFilterElement } : {})}
       />
     );
 
@@ -344,6 +357,7 @@ class View extends Component {
           <div className="overflowHidden flex Relative mobileView">
             <GroupFilter
               {...this.props}
+              quickFilterElement={quickFilterElement}
               canFilter={canFilter}
               changeMobielSheetLoading={this.props.changeMobielSheetLoading}
               groupId={this.props.base.groupId}
@@ -377,10 +391,8 @@ class View extends Component {
             (String(viewType) === detail && view.childType !== 1) ||
             (String(viewType) === customize && !_.isEmpty(quickFilterWithDefault))) &&
             quickFilterElement}
-          {_.includes(
-            [gallery, resource, customize, board],
-            String(viewType) || (String(viewType) === detail && view.childType !== 1),
-          ) &&
+          {(_.includes([gallery, resource, customize, board], String(viewType)) ||
+            (String(viewType) === detail && view.childType !== 1)) &&
           needClickToSearch &&
           _.isEmpty(quickFilter) ? (
             <WithoutRows text={_l('执行查询后显示结果')} />
@@ -407,7 +419,7 @@ class View extends Component {
   }
 }
 
-export default connect(
+const ConnectedView = connect(
   state => ({
     controls: state.sheet.controls,
     views: state.sheet.views,
@@ -467,3 +479,13 @@ export default connect(
   null,
   { forwardRef: true },
 )(View);
+
+const PreviewScopeContent = withOpeners(ConnectedView, { openModalMessage: useModalMessage });
+
+export default React.forwardRef(function PreviewScope(props, ref) {
+  return (
+    <PreviewAttachmentsProvider>
+      <PreviewScopeContent {...props} ref={ref} />
+    </PreviewAttachmentsProvider>
+  );
+});

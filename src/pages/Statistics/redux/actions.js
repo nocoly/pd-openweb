@@ -3,6 +3,7 @@ import reportRequestAjax from '../api/report';
 import reportConfigAjax from '../api/reportConfig';
 import worksheetAjax from 'src/api/worksheet';
 import { redefineComplexControl } from 'src/utils/domain/control/normalization';
+import { DATE_SHOW_TYPES } from 'src/utils/domain/control/setting';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { VIEW_DISPLAY_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -10,17 +11,27 @@ import { formatValuesOfOriginConditions } from 'src/utils/domain/worksheet/filte
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
 import { getTranslateInfo } from 'src/utils/services/app';
+import { getCurrentProject } from 'src/utils/services/project';
 import { replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
+import { filterSankeySorts, getSankeyLevels } from '../Charts/SankeyChart/config';
+import { normalizeTreemapReport } from '../Charts/TreemapChart/config';
 import { isAreaControl, isNumberControl, isTimeControl } from '../common/controlUtils';
 import {
   filterAreaParticleSizeDropdownData,
   filterDisableParticleSizeTypes,
   getNewReport,
-  initConfigDetail,
   isXAxisControl,
 } from '../common/reportConfigUtils';
-import { fillValueMap, mergeReportData } from '../common/reportDataUtils';
+import { fillValueMap } from '../common/reportDataUtils';
 import { filterTimeParticleSizeDropdownData } from '../common/timeUtils';
+import {
+  buildPreviewReportRequest,
+  buildPublishedReportRequest,
+  getReportConfigLoadTarget,
+  normalizeReportConfigResult,
+  normalizeReportDataResult,
+  REPORT_LOAD_TARGET,
+} from './reportLoadModel';
 
 export const changeBase = data => {
   return dispatch => {
@@ -32,13 +43,56 @@ export const changeBase = data => {
 };
 
 let reportConfigDetailRequest = null;
+let reportConfigDetailRequestId = 0;
 
-export const getReportConfigDetail = (data, callBack) => {
+const abortRequest = request => {
+  if (request) {
+    request.abort();
+  }
+};
+
+const dispatchReportLoad = (dispatch, target, worksheetId) => {
+  return target === REPORT_LOAD_TARGET.WORKSHEET_INFO
+    ? dispatch(getWorksheetInfo(worksheetId))
+    : dispatch(getReportData());
+};
+
+const dispatchReportRequestFailure = (dispatch, error) => {
+  const { errorCode } = error || {};
+
+  dispatch({
+    type: 'CHANGE_STATISTICS_REPORT_DATA',
+    data: { status: errorCode >= 500 ? -3 : 0 },
+  });
+
+  if (errorCode === 1) {
+    return;
+  }
+
+  dispatch({
+    type: 'CHANGE_STATISTICS_LOADING',
+    data: false,
+  });
+  dispatch({
+    type: 'CHANGE_STATISTICS_DETAIL_LOADING',
+    data: false,
+  });
+};
+
+export const getReportConfigDetail = (options, callback) => {
   return (dispatch, getState) => {
-    const { reportId, reportType, appId, customPageConfig = {} } = data;
+    const requestId = ++reportConfigDetailRequestId;
+    const { reportId, reportType, appId, customPageConfig = {} } = options;
     const { currentReport: oldReport, base } = getState().statistics;
-    const { viewId, permissions, pageId, appType, settingVisible } = base;
+    const { viewId, permissions, pageId, appType, settingVisible, scopeVisible } = base;
     const isPublicShare = _.get(window, 'shareState.shareId') || window.shareAuthor;
+    const loadTarget = getReportConfigLoadTarget({
+      permissions,
+      isPublicShare,
+      reportType,
+      settingVisible,
+      scopeVisible,
+    });
 
     if (reportType) {
       dispatch({
@@ -47,14 +101,11 @@ export const getReportConfigDetail = (data, callBack) => {
       });
     }
 
-    if (!permissions || !settingVisible) {
-      if (isPublicShare) {
-        dispatch(getReportData());
-      } else {
-        dispatch(getWorksheetInfo(appId));
-      }
+    abortRequest(reportConfigDetailRequest);
+    reportConfigDetailRequest = null;
 
-      return;
+    if (!permissions || !settingVisible) {
+      return dispatchReportLoad(dispatch, loadTarget, appId);
     }
 
     if (!reportType) {
@@ -64,121 +115,101 @@ export const getReportConfigDetail = (data, callBack) => {
       });
     }
 
-    if (reportConfigDetailRequest) {
-      reportConfigDetailRequest.abort();
-    }
-
-    reportConfigDetailRequest = reportConfigAjax.getReportConfigDetail({
+    const request = reportConfigAjax.getReportConfigDetail({
       reportId,
       reportType,
       appId,
       pageId,
       appType: appId ? appType : undefined,
     });
-    reportConfigDetailRequest.then(result => {
-      const { id } = window.appInfo || {};
-      // 只有切换图表类型时沿用当前配置，进入编辑时使用接口返回的完整配置。
-      const { currentReport, axisControls } = initConfigDetail(
-        reportId,
-        result,
-        reportType ? oldReport : {},
-        customPageConfig,
-      );
+    reportConfigDetailRequest = request;
 
-      if (viewId && !reportId && !_.get(currentReport, ['filter', 'viewId'])) {
-        currentReport.filter.viewId = viewId;
-      }
+    return request.then(
+      result => {
+        if (requestId !== reportConfigDetailRequestId) {
+          return;
+        }
 
-      if (currentReport.reportType === reportTypes.BarChart) {
-        currentReport.displaySetup.showChartType =
-          _.get(oldReport, 'displaySetup.showChartType') || currentReport.displaySetup.showChartType;
-      }
-
-      if (reportId) {
-        dispatch({
-          type: 'CHANGE_STATISTICS_BASE',
-          data: {
-            ...base,
-            appType: result.appType,
-          },
+        reportConfigDetailRequest = null;
+        const { currentReport, axisControls } = normalizeReportConfigResult({
+          reportId,
+          result,
+          // 只有切换图表类型时沿用当前配置，进入编辑时使用完整配置。
+          oldReport: reportType ? oldReport : {},
+          customPageConfig,
+          viewId,
+          translationAppId: _.get(window, 'appInfo.id'),
         });
-      }
 
-      dispatch({
-        type: 'CHANGE_STATISTICS_CURRENT_REPORT',
-        data: currentReport,
-      });
-      dispatch({
-        type: 'CHANGE_STATISTICS_AXIS_CONTROLS',
-        data: axisControls.map(item => {
-          return {
-            ...item,
-            controlName: getTranslateInfo(id, null, item.controlId).name || item.controlName,
-          };
-        }),
-      });
-      if (callBack) {
-        callBack();
-        return;
-      }
-
-      if (reportType) {
-        dispatch(getReportData());
-      } else {
-        const worksheetId = result.appId;
-        dispatch(getWorksheetInfo(worksheetId));
-      }
-    });
-  };
-};
-
-let reportConfigRequest = null;
-let reportRequest = null;
-
-export const getReportData = ({ reload = false } = {}) => {
-  return (dispatch, getState) => {
-    const { base, currentReport, reportData } = getState().statistics;
-    const { permissions, report, pageId, settingVisible, sheetVisible, filters, filtersGroup, linkageFiltersGroup } =
-      base;
-    const data = getNewReport(getState().statistics);
-
-    const success = result => {
-      result.reportId = report ? report.id : null;
-      const data = fillValueMap(result, pageId);
-
-      if (permissions) {
-        const nextReport = settingVisible ? currentReport : { ...data, ...currentReport };
-        const param = mergeReportData(nextReport, result, report ? report.id : null);
-        dispatch({
-          type: 'CHANGE_STATISTICS_CURRENT_REPORT',
-          data: {
-            ...nextReport,
-            ...param,
-            name: data.name || currentReport.name,
-            // yaxisList: data.yaxisList,
-          },
-        });
-      } else {
-        if (data.reportType === reportTypes.PivotTable) {
-          data.pivotTable = {
-            columnSummary: data.columnSummary,
-            lineSummary: data.lineSummary,
-            columns: data.columns,
-            lines: data.lines,
-            showColumnTotal: data.showColumnTotal,
-            showLineTotal: data.showLineTotal,
-          };
+        if (reportId) {
+          dispatch({
+            type: 'CHANGE_STATISTICS_BASE',
+            data: { appType: result.appType },
+          });
         }
 
         dispatch({
           type: 'CHANGE_STATISTICS_CURRENT_REPORT',
-          data: !_.isNumber(currentReport.status) ? data : currentReport,
+          data: currentReport,
         });
+        dispatch({
+          type: 'CHANGE_STATISTICS_AXIS_CONTROLS',
+          data: axisControls,
+        });
+
+        if (callback) {
+          callback();
+          return;
+        }
+
+        return dispatchReportLoad(dispatch, loadTarget, result.appId);
+      },
+      error => {
+        if (requestId !== reportConfigDetailRequestId) {
+          return;
+        }
+
+        reportConfigDetailRequest = null;
+        dispatchReportRequestFailure(dispatch, error);
+      },
+    );
+  };
+};
+
+let reportDataRequest = null;
+let reportDataRequestId = 0;
+
+export const getReportData = ({ reload = false } = {}) => {
+  return (dispatch, getState) => {
+    const requestId = ++reportDataRequestId;
+    const statistics = getState().statistics;
+    const { base, currentReport, reportData } = statistics;
+    const { permissions, report, pageId, settingVisible, sheetVisible, filters, filtersGroup, linkageFiltersGroup } =
+      base;
+    const reportConfig = getNewReport(statistics);
+
+    const handleSuccess = result => {
+      if (requestId !== reportDataRequestId) {
+        return;
       }
 
+      reportDataRequest = null;
+      const normalizedData = normalizeReportDataResult({
+        result,
+        reportId: report ? report.id : null,
+        pageId,
+        permissions,
+        settingVisible,
+        currentReport,
+      });
+
+      dispatch({
+        type: 'CHANGE_STATISTICS_CURRENT_REPORT',
+        data: normalizedData.currentReport,
+      });
       dispatch({
         type: 'CHANGE_STATISTICS_REPORT_DATA',
-        data: data,
+        data: normalizedData.reportData,
       });
       dispatch({
         type: 'CHANGE_STATISTICS_LOADING',
@@ -190,100 +221,54 @@ export const getReportData = ({ reload = false } = {}) => {
       });
     };
 
-    const fail = error => {
-      const { errorCode } = error || {};
-      dispatch({
-        type: 'CHANGE_STATISTICS_REPORT_DATA',
-        data: { status: errorCode >= 500 ? -3 : 0 },
-      });
-      if (errorCode !== 1) {
-        dispatch({
-          type: 'CHANGE_STATISTICS_LOADING',
-          data: false,
-        });
+    const handleFailure = error => {
+      if (requestId !== reportDataRequestId) {
+        return;
       }
+
+      reportDataRequest = null;
+      dispatchReportRequestFailure(dispatch, error);
     };
 
     dispatch({
       type: 'CHANGE_STATISTICS_LOADING',
       data: true,
     });
+    abortRequest(reportDataRequest);
+    reportDataRequest = null;
+
+    let request;
+
     if (settingVisible) {
-      if (!data.reportType) {
-        fail();
+      if (!reportConfig.reportType) {
+        handleFailure();
         return;
       }
 
-      if (reportConfigRequest) {
-        reportConfigRequest.abort();
-      }
-
-      data.filter.filterId = null;
-      reportConfigRequest = reportConfigAjax.getData(data);
-      reportConfigRequest
-        .then(result => {
-          success(result);
-        })
-        .catch(fail);
+      request = reportConfigAjax.getData(buildPreviewReportRequest(reportConfig));
     } else {
       if (!report) {
-        fail();
+        handleFailure();
         return;
       }
 
-      if (reportRequest) {
-        reportRequest.abort();
-      }
-
-      const { filter = {}, sorts, version, reportType } = data;
-      const { particleSizeType } = data.xaxes || {};
-      const params = {
+      const params = buildPublishedReportRequest({
         reportId: report.id,
         pageId,
-        version,
         reload,
-        filters: [],
-        ...getFilledRequestParams({}),
-      };
+        reportConfig,
+        reportDataLoaded: !_.isEmpty(reportData),
+        filters,
+        filtersGroup,
+        linkageFiltersGroup,
+        queryParams: getFilledRequestParams({}),
+      });
 
-      if (!_.isEmpty(filters)) {
-        params.filters.push(filters);
-      }
-
-      if (!_.isEmpty(filter.filterControls)) {
-        params.filters.push(filter.filterControls);
-      }
-
-      if (!_.isEmpty(filtersGroup)) {
-        params.filters.push(filtersGroup);
-      }
-
-      if (!_.isEmpty(linkageFiltersGroup)) {
-        params.filters.push(linkageFiltersGroup);
-      }
-
-      if (reportType !== reportTypes.CountryLayer) {
-        params.particleSizeType = particleSizeType;
-      }
-
-      if (!_.isEmpty(reportData)) {
-        Object.assign(params, {
-          filterRangeId: filter.filterRangeId,
-          rangeType: filter.rangeType,
-          rangeValue: filter.rangeValue,
-          today: filter.today,
-          dynamicFilter: filter.dynamicFilter,
-          sorts,
-        });
-      }
-
-      reportRequest = reportRequestAjax.getData(params);
-      reportRequest
-        .then(result => {
-          success(result);
-        })
-        .catch(fail);
+      request = reportRequestAjax.getData(params);
     }
+
+    reportDataRequest = request;
+    const requestPromise = request.then(handleSuccess, handleFailure);
 
     if (sheetVisible && settingVisible) {
       dispatch(
@@ -294,11 +279,17 @@ export const getReportData = ({ reload = false } = {}) => {
       );
       dispatch(getTableData());
     }
+
+    return requestPromise;
   };
 };
 
+let tableDataRequest = null;
+let tableDataRequestId = 0;
+
 export const getTableData = () => {
   return (dispatch, getState) => {
+    const requestId = ++tableDataRequestId;
     const { base, reportData } = getState().statistics;
     const { report, pageId, settingVisible, filters, filtersGroup, linkageFiltersGroup } = base;
     const data = getNewReport(getState().statistics);
@@ -307,6 +298,10 @@ export const getTableData = () => {
       type: 'CHANGE_STATISTICS_TABLE_DATA',
       data: {},
     });
+
+    if (tableDataRequest) {
+      tableDataRequest.abort();
+    }
 
     const formatYaxisList = data => {
       const { yaxisList = [] } = data;
@@ -328,20 +323,27 @@ export const getTableData = () => {
     };
 
     if (settingVisible) {
-      reportConfigAjax.getTableData(data).then(result => {
-        if (!result.style) {
-          result.style = {};
-        }
+      tableDataRequest = reportConfigAjax.getTableData(buildPreviewReportRequest(data));
+      tableDataRequest
+        .then(result => {
+          if (requestId !== tableDataRequestId) {
+            return;
+          }
 
-        if (!result.valueMap) {
-          result.valueMap = {};
-        }
+          if (!result.style) {
+            result.style = {};
+          }
 
-        dispatch({
-          type: 'CHANGE_STATISTICS_TABLE_DATA',
-          data: fillValueMap(formatYaxisList(result), data.pageId),
-        });
-      });
+          if (!result.valueMap) {
+            result.valueMap = {};
+          }
+
+          dispatch({
+            type: 'CHANGE_STATISTICS_TABLE_DATA',
+            data: fillValueMap(formatYaxisList(result), data.pageId),
+          });
+        })
+        .catch(_.noop);
     } else {
       if (!report) return;
 
@@ -393,20 +395,27 @@ export const getTableData = () => {
         });
       }
 
-      reportRequestAjax.getTableData(params).then(result => {
-        if (!result.style) {
-          result.style = {};
-        }
+      tableDataRequest = reportRequestAjax.getTableData(params);
+      tableDataRequest
+        .then(result => {
+          if (requestId !== tableDataRequestId) {
+            return;
+          }
 
-        if (!result.valueMap) {
-          result.valueMap = {};
-        }
+          if (!result.style) {
+            result.style = {};
+          }
 
-        dispatch({
-          type: 'CHANGE_STATISTICS_TABLE_DATA',
-          data: fillValueMap(formatYaxisList(result), params.pageId),
-        });
-      });
+          if (!result.valueMap) {
+            result.valueMap = {};
+          }
+
+          dispatch({
+            type: 'CHANGE_STATISTICS_TABLE_DATA',
+            data: fillValueMap(formatYaxisList(result), params.pageId),
+          });
+        })
+        .catch(_.noop);
     }
   };
 };
@@ -415,6 +424,7 @@ export const getReportSingleCacheId = data => {
   return (dispatch, getState) => {
     const { base, worksheetInfo, currentReport } = getState().statistics;
     const { report, sheetId, filters = [], filtersGroup = [], linkageFiltersGroup = [] } = base;
+    const worksheetId = currentReport.appId || sheetId || worksheetInfo.worksheetId;
     const {
       viewId,
       filterControls = [],
@@ -444,7 +454,7 @@ export const getReportSingleCacheId = data => {
         contrastType,
         reportId: report.id,
         particleSizeType: drillParticleSizeType,
-        appId: sheetId,
+        appId: worksheetId,
         filters: [[...filters], [...filterControls], [...filtersGroup], [...linkageFiltersGroup]].filter(_ => _.length),
         filterRangeId,
         rangeType,
@@ -456,7 +466,7 @@ export const getReportSingleCacheId = data => {
       .then(result => {
         if (!result.id) return;
         if (isPersonal) {
-          window.open(pathCompletion(`/worksheet/${worksheetInfo.worksheetId}/view/${viewId}?chartId=${result.id}`));
+          window.open(pathCompletion(`/worksheet/${worksheetId}/view/${viewId}?chartId=${result.id}`));
         } else {
           dispatch(
             changeBase({
@@ -477,16 +487,18 @@ export const getReportSingleCacheId = data => {
 
 export const requestOriginalData = data => {
   return (dispatch, getState) => {
-    const { worksheetInfo, currentReport } = getState().statistics;
+    const { worksheetInfo, currentReport, reportData } = getState().statistics;
     const { filter = {} } = currentReport;
     const style = currentReport.style || {};
     const viewDataType = style.viewDataType || 1;
     const { viewId } = filter;
     const view = _.find(worksheetInfo.views, { viewId });
+    const reportFilter = reportData.filter || {};
+    const viewType =
+      view?.viewType ?? filter.viewType ?? (reportFilter.viewId === viewId ? reportFilter.viewType : undefined);
+    const openInView = viewDataType === 2 && viewId && String(viewType) === VIEW_DISPLAY_TYPE.sheet;
 
-    if (viewDataType === 2 && view && [VIEW_DISPLAY_TYPE.sheet].includes(view.viewType.toString())) {
-      data.isPersonal = true;
-    } else {
+    if (!openInView) {
       dispatch(
         changeBase({
           sheetVisible: true,
@@ -495,18 +507,33 @@ export const requestOriginalData = data => {
       );
     }
 
-    dispatch(getReportSingleCacheId(data));
+    dispatch(getReportSingleCacheId(openInView ? { ...data, isPersonal: true } : data));
   };
 };
 
 let worksheetInfoRequest = null;
 let worksheetFilterByIdRequest = null;
+let worksheetInfoRequestId = 0;
 
 export const getWorksheetInfo = worksheetId => {
   return (dispatch, getState) => {
+    const requestId = ++worksheetInfoRequestId;
     const { currentReport } = getState().statistics;
     const { filter } = currentReport;
     const filterId = _.get(filter, 'filterId');
+
+    dispatch({
+      type: 'CHANGE_STATISTICS_DETAIL_LOADING',
+      data: true,
+    });
+
+    if (worksheetInfoRequest) {
+      worksheetInfoRequest.abort();
+    }
+
+    if (worksheetFilterByIdRequest) {
+      worksheetFilterByIdRequest.abort();
+    }
 
     if (!worksheetId) {
       dispatch({
@@ -515,14 +542,6 @@ export const getWorksheetInfo = worksheetId => {
       });
       dispatch(getReportData());
       return;
-    }
-
-    if (worksheetInfoRequest) {
-      worksheetInfoRequest.abort();
-    }
-
-    if (worksheetFilterByIdRequest) {
-      worksheetFilterByIdRequest.abort();
     }
 
     worksheetInfoRequest = worksheetAjax.getWorksheetInfo({
@@ -534,14 +553,19 @@ export const getWorksheetInfo = worksheetId => {
 
     worksheetInfoRequest
       .then(worksheetResult => {
+        if (requestId !== worksheetInfoRequestId) {
+          return;
+        }
+
         const setSheetRun = () => {
-          if (_.get(worksheetResult, ['template', 'controls'])) {
-            worksheetResult.template.controls = replaceControlsTranslateInfo(
-              worksheetResult.appId,
-              worksheetId,
-              _.get(worksheetResult, ['template', 'controls']),
-            );
+          if (requestId !== worksheetInfoRequestId) {
+            return;
           }
+
+          const controls = _.get(worksheetResult, ['template', 'controls']) || [];
+          const translatedControls = controls.length
+            ? replaceControlsTranslateInfo(worksheetResult.appId, worksheetId, controls)
+            : controls;
 
           dispatch({
             type: 'CHANGE_STATISTICS_WORKSHEET_INFO',
@@ -555,9 +579,7 @@ export const getWorksheetInfo = worksheetId => {
                   name: getTranslateInfo(worksheetResult.appId, null, item.viewId).name || item.name,
                 };
               }),
-              columns: (_.get(worksheetResult, ['template', 'controls']) || []).map(item =>
-                redefineComplexControl(item),
-              ),
+              columns: translatedControls.map(item => redefineComplexControl(item)),
             },
           });
           dispatch(getReportData());
@@ -568,7 +590,12 @@ export const getWorksheetInfo = worksheetId => {
         };
 
         if (filterId) {
-          worksheetAjax.getWorksheetFilterById({ filterId }).then(filterResult => {
+          worksheetFilterByIdRequest = worksheetAjax.getWorksheetFilterById({ filterId });
+          worksheetFilterByIdRequest.then(filterResult => {
+            if (requestId !== worksheetInfoRequestId) {
+              return;
+            }
+
             if (filterResult) {
               const newCurrentReport = {
                 ...currentReport,
@@ -585,14 +612,19 @@ export const getWorksheetInfo = worksheetId => {
                 type: 'CHANGE_STATISTICS_FILTER_ITEM',
                 data: filterResult.items,
               });
-              setSheetRun();
             }
-          });
+
+            setSheetRun();
+          }, setSheetRun);
         } else {
           setSheetRun();
         }
       })
       .catch(error => {
+        if (requestId !== worksheetInfoRequestId) {
+          return;
+        }
+
         dispatch({
           type: 'CHANGE_STATISTICS_WORKSHEET_INFO',
           data: {
@@ -624,12 +656,10 @@ export const changeFilterItem = data => {
 export const changeCurrentReport = (data, isRequest) => {
   return (dispatch, getState) => {
     const { currentReport } = getState().statistics;
+    const nextReport = { ...currentReport, ...data };
     dispatch({
       type: 'CHANGE_STATISTICS_CURRENT_REPORT',
-      data: {
-        ...currentReport,
-        ...data,
-      },
+      data: nextReport.reportType === reportTypes.TreemapChart ? normalizeTreemapReport(nextReport) : nextReport,
     });
     if (isRequest) {
       dispatch(getReportData());
@@ -689,11 +719,51 @@ export const changeControlCheckbox = (event, item) => {
     const columns = _.get(pivotTable, ['columns']) || [];
     const { checked } = event.target;
 
+    if (reportType === reportTypes.SankeyChart) {
+      if (checked) {
+        dispatch(isNumberControl(item.type) ? addYaxisList(item) : addSankeyLevel(item));
+      } else {
+        const levels = getSankeyLevels(currentReport);
+        if (levels.some(level => level.controlId === item.controlId))
+          dispatch(changeSankeyLevels(levels.filter(level => level.controlId !== item.controlId)));
+        if (yaxisList.some(axis => axis.controlId === item.controlId)) dispatch(removeYaxisList(item.controlId));
+      }
+
+      return;
+    }
+
     if (checked) {
       if (!base.report) return;
 
       const isNumber = isNumberControl(item.type);
       const isSplit = [reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes].includes(reportType);
+
+      if ([reportTypes.TreemapChart, reportTypes.WaterfallChart].includes(reportType)) {
+        if (isNumber) dispatch(addYaxisList(item));
+        else if (!xaxes.controlId) dispatch(addXaxes(item));
+        else
+          alert(
+            reportType === reportTypes.WaterfallChart
+              ? _l('类别轴仅支持添加一个维度')
+              : _l('色块标签仅支持添加一个维度'),
+            2,
+          );
+        return;
+      }
+
+      if (reportType === reportTypes.RoseChart) {
+        if (isNumber) {
+          dispatch(addYaxisList(item));
+        } else if (!xaxes.controlId) {
+          dispatch(addXaxes(item));
+        } else if (!split.controlId) {
+          dispatch(changeSplit(item));
+        } else {
+          alert(_l('玫瑰图仅支持一个角度维度和一个分组字段'), 2);
+        }
+
+        return;
+      }
 
       if (reportType === reportTypes.BidirectionalBarChart && isNumber) {
         if (!yaxisList.length) {
@@ -1002,6 +1072,41 @@ export const changeControlCheckbox = (event, item) => {
   };
 };
 
+export const changeSankeyLevels = levels => (dispatch, getState) => {
+  const { currentReport } = getState().statistics;
+  const sankey = { ...currentReport.sankey, levels };
+  dispatch(changeCurrentReport({ sankey, sorts: filterSankeySorts({ ...currentReport, sankey }) }, true));
+};
+
+export const addSankeyLevel = control => (dispatch, getState) => {
+  const levels = getSankeyLevels(getState().statistics.currentReport);
+  if (levels.length >= 4) return alert(_l('节点类别最多添加4个字段'), 2);
+  if (levels.some(level => level.controlId === control.controlId)) return alert(_l('不允许添加重复字段'), 2);
+  if (!isXAxisControl(control.type)) return alert(_l('不支持此字段作为节点类别'), 2);
+  const isTime = isTimeControl(control.type);
+  const particleSizeType = isTime
+    ? filterTimeParticleSizeDropdownData(control.advancedSetting?.showtype, control.type)[0]?.value || 1
+    : isAreaControl(control.type)
+      ? filterAreaParticleSizeDropdownData(control)[0]?.value || 1
+      : 0;
+  dispatch(
+    changeSankeyLevels([
+      ...levels,
+      {
+        controlId: control.controlId,
+        controlName: control.controlName,
+        controlType: control.type,
+        particleSizeType,
+        showFormat: isTime ? '0' : undefined,
+        rename: '',
+        xaxisEmpty: false,
+        xaxisEmptyType: 0,
+        displayMode: 'text',
+      },
+    ]),
+  );
+};
+
 export const removeXaxes = () => {
   return (dispatch, getState) => {
     const { currentReport } = getState().statistics;
@@ -1034,7 +1139,7 @@ export const removeXaxes = () => {
 
 export const addXaxes = (control, isRequest = true) => {
   return (dispatch, getState) => {
-    const { currentReport } = getState().statistics;
+    const { currentReport, worksheetInfo } = getState().statistics;
     const { xaxes, split, displaySetup, reportType } = currentReport;
     const isTime = isTimeControl(control.type);
     const isArea = isAreaControl(control.type);
@@ -1085,6 +1190,11 @@ export const addXaxes = (control, isRequest = true) => {
 
     if (control.type === WIDGETS_TO_API_TYPE_ENUM.TIME) {
       data.xaxes.particleSizeType = 6;
+    }
+
+    if (isTime && data.xaxes.particleSizeType === 1) {
+      const { dateFormat } = getCurrentProject(worksheetInfo?.projectId);
+      data.xaxes.showFormat = DATE_SHOW_TYPES.find(item => item.format === dateFormat)?.value || dateFormat || '0';
     }
 
     if (isArea) {
@@ -1169,10 +1279,12 @@ export const addTargetValueAxis = (index, control) => {
       dot: control.dot,
       rename: '',
     };
-    targetList[index] = data;
+    const newTargetList = [...targetList];
+
+    newTargetList[index] = data;
     dispatch(
       changeConfig({
-        targetList,
+        targetList: newTargetList,
       }),
     );
   };
@@ -1182,10 +1294,12 @@ export const removeTargetValueAxis = index => {
   return (dispatch, getState) => {
     const { currentReport } = getState().statistics;
     const { targetList = [] } = currentReport.config || {};
-    targetList[index] = null;
+    const newTargetList = [...targetList];
+
+    newTargetList[index] = null;
     dispatch(
       changeConfig({
-        targetList,
+        targetList: newTargetList,
       }),
     );
   };
@@ -1206,6 +1320,40 @@ export const addYaxisList = (data, isRequest = true) => {
   return (dispatch, getState) => {
     const { currentReport } = getState().statistics;
     const { yaxisList = [], reportType, pivotTable } = currentReport;
+
+    if (
+      [reportTypes.RoseChart, reportTypes.SankeyChart, reportTypes.TreemapChart, reportTypes.WaterfallChart].includes(
+        reportType,
+      )
+    ) {
+      if (yaxisList.length) {
+        alert(
+          reportType === reportTypes.TreemapChart
+            ? _l('色块大小仅支持添加一个数值')
+            : reportType === reportTypes.WaterfallChart
+              ? _l('值轴仅支持添加一个数值')
+              : reportType === reportTypes.SankeyChart
+                ? _l('节点高度仅支持添加一个数值')
+                : _l('半径仅支持添加一个数值'),
+          2,
+        );
+        return;
+      }
+
+      if (
+        !isNumberControl(data.type) &&
+        !(reportType === reportTypes.RoseChart && data.type === WIDGETS_TO_API_TYPE_ENUM.SCORE)
+      ) {
+        alert(
+          reportType === reportTypes.RoseChart
+            ? _l('只允许添加记录数量、数值、公式和等级字段')
+            : _l('只允许添加记录数量、数值和公式字段'),
+          2,
+        );
+        return;
+      }
+    }
+
     const firstYAxis = reportType !== reportTypes.PivotTable && yaxisList[0];
     const { advancedSetting = {} } = data;
     const isPercent = advancedSetting.numshow === '1';
@@ -1305,25 +1453,44 @@ export const addIndexYaxisList = (data, index, isRequest = true) => {
       rename: '',
       advancedSetting,
     };
+    let newDisplaySetup = displaySetup;
+    let newSummary = summary;
 
     if (index === 0) {
-      displaySetup.xdisplay.title = data.controlName;
+      newDisplaySetup = {
+        ...newDisplaySetup,
+        xdisplay: {
+          ...newDisplaySetup.xdisplay,
+          title: data.controlName,
+        },
+      };
       if (reportType === reportTypes.WorldMap) {
-        summary.controlId = axis.controlId;
+        newSummary = {
+          ...newSummary,
+          controlId: axis.controlId,
+        };
       }
     }
 
     if (index === 1) {
-      displaySetup.ydisplay.title = data.controlName;
+      newDisplaySetup = {
+        ...newDisplaySetup,
+        ydisplay: {
+          ...newDisplaySetup.ydisplay,
+          title: data.controlName,
+        },
+      };
     }
 
-    yaxisList[index] = axis;
+    const newYaxisList = [...yaxisList];
+
+    newYaxisList[index] = axis;
     dispatch(
       changeYaxisList(
         {
-          yaxisList,
-          displaySetup,
-          summary,
+          yaxisList: newYaxisList,
+          displaySetup: newDisplaySetup,
+          summary: newSummary,
         },
         isRequest,
       ),
@@ -1334,21 +1501,23 @@ export const addIndexYaxisList = (data, index, isRequest = true) => {
 export const changeYaxisList = (data, isRequest = true) => {
   return (dispatch, getState) => {
     const { currentReport } = getState().statistics;
-    const { reportType, displaySetup, split = {} } = currentReport;
-    const { yaxisList = [], sorts = [] } = data;
+    const { reportType, displaySetup: currentDisplaySetup, split = {} } = currentReport;
+    const { yaxisList = [], sorts = [], displaySetup = currentDisplaySetup } = data;
 
     if (!displaySetup) return;
     const title = yaxisList.length ? _.get(yaxisList[0], 'controlName') : null;
-
-    if (reportType === reportTypes.TopChart) {
-      const defaultSorts = yaxisList.length ? [{ [yaxisList[0].controlId]: 2 }] : [];
-      data.sorts = sorts.length ? sorts : defaultSorts;
-    }
+    const newData =
+      reportType === reportTypes.TopChart
+        ? {
+            ...data,
+            sorts: sorts.length ? sorts : yaxisList.length ? [{ [yaxisList[0].controlId]: 2 }] : [],
+          }
+        : data;
 
     dispatch(
       changeCurrentReport(
         {
-          ...data,
+          ...newData,
           displaySetup: {
             ...displaySetup,
             ydisplay: {
@@ -1412,12 +1581,21 @@ export const removeYaxisList = id => {
       };
     }
 
-    if ([reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes].includes(reportType)) {
-      const { controlList = [] } = summary;
+    if (
+      [reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes, reportTypes.NumberChart].includes(reportType)
+    ) {
+      const controlList = summary.controlList || [];
+      const newControlList = controlList.filter(item => item.controlId !== id);
       data.summary = {
         ...summary,
-        controlList: controlList.filter(item => item.controlId !== id),
+        controlList: newControlList,
       };
+      if (reportType === reportTypes.NumberChart) {
+        data.displaySetup = {
+          ...currentReport.displaySetup,
+          showTotal: !!(summary.all || newControlList.length),
+        };
+      }
     }
 
     dispatch(changeYaxisList(data));
@@ -1515,7 +1693,7 @@ export const changeRightYaxisList = (data, isRequest = true) => {
   return (dispatch, getState) => {
     const { currentReport } = getState().statistics;
     const { rightY } = currentReport;
-    const { yaxisList, split, sorts } = data;
+    const { yaxisList, split, sorts, summary = rightY.summary } = data;
     const title = yaxisList.length ? yaxisList[0].controlName : null;
     dispatch(
       changeCurrentReport(
@@ -1524,6 +1702,7 @@ export const changeRightYaxisList = (data, isRequest = true) => {
           rightY: {
             ...rightY,
             yaxisList,
+            summary,
             split: split ? split : rightY.split,
             display: {
               ...rightY.display,
@@ -1556,7 +1735,7 @@ export const removeRightYaxisList = id => {
     };
 
     if ([reportTypes.BarChart, reportTypes.LineChart, reportTypes.DualAxes].includes(reportType)) {
-      const { controlList = [] } = summary;
+      const controlList = summary.controlList ?? [];
       data.summary = {
         ...summary,
         controlList: controlList.filter(item => item.controlId !== id),
@@ -1598,7 +1777,7 @@ export const changeRightSplit = (data, isRequest = true) => {
 
 export const addLines = (data, isRequest = true) => {
   return (dispatch, getState) => {
-    const { currentReport } = getState().statistics;
+    const { currentReport, worksheetInfo } = getState().statistics;
     const { pivotTable } = currentReport;
     const { lines, columns } = pivotTable;
     const isTime = isTimeControl(data.type);
@@ -1628,6 +1807,11 @@ export const addLines = (data, isRequest = true) => {
         alert(_l('不允许添加重复粒度'), 2);
         return;
       }
+    }
+
+    if (isTime && axis.particleSizeType === 1) {
+      const { dateFormat } = getCurrentProject(worksheetInfo?.projectId);
+      axis.showFormat = DATE_SHOW_TYPES.find(item => item.format === dateFormat)?.value || dateFormat || '0';
     }
 
     dispatch(
@@ -1674,7 +1858,7 @@ export const removeLines = ({ controlId, particleSizeType }) => {
 
 export const addColumns = (data, isRequest = true) => {
   return (dispatch, getState) => {
-    const { currentReport } = getState().statistics;
+    const { currentReport, worksheetInfo } = getState().statistics;
     const { pivotTable } = currentReport;
     const { lines, columns } = pivotTable;
     const isTime = isTimeControl(data.type);
@@ -1704,6 +1888,11 @@ export const addColumns = (data, isRequest = true) => {
         alert(_l('不允许添加重复粒度'), 2);
         return;
       }
+    }
+
+    if (isTime && axis.particleSizeType === 1) {
+      const { dateFormat } = getCurrentProject(worksheetInfo?.projectId);
+      axis.showFormat = DATE_SHOW_TYPES.find(item => item.format === dateFormat)?.value || dateFormat || '0';
     }
 
     dispatch(
@@ -1765,16 +1954,21 @@ export const changeDirection = value => {
 };
 
 export const destroy = () => {
+  reportConfigDetailRequestId += 1;
+  reportDataRequestId += 1;
+  tableDataRequestId += 1;
+  worksheetInfoRequestId += 1;
+
   if (reportConfigDetailRequest) {
     reportConfigDetailRequest.abort();
   }
 
-  if (reportConfigRequest) {
-    reportConfigRequest.abort();
+  if (reportDataRequest) {
+    reportDataRequest.abort();
   }
 
-  if (reportRequest) {
-    reportRequest.abort();
+  if (tableDataRequest) {
+    tableDataRequest.abort();
   }
 
   if (worksheetInfoRequest) {

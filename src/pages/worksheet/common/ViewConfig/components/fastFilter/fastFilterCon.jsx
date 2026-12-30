@@ -6,7 +6,7 @@ import { Button, Tooltip } from 'ming-ui/antd-components';
 import AddCondition from 'src/pages/worksheet/common/WorkSheetFilter/components/AddCondition';
 import { filterOnlyShowField, isOtherShowFeild } from 'src/utils/domain/control/filters';
 import { getIconByType } from 'src/utils/domain/control/metadata';
-import { FASTFILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/fastFilter';
+import { WORKSHEET_FASTFILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/fastFilter';
 import './index.less';
 
 const Wrap = styled.div`
@@ -149,8 +149,8 @@ export default function FastFilterCon(params) {
         className="addControl"
         columns={filterOnlyShowField(worksheetControls).filter(
           o =>
-            (FASTFILTER_CONDITION_TYPE.includes(o.type) ||
-              (o.type === 30 && FASTFILTER_CONDITION_TYPE.includes((o.sourceControl || {}).type))) &&
+            (WORKSHEET_FASTFILTER_CONDITION_TYPE.includes(o.type) ||
+              (o.type === 30 && WORKSHEET_FASTFILTER_CONDITION_TYPE.includes((o.sourceControl || {}).type))) &&
             !fastFilters.map(o => o.controlId).includes(o.controlId),
         )}
         onAdd={onAdd}

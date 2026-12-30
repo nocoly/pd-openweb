@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import { Checkbox } from 'antd-mobile';
@@ -238,7 +238,7 @@ const getCurrentViewportSize = () => {
   };
 };
 
-function TableComponent(props) {
+const TableContent = memo(function TableContent(props) {
   const {
     disabled,
     controls,
@@ -246,6 +246,7 @@ function TableComponent(props) {
     isEdit,
     sheetSwitchPermit,
     masterData,
+    from,
     worksheetId,
     projectId,
     controlPermission,
@@ -261,11 +262,12 @@ function TableComponent(props) {
     showHeader = true,
     pagination = {},
     cellErrors = {},
-    onSave = () => {},
-    submitChildTableCheckData = () => {},
+    onSave = _.noop,
+    submitChildTableCheckData = _.noop,
     updatePagination = () => {},
     onOpen = () => {},
     onDelete = () => {},
+    onRequestRemoveRelation,
     onSelectRow = () => {},
     isRelateRecordTable,
     isBatchOperate,
@@ -281,65 +283,197 @@ function TableComponent(props) {
   const getInitialRenderCount = () =>
     showExpand ? Math.min(INITIAL_EXPAND_RENDER_COUNT, dataSource.length) : dataSource.length;
   const [renderState, setRenderState] = useState(() => ({ key: renderKey, count: getInitialRenderCount() }));
-  const [removeRelationRowId, setRemoveRelationRowId] = useState();
   const renderCount = renderState.key === renderKey ? renderState.count : getInitialRenderCount();
   const renderDataSource = useMemo(() => dataSource.slice(0, renderCount), [dataSource, renderCount]);
-  const widthDataSource = useMemo(() => getWidthDataSource(dataSource, showExpand), [dataSource, showExpand]);
+  const visibleColumns = useMemo(
+    () =>
+      showControls
+        .map(item => _.find(controls, c => c.controlId === item))
+        .filter(_.identity)
+        .filter(c => c.type !== 34 && controlState(c).visible && !isRelateRecordTableControl(c)),
+    [controls, showControls],
+  );
+  const widthConfigKey = useMemo(
+    () =>
+      JSON.stringify([
+        appId,
+        worksheetId,
+        recordId,
+        control?.controlId,
+        control?.recordId,
+        control?.worksheetId,
+        visibleColumns.map(column => [
+          column.controlId,
+          column.controlName,
+          column.type,
+          column.sourceControlType,
+          column.enumDefault,
+          _.map(column.options, option => _.pick(option, ['key', 'value', 'isDeleted'])),
+          _.pick(column.type === 30 ? column.sourceControl?.advancedSetting : column.advancedSetting, [
+            'checktype',
+            'allpath',
+            'showdelete',
+          ]),
+        ]),
+      ]),
+    [appId, worksheetId, recordId, control?.controlId, control?.recordId, control?.worksheetId, visibleColumns],
+  );
+  const [columnWidths, setColumnWidths] = useState(null);
+
+  useLayoutEffect(() => {
+    const hasData = dataSource.length > 0;
+    if (columnWidths?.key === widthConfigKey && (columnWidths.hasData || !hasData)) return;
+
+    // 整表只保留一份宽度快照；空表首次收到数据时补算，翻页和追加数据复用。
+    const measured = addWidthToColumns(visibleColumns, getWidthDataSource(dataSource, showExpand));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 回写真实 DOM 测量结果以在绘制前确定列宽，快照条件避免重复更新。
+    setColumnWidths({
+      key: widthConfigKey,
+      hasData,
+      widths: Object.fromEntries(measured.map(column => [column.controlId, column.width])),
+    });
+  }, [columnWidths, dataSource, showExpand, visibleColumns, widthConfigKey]);
+
+  const sizedColumns = useMemo(() => {
+    const widths = columnWidths?.key === widthConfigKey ? columnWidths.widths : {};
+
+    return visibleColumns.map(column => ({ ...column, width: widths[column.controlId] }));
+  }, [columnWidths, visibleColumns, widthConfigKey]);
   const columns = useMemo(() => {
     const showDeleteCol =
       _.findIndex(
         rows,
         row => /^temp/.test(row.rowid) || (allowcancel && (useUserPermission && !!recordId ? row.allowdelete : true)),
       ) > -1;
-    let visibleColumns = showControls
-      .map(item => _.find(controls, c => c.controlId === item))
-      .filter(_.identity)
-      .filter(c => c.type !== 34 && controlState(c).visible && !isRelateRecordTableControl(c));
+    const widths = columnWidths?.key === widthConfigKey ? columnWidths.widths : {};
+    // 子表可能在更新行时同步修改选项配置，保留其原有刷新方式。
+    const displayColumns = isRelateRecordTable
+      ? sizedColumns
+      : visibleColumns.map(column => ({ ...column, width: widths[column.controlId] }));
 
     if (isRelateRecordTable && isBatchOperate) {
-      visibleColumns = [{ controlId: 'select', controlName: '', className: 'selectAction', width: 40 }].concat(
-        visibleColumns,
-      );
-    } else if (!disabled && isEdit && !_.isEmpty(rows) && showDeleteCol) {
-      visibleColumns = [{ controlId: 'delete', controlName: '', className: 'deleteAction', width: 30 }].concat(
-        visibleColumns,
-      );
+      return [{ controlId: 'select', controlName: '', className: 'selectAction', width: 40 }].concat(displayColumns);
+    } else if (!disabled && isEdit && showDeleteCol) {
+      return [{ controlId: 'delete', controlName: '', className: 'deleteAction', width: 30 }].concat(displayColumns);
     }
 
-    return addWidthToColumns(visibleColumns, widthDataSource);
+    return displayColumns;
   }, [
     allowcancel,
-    controls,
+    columnWidths,
     disabled,
     isBatchOperate,
     isEdit,
     isRelateRecordTable,
     recordId,
     rows,
-    showControls,
+    sizedColumns,
     useUserPermission,
-    widthDataSource,
+    visibleColumns,
+    widthConfigKey,
   ]);
   const tableScrollX = _.sumBy(columns, item => item.width || 180);
+  const controlStyles = useMemo(() => getControlStyles(columns), [columns]);
   const timerRef = useRef(null);
   const tableRef = useRef(null);
   const touchRef = useRef(null);
-  const rowRuleDataMap = useMemo(() => {
-    const map = new Map();
-
-    renderDataSource.forEach(record => {
-      map.set(
-        record.rowid,
-        updateRulesData({
-          rules,
-          recordId: record.rowid,
-          data: controls.map(v => ({ ...v, value: record[v.controlId] })),
-        }),
-      );
+  const getRowRuleData = useMemo(() => {
+    const getData = _.memoize(record => {
+      const ruleData = updateRulesData({
+        rules,
+        recordId: record.rowid,
+        data: controls.map(v => ({ ...v, value: record[v.controlId] })),
+      });
+      return new Map(ruleData.map(item => [item.controlId, item]));
     });
 
-    return map;
-  }, [controls, renderDataSource, rules]);
+    // 按记录对象复用规则结果，替换记录时重算，旧记录可随数据释放。
+    getData.cache = new WeakMap();
+    return getData;
+  }, [controls, rules]);
+
+  const canEditCheck = controlPermission?.editable && !control?.mobileCheckRuleLocked;
+  const getCellContent = useMemo(() => {
+    const renderCell = (record, item) => {
+      const currentCell = getRowRuleData(record).get(item.controlId);
+      const cellControl = {
+        ...item,
+        fieldPermission: currentCell ? currentCell.fieldPermission : item.fieldPermission,
+      };
+
+      const cell = (
+        <MobileCardCellControl
+          isTableCell
+          maxSelectionRows={h5height === '3' ? undefined : h5height === '2' ? 2 : 1}
+          control={cellControl}
+          row={record}
+          showControlName={false}
+          sheetSwitchPermit={sheetSwitchPermit}
+          worksheetId={worksheetId}
+          projectId={projectId}
+          appId={appId}
+          from={cellControl.type === 14 || cellControl.sourceControlType === 14 ? from : undefined}
+          style={
+            _.includes([29, 51], cellControl.type)
+              ? {
+                  width: 180,
+                  height:
+                    h5height === '0'
+                      ? 28
+                      : h5height === '1'
+                        ? 64
+                        : h5height === '2'
+                          ? 88
+                          : cellControl.type == 29
+                            ? ''
+                            : 'auto',
+                }
+              : {}
+          }
+          masterData={masterData}
+          rowFormData={() => controls.map(c => Object.assign({}, c, { value: record[c.controlId] }))}
+          canedit={cellControl.type === 36 && canEditCheck}
+          updateCell={({ value }) => {
+            if (cellControl.type !== 36) return;
+
+            onSave({ ...record, [cellControl.controlId]: value }, [cellControl.controlId]);
+
+            if (isEdit) return;
+            clearTimeout(timerRef.current);
+            timerRef.current = setTimeout(() => {
+              submitChildTableCheckData({ isQuickUpdateCheck: true });
+            }, 500);
+          }}
+        />
+      );
+
+      return cell;
+    };
+
+    if (!isRelateRecordTable) return renderCell;
+
+    // 删除、翻页时复用未变化记录的单元格，避免复杂字段及其布局测量重复执行。
+    // 配置、权限、主记录或回调变化时重建缓存；被移除的记录可随 WeakMap 释放。
+    const getCells = _.memoize(record => new Map(sizedColumns.map(item => [item.controlId, renderCell(record, item)])));
+    getCells.cache = new WeakMap();
+    return (record, item) => getCells(record).get(item.controlId);
+  }, [
+    appId,
+    canEditCheck,
+    controls,
+    getRowRuleData,
+    h5height,
+    isEdit,
+    isRelateRecordTable,
+    masterData,
+    onSave,
+    projectId,
+    sheetSwitchPermit,
+    sizedColumns,
+    submitChildTableCheckData,
+    worksheetId,
+    from,
+  ]);
 
   useEffect(() => {
     const total = dataSource.length;
@@ -493,8 +627,10 @@ function TableComponent(props) {
       >
         <TableWrap
           className="mobileRelationTable"
-          $controlStyles={getControlStyles(columns)}
+          $controlStyles={controlStyles}
           tableLayout="fixed"
+          // 移动端没有行悬停高亮，关闭内部 hover 状态更新，避免点击前额外刷新宽表单元格。
+          rowHoverable={false}
           rowClassName={record =>
             cx(lineHeightInfo[h5height], {
               errorRow: _.some(controls, v => cellErrors[record.rowid + '-' + v.controlId]),
@@ -554,7 +690,7 @@ function TableComponent(props) {
                     onClick={event => {
                       event.stopPropagation();
                       if (isRelateRecordTable) {
-                        setRemoveRelationRowId(record.rowid);
+                        onRequestRemoveRelation(record.rowid);
                       } else {
                         onDelete(record.rowid);
                       }
@@ -565,56 +701,7 @@ function TableComponent(props) {
                 ) : null;
               }
 
-              const tableFormData = rowRuleDataMap.get(record.rowid) || [];
-              const currentCell = _.find(tableFormData, v => v.controlId === item.controlId);
-              const cellControl = {
-                ...item,
-                fieldPermission: currentCell ? currentCell.fieldPermission : item.fieldPermission,
-              };
-
-              return (
-                <MobileCardCellControl
-                  isTableCell
-                  control={cellControl}
-                  row={record}
-                  showControlName={false}
-                  sheetSwitchPermit={sheetSwitchPermit}
-                  worksheetId={worksheetId}
-                  projectId={projectId}
-                  appId={appId}
-                  style={
-                    _.includes([29, 51], cellControl.type)
-                      ? {
-                          width: 180,
-                          height:
-                            h5height === '0'
-                              ? 28
-                              : h5height === '1'
-                                ? 64
-                                : h5height === '2'
-                                  ? 88
-                                  : cellControl.type == 29
-                                    ? ''
-                                    : 'auto',
-                        }
-                      : {}
-                  }
-                  masterData={masterData}
-                  rowFormData={() => controls.map(c => Object.assign({}, c, { value: record[c.controlId] }))}
-                  canedit={cellControl.type === 36 && controlPermission.editable && !control.mobileCheckRuleLocked}
-                  updateCell={({ value }) => {
-                    if (cellControl.type !== 36) return;
-
-                    onSave({ ...record, [cellControl.controlId]: value }, [cellControl.controlId]);
-
-                    if (isEdit) return;
-                    clearTimeout(timerRef.current);
-                    timerRef.current = setTimeout(() => {
-                      submitChildTableCheckData({ isQuickUpdateCheck: true });
-                    }, 500);
-                  }}
-                />
-              );
+              return getCellContent(record, item);
             },
           }))}
           onRow={(record, index) => {
@@ -641,18 +728,31 @@ function TableComponent(props) {
           </div>
         </Pagination>
       )}
-      {isRelateRecordTable && (
+    </Fragment>
+  );
+});
+
+function TableComponent(props) {
+  const [removeRelationRowId, setRemoveRelationRowId] = useState();
+  const requestRemoveRelation = useCallback(rowId => setRemoveRelationRowId(rowId), []);
+
+  // 弹层开关不改变表格数据，避免宽表的所有单元格跟随弹层重新渲染。
+  return (
+    <Fragment>
+      <TableContent {...props} onRequestRemoveRelation={requestRemoveRelation} />
+      {props.isRelateRecordTable && (
         <MobileConfirmPopup
           confirmText={_l('取消关联')}
           confirmType="delete"
           title={_l('你确定要取消关联吗？')}
+          closeOnMaskClick
           visible={removeRelationRowId !== undefined}
           onCancel={() => setRemoveRelationRowId(undefined)}
           onConfirm={() => {
             const rowId = removeRelationRowId;
 
             setRemoveRelationRowId(undefined);
-            onDelete(rowId);
+            props.onDelete?.(rowId);
           }}
         />
       )}

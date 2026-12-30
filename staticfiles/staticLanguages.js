@@ -400,6 +400,7 @@ var lang;
 
 if (cookieMatch) {
   lang = decodeURIComponent(cookieMatch[2]);
+  if (lang === 'zh-HK' || lang === 'zh-TW') lang = 'zh-Hant';
 } else {
   switch (navigator.language) {
     case 'zh-CN':

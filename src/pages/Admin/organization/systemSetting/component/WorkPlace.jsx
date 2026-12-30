@@ -1,17 +1,19 @@
 import React, { Component } from 'react';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Button, ConfigProvider, Input, Modal, Spin } from 'ming-ui/antd-components';
+import { Button, ConfigProvider, Input, Spin } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import workSiteController from 'src/api/workSite';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import Empty from 'src/pages/Admin/common/TableEmpty';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import Config from '../../../config';
 import CreateOrEditDialog from '../modules/CreateOrEditDialog';
 import EditMemberDialog from '../modules/EditMemberDialog';
 import MergeDialog from '../modules/MergeDialog';
 import './index.less';
 
-export default class WorkPlace extends Component {
+class WorkPlace extends Component {
   constructor() {
     super();
     this.state = {
@@ -130,7 +132,7 @@ export default class WorkPlace extends Component {
     };
 
     if (reqData.workSiteIds.length > 0) {
-      Modal.confirm({
+      this.props.openConfirm({
         title: <span className="textError">{_l('确认删除所选择的工作地点？')}</span>,
         onOk: () => {
           workSiteController.deleteWorkSites(reqData).then(data => {
@@ -354,3 +356,5 @@ export default class WorkPlace extends Component {
     );
   }
 }
+
+export default withOpeners(WorkPlace, { openConfirm: useAdminConfirm });

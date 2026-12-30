@@ -5,11 +5,21 @@ import 'prismjs/components/prism-javascript';
 import cx from 'classnames';
 import { get } from 'lodash';
 import Remarkable from 'ming-ui/components/Remarkable';
+import { useRecordInfo } from 'worksheet/common/recordInfo';
+import Chart, { ChartSkeleton } from 'src/components/Agent/ui/embed/Chart';
+import { EMBED_LANGUAGE_PREFIX, parseEmbed } from 'src/components/Agent/ui/embed/protocol';
+import { stripIncompleteWorkEndMark, stripWorkEndMarks } from 'src/components/Agent/workParts';
 import MarkdownWithCSS from 'src/pages/widgetConfig/widgetSetting/components/DevelopWithAI/ChatBot/MarkdownWithCSS';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import 'prismjs/themes/prism.css';
 
 const LoadableMobileRecordInfoWrap = lazy(() => import('src/pages/Mobile/Record/MobileRecordInfoWrap'));
+
+// 图表嵌入围栏：后端把图表 spec 以 ```mingo_embed_data_chart\n<json>``` 落进回答正文，
+// 由 Agent 侧的 Chart 组件用 g2plot 渲染（协议与渲染器和 Agent 对话共用一套）。
+// 这里只认 chart 后缀：build_app / ask 等其他嵌入产物依赖 Agent 对话的上下文，在本聊天里不适用。
+const CHART_EMBED_SUFFIX = 'chart';
+const CHART_EMBED_LANGUAGE = `${EMBED_LANGUAGE_PREFIX}${CHART_EMBED_SUFFIX}`;
 
 function mergeContent(content) {
   return content
@@ -45,45 +55,74 @@ function sanitizeMdTagChunk(chunk) {
   return chunk;
 }
 
-export default function ({ className, isStreaming, style = {}, markdown, renderCustomBlock, appId, isCharge }) {
+export default function ({
+  className,
+  isStreaming,
+  style = {},
+  markdown,
+  workTextPrefix = '',
+  renderCustomBlock,
+  appId,
+  isCharge,
+}) {
+  const { open: openRecordInfo, holder: recordInfoHolder } = useRecordInfo();
   markdown = typeof markdown === 'string' ? markdown : mergeContent(markdown);
   const [{ recordId, worksheetId }, setMobileRowInfo] = useState({});
   // 工作阶段结束标记：<workEnd />（新）与 <FINAL_ANSWER>…</FINAL_ANSWER>（旧，待废弃）均剔除，仅保留正文
-  markdown = markdown
-    .replace('<FINAL_ANSWER>', '')
-    .replace('</FINAL_ANSWER>', '')
-    .replace(/<workEnd\b[^>]*>/gi, '');
+  markdown = stripWorkEndMarks(markdown, workTextPrefix).replace('<FINAL_ANSWER>', '').replace('</FINAL_ANSWER>', '');
 
   if (isStreaming) {
     markdown = sanitizeMdTagChunk(markdown);
-    markdown = markdown
-      .replace(/<\/?(?:F(?:I(?:N(?:A(?:L(?:_(?:A(?:N(?:S(?:W(?:E(?:R)?)?)?)?)?)?)?)?)?)?)?)?$/, '')
-      // 末尾未闭合的 <workEnd（含 <workEnd 属性… 但还没到 >）及正在拼写标签名的前缀 <w…<workEnd
-      .replace(/<workEnd\b[^>]*$/i, '')
-      .replace(/<w(?:o(?:r(?:k(?:E(?:n(?:d)?)?)?)?)?)?$/i, '');
+    markdown = stripIncompleteWorkEndMark(
+      workTextPrefix +
+        markdown.replace(/<\/?(?:F(?:I(?:N(?:A(?:L(?:_(?:A(?:N(?:S(?:W(?:E(?:R)?)?)?)?)?)?)?)?)?)?)?)?$/, ''),
+    ).slice(workTextPrefix.length);
   } // 使用 remarkable 的原生渲染，只自定义代码块处理
 
   const content = useMemo(() => {
-    // 存储自定义块的映射
-    const customBlocks = []; // 创建临时的 remarkable 实例用于本次渲染
+    // 存储要替换成 React 组件的块（自定义块与图表嵌入块共用同一套占位机制）
+    const blocks = [];
+
+    function pushBlock(block) {
+      const blockId = `custom-block-${blocks.length}`;
+      blocks.push({ ...block, id: blockId });
+      return `<div data-custom-block="${blockId}"></div>`;
+    } // 创建临时的 remarkable 实例用于本次渲染
 
     const tempMd = createMarkdownInstance(); // 自定义代码块渲染规则
 
     tempMd.renderer.rules.fence = function (tokens, idx) {
       const token = tokens[idx];
       const lang = token.params || ''; // 检查是否是自定义语言标识
+      const embedLang = lang.trim();
+
+      if (embedLang.startsWith(EMBED_LANGUAGE_PREFIX)) {
+        const embed = parseEmbed(embedLang, token.content);
+
+        if (embed && embed.suffix === CHART_EMBED_SUFFIX) {
+          return pushBlock({
+            kind: 'chart',
+            data: embed.data,
+          });
+        } // 流式期间语言已确定是图表围栏，但 JSON 还没流完（parseEmbed 因半包返回 null）：
+        // 先占位骨架，避免裸 JSON 代码块闪现。流式结束仍解析失败则照常回退成下方的普通代码块。
+
+        if (isStreaming && embedLang === CHART_EMBED_LANGUAGE) {
+          return pushBlock({
+            kind: 'chartSkeleton',
+          });
+        }
+      }
 
       const isCustomLang = renderCustomBlock && lang.startsWith('custom_block_');
 
       if (renderCustomBlock && isCustomLang) {
         // 为自定义块创建占位符
-        const blockId = `custom-block-${customBlocks.length}`;
-        customBlocks.push({
-          id: blockId,
+        return pushBlock({
+          kind: 'custom',
           type: lang.replace('custom_block_', ''),
           content: token.content,
         });
-        return `<div data-custom-block="${blockId}"></div>`;
       } // 使用 prism 进行语法高亮
 
       const grammar = languages[lang] || languages.javascript;
@@ -94,14 +133,31 @@ export default function ({ className, isStreaming, style = {}, markdown, renderC
     const html = tempMd.render(markdown || '');
     return {
       html,
-      customBlocks,
+      blocks,
     };
-  }, [markdown, renderCustomBlock]); // 将 HTML 和自定义组件组合成 React 元素
+  }, [markdown, renderCustomBlock, isStreaming]); // 将 HTML 和自定义组件组合成 React 元素
+
+  // 占位块 → React 组件：图表交给 Agent 侧的 Chart 渲染器（未套 ChartSaveProvider，
+  // 故按 chartSaveContext 的默认 canSave=false 不出现「保存」入口），其余仍交给调用方的 renderCustomBlock
+  const renderBlock = block => {
+    if (block.kind === 'chart') {
+      return <Chart data={block.data} isStreaming={isStreaming} />;
+    }
+
+    if (block.kind === 'chartSkeleton') {
+      return <ChartSkeleton />;
+    }
+
+    return renderCustomBlock({
+      type: block.type,
+      content: block.content,
+    });
+  };
 
   const renderContent = () => {
-    const { html, customBlocks } = content;
+    const { html, blocks } = content;
 
-    if (customBlocks.length === 0) {
+    if (blocks.length === 0) {
       // 没有自定义块，直接返回 HTML
       return (
         <div
@@ -114,7 +170,7 @@ export default function ({ className, isStreaming, style = {}, markdown, renderC
 
     const parts = [];
     let lastIndex = 0;
-    customBlocks.forEach((block, index) => {
+    blocks.forEach((block, index) => {
       const placeholder = `<div data-custom-block="${block.id}"></div>`;
       const placeholderIndex = html.indexOf(placeholder, lastIndex);
 
@@ -131,14 +187,7 @@ export default function ({ className, isStreaming, style = {}, markdown, renderC
           );
         } // 添加自定义组件
 
-        parts.push(
-          <div key={`custom-${index}`}>
-            {renderCustomBlock({
-              type: block.type,
-              content: block.content,
-            })}
-          </div>,
-        );
+        parts.push(<div key={`custom-${index}`}>{renderBlock(block)}</div>);
         lastIndex = placeholderIndex + placeholder.length;
       }
     }); // 添加剩余的 HTML
@@ -174,16 +223,14 @@ export default function ({ className, isStreaming, style = {}, markdown, renderC
           worksheetId,
         });
       } else {
-        import('worksheet/common/recordInfo').then(({ openGlobalRecordInfo }) => {
-          openGlobalRecordInfo({
-            appId,
-            isCharge,
-            worksheetId: worksheetId,
-            recordId: recordId,
-            // 聊天正文里的记录链接没有列表上下文，记录被删或已移出视图时保持弹层并展示异常态，
-            // 不要像列表打开那样直接关掉，否则用户点开后弹层会凭空消失
-            disableAutoClose: true,
-          });
+        openRecordInfo({
+          appId,
+          isCharge,
+          worksheetId: worksheetId,
+          recordId: recordId,
+          // 聊天正文里的记录链接没有列表上下文，记录被删或已移出视图时保持弹层并展示异常态，
+          // 不要像列表打开那样直接关掉，否则用户点开后弹层会凭空消失
+          disableAutoClose: true,
         });
       }
 
@@ -205,6 +252,7 @@ export default function ({ className, isStreaming, style = {}, markdown, renderC
       style={style}
       onClick={handleMarkdownClick}
     >
+      {recordInfoHolder}
       {renderContent()}
 
       {!!recordId && (

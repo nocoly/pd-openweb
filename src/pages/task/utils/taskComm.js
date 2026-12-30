@@ -4,7 +4,7 @@ import doT from 'dot';
 import _ from 'lodash';
 import moment from 'moment';
 import { LoadDiv } from 'ming-ui';
-import { Checkbox, DeleteReconfirm, Modal } from 'ming-ui/antd-components';
+import { Checkbox } from 'ming-ui/antd-components';
 import ajaxRequest from 'src/api/taskCenter';
 import Store from 'src/redux/configureStore';
 import { navigateTo } from 'src/router/navigation/navigateTo';
@@ -160,7 +160,7 @@ export const afterUpdateTaskStatus = (data, status, isAll, $el) => {
 };
 
 // 检查任务是否有子任务
-export const checkTaskSubTask = (taskId, callback) => {
+export const checkTaskSubTask = (taskId, callback, openConfirm) => {
   const $li = getTrOrLi(taskId);
   let $markTask = $li.find('.markTask');
 
@@ -170,33 +170,37 @@ export const checkTaskSubTask = (taskId, callback) => {
 
   const status = $markTask.hasClass('completeHook') ? 0 : 1;
 
-  taskStatusDialog(status, () => {
-    if ($li.find('.icon-task-card').length > 0) {
-      let isChecked = false;
+  taskStatusDialog(
+    status,
+    () => {
+      if ($li.find('.icon-task-card').length > 0) {
+        let isChecked = false;
 
-      Modal.confirm({
-        title: status ? _l('标记该任务为已完成') : _l('标记该任务为未完成'),
-        closable: false,
-        wrapClassName: 'enterStatus',
-        content: (
-          <Checkbox
-            className="textTertiary"
-            defaultChecked={false}
-            onChange={event => {
-              isChecked = event.target.checked;
-            }}
-          >
-            {status ? _l('同时标记该任务下所有任务为已完成') : _l('同时标记该任务下所有任务为未完成')}
-          </Checkbox>
-        ),
-        onOk: () => {
-          callback($li, status, isChecked);
-        },
-      });
-    } else {
-      callback($li, status, false);
-    }
-  });
+        openConfirm({
+          title: status ? _l('标记该任务为已完成') : _l('标记该任务为未完成'),
+          closable: false,
+          wrapClassName: 'enterStatus',
+          content: (
+            <Checkbox
+              className="textTertiary"
+              defaultChecked={false}
+              onChange={event => {
+                isChecked = event.target.checked;
+              }}
+            >
+              {status ? _l('同时标记该任务下所有任务为已完成') : _l('同时标记该任务下所有任务为未完成')}
+            </Checkbox>
+          ),
+          onOk: () => {
+            callback($li, status, isChecked);
+          },
+        });
+      } else {
+        callback($li, status, false);
+      }
+    },
+    openConfirm,
+  );
 };
 
 // 修改负责人后操作
@@ -1081,8 +1085,8 @@ const exitAndDeleteCallback = (folderId, isDelete, hideNavigation) => {
 };
 
 // 删除项目
-export const deleteFolder = (folderId, hideNavigation) => {
-  DeleteReconfirm({
+export const deleteFolder = (folderId, hideNavigation, openDeleteReconfirm) => {
+  openDeleteReconfirm({
     title: _l(
       '彻底删除项目“%0”',
       $('.folderList li[data-id=' + folderId + '] .folderName').text() || $('.taskToolbar .folderName').text(),
@@ -1117,12 +1121,12 @@ export const deleteFolder = (folderId, hideNavigation) => {
 };
 
 // 退出项目
-export const exitFolder = (folderId, hideNavigation) => {
-  Modal.confirm({
+export const exitFolder = (folderId, hideNavigation, openConfirm) => {
+  openConfirm({
     title: _l('确定退出该项目？'),
     closable: false,
     onOk: () => {
-      ajaxRequest
+      return ajaxRequest
         .removeFolderMember({
           folderID: folderId,
           accountID: md.global.Account.accountId,
@@ -1218,15 +1222,19 @@ export const updateFolderArchived = (projectId, folderId, pigeonhole, callback) 
 };
 
 // 申请加入项目
-export const joinProjectPrompt = folderId => {
-  Modal.confirm({
+export const joinProjectPrompt = (folderId, openConfirm) => {
+  let applyInfo = '';
+  openConfirm({
     title: _l('申请加入项目1'),
     wrapClassName: 'joinFolder',
     content: (
       <div className="folderInfo">
         <textarea
           className="borderColorPrimary w100"
-          autofocus={true}
+          autoFocus
+          onChange={event => {
+            applyInfo = event.target.value;
+          }}
           placeholder={_l('向负责人说明你想要加入项目的原因')}
           style={{
             borderRadius: '4px',
@@ -1241,10 +1249,10 @@ export const joinProjectPrompt = folderId => {
       </div>
     ),
     onOk: () => {
-      ajaxRequest
+      return ajaxRequest
         .applyFolderMember({
           folderID: folderId,
-          applyInfo: $('.joinFolder textarea').val(),
+          applyInfo,
         })
         .then(source => {
           if (source.status) {

@@ -59,7 +59,12 @@ class WorksheetSahre extends React.Component {
         queryId: id,
       })
       .then(async (res = {}) => {
-        const { appId = '', worksheetId = '', projectId, template } = res.worksheet || {};
+        const { appId = '', worksheetId = '', projectId, template, appTimeZone } = res.worksheet || {};
+
+        if (appId && !_.isUndefined(appTimeZone)) {
+          window[`timeZone_${appId}`] = appTimeZone;
+        }
+
         const { viewId = '', rowId = '', exported = false, shareAuthor, clientId } = res;
         shareAuthor && (window.shareAuthor = shareAuthor);
 

@@ -162,6 +162,7 @@ const Entry = () => {
       return (
         <Content
           title={title}
+          projectId={share.data?.projectId}
           updateTime={updateTime}
           chatbotId={chatbotId}
           conversationId={conversationId}

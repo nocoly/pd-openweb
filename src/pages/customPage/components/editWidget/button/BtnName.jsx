@@ -2,7 +2,8 @@ import React from 'react';
 import styled from 'styled-components';
 import { Icon, SvgIcon } from 'ming-ui';
 import { Button, Input, Space } from 'ming-ui/antd-components';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const ButtonWrap = styled.div`
   .hap-btn,
@@ -40,7 +41,7 @@ const ButtonWrap = styled.div`
   }
 `;
 
-export default function BtnName(props) {
+function BtnName(props) {
   const { pageId, projectId, btnSetting, btnConfig, setBtnSetting } = props;
   const { name, color, config } = btnSetting;
   const { btnType = 1 } = btnConfig || {};
@@ -49,7 +50,7 @@ export default function BtnName(props) {
   const { icon, iconUrl } = config || defaultConfig;
 
   const onEditIcon = () => {
-    dialogSelectIcon({
+    props.openDialogSelectIcon({
       hideInput: true,
       iconColor: color,
       icon,
@@ -100,3 +101,5 @@ export default function BtnName(props) {
     </div>
   );
 }
+
+export default withOpeners(BtnName, { openDialogSelectIcon: useDialogSelectIcon });

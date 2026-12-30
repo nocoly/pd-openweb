@@ -149,7 +149,7 @@ export default function SlideLayerTem(props) {
         {fields.map(item => {
           const isNotSupport = [22].includes(item.mdType); //排除分段
           return (
-            <div className="tableCon flexRow alignItemsCenter">
+            <div key={item.id} className="tableCon flexRow alignItemsCenter">
               {item.isErr && (
                 <Icon
                   className="deleteIcon"
@@ -301,7 +301,7 @@ export default function SlideLayerTem(props) {
           const leftField = _.get(item, ['leftField']) || {};
           const rightField = _.get(item, ['rightField']) || {};
           return (
-            <div className="tableCon flexRow alignItemsCenter">
+            <div key={field.id} className="tableCon flexRow alignItemsCenter">
               <div className="itemBox itemBoxCheck">
                 <Checkbox
                   className="TxtMiddle mRight0 checked_selected checkBox "

@@ -3,7 +3,9 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import workWeiXinAjax from 'src/api/workWeiXin.js';
+import { useClearIntegrationDialog } from '../../components/ClearISaventergrationModal';
 import { checkClearIntergrationData } from '../../utils';
 import gearImg from '../img/gear.gif';
 import wechatIcon from '../img/wechat_work.png';
@@ -120,7 +122,7 @@ const StepTwo = styled.div`
   }
 `;
 
-export default class BuildAppNewRules extends Component {
+class BuildAppNewRules extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -203,6 +205,7 @@ export default class BuildAppNewRules extends Component {
             checkClearIntergrationData({
               projectId: this.props.projectId,
               onSave: this.confirmAuthorize,
+              openClearIntegrationDialog: this.props.openClearIntegrationDialog,
             });
           }}
         >
@@ -233,3 +236,5 @@ export default class BuildAppNewRules extends Component {
     );
   }
 }
+
+export default withOpeners(BuildAppNewRules, { openClearIntegrationDialog: useClearIntegrationDialog });

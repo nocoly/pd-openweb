@@ -9,9 +9,11 @@ import { GlobalStoreProvider } from 'src/common/providers/GlobalStore';
 import Agent from 'src/components/Agent';
 import { AGENT_HEADER_EVENT } from 'src/components/Agent/agentService';
 import { claimAnonymousSession, peekAnonHandoff } from 'src/components/Agent/anonymous';
+import { confirmLeaveRunningSession } from 'src/components/Agent/host';
 import { buildSessionShareProps } from 'src/components/Agent/sessionShare';
 import { readField, stringValue } from 'src/components/Agent/valueUtils';
 import MingoWelcome from 'src/components/Mingo/ChatBot/components/MingoWelcome';
+import { usePersonalSetting } from 'src/components/Mingo/PersonalSetting';
 import mingoLogo from 'src/pages/mingo/common/images/mingo-logo.png';
 import MingoBuilderEmptyState, { useMingoAppBuilderVisible } from 'src/pages/mingo/common/MingoBuilderEmptyState';
 import Share from 'src/pages/worksheet/components/Share';
@@ -71,7 +73,7 @@ const WelcomePane = styled.div`
   }
 `;
 
-// 右上角标题栏操作：分享 + 用户头像（落地页无全局 header，浮在对话区右上）
+// 右上角标题栏操作：分享 + 个人设置 + 用户头像（落地页无全局 header，浮在对话区右上）
 const TopActions = styled.div`
   position: absolute;
   top: 0;
@@ -79,7 +81,8 @@ const TopActions = styled.div`
   z-index: 2;
   height: 50px;
   gap: 14px;
-  .shareIcon {
+  .shareIcon,
+  .settingIcon {
     font-size: 20px;
     color: var(--color-text-secondary);
     cursor: pointer;
@@ -158,10 +161,10 @@ function setInitialPromptPayload({ text, attachments, handoffKey }) {
   if (handoffKey) window.mingoInitialHandoffKey = handoffKey;
 }
 
-function showOrgPicker(projects, onSelect) {
+function showOrgPicker(projects, onSelect, openConfirm) {
   let close;
 
-  close = Modal.confirm({
+  close = openConfirm({
     title: _l('选择组织'),
     width: 480,
     footer: null,
@@ -190,9 +193,16 @@ function showOrgPicker(projects, onSelect) {
 }
 
 const AgentLand = withRouter(props => {
-  const { match, history } = props;
+  const [modal, contextHolder] = Modal.useModal();
+  const { open: openPersonalSetting, holder: personalSettingHolder } = usePersonalSetting();
+  const { match, history, location: routeLocation } = props;
   const isSmallMode = window.innerWidth < 880;
   const urlSessionId = (match && match.params && match.params.sessionId) || '';
+  const query = new URLSearchParams(routeLocation?.search);
+  const computeId = query.get('computeId') || '';
+  const computeProjectId = query.get('projectId') || '';
+  const editingCompute = query.has('computeId');
+  const fromCompute = !urlSessionId && (editingCompute || query.get('tool') === 'compute');
   const initialAnonRouteRef = useRef(getQueryValue('anon') === '1');
   const initialEntryRouteRef = useRef(getQueryValue('entry') === '1');
   const initialOfficialRouteRef = useRef(initialAnonRouteRef.current || initialEntryRouteRef.current);
@@ -271,7 +281,9 @@ const AgentLand = withRouter(props => {
   }, []);
 
   // MingoWelcome 首页提交（已写入 window.mingoInitialMessage）：切到 Agent 对话视图，由 Agent 挂载时自动发起一轮
-  const handleWelcomeStartTask = useCallback(() => {
+  const handleWelcomeStartTask = useCallback(({ projectId } = {}) => {
+    if (projectId) setEntryProjectId(projectId);
+
     setChatStarted(true);
   }, []);
 
@@ -355,7 +367,7 @@ const AgentLand = withRouter(props => {
       const creatableProjects = getCreatableProjects();
 
       if (!creatableProjects.length) {
-        closeDialog = Modal.confirm({
+        closeDialog = modal.confirm({
           title: _l('无创建应用权限'),
           content: _l('您当前所在的组织均没有创建应用的权限，请联系组织管理员。'),
           cancelButtonProps: {
@@ -381,6 +393,7 @@ const AgentLand = withRouter(props => {
           ? [currentProject, ...creatableProjects.filter(p => p.projectId !== currentProjectId)]
           : creatableProjects,
         startEntrySession,
+        modal.confirm,
       );
     })();
 
@@ -388,7 +401,7 @@ const AgentLand = withRouter(props => {
       mounted = false;
       if (closeDialog) closeDialog(false);
     };
-  }, [history, urlSessionId]);
+  }, [history, urlSessionId, modal]);
 
   useEffect(() => {
     if (!initialAnonRouteRef.current || anonHandledRef.current) return undefined;
@@ -450,7 +463,7 @@ const AgentLand = withRouter(props => {
       }
 
       if (!creatableProjects.length) {
-        closeDialog = Modal.confirm({
+        closeDialog = modal.confirm({
           title: _l('无创建应用权限'),
           content: _l('您当前所在的组织均没有创建应用的权限，请联系组织管理员。'),
           cancelButtonProps: {
@@ -476,6 +489,7 @@ const AgentLand = withRouter(props => {
           ? [currentProject, ...creatableProjects.filter(p => p.projectId !== currentProjectId)]
           : creatableProjects,
         claimSession,
+        modal.confirm,
       );
     }, 0);
 
@@ -484,7 +498,7 @@ const AgentLand = withRouter(props => {
       clearTimeout(timer);
       if (closeDialog) closeDialog(false);
     };
-  }, [history, urlSessionId]);
+  }, [history, urlSessionId, modal]);
 
   useEffect(() => {
     setTimeout(
@@ -543,8 +557,8 @@ const AgentLand = withRouter(props => {
 
   // ChatPanel 广播会话激活：新会话则回写 URL（history.replace 不触发重挂载）+ 高亮，并刷新左栏
   useEffect(() => {
-    const onSessionActive = ({ sessionId, title, persisted } = {}) => {
-      if (!sessionId) return;
+    const onSessionActive = ({ sessionId, title, persisted, drawerSessionScope } = {}) => {
+      if (!sessionId || drawerSessionScope) return;
       if (title !== undefined) setActiveSessionTitle(title || '');
       if (sessionId !== liveSessionRef.current) {
         liveSessionRef.current = sessionId;
@@ -575,17 +589,20 @@ const AgentLand = withRouter(props => {
     }
   }, [urlSessionId, mountSession]);
 
-  const handleNewChat = useCallback(() => {
+  const startNewChat = useCallback(() => {
     mountSession('');
     history.push(pathCompletion('/mingo', { hasDomain: false }));
   }, [history, mountSession]);
 
-  // 删除的是当前正在查看的会话：回到空白新会话，避免停留在已删会话
+  // 用户主动新建：运行中先确认，确认后终止再新建
+  const handleNewChat = useCallback(() => confirmLeaveRunningSession(modal, startNewChat), [modal, startNewChat]);
+
+  // 删除的是当前正在查看的会话：回到空白新会话，避免停留在已删会话（删除已有确认，不再追加运行中确认，直接终止）
   const handleDeleted = useCallback(
     deletedId => {
-      if (deletedId && deletedId === activeSessionId) handleNewChat();
+      if (deletedId && deletedId === activeSessionId) startNewChat();
     },
-    [activeSessionId, handleNewChat],
+    [activeSessionId, startNewChat],
   );
 
   const handleSelect = useCallback(
@@ -593,11 +610,14 @@ const AgentLand = withRouter(props => {
       const sessionId = session && session.sessionId;
 
       if (!sessionId || sessionId === activeSessionId) return;
-      mountSession(sessionId);
-      setActiveSessionTitle((session && session.title) || ''); // 选择项自带标题，立即回填（SESSION_ACTIVE 再兜底）
-      history.push(pathCompletion(`/mingo/chat/${sessionId}`, { hasDomain: false }));
+      // 运行中先确认，确认后终止再切换
+      confirmLeaveRunningSession(modal, () => {
+        mountSession(sessionId);
+        setActiveSessionTitle((session && session.title) || ''); // 选择项自带标题，立即回填（SESSION_ACTIVE 再兜底）
+        history.push(pathCompletion(`/mingo/chat/${sessionId}`, { hasDomain: false }));
+      });
     },
-    [activeSessionId, history, mountSession],
+    [activeSessionId, history, modal, mountSession],
   );
 
   // 新会话（无激活会话、未进入对话）展示 MingoWelcome 首页；有会话 / 已发起则交给 Agent 对话视图
@@ -607,6 +627,8 @@ const AgentLand = withRouter(props => {
 
   return (
     <Con className="t-flex t-flex-col">
+      {contextHolder}
+      {personalSettingHolder}
       <div className="t-flex-1 t-flex t-flex-row t-overflow-hidden Relative">
         {/* 左栏收起：左上角浮出「展开按钮 + mingo logo」（已无全局 header，logo 收进左栏/此处）。
              搭建/预览（builderVisible）三栏态下，展开 icon 改由 AppBuilder 中栏左上角承载，这里不再浮出，避免重复。 */}
@@ -640,6 +662,11 @@ const AgentLand = withRouter(props => {
                   <i className="icon icon-share shareIcon" onClick={() => setShareVisible(true)} />
                 </Tooltip>
               )}
+              {!!md?.global?.Account?.accountId && (
+                <Tooltip title={_l('个人设置')}>
+                  <i className="icon icon-settings settingIcon" onClick={() => openPersonalSetting()} />
+                </Tooltip>
+              )}
               {!!md?.global?.Account?.avatar && (
                 <Tooltip title={md?.global?.Account?.fullname}>
                   <div className="userAvatar" onClick={() => (location.href = getAccountPersonalUrl())}>
@@ -660,23 +687,27 @@ const AgentLand = withRouter(props => {
             <WelcomePane>
               <div className="welcomeInner">
                 <GlobalStoreProvider>
-                  <MingoWelcome onStartTask={handleWelcomeStartTask} landing />
+                  <MingoWelcome
+                    key={fromCompute ? JSON.stringify([computeProjectId, computeId, editingCompute]) : 'welcome'}
+                    onStartTask={handleWelcomeStartTask}
+                    landing
+                    computeEntry={
+                      fromCompute ? { projectId: computeProjectId, computeId, editing: editingCompute } : undefined
+                    }
+                  />
                 </GlobalStoreProvider>
               </div>
             </WelcomePane>
           ) : (
             <Agent
               key={`${mountToken}-${entrySessionId || 'default'}`}
+              // 三栏布局、会话由 URL 管理：见场景 landing
+              scene="landing"
               runtime={{
-                autoFocus: true,
-                contentTopInset: true,
-                disableSessionRestore: true,
                 autoOpenInitialBuilder:
                   !!autoOpenBuilderSessionId && pendingMountRef.current === autoOpenBuilderSessionId,
                 initialSessionId: entrySessionId || undefined,
                 projectId: entryProjectId || undefined,
-                // 落地页：搭建/预览时启用三栏布局（AppBuilder 中栏 + 对话右栏）
-                landingLayout: true,
               }}
             />
           )}
@@ -699,6 +730,7 @@ const AgentLand = withRouter(props => {
 AgentLand.propTypes = {
   match: PropTypes.shape({}),
   history: PropTypes.shape({}),
+  location: PropTypes.shape({ search: PropTypes.string }),
 };
 
 export default AgentLand;

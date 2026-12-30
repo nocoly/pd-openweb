@@ -6,7 +6,7 @@ import { conditionAdapter, formatQuickFilter, turnControl } from 'mobile/RecordL
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { DATE_TYPE } from 'src/utils/domain/worksheet/fastFilterConfig';
 import { FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
-import { validate } from 'src/utils/domain/worksheet/filterQuick';
+import { getQuickFilterScoreValues, validate } from 'src/utils/domain/worksheet/filterQuick';
 import { formatFilterValuesToServer } from 'src/utils/services/worksheet/quickFilter';
 
 const Item = styled.div`
@@ -56,6 +56,8 @@ const formatFilterValuesToText = (control, item) => {
   const { values } = item;
 
   switch (controlType) {
+    case WIDGETS_TO_API_TYPE_ENUM.SCORE:
+      return getQuickFilterScoreValues(item);
     case WIDGETS_TO_API_TYPE_ENUM.USER_PICKER: // 人员
       return values.map(v => v.fullname);
     case WIDGETS_TO_API_TYPE_ENUM.ORG_ROLE: // 角色
@@ -159,10 +161,6 @@ function QuickFilter(props) {
 
     if (quickFilter.length) {
       const formattedFilter = quickFilter.map(c => {
-        if (values[0] === 'isEmpty') {
-          c.filterType = 7;
-        }
-
         if (c.filterType === FILTER_CONDITION_TYPE.DATE_BETWEEN && c.dateRange !== 18) {
           c.filterType = FILTER_CONDITION_TYPE.DATEENUM;
         }
@@ -254,6 +252,8 @@ function QuickFilter(props) {
               filtersData={filtersData}
               projectId={props.projectId}
               appId={props.appId}
+              pageId={props.pageId}
+              filterGroupId={props.filterGroupId}
               showTextAdvanced={false}
               // worksheetId={props.worksheetId}
               onChange={(change = {}) => {

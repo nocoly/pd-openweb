@@ -32,11 +32,13 @@ const getAppLangDetail = async flowInfo => {
 };
 
 // 获取工作流基础信息
-export const getFlowInfo = processId => dispatch => {
+export const getFlowInfo = (processId, isCurrent) => dispatch => {
   process
     .getProcessPublish({ processId }, { isIntegration: location.pathname.indexOf('/integration') > -1 })
     .then(async result => {
+      if (isCurrent?.() === false) return;
       await getAppLangDetail(result);
+      if (isCurrent?.() === false) return;
 
       dispatch({
         type: 'GET_FLOW_INFO',
@@ -77,11 +79,13 @@ export const updatePublishState = obj => (dispatch, getState) => {
 
 // 获取工作流配置详情
 export const getProcessById =
-  (processId, count = 200) =>
+  (processId, count = 200, isCurrent) =>
   dispatch => {
     flowNode
       .get({ processId, count }, { isIntegration: location.pathname.indexOf('/integration') > -1 })
       .then(result => {
+        if (isCurrent?.() === false) return;
+
         const isSimple = count && Object.keys(result.flowNodeMap).length > count;
 
         dispatch({
@@ -90,7 +94,7 @@ export const getProcessById =
         });
 
         if (isSimple) {
-          getProcessById(processId, null)(dispatch);
+          getProcessById(processId, null, isCurrent)(dispatch);
         }
       });
   };

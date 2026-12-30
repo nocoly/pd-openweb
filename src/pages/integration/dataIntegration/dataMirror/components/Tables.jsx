@@ -204,10 +204,10 @@ function Controls(props) {
 
     const renderChild = (sourceItem, isLast) => {
       return (
-        <div className="flexRow alignItemsCenter w100 isChild controlL">
+        <div key={sourceItem.tableFieldName} className="flexRow alignItemsCenter w100 isChild controlL">
           {columnPopup.map(item => {
             return (
-              <div className={cx(`${item.dataIndex} flex flexShrink0`)}>
+              <div key={item.dataIndex} className={cx(`${item.dataIndex} flex flexShrink0`)}>
                 {item.render ? item.render(sourceItem, isLast) : sourceItem[item.dataIndex]}
               </div>
             );
@@ -240,7 +240,7 @@ function Controls(props) {
               <ListBox className="">
                 {(data || []).map((sourceItem, i) => {
                   return (
-                    <React.Fragment>
+                    <React.Fragment key={sourceItem.tableFieldName}>
                       <div key={i} className="flexRow alignItemsCenter w100 controlL">
                         {columnPopup.map((item, j) => {
                           return (

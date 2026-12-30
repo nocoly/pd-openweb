@@ -4,7 +4,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -20,7 +21,7 @@ const Comp = {
   refund: RefundOrder,
 };
 
-export default class Merchant extends Component {
+class Merchant extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -37,12 +38,21 @@ export default class Merchant extends Component {
   };
 
   render() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { currentTab, showHeader, disabledExportBtn } = this.state;
     const featureType = getFeatureStatus(Config.projectId, VersionProductType.PAY);
+    const tabName = (_.find(TABS, v => v.key === currentTab) || {}).label || _l('订单');
 
     return (
       <div className="orgManagementWrap">
-        <AdminTitle prefix={_l(`支付与开票 - ${(_.find(TABS, v => v.key === currentTab) || {}).label || '订单'}`)} />
+        <AdminTitle
+          prefix={
+            window.platformENV.isOverseas && !window.platformENV.isLocal
+              ? _l('支付 - %0', tabName)
+              : _l('支付与开票 - %0', tabName)
+          }
+        />
         {showHeader && (
           <div className="orgManagementHeader">
             <div className="tabBox">
@@ -121,3 +131,4 @@ export default class Merchant extends Component {
     );
   }
 }
+export default withOpeners(Merchant, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });

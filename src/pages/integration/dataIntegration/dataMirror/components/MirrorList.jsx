@@ -373,7 +373,7 @@ export default function MirrorList(props) {
         return (
           <div className="pRight8">
             <span>{item.creator}</span>
-            <span className="textTertiary">{_l(' 创建于 %0', formatDate(item.createDate))}</span>
+            <span className="textTertiary">{_l(' 创建于 %0', formatDate(item.createDate, props.projectId))}</span>
           </div>
         );
       },

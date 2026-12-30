@@ -2,28 +2,90 @@ import React, { lazy, Suspense, useCallback, useState } from 'react';
 import cx from 'classnames';
 import { Icon } from 'ming-ui';
 import { Dropdown as AntdDropdown, Drawer, Modal, Select, Tooltip } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import accountSetting from 'src/api/accountSetting';
 import externalPortalAjax from 'src/api/externalPortal';
 import AvatorInfo from 'src/components/UserInfoComponents/AvatorInfo.jsx';
 import { formatDataForPortalControl, renderText } from 'src/pages/Role/PortalCon/tabCon/util';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { emitter } from 'src/utils/platform/browser/dom';
-import { getDefaultThemeMode, setBodyThemeMode } from 'src/utils/platform/theme/theme';
+import { getThemeModePreference, setBodyThemeMode, setThemeModePreference } from 'src/utils/platform/theme/theme';
 import BindContactDialog from './BindContactDialog';
 import ChangeAccountDialog from './ChangeAccountDialog';
 import DelDialog from './DelDialog';
 import FindPwdDialog from './FindPwdDialog';
+import RecordEditPreference from './RecordEditPreference';
 import { ModalWrap, Wrap } from './style';
 import './index.less';
 
 const LoadableUserInfoDialog = lazy(() => import('src/pages/Role/PortalCon/components/UserInfoDialog'));
 
-const themeModes = [
+const getThemeModes = () => [
   { value: 'light', name: _l('浅色'), icon: 'light_mode' },
   { value: 'dark', name: _l('深色'), icon: 'dark_mode' },
   { value: 'system', name: _l('跟随设备'), icon: 'computer' },
 ];
 const DRAWER_WITH_USER_INFO_FOCUSABLE = { trap: false };
+
+function AvatarUploadDialog({ visible, onClose, appId, currentData, avatar, onAvatarUpdate }) {
+  return (
+    <Modal
+      open={visible}
+      wrapClassName="uploadAvatorDialogId"
+      width={browserIsMobile() ? '335px' : '980px'}
+      title={_l('上传头像')}
+      keyboard
+      footer={null}
+      onCancel={onClose}
+    >
+      <AvatorInfo
+        editAvatar={res => {
+          externalPortalAjax
+            .saveUserDetail({
+              appId,
+              exAccountId: md.global.Account.accountId,
+              newCell: (currentData || [])
+                .filter(o => ['avatar'].includes(o.alias))
+                .map(o => ({
+                  ...o,
+                  value: res.fileName,
+                })),
+            })
+            .then(res => {
+              const newAvatar = res.data.portal_avatar;
+              md.global.Account.avatar = newAvatar;
+              onAvatarUpdate && onAvatarUpdate(newAvatar);
+              onClose();
+            });
+        }}
+        avatar={(avatar || '').split('imageView2')[0]}
+        closeDialog={() => onClose()}
+      />
+    </Modal>
+  );
+}
+
+function AvatarUploadButton({ appId, currentData, avatar, onAvatarUpdate, editable }) {
+  const { open, holder } = useFunctionWrapComponent(AvatarUploadDialog);
+  return (
+    <>
+      {holder}
+      <div
+        className={cx('userImage', editable ? 'Hand' : 'noEditAvatar')}
+        onClick={editable ? () => open({ appId, currentData, avatar, onAvatarUpdate }) : undefined}
+      >
+        <img
+          className="avatarImg"
+          src={(avatar || '').split('imageView2')[0]}
+          style={{ width: 56, height: 56, borderRadius: '50%' }}
+        />
+        <div className="hoverAvatar">
+          <span className="Font20 icon-upload_pictures"></span>
+        </div>
+      </div>
+    </>
+  );
+}
 
 export default function PortalUserInfoDrawer(props) {
   const {
@@ -53,40 +115,6 @@ export default function PortalUserInfoDrawer(props) {
   const [showChangePwd, setShowChangePwd] = useState(false);
   const [type, setType] = useState('');
 
-  const handleUploadImg = useCallback(() => {
-    const modal = Modal.confirm({
-      wrapClassName: 'uploadAvatorDialogId',
-      width: browserIsMobile() ? '335px' : '980px',
-      title: _l('上传头像'),
-      footer: null,
-      content: (
-        <AvatorInfo
-          editAvatar={res => {
-            externalPortalAjax
-              .saveUserDetail({
-                appId,
-                exAccountId: md.global.Account.accountId,
-                newCell: (currentData || [])
-                  .filter(o => ['avatar'].includes(o.alias))
-                  .map(o => ({
-                    ...o,
-                    value: res.fileName,
-                  })),
-              })
-              .then(res => {
-                const newAvatar = res.data.portal_avatar;
-                md.global.Account.avatar = newAvatar;
-                onAvatarUpdate && onAvatarUpdate(newAvatar);
-                modal.destroy();
-              });
-          }}
-          avatar={(avatar || '').split('imageView2')[0]}
-          closeDialog={() => modal.destroy()}
-        />
-      ),
-    });
-  }, [appId, avatar, currentData, onAvatarUpdate]);
-
   const account =
     (currentData.find(o => [type !== 'email' ? 'portal_mobile' : 'portal_email'].includes(o.controlId)) || {}).value ||
     (currentData.find(o => ['portal_mobile'].includes(o.controlId)) || {}).value ||
@@ -101,13 +129,13 @@ export default function PortalUserInfoDrawer(props) {
 
   const currentLangKey = getCookie('i18n_langtag') || window.getDefaultLangKey();
   const langDropdownData = window.getAllowLangConfig().map(item => ({ label: item.value, value: item.key }));
-  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('themeMode') || getDefaultThemeMode());
+  const [themeMode, setThemeMode] = useState(getThemeModePreference);
 
   const handleThemeChange = useCallback(value => {
     setThemeMode(value);
     setBodyThemeMode(value);
     window.themeMode = value;
-    localStorage.setItem('themeMode', value);
+    setThemeModePreference(value);
     if (['dark', 'light'].includes(value)) {
       emitter.emit('CHANGE_THEME_MODE', value);
     } else {
@@ -155,19 +183,13 @@ export default function PortalUserInfoDrawer(props) {
           <div className="infoConBox flex">
             <div className="account flexRow alignItemsCenter">
               <div className="flex Font28 Bold">{md.global.Account.fullname}</div>
-              <div
-                className={cx('userImage', baseInfo?.portalSetResult?.editPersonalInfo ? 'Hand' : 'noEditAvatar')}
-                onClick={baseInfo?.portalSetResult?.editPersonalInfo ? handleUploadImg : undefined}
-              >
-                <img
-                  className="avatarImg"
-                  src={(avatar || '').split('imageView2')[0]}
-                  style={{ width: 56, height: 56, borderRadius: '50%' }}
-                />
-                <div className="hoverAvatar">
-                  <span className="Font20 icon-upload_pictures"></span>
-                </div>
-              </div>
+              <AvatarUploadButton
+                appId={appId}
+                currentData={currentData}
+                avatar={avatar}
+                onAvatarUpdate={onAvatarUpdate}
+                editable={baseInfo?.portalSetResult?.editPersonalInfo}
+              />
             </div>
 
             <div className="sectionBlock mTop24">
@@ -256,7 +278,7 @@ export default function PortalUserInfoDrawer(props) {
                   {_l('主题')}
                 </span>
                 <div className="themeSwitcher flexRow alignItemsCenter">
-                  {themeModes.map(item => (
+                  {getThemeModes().map(item => (
                     <Tooltip title={item.name} placement="bottom" key={item.value}>
                       <div
                         className={cx('themeSwitcherItem flexRow alignItemsCenter justifyContentCenter Hand', {
@@ -270,6 +292,7 @@ export default function PortalUserInfoDrawer(props) {
                   ))}
                 </div>
               </div>
+              {isMobile && visible && <RecordEditPreference />}
             </div>
 
             <div className="BorderTop mTop20" />

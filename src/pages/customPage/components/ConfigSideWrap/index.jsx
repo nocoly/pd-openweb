@@ -111,24 +111,6 @@ const Wrap = styled.div`
     height: 1px;
     background-color: var(--color-border-tertiary);
   }
-  .selectChartColor {
-    height: 40px;
-    box-sizing: border-box;
-    padding: 8px;
-    border-radius: 4px;
-    border: 1px solid var(--color-border-primary);
-    .colorBlock {
-      width: 24px;
-      height: 24px;
-    }
-    .colorName {
-      width: 200px;
-      margin-left: 7px;
-    }
-  }
-  .selectTitleSelect {
-    --hap-select-height: 40px;
-  }
   .label {
     width: 70px;
     margin-right: 20px;
@@ -233,7 +215,10 @@ export default props => {
           appPkg={appPkg}
           adjustScreen={adjustScreen}
           config={config}
-          updatePageInfo={updatePageInfo}
+          onChangeLayout={adjustScreen => {
+            updateModified(true);
+            updatePageInfo({ adjustScreen });
+          }}
           handleChangeConfig={handleChangeConfig}
         />
       </Wrap>

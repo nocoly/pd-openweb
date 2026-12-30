@@ -34,14 +34,19 @@ const EditorCon = styled.div`
 `;
 
 const SELECT_RECORD_BUTTON_STYLE = { minWidth: 72, flexShrink: 0 };
+const MODAL_INLINE_PADDING = 'var(--hap-padding-content-horizontal-lg, 24px)';
+const TEST_MODAL_STYLES = {
+  body: {
+    overflowX: 'hidden',
+    overflowY: 'auto',
+    marginInlineEnd: `calc(-1 * ${MODAL_INLINE_PADDING})`,
+    paddingInlineEnd: MODAL_INLINE_PADDING,
+  },
+};
 
 const TestCon = styled.div`
-  height: 480px;
   padding-bottom: 26px;
-  display: flex;
-  flex-direction: column;
   margin-top: 10px;
-  overflow: hidden;
   .header {
     height: 56px;
     font-size: 17px;
@@ -59,14 +64,6 @@ const TestCon = styled.div`
     height: 56px;
     overflow: hidden;
     padding-right: 50px;
-    .resultValue {
-      flex: 1;
-      margin-left: 10px;
-      font-weight: bold;
-      font-size: 20px;
-      color: var(--color-success);
-      white-space: nowrap;
-    }
     .name {
       font-size: 20px;
       font-weight: bold;
@@ -83,10 +80,12 @@ const TestCon = styled.div`
       color: var(--color-error);
     }
   }
-  .testForm {
-    flex: 1;
-    overflow-y: auto;
-    overflow-x: hidden;
+  .resultValue {
+    font-size: 14px;
+    font-weight: normal;
+    color: var(--color-text-primary);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
   }
 `;
 
@@ -177,12 +176,13 @@ export default function TestFunctionDialog(props) {
     <Modal
       open
       title={_l('函数测试')}
-      className="testFunctionDialog contentScroll"
+      className="testFunctionDialog"
       okText={_l('测试')}
       onOk={handleTest}
       onCancel={handleCancel}
       height={720}
       style={{ minWidth: width }}
+      styles={TEST_MODAL_STYLES}
     >
       {selectRecordsHolder}
       <Con>
@@ -244,13 +244,13 @@ export default function TestFunctionDialog(props) {
           <div className={cx('controlName', { error: testError })}>
             <span className="name ellipsis">{title}</span>
             <span className="equal">=</span>
-            {testResultValue && (
-              <span className="resultValue" title={testResultValue}>
-                <div className="ellipsis">{testResultValue}</div>
-              </span>
-            )}
           </div>
-          <div className="testForm">
+          {testResultValue && (
+            <div className="resultValue" title={testResultValue}>
+              {testResultValue}
+            </div>
+          )}
+          {!!formData.length && (
             <CustomFields
               from={3}
               flag={formFlag}
@@ -269,7 +269,7 @@ export default function TestFunctionDialog(props) {
                 }
               }}
             />
-          </div>
+          )}
         </TestCon>
       </Con>
     </Modal>

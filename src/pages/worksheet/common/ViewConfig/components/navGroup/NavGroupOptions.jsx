@@ -88,6 +88,9 @@ export default function NavGroupOptions({
       return (
         <WrapDrop key={item.key}>
           <NavShow
+            getType={34}
+            parentWorksheetId={currentSheetInfo?.worksheetId}
+            relationViewId={view.viewId}
             canShowAll
             canShowNull
             canShowAllNavLayer={data.type === 27 && navshow === '2'}
@@ -123,6 +126,9 @@ export default function NavGroupOptions({
           />
           {canSort && navshow !== '2' && (
             <NavSort
+              getType={34}
+              parentWorksheetId={currentSheetInfo?.worksheetId}
+              relationViewId={view.viewId}
               view={view}
               customitemsKey="customnavs"
               viewControlData={selectedControl}

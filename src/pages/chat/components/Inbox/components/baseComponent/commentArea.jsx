@@ -15,6 +15,7 @@ import createLinksForMessage from 'src/components/comment/utils/createLinksForMe
 import UploadFile from 'src/components/UploadFiles';
 import { formatMsgDate } from 'src/pages/chat/utils';
 import { htmlDecodeReg } from 'src/utils/core/string';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { buildSourceLink, formatTopic, splitSourceId } from '../../util';
@@ -22,13 +23,13 @@ import Avatar from './avatar';
 import ReplyTo from './replyTo';
 import UserLink from './userLink';
 
-const removeTopicConfirm = props => {
+const removeTopicConfirm = (props, modal) => {
   const { replyId, isDeleteAttachment } = props;
   const title = replyId ? _l('回复') : _l('评论');
   const header = isDeleteAttachment
     ? _l('%0带有的附件会被删除，确认要删除此%0吗？', title)
     : _l('确认要删除此%0吗？', title);
-  Modal.confirm({
+  modal.confirm({
     title: header,
     onOk: () => {
       removeTopic(props);
@@ -242,7 +243,13 @@ class CommentItem extends React.Component {
     const { attachment, projectId, appId } = this.props;
     return (
       <div className="mTop5">
-        <UploadFile isUpload={false} attachmentData={attachment} projectId={projectId} appId={appId} />
+        <UploadFile
+          isUpload={false}
+          attachmentData={attachment}
+          projectId={projectId}
+          appId={appId}
+          hideMore={isSandboxEnvironment()}
+        />
       </div>
     );
   }
@@ -317,7 +324,7 @@ class CommentItem extends React.Component {
                   sourceType,
                   removeCallback,
                 };
-                removeTopicConfirm(props);
+                removeTopicConfirm(props, this.props.modal);
               }}
             >
               {_l('删除')}
@@ -371,7 +378,7 @@ class CommentItem extends React.Component {
   }
 }
 
-export default class CommentArea extends React.Component {
+class CommentArea extends React.Component {
   static propTypes = {
     commentsProps: PropTypes.shape({
       comments: PropTypes.array,
@@ -494,7 +501,7 @@ export default class CommentArea extends React.Component {
                 onSubmit() {},
               };
               return (
-                <CommentItem key={props.discussionId} {...props}>
+                <CommentItem key={props.discussionId} {...props} modal={this.props.modal}>
                   <Commenter {...commenterProps} />
                 </CommentItem>
               );
@@ -548,3 +555,13 @@ export default class CommentArea extends React.Component {
     );
   }
 }
+
+export default React.forwardRef(function CommentAreaWithModal(props, ref) {
+  const [modal, contextHolder] = Modal.useModal();
+  return (
+    <>
+      {contextHolder}
+      <CommentArea {...props} modal={modal} ref={ref} />
+    </>
+  );
+});

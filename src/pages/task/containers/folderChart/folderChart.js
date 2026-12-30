@@ -1,4 +1,4 @@
-﻿import React, { Component } from 'react';
+import React, { Component } from 'react';
 import { renderToString } from 'react-dom/server';
 import { connect } from 'react-redux';
 import doT from 'dot';
@@ -7,7 +7,7 @@ import moment from 'moment';
 import filterXss from 'xss';
 import { Icon } from 'ming-ui';
 import { LoadDiv } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskFolderStatistics';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
 import DateFilter from 'src/components/DateFilter';
@@ -17,6 +17,7 @@ import chargeList from './tpl/chargeList.html';
 import customDom from './tpl/customDom.html';
 import folderChart from './tpl/folderChart.html';
 import folderChartMaxView from './tpl/folderChartMaxView.html';
+import { useFolderChartDialog } from './useFolderChartDialog';
 import './css/folderChart.less';
 
 const loading = renderToString(<LoadDiv />);
@@ -469,42 +470,38 @@ class FolderChart extends Component {
   folderChartMaxView(data) {
     const content = doT.template(folderChartMaxView)(data);
     // 弹出层
-    Modal.confirm({
-      wrapClassName: 'folderChartMaxView',
-      footer: null,
-      width: 860,
-      content: (
-        <div
-          dangerouslySetInnerHTML={{
-            __html: content,
-          }}
-        ></div>
-      ),
-      onCancel: () => {
-        rootMaxViewUpdateTime && rootMaxViewUpdateTime.unmount();
+    this.props.openFolderChart({
+      content,
+      onReady: () => {
+        if (folderChartSettings.type === 4) {
+          const type = $('.folderChartModel[data-id=' + folderChartSettings.chartView + ']').data('type');
+          const source = _.find(
+            folderChartSettings.data,
+            ({ controlId }) => controlId === folderChartSettings.chartView,
+          );
+
+          if (type === 9 || type === 10 || type === 11) {
+            $('#maxViewUpdateTime').addClass('Hidden');
+            // 渲染饼图
+            this.folderChartsPie('folderChartsMax', source);
+          } else {
+            $('#maxViewUpdateTime').removeClass('Hidden');
+            // 渲染柱状图
+            this.folderChartsBar('folderChartsMax', source);
+          }
+        } else {
+          this.renderMaxCustomTime();
+          // 渲染图表
+          this['folderCharts' + folderChartSettings.chartView]('folderChartsMax');
+        }
+      },
+      onDestroy: () => {
+        if (rootMaxViewUpdateTime) {
+          rootMaxViewUpdateTime.unmount();
+          rootMaxViewUpdateTime = null;
+        }
       },
     });
-
-    setTimeout(() => {
-      if (folderChartSettings.type === 4) {
-        const type = $('.folderChartModel[data-id=' + folderChartSettings.chartView + ']').data('type');
-        const source = _.find(folderChartSettings.data, ({ controlId }) => controlId === folderChartSettings.chartView);
-
-        if (type === 9 || type === 10 || type === 11) {
-          $('#maxViewUpdateTime').addClass('Hidden');
-          // 渲染饼图
-          this.folderChartsPie('folderChartsMax', source);
-        } else {
-          $('#maxViewUpdateTime').removeClass('Hidden');
-          // 渲染柱状图
-          this.folderChartsBar('folderChartsMax', source);
-        }
-      } else {
-        this.renderMaxCustomTime();
-        // 渲染图表
-        this['folderCharts' + folderChartSettings.chartView]('folderChartsMax');
-      }
-    }, 200);
   }
 
   renderChart(id, Chart, config) {
@@ -1302,4 +1299,4 @@ class FolderChart extends Component {
   }
 }
 
-export default connect(state => state.task)(FolderChart);
+export default withOpeners(connect(state => state.task)(FolderChart), { openFolderChart: useFolderChartDialog });

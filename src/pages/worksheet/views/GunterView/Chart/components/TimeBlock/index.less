@@ -1,9 +1,23 @@
 .timeBlockWrapper {
+  --plan-time-block-color: rgba(0, 0, 0, 0.56);
+
+  [data-theme='dark'] & {
+    --plan-time-block-color: rgba(255, 255, 255, 0.56);
+  }
+
   position: absolute;
   left: 0;
   top: 0;
   width: 100%;
   height: 100%;
+
+  .planTimeBlock {
+    position: absolute;
+    height: 5px;
+    border-radius: 3px;
+    background-color: var(--plan-time-block-color);
+    cursor: pointer;
+  }
 
   .groupingBlock {
     position: absolute;
@@ -39,6 +53,12 @@
     svg {
       fill: var(--color-primary);
     }
+    &.planMode > svg path {
+      fill: var(--record-block-background-color);
+      stroke: var(--record-block-color);
+      stroke-width: 2px;
+      vector-effect: non-scaling-stroke;
+    }
     .recordTitle {
       top: 4px;
       margin-left: 30px;
@@ -48,10 +68,49 @@
     position: absolute;
     top: 0;
     left: 0;
-    height: 14px;
+    height: 18px;
     border-radius: 2px;
     background-color: var(--color-primary);
     cursor: grab;
+    &.planMode:not(.missingStart):not(.missingEnd)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      border: 2px solid var(--record-block-color);
+      pointer-events: none;
+    }
+    &.missingStart,
+    &.missingEnd {
+      min-width: 18px;
+    }
+    &.planMode::before,
+    &.missingStart::before,
+    &.missingEnd::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background-color: var(--record-block-color, var(--color-primary));
+    }
+    &.planMode::before {
+      background-color: var(--record-block-background-color);
+    }
+    &.missingStart::before {
+      clip-path: polygon(9px 0, 100% 0, 100% 100%, 9px 100%, 0 50%);
+    }
+    &.missingEnd::before {
+      clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%);
+    }
+    .planArrowOutline {
+      position: absolute;
+      inset: 0;
+      fill: none;
+      stroke: var(--record-block-color);
+      stroke-width: 2px;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
     &:hover {
       .dragStart,
       .dragEnd {
@@ -61,26 +120,30 @@
     .dragStart,
     .dragEnd {
       position: absolute;
-      top: 3px;
+      top: 5px;
       cursor: col-resize;
       display: none;
       width: 4px;
       height: 8px;
       background: var(--color-background-primary);
       border: 1px solid var(--color-primary);
+      z-index: 1;
+    }
+    .recordTitle {
+      top: -1px;
     }
     .dragStart {
-      left: -2px;
+      left: -1px;
     }
     .dragEnd {
-      right: -2px;
+      right: -1px;
     }
   }
   .forward {
     color: var(--color-warning);
     position: absolute;
     left: -40px;
-    top: -6px;
+    top: -4px;
     font-size: 28px;
     &.isMilepost {
       top: 0;
@@ -103,6 +166,46 @@
       position: absolute;
       top: -5px;
     }
+    &.recordTitleWithDeviation {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: max-content;
+      max-width: none;
+    }
+    .recordTitleText {
+      min-width: 0;
+      max-width: 480px;
+    }
+    .planDeviationBadge {
+      padding: 0 4px;
+      border-radius: 3px;
+      font-size: 12px;
+      line-height: 20px;
+      &.error {
+        color: var(--color-error);
+        background-color: var(--color-error-bg);
+      }
+      &.success {
+        color: var(--color-success);
+        background-color: var(--color-success-bg);
+      }
+    }
+  }
+}
+
+.gunterPlanTooltip .planStatus {
+  &.neutral {
+    opacity: 0.7;
+  }
+  &.error {
+    color: var(--color-error);
+  }
+  &.success {
+    color: var(--color-success);
+  }
+  &.warning {
+    color: var(--color-warning);
   }
 }
 

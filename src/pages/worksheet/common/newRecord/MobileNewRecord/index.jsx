@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useRef, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ActionSheet, Button } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
@@ -9,7 +9,11 @@ import { MobilePopup } from 'ming-ui/antd-mobile-components';
 import mingoCreateIcon from 'src/components/Mingo/assets/ai_create_date.svg';
 import { canUseMingoOtherAssistant } from 'src/components/Mingo/permission';
 import MobileDraft from 'src/pages/Mobile/MobileDraft';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { getRequest } from 'src/utils/platform/browser/device';
+import { replaceHistoryLayer } from 'src/utils/platform/navigation/mobileNavigation';
+import { getRecordFillIds } from 'src/utils/services/ai/formFields';
+import { getTranslateInfo } from 'src/utils/services/app';
 import { removeTempRecordValueFromLocal } from 'src/utils/services/cache/record';
 import AdvancedSettingHandler from '../AdvancedSettingHandler';
 import NewRecordContent from '../NewRecordContent';
@@ -42,6 +46,11 @@ const BtnsWrap = styled.div`
   padding: 0 10px;
   box-sizing: border-box;
   z-index: 2;
+
+  &.appFooter {
+    height: 60px;
+    padding-bottom: 10px;
+  }
 
   &.confirm {
     border: none;
@@ -98,7 +107,7 @@ function NewRecord(props) {
     hideHeaderDraft = false,
     ...rest
   } = props;
-  const { appId, worksheetId, worksheetInfo = {} } = rest;
+  const { appId, worksheetInfo = {} } = rest;
   const newRecordContent = useRef(null);
   const cache = useRef({});
   const photoRecognitionRef = useRef(null);
@@ -106,14 +115,16 @@ function NewRecord(props) {
   const compositeInputRef = useRef(null);
   const voiceInputRef = useRef(null);
   const aiParseRef = useRef(null);
+  const aiRenderData = useRef([]);
+  const onFormRenderDataChange = useCallback(data => {
+    aiRenderData.current = data;
+  }, []);
   const propsRef = useRef(props);
 
   const [loading, setLoading] = useState();
   const [autoFill, setAutoFill] = useState(null);
-  // worksheetInfo 异步加载后 worksheetId 可能从空值变为真实值；固定 layerId，避免 Hook 将其误判为旧层卸载并触发 history.go。
-  const [historyLayerId] = useState(
-    () => `newRecord-${worksheetId || worksheetInfo.worksheetId || _.uniqueId('unknown-')}`,
-  );
+  // 每个新建弹层单独登记，工作表信息加载完成后仍沿用原有标识。
+  const [historyLayerId] = useState(() => _.uniqueId('newRecord-'));
 
   // 上传中、识别中 toast 显示
   const [aiToastVisible, setAiToastVisible] = useState(false);
@@ -129,6 +140,7 @@ function NewRecord(props) {
     (showDraftsEntry || location.pathname.includes('addRecord'));
   const showDraftList = !window.isPublicApp && !_.isEmpty(worksheetInfo);
   const showMingoCreate =
+    !isSandboxEnvironment() &&
     !window.isPublicApp &&
     !md.global.Account.isPortal &&
     canUseMingoOtherAssistant(_.get(worksheetInfo, 'projectId')) &&
@@ -377,6 +389,7 @@ function NewRecord(props) {
       setType: setAiToastType,
       setVisible: setAiToastVisible,
       propsRef,
+      getAiControlIds: () => getRecordFillIds(aiRenderData.current),
       aiParseRef,
       projectId,
       setFilledByAiMap: setMobileFilledByAiMap,
@@ -390,10 +403,17 @@ function NewRecord(props) {
     }
   };
 
+  const entityName = props.entityName || worksheetInfo.entityName;
+  const { recordName } = getTranslateInfo(
+    worksheetInfo.appId || appId,
+    null,
+    props.worksheetId || worksheetInfo.worksheetId,
+  );
+  const displayEntityName = recordName ?? (!entityName || entityName === '记录' ? _l('记录') : entityName);
   const header = (
     <div className="flexRow valignWrapper pTop15 pLeft20 pRight20 pBottom8">
       <div className="title Font18 textPrimary flex bold leftAlign ellipsis">
-        {advancedSetting.title || props.title || (props.entityName && _l('创建%0', props.entityName))}
+        {advancedSetting.title || props.title || ((!props.loading || entityName) && _l('创建%0', displayEntityName))}
       </div>
       {showDraftList && !hideHeaderDraft && (
         <MobileDraft
@@ -454,18 +474,21 @@ function NewRecord(props) {
       showTitle={false}
       autoFill={autoFill}
       onCancel={hideNewRecord}
+      onBeforeOpenRecord={notDialog ? undefined : rowId => replaceHistoryLayer(historyLayerId, rowId)}
       from={5}
       onManualWidgetChange={() => (cache.current.formChanged = true)}
       onSubmitBegin={() => setLoading(true)}
       onSubmitEnd={() => setLoading(false)}
       viewId=""
+      freeFieldViewId={rest.viewId}
       handleAdd={handleAdd}
+      onFormRenderDataChange={showMingoCreate ? onFormRenderDataChange : undefined}
       mobileFilledByAiMap={mobileFilledByAiMap}
     />
   );
 
   const footer = (
-    <BtnsWrap className="footerBox valignWrapper flexRow">
+    <BtnsWrap className={cx('footerBox valignWrapper flexRow', { appFooter: window.isMingDaoApp })}>
       {allowDraft && (
         <div className="flexColumn TxtCenter mLeft6 mRight6">
           <div onClick={submitDraft}>

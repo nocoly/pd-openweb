@@ -4,7 +4,7 @@ import cx from 'classnames';
 import styled from 'styled-components';
 import { Icon, UserHead } from 'ming-ui';
 import { Checkbox, Dropdown, Modal } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import SelectUser from 'mobile/components/SelectUser';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getTranslateInfo } from 'src/utils/services/app';
@@ -105,6 +105,7 @@ const UpdateUserWrap = styled.div`
 `;
 
 function UpdateUserDialog(props) {
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
   const { visible, appId, projectId, data } = props;
   const { onCancel, onOK } = props;
   const currentWorkItems = data.currentWorkItems || [];
@@ -114,7 +115,7 @@ function UpdateUserDialog(props) {
   const [newAccounts, setNewAccounts] = useState([]);
 
   const handleAddAccount = () => {
-    dialogSelectUser({
+    openDialogSelectUser({
       showMoreInvite: false,
       overlayClosable: false,
       SelectUserSettings: {
@@ -145,6 +146,7 @@ function UpdateUserDialog(props) {
         onOK(ids);
       }}
     >
+      {dialogSelectUserHolder}
       <UpdateUserWrap className="flexRow">
         <div className="flex original">
           {!!currentWorkItems.length && (

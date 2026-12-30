@@ -3,13 +3,15 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { UserHead } from 'ming-ui';
 import { Select, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectJob, dialogSelectOrgRole } from 'ming-ui/functions';
+import { useDialogSelectJob } from 'ming-ui/functions/dialogSelectJob';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { DEPARTMENT_ORGANIZE, USER_ORGANIZE, USER_TYPE } from '../../../enum';
 import { handleGlobalVariableName } from '../../../utils';
 import Tag from '../Tag';
 import './index.less';
 
-export default class Member extends Component {
+class Member extends Component {
   /**
    * 删除成员
    */
@@ -216,7 +218,7 @@ export default class Member extends Component {
   selectJob = index => {
     const { companyId } = this.props;
 
-    dialogSelectJob({
+    this.props.openDialogSelectJob({
       projectId: companyId,
       overlayClosable: false,
       unique: true,
@@ -241,7 +243,7 @@ export default class Member extends Component {
   selectOrgRole = index => {
     const { companyId } = this.props;
 
-    dialogSelectOrgRole({
+    this.props.openDialogSelectOrgRole({
       projectId: companyId,
       unique: true,
       onSave: roles => {
@@ -418,3 +420,8 @@ export default class Member extends Component {
     );
   }
 }
+
+export default withOpeners(Member, {
+  openDialogSelectJob: useDialogSelectJob,
+  openDialogSelectOrgRole: useDialogSelectOrgRole,
+});

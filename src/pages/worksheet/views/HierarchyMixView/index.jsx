@@ -31,6 +31,7 @@ import { ITEM_TYPE, SCROLL_CONFIG } from '../HierarchyView/config';
 import EmptyHierarchy from '../HierarchyView/EmptyHierarchy';
 import ToolBar from '../HierarchyView/ToolBar';
 import { hierarchyViewCanSelectFields } from '../HierarchyView/util';
+import '../HierarchyView/index.less';
 import './index.less';
 
 const RecordStructureWrap = styled.div`
@@ -634,9 +635,10 @@ function HierarchyMix(props) {
           searchData={props.searchData}
           updateSearchRecord={props.updateSearchRecord}
           view={view}
+          customButtons={browserIsMobile() ? props.mobileQuickFilterElement : undefined}
         />
       )}
-      {renderContent()}
+      {browserIsMobile() && props.mobileEmptyState ? props.mobileEmptyState : renderContent()}
       {createRecordVisible && (
         <NewRecord
           showFillNext

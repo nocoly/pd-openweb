@@ -1,21 +1,22 @@
-import React, { Fragment, useEffect } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { useSetState } from 'react-use';
 import HomeApiController from 'api/homeApp';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
-import { Icon, LoadDiv, ScrollView, Support } from 'ming-ui';
-import { Button, Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Icon, LoadDiv, ScrollView } from 'ming-ui';
+import { Button, Dropdown, Flex, Modal, Tooltip } from 'ming-ui/antd-components';
 import appManagementAjax from 'src/api/appManagement';
 import SelectDBInstance from 'src/pages/AppHomepage/AppCenter/components/SelectDBInstance';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
 import { downloadFile } from 'src/utils/platform/browser/download';
-import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectDate, formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { checkPermission, FEATURE_PERMISSION, hasFeaturePermission } from 'src/utils/services/security/permission';
 import EmptyStatus from '../../EmptyStatus';
 import EditInput from './EditInput.jsx';
@@ -23,8 +24,31 @@ import RestoreAppDialog from './RestoreAppDialog';
 
 const DANGER_BUTTON_PROPS = { danger: true };
 
+function getDownloadDataTip({ containData, dataStatus }) {
+  if (!containData) return '';
+  if (dataStatus === 0) return _l('不支持下载老数据');
+  if (dataStatus === 2) return _l('数据大于1GB，无法下载');
+  return '';
+}
+
+function getBackupStatusText({ expired, status, expiredSoon }) {
+  if (expired) return _l('已过期');
+
+  switch (status) {
+    case 1:
+      return _l('排队中...');
+    case 2:
+      return _l('备份中...');
+    case 10:
+      return _l('失败');
+    default:
+      return expiredSoon ? _l('即将过期') : _l('完成');
+  }
+}
+
 const ListWrap = styled.div`
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -62,6 +86,9 @@ const ListWrap = styled.div`
     > .name,
     > .backupFileName {
       flex: 1 1 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     > .backupType,
     > .backupTime,
@@ -87,8 +114,14 @@ const ListWrap = styled.div`
       }
     }
   }
+  .expiredHeader {
+    min-height: 48px;
+    margin-block-start: 16px;
+    padding-inline: 4px 10px;
+  }
   .header {
     height: 40px;
+    flex-shrink: 0;
   }
   .row {
     height: 60px;
@@ -104,9 +137,11 @@ const ListWrap = styled.div`
   }
 `;
 
-const DataDBInstances = [{ label: _l('系统默认数据库'), value: '' }];
-
 export default function BackupFiles(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const [showExpired, setShowExpired] = useState(false);
+  const [clearingExpired, setClearingExpired] = useState(false);
+  const clearExpiredRequest = useRef(null);
   const {
     appId,
     projectId,
@@ -122,9 +157,11 @@ export default function BackupFiles(props) {
   const [
     {
       isLoading,
+      hasError,
       fileList,
       pageIndex,
       total,
+      expiredTotal,
       orderType,
       actCurrentFileInfo,
       restoreAppVisible,
@@ -136,9 +173,11 @@ export default function BackupFiles(props) {
     setData,
   ] = useSetState({
     isLoading: true,
+    hasError: false,
     fileList: [],
     pageIndex: 1,
     total: 0,
+    expiredTotal: 0,
     orderType: 0,
     actCurrentFileInfo: backupInfo.actCurrentFileInfo,
     restoreAppVisible: backupInfo.restoreAppVisible || false,
@@ -197,7 +236,7 @@ export default function BackupFiles(props) {
 
   // 还原为新应用
   const restoreNewApp = item => {
-    Modal.confirm({
+    confirmModal.confirm({
       width: 500,
       title: _l('还原为新应用'),
       content: (
@@ -225,7 +264,7 @@ export default function BackupFiles(props) {
 
             if (res && res.length) {
               setData({
-                dataDBInstances: DataDBInstances.concat(list),
+                dataDBInstances: [{ label: _l('系统默认数据库'), value: '' }].concat(list),
                 DBInstancesDialog: true,
                 restoreItem: item,
               });
@@ -264,7 +303,7 @@ export default function BackupFiles(props) {
 
   // 删除备份
   const deleteBackup = item => {
-    Modal.confirm({
+    confirmModal.confirm({
       className: 'deleteBackupDialog',
       title: <span className="textError">{_l('删除备份')}</span>,
       content: _l('确定将备份文件“%0”删除吗？', item.backupFileName),
@@ -291,10 +330,34 @@ export default function BackupFiles(props) {
     });
   };
 
+  const clearExpiredBackups = () => {
+    if (readonly || clearingExpired) return;
+    confirmModal.confirm({
+      title: _l('确认清空过期记录'),
+      okText: _l('确认'),
+      cancelText: _l('取消'),
+      onOk: () => {
+        if (clearExpiredRequest.current) return clearExpiredRequest.current;
+        setClearingExpired(true);
+        clearExpiredRequest.current = window
+          .mdyAPI('AppManagement', 'DeleteExpiredBackupFiles', { projectId, appId })
+          .then(() => {
+            alert(_l('清空成功'));
+            return getList({ pageIndex: 1, orderType });
+          })
+          .finally(() => {
+            clearExpiredRequest.current = null;
+            setClearingExpired(false);
+          });
+        return clearExpiredRequest.current;
+      },
+    });
+  };
+
   // 下拉加载分页
   const onScrollEnd = () => {
     if (!isLoading && fileList.length < total) {
-      getList({ pageIndex: pageIndex + 1 });
+      getList({ pageIndex: pageIndex + 1, orderType });
     }
   };
 
@@ -309,11 +372,147 @@ export default function BackupFiles(props) {
     setData({ fileList: temp });
   };
 
+  const renderBackupFile = item => {
+    const { id, operator = {}, operationDateTime, status, containData, usage, dataStatus } = item;
+
+    const size =
+      usage / Math.pow(1024, 2) >= 1024
+        ? (usage / Math.pow(1024, 3)).toFixed(2) + 'GB'
+        : (usage / Math.pow(1024, 2)).toFixed(2) + 'MB';
+
+    const expired = item.isExpired === true;
+    const canDownloadBackup =
+      !expired && permissionType !== APP_ROLE_TYPE.DEVELOPERS_ROLE && status === 0 && sourceType !== 60;
+    const expiredSoon =
+      !expired && !!item.expireTime && moment(item.expireTime).subtract(10, 'days').isBefore(moment());
+
+    return (
+      <div key={id} className="row flexRow alignItemsCenter">
+        <div className="backupFileName pLeft10 flex ellipsis">
+          <EditInput actCurrentFileInfo={item} projectId={projectId} appId={appId} updateFileList={updateFileList} />
+        </div>
+        <div className="backupType">{containData ? _l('应用、数据') : _l('应用')}</div>
+        <div className="backupTime">{formatProjectTimeSpan(dateConvertToUserZone(operationDateTime), projectId)}</div>
+        <div className="size">{containData ? size : '-'}</div>
+        <div className="operator ellipsis">
+          {operator.accountId === 'user-system' ? _l('系统定期') : operator.fullname}
+        </div>
+        <div
+          className={cx('status', {
+            colorPrimary: _.includes([1, 2], status),
+            textSecondary: expired,
+            warningColor: expiredSoon && status === 0,
+          })}
+        >
+          {getBackupStatusText({ expired, status, expiredSoon })}
+
+          {(expired || expiredSoon) && item.expireTime && (
+            <Tooltip
+              title={_l(
+                '过期时间：%0',
+                formatProjectDate(dateConvertToUserZone(item.expireTime), projectId, 'HH:mm:ss'),
+              )}
+            >
+              <Icon icon="info_outline" className="textDisabled mLeft4" />
+            </Tooltip>
+          )}
+        </div>
+        {_.includes([0, 10], status) ? (
+          <div className="action">
+            <div className="pRight10 TxtRight">
+              {!readonly && !expired && status === 0 && (
+                <Button
+                  className="mRight20"
+                  color="default"
+                  variant="link"
+                  size="small"
+                  onClick={() => restoreApp(item)}
+                >
+                  {_l('还原')}
+                </Button>
+              )}
+              {canDownloadBackup && (
+                <Dropdown
+                  trigger={['click']}
+                  placement="bottomRight"
+                  menu={{
+                    items: [
+                      {
+                        key: 'downloadBackup',
+                        label: _l('下载应用'),
+                        onClick: () => downloadBackup(item),
+                      },
+                      containData && dataStatus === 1
+                        ? {
+                            key: 'downloadData',
+                            label: _l('下载数据'),
+                            onClick: () => downloadData(item),
+                          }
+                        : {
+                            key: 'downloadData',
+                            disabled: true,
+                            label: (
+                              <Tooltip title={getDownloadDataTip({ containData, dataStatus })}>
+                                <span>{_l('下载数据')}</span>
+                              </Tooltip>
+                            ),
+                          },
+                    ],
+                  }}
+                >
+                  <Button className="mRight20" color="default" variant="link" size="small">
+                    {_l('下载')}
+                  </Button>
+                </Dropdown>
+              )}
+              {!readonly && (
+                <Dropdown
+                  trigger={['click']}
+                  placement="bottomRight"
+                  menu={{
+                    items: [
+                      canDownloadBackup &&
+                        !isSandboxEnvironment() &&
+                        canCreateApp && {
+                          key: 'restoreNewApp',
+                          label: _l('还原为新应用'),
+                          onClick: () => restoreNewApp(item),
+                        },
+                      {
+                        key: 'delete',
+                        danger: true,
+                        label: _l('删除'),
+                        onClick: () => deleteBackup(item),
+                      },
+                    ].filter(Boolean),
+                  }}
+                >
+                  <Button color="default" variant="text" size="small" icon={<Icon icon="more_horiz" />} />
+                </Dropdown>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="action"></div>
+        )}
+      </div>
+    );
+  };
+
   const canCreateApp = hasFeaturePermission(projectId, FEATURE_PERMISSION.CREATE_APP);
+
+  const [expiredFiles, activeFiles] = _.partition(fileList, item => item.isExpired === true);
+  const hasExpired = expiredTotal > 0 || expiredFiles.length > 0;
 
   return (
     <Fragment>
-      {_.isEmpty(fileList) && !isLoading ? (
+      {modalContextHolder}
+      {hasError && !isLoading ? (
+        <Flex className="flex" vertical align="center" justify="center" gap={12}>
+          <span className="textTertiary">{_l('加载失败，请重试')}</span>
+          <Button onClick={() => getList({ pageIndex: 1, orderType })}>{_l('重新加载')}</Button>
+        </Flex>
+      ) : _.isEmpty(fileList) && !hasExpired && !isLoading ? (
         <EmptyStatus
           icon="cloud_sync"
           radiusSize={130}
@@ -360,199 +559,43 @@ export default function BackupFiles(props) {
             <LoadDiv className="mTop25" />
           ) : (
             <ScrollView className="flex" onScrollEnd={onScrollEnd}>
-              {fileList.map(item => {
-                const { id, operator = {}, operationDateTime, status, containData, usage, dataStatus } = item;
-
-                const size =
-                  usage / Math.pow(1024, 2) >= 1024
-                    ? (usage / Math.pow(1024, 3)).toFixed(2) + 'GB'
-                    : (usage / Math.pow(1024, 2)).toFixed(2) + 'MB';
-
-                // 已过期
-                const expired =
-                  (window.platformENV.isOverseas || window.platformENV.isLocal
-                    ? moment(item.operationDateTime)
-                        .add(md.global.SysSettings.appBackupRecycleDays, 'days')
-                        .format('YYYYMMDDHHmmss')
-                    : validLimit === -1
-                      ? moment(item.operationDateTime).add(1, 'year').format('YYYYMMDDHHmmss')
-                      : moment(item.operationDateTime).add(60, 'days').format('YYYYMMDDHHmmss')) <
-                  moment().format('YYYYMMDDHHmmss');
-                // 即将过期
-                const expiredSoon =
-                  (window.platformENV.isOverseas || window.platformENV.isLocal
-                    ? moment(item.operationDateTime)
-                        .add(md.global.SysSettings.appBackupRecycleDays, 'days')
-                        .subtract(10, 'days')
-                        .format('YYYYMMDDHHmmss')
-                    : validLimit === -1
-                      ? moment(item.operationDateTime).add(1, 'year').subtract(10, 'days').format('YYYYMMDDHHmmss')
-                      : moment(item.operationDateTime).add(50, 'days').format('YYYYMMDDHHmmss')) <
-                  moment().format('YYYYMMDDHHmmss');
-
-                return (
-                  <div key={id} className="row flexRow alignItemsCenter">
-                    <div className="backupFileName pLeft10 flex ellipsis">
-                      <EditInput
-                        actCurrentFileInfo={item}
-                        projectId={projectId}
-                        appId={appId}
-                        updateFileList={updateFileList}
-                      />
-                    </div>
-                    <div className="backupType">{containData ? _l('应用、数据') : _l('应用')}</div>
-                    <div className="backupTime">{createTimeSpan(dateConvertToUserZone(operationDateTime))}</div>
-                    <div className="size">{containData ? size : '-'}</div>
-                    <div className="operator ellipsis">
-                      {operator.accountId === 'user-system' ? _l('系统定期') : operator.fullname}
-                    </div>
-                    <div
-                      className={cx('status', {
-                        colorPrimary: _.includes([1, 2], status),
-                        textSecondary: expired,
-                        warningColor: expiredSoon && status === 0,
-                      })}
+              {activeFiles.map(renderBackupFile)}
+              {hasExpired && (
+                <Flex className="expiredHeader" justify="space-between" align="center">
+                  <Button
+                    color="default"
+                    variant="text"
+                    size="small"
+                    aria-expanded={showExpired}
+                    onClick={() => setShowExpired(!showExpired)}
+                  >
+                    <Flex align="center" gap={4}>
+                      {_l('已过期')}
+                      <Icon icon={showExpired ? 'arrow-down-border' : 'arrow-left-border'} />
+                    </Flex>
+                  </Button>
+                  {showExpired && !readonly && (
+                    <Button
+                      color="primary"
+                      variant="link"
+                      size="small"
+                      loading={clearingExpired}
+                      disabled={isLoading}
+                      onClick={clearExpiredBackups}
                     >
-                      {status === 1
-                        ? _l('排队中...')
-                        : status === 2
-                          ? _l('备份中...')
-                          : status === 10
-                            ? _l('失败')
-                            : expired
-                              ? _l('已过期')
-                              : expiredSoon
-                                ? _l('即将过期')
-                                : _l('完成')}
-
-                      {validLimit !== -1 && (expired || expiredSoon) ? (
-                        <Tooltip
-                          title={
-                            expired ? (
-                              <span>
-                                {_l('备份文件已过期，升级旗舰版后可恢复下载')}
-                                <Support
-                                  text={_l('了解更多')}
-                                  type={3}
-                                  href={pathCompletion(`/upgrade/choose?projectId=${projectId}&select=3`)}
-                                />
-                              </span>
-                            ) : (
-                              <span>
-                                {_l('备份文件即将到期，升级旗舰版延长有效期')}
-                                <Support
-                                  text={_l('了解更多')}
-                                  type={3}
-                                  href={pathCompletion(`/upgrade/choose?projectId=${projectId}&select=3`)}
-                                />
-                              </span>
-                            )
-                          }
-                        >
-                          <Icon icon="info_outline" className="textDisabled mLeft4" />
-                        </Tooltip>
-                      ) : (
-                        ''
-                      )}
-                    </div>
-                    {_.includes([0, 10], status) ? (
-                      <div className="action">
-                        <div className="pRight10 TxtRight">
-                          {!readonly && !expired && status === 0 && (
-                            <Button
-                              className="mRight20"
-                              color="default"
-                              variant="link"
-                              size="small"
-                              onClick={() => restoreApp(item)}
-                            >
-                              {_l('还原')}
-                            </Button>
-                          )}
-                          {!expired &&
-                            permissionType !== APP_ROLE_TYPE.DEVELOPERS_ROLE &&
-                            status === 0 &&
-                            sourceType !== 60 && (
-                              <Dropdown
-                                trigger={['click']}
-                                placement="bottomRight"
-                                menu={{
-                                  items: [
-                                    {
-                                      key: 'downloadBackup',
-                                      label: _l('下载应用'),
-                                      onClick: () => downloadBackup(item),
-                                    },
-                                    containData && dataStatus === 1
-                                      ? {
-                                          key: 'downloadData',
-                                          label: _l('下载数据'),
-                                          onClick: () => downloadData(item),
-                                        }
-                                      : {
-                                          key: 'downloadData',
-                                          disabled: true,
-                                          label: (
-                                            <Tooltip
-                                              title={
-                                                !containData ? (
-                                                  ''
-                                                ) : dataStatus === 0 ? (
-                                                  <span>{_l('不支持下载老数据')}</span>
-                                                ) : dataStatus === 2 ? (
-                                                  <span>{_l('数据大于1GB，无法下载')}</span>
-                                                ) : (
-                                                  ''
-                                                )
-                                              }
-                                            >
-                                              <span>{_l('下载数据')}</span>
-                                            </Tooltip>
-                                          ),
-                                        },
-                                  ],
-                                }}
-                              >
-                                <Button className="mRight20" color="default" variant="link" size="small">
-                                  {_l('下载')}
-                                </Button>
-                              </Dropdown>
-                            )}
-                          {!readonly && (
-                            <Dropdown
-                              trigger={['click']}
-                              placement="bottomRight"
-                              menu={{
-                                items: [
-                                  !expired &&
-                                    permissionType !== APP_ROLE_TYPE.DEVELOPERS_ROLE &&
-                                    canCreateApp &&
-                                    status === 0 &&
-                                    sourceType !== 60 && {
-                                      key: 'restoreNewApp',
-                                      label: _l('还原为新应用'),
-                                      onClick: () => restoreNewApp(item),
-                                    },
-                                  {
-                                    key: 'delete',
-                                    danger: true,
-                                    label: _l('删除'),
-                                    onClick: () => deleteBackup(item),
-                                  },
-                                ].filter(Boolean),
-                              }}
-                            >
-                              <Button color="default" variant="text" size="small" icon={<Icon icon="more_horiz" />} />
-                            </Dropdown>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="action"></div>
-                    )}
-                  </div>
-                );
-              })}
+                      {_l('清空过期记录')}
+                    </Button>
+                  )}
+                </Flex>
+              )}
+              {showExpired && expiredFiles.map(renderBackupFile)}
+              {!isLoading && fileList.length < total && (
+                <Flex justify="center">
+                  <Button color="primary" variant="link" onClick={onScrollEnd}>
+                    {_l('加载更多')}
+                  </Button>
+                </Flex>
+              )}
               {isLoading && pageIndex > 1 && <LoadDiv className="mTop15" />}
             </ScrollView>
           )}

@@ -9,7 +9,7 @@ import autoSize from 'ming-ui/components/AutoSize';
 import dataConnectorApi from '../../api/dataConnector';
 import dataSourceApi from '../../api/datasource';
 import syncTaskApi from '../../api/syncTask';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getCurrentProject } from 'src/utils/services/project';
 import { ROLE_TYPE } from '../constant';
 import { AddConnector } from './components';
@@ -167,6 +167,8 @@ const ConnectorCard = styled.div`
 `;
 
 function Connector(props) {
+  const { open: upgradeVersionDialog, holder: upgradeVersionHolder } = useUpgradeVersionDialog();
+
   const [connectorConfigData, setConnectorConfigData] = useSetState({});
   const [addVisible, setAddVisible] = useState(false);
   const [connectorList, setConnectorList] = useState([]);
@@ -228,114 +230,118 @@ function Connector(props) {
   };
 
   return (
-    <ScrollView>
-      <ConnectorWrapper>
-        <div className="headerWrapper">
-          <div className="headerContent">
-            <h3 className="Bold Font24">{_l('创建连接器')}</h3>
-            <p className="Font15 flexRow alignItemsCenter">
-              {_l('连接到外部数据源进行数据实时同步')}{' '}
-              <Support type={3} href="https://help.mingdao.com/integration/data-integration" text={_l('使用帮助')} />
-            </p>
-          </div>
-        </div>
+    <>
+      {upgradeVersionHolder}
 
-        <div className="formCardWrapper">
-          <FormCard>
-            {TYPES.map((item, i) => {
-              return (
-                <Fragment key={i}>
-                  <div className="flex">
-                    <div className="bold lineHeight20">{item.title}</div>
-                    <div ref={selectOptionListRef}>
-                      <Select
-                        className="selectItem"
-                        placeholder={_l('请选择')}
-                        notFoundContent={_l('暂无数据')}
-                        getPopupContainer={() => selectOptionListRef.current}
-                        showSearch={true}
-                        options={sourceOptionsData
-                          .filter(t => _.includes([ROLE_TYPE.ALL, item.key.toUpperCase()], t.roleType))
-                          .map(item => {
-                            return {
-                              ...item,
-                              label: (
-                                <div className="flexRow alignItemsCenter optionItem">
-                                  <div className="dsTypeIcon" style={{ background: item.iconBgColor }}>
-                                    <svg className="icon svg-icon" aria-hidden="true">
-                                      <use xlinkHref={`#icon${item.className}`} />
-                                    </svg>
+      <ScrollView>
+        <ConnectorWrapper>
+          <div className="headerWrapper">
+            <div className="headerContent">
+              <h3 className="Bold Font24">{_l('创建连接器')}</h3>
+              <p className="Font15 flexRow alignItemsCenter">
+                {_l('连接到外部数据源进行数据实时同步')}{' '}
+                <Support type={3} href="https://help.mingdao.com/integration/data-integration" text={_l('使用帮助')} />
+              </p>
+            </div>
+          </div>
+
+          <div className="formCardWrapper">
+            <FormCard>
+              {TYPES.map((item, i) => {
+                return (
+                  <Fragment key={i}>
+                    <div className="flex">
+                      <div className="bold lineHeight20">{item.title}</div>
+                      <div ref={selectOptionListRef}>
+                        <Select
+                          className="selectItem"
+                          placeholder={_l('请选择')}
+                          notFoundContent={_l('暂无数据')}
+                          getPopupContainer={() => selectOptionListRef.current}
+                          showSearch={true}
+                          options={sourceOptionsData
+                            .filter(t => _.includes([ROLE_TYPE.ALL, item.key.toUpperCase()], t.roleType))
+                            .map(item => {
+                              return {
+                                ...item,
+                                label: (
+                                  <div className="flexRow alignItemsCenter optionItem">
+                                    <div className="dsTypeIcon" style={{ background: item.iconBgColor }}>
+                                      <svg className="icon svg-icon" aria-hidden="true">
+                                        <use xlinkHref={`#icon${item.className}`} />
+                                      </svg>
+                                    </div>
+                                    <span className="nameText">{item.name}</span>
                                   </div>
-                                  <span className="nameText">{item.name}</span>
-                                </div>
-                              ),
-                              value: item.type,
-                            };
-                          })}
-                        value={_.get(connectorConfigData, [item.key, 'type'])}
-                        filterOption={(inputValue, option) => {
-                          return option.name.toLowerCase().includes(inputValue.toLowerCase());
-                        }}
-                        onChange={(_, value) => setConnectorConfigData({ [item.key]: value })}
-                      />
+                                ),
+                                value: item.type,
+                              };
+                            })}
+                          value={_.get(connectorConfigData, [item.key, 'type'])}
+                          filterOption={(inputValue, option) => {
+                            return option.name.toLowerCase().includes(inputValue.toLowerCase());
+                          }}
+                          onChange={(_, value) => setConnectorConfigData({ [item.key]: value })}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  {i === 0 && <Icon icon="arrow_down" className="arrowIcon" />}
-                </Fragment>
-              );
-            })}
+                    {i === 0 && <Icon icon="arrow_down" className="arrowIcon" />}
+                  </Fragment>
+                );
+              })}
 
-            <Button
-              type="primary"
-              className="nextButton"
-              disabled={!connectorConfigData.source || !connectorConfigData.dest}
-              onClick={onClickNext}
-            >
-              <span className="Font16 bold">{_l('下一步')}</span>
-            </Button>
-          </FormCard>
-        </div>
-
-        <ContentWrapper>
-          <h5 className="Bold Font17 textSecondary mBottom0">{_l('常用连接器')}</h5>
-          <div className="mTop16" style={{ margin: '0 -12px' }}>
-            {connectorList.map((item, index) => (
-              <ConnectorCard key={index} className={`connectorCardWidth${getRowCount()}`}>
-                <div
-                  className="connectorContent"
-                  onClick={() => {
-                    setConnectorConfigData({ source: item.source, dest: item.dest });
-                    onClickNext();
-                  }}
-                >
-                  <div className="divCenter TxtCenter flexColumn justifyContentCenter alignItemsCenter">
-                    <div className="typeIcon" style={{ background: _.get(item, 'source.iconBgColor') }}>
-                      <svg className="icon svg-icon" aria-hidden="true">
-                        <use xlinkHref={`#icon${_.get(item, 'source.className')}`} />
-                      </svg>
-                    </div>
-                    <div className="nameText">{_.get(item, 'source.name')}</div>
-                  </div>
-                  <Icon icon="arrow_down" className="arrowIcon Font20 mBottom30 mLeft24 mRight24" />
-                  <div className="divCenter TxtCenter flexColumn justifyContentCenter alignItemsCenter">
-                    <div className="typeIcon" style={{ background: _.get(item, 'dest.iconBgColor') }}>
-                      <svg className="icon svg-icon" aria-hidden="true">
-                        <use xlinkHref={`#icon${_.get(item, 'dest.className')}`} />
-                      </svg>
-                    </div>
-                    <div className="nameText">{_.get(item, 'dest.name')}</div>
-                  </div>
-                </div>
-              </ConnectorCard>
-            ))}
+              <Button
+                type="primary"
+                className="nextButton"
+                disabled={!connectorConfigData.source || !connectorConfigData.dest}
+                onClick={onClickNext}
+              >
+                <span className="Font16 bold">{_l('下一步')}</span>
+              </Button>
+            </FormCard>
           </div>
-        </ContentWrapper>
-      </ConnectorWrapper>
 
-      {addVisible && (
-        <AddConnector {...props} onClose={() => setAddVisible(false)} connectorConfigData={connectorConfigData} />
-      )}
-    </ScrollView>
+          <ContentWrapper>
+            <h5 className="Bold Font17 textSecondary mBottom0">{_l('常用连接器')}</h5>
+            <div className="mTop16" style={{ margin: '0 -12px' }}>
+              {connectorList.map((item, index) => (
+                <ConnectorCard key={index} className={`connectorCardWidth${getRowCount()}`}>
+                  <div
+                    className="connectorContent"
+                    onClick={() => {
+                      setConnectorConfigData({ source: item.source, dest: item.dest });
+                      onClickNext();
+                    }}
+                  >
+                    <div className="divCenter TxtCenter flexColumn justifyContentCenter alignItemsCenter">
+                      <div className="typeIcon" style={{ background: _.get(item, 'source.iconBgColor') }}>
+                        <svg className="icon svg-icon" aria-hidden="true">
+                          <use xlinkHref={`#icon${_.get(item, 'source.className')}`} />
+                        </svg>
+                      </div>
+                      <div className="nameText">{_.get(item, 'source.name')}</div>
+                    </div>
+                    <Icon icon="arrow_down" className="arrowIcon Font20 mBottom30 mLeft24 mRight24" />
+                    <div className="divCenter TxtCenter flexColumn justifyContentCenter alignItemsCenter">
+                      <div className="typeIcon" style={{ background: _.get(item, 'dest.iconBgColor') }}>
+                        <svg className="icon svg-icon" aria-hidden="true">
+                          <use xlinkHref={`#icon${_.get(item, 'dest.className')}`} />
+                        </svg>
+                      </div>
+                      <div className="nameText">{_.get(item, 'dest.name')}</div>
+                    </div>
+                  </div>
+                </ConnectorCard>
+              ))}
+            </div>
+          </ContentWrapper>
+        </ConnectorWrapper>
+
+        {addVisible && (
+          <AddConnector {...props} onClose={() => setAddVisible(false)} connectorConfigData={connectorConfigData} />
+        )}
+      </ScrollView>
+    </>
   );
 }
 

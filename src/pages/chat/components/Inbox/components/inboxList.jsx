@@ -5,10 +5,13 @@ import PropTypes from 'prop-types';
 import { ScrollView } from 'ming-ui';
 import { Button, Divider } from 'ming-ui/antd-components';
 import LoadDiv from 'ming-ui/components/LoadDiv';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import inboxController from 'src/api/inbox';
+import { useImportErrorModal } from 'src/pages/worksheet/components/socket/useWorksheetNoticeModals';
+import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import * as actions from '../../../redux/actions';
-import { LOADTYPES, NAMES, TYPES } from '../constants';
+import { INBOXTYPES, LOADTYPES, NAMES, TYPES } from '../constants';
 import { isWithinOneHour } from '../util';
 import Message from './inboxMessage';
 
@@ -66,8 +69,9 @@ let InboxList = class InboxList extends React.Component {
   fetchInboxList() {
     const requestVersion = ++this.requestVersion;
     const { pageIndex, list } = this.state;
-    const { clearUnread, inboxFavorite, type, filter } = this.props;
+    const { clearUnread, inboxFavorite, inboxType, type, filter } = this.props;
     const { user, startTime, endTime, appId } = filter || {};
+    const isMobileTaskInbox = inboxType === INBOXTYPES.TASK && browserIsMobile();
 
     this.ajaxRequest?.abort?.();
     this.setState({
@@ -76,7 +80,7 @@ let InboxList = class InboxList extends React.Component {
     });
     const ajaxRequest = inboxController.getInboxMessage({
       pageIndex,
-      pageSize: location.href.includes('windowChat') ? 20 : 10,
+      pageSize: location.href.includes('windowChat') && !isMobileTaskInbox ? 20 : 10,
       inboxFavorite: inboxFavorite ? 1 : 0,
       type,
       clearUnread,
@@ -147,6 +151,7 @@ let InboxList = class InboxList extends React.Component {
       return this.state.list.map((inboxItem, index) => (
         <Fragment key={inboxItem.inboxId}>
           <Message
+            openImportErrorModal={this.props.openImportErrorModal}
             {...{
               inboxItem,
             }}
@@ -215,4 +220,4 @@ let InboxList = class InboxList extends React.Component {
   }
 };
 InboxList = connect()(InboxList);
-export default InboxList;
+export default withOpeners(InboxList, { openImportErrorModal: useImportErrorModal });

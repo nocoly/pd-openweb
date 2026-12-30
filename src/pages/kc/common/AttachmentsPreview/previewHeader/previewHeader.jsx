@@ -3,7 +3,12 @@ import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useCreateShare } from 'src/components/createShare/createShare';
+import { useFolderSelectDialog } from 'src/components/kc/folderSelectDialog/folderSelectDialog';
+import { useShareAttachment } from 'src/components/shareAttachment/shareAttachment';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
 import { defaultWpsPreview, isWpsPreview, validateFileName } from '../../../utils';
@@ -29,6 +34,7 @@ class PreviewHeader extends React.Component {
     onClose: PropTypes.func,
     renameFile: PropTypes.func,
     saveToKnowlwdge: PropTypes.func,
+    openFolderSelectDialog: PropTypes.func,
     replaceAttachment: PropTypes.func,
     index: PropTypes.number,
     performUpdateItem: PropTypes.func,
@@ -57,47 +63,44 @@ class PreviewHeader extends React.Component {
   handleShareNode = attachment => {
     const attachmentType =
       attachment.previewAttachmentType === 'KC' ? 2 : attachment.previewAttachmentType === 'QINIU' ? 0 : 1;
-    import('src/components/shareAttachment/shareAttachment').then(share => {
-      const params = {
-        attachmentType,
-        attachmentContext: { ...this.props.extra, ...this.props.attachmentContext },
-      };
-      const sourceNode = attachment.sourceNode;
-      const isPicture = attachment.previewType === PREVIEW_TYPE.PICTURE;
+    const params = {
+      attachmentType,
+      openCreateShare: this.props.openCreateShare,
+      attachmentContext: { ...this.props.extra, ...this.props.attachmentContext },
+    };
+    const sourceNode = attachment.sourceNode;
+    const isPicture = attachment.previewType === PREVIEW_TYPE.PICTURE;
 
-      if (attachment.previewAttachmentType === 'KC') {
-        params.id = sourceNode.id;
-        params.name = sourceNode.name;
-        params.ext = '.' + sourceNode.ext;
-        params.size = sourceNode.size;
-        params.imgSrc = isPicture ? getShareImgSrc(attachment.viewUrl) : undefined;
-        params.node = sourceNode;
-      } else if (attachment.previewAttachmentType === 'COMMON') {
-        params.id = sourceNode.fileID;
-        params.name = sourceNode.originalFilename;
-        params.ext = sourceNode.ext;
-        params.size = sourceNode.filesize;
-        params.imgSrc = isPicture ? getShareImgSrc(attachment.viewUrl) : undefined;
-        params.node = '';
-      } else if (attachment.previewAttachmentType === 'QINIU') {
-        params.name = attachment.name;
-        params.ext = attachment.ext;
-        params.size = sourceNode.size || 0;
-        params.imgSrc = isPicture ? attachment.viewUrl : undefined;
-        params.qiniuPath = sourceNode.path;
-        params.node = isPicture
-          ? { ...sourceNode, previewUrl: attachment.viewUrl || sourceNode.previewUrl }
-          : sourceNode;
-      }
+    if (attachment.previewAttachmentType === 'KC') {
+      params.id = sourceNode.id;
+      params.name = sourceNode.name;
+      params.ext = '.' + sourceNode.ext;
+      params.size = sourceNode.size;
+      params.imgSrc = isPicture ? getShareImgSrc(attachment.viewUrl) : undefined;
+      params.node = sourceNode;
+    } else if (attachment.previewAttachmentType === 'COMMON') {
+      params.id = sourceNode.fileID;
+      params.name = sourceNode.originalFilename;
+      params.ext = sourceNode.ext;
+      params.size = sourceNode.filesize;
+      params.imgSrc = isPicture ? getShareImgSrc(attachment.viewUrl) : undefined;
+      params.node = '';
+    } else if (attachment.previewAttachmentType === 'QINIU') {
+      params.name = attachment.name;
+      params.ext = attachment.ext;
+      params.size = sourceNode.size || 0;
+      params.imgSrc = isPicture ? attachment.viewUrl : undefined;
+      params.qiniuPath = sourceNode.path;
+      params.node = isPicture ? { ...sourceNode, previewUrl: attachment.viewUrl || sourceNode.previewUrl } : sourceNode;
+    }
 
-      share.default(params, {
-        performUpdateItem: visibleType => {
-          if (visibleType) {
-            sourceNode.visibleType = visibleType;
-            this.props.performUpdateItem(sourceNode);
-          }
-        },
-      });
+    this.props.openShareAttachment(params, {
+      performUpdateItem: visibleType => {
+        if (visibleType) {
+          sourceNode.visibleType = visibleType;
+          this.props.performUpdateItem(sourceNode);
+        }
+      },
     });
   };
 
@@ -124,6 +127,8 @@ class PreviewHeader extends React.Component {
   };
 
   render() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const {
       attachment,
       fromType,
@@ -220,13 +225,16 @@ class PreviewHeader extends React.Component {
         }}
         clickShare={() => this.handleShareNode(attachment)}
         addKc={
+          !isSandboxEnvironment() &&
           showSaveToKnowlege &&
           md.global.Account.accountId &&
           !md.global.Account.isPortal &&
           !_.get(window, 'shareState.shareId')
         }
         canSaveToKnowlege={canSaveToKnowlege}
-        saveToKnowlwdge={type => this.props.saveToKnowlwdge(type)}
+        saveToKnowlwdge={type =>
+          this.props.saveToKnowlwdge(type, this.props.openCreateShare, this.props.openFolderSelectDialog)
+        }
         showOpenNewPage={
           _.isFunction(extra.openControlAttachmentInNewTab) &&
           attachment.previewAttachmentType !== 'QINIU' &&
@@ -254,6 +262,7 @@ class PreviewHeader extends React.Component {
         showSwitchHtmlPreview={showSwitchHtmlPreview}
         clickSwitchHtmlPreview={clickSwitchHtmlPreview}
         showShare={
+          !isSandboxEnvironment() &&
           canDownload &&
           showShare &&
           !md.global.Account.isPortal &&
@@ -301,4 +310,9 @@ function mapDispatchToProps(dispatch) {
   };
 }
 
-export default connect(mapStateToProps, mapDispatchToProps)(PreviewHeader);
+export default withOpeners(connect(mapStateToProps, mapDispatchToProps)(PreviewHeader), {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openCreateShare: useCreateShare,
+  openFolderSelectDialog: useFolderSelectDialog,
+  openShareAttachment: useShareAttachment,
+});

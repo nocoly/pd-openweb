@@ -4,9 +4,10 @@ import sheetAjax from 'src/api/worksheet.js';
 import { getCurrentValue } from 'src/components/Form/core/formUtils';
 import { controlState } from 'src/utils/domain/control/state';
 import RegExpValidator from 'src/utils/domain/validation/expression';
+import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
 import { compatibleMDJS } from 'src/utils/services/project';
 
-let timer = null;
+let pendingScanTimer;
 
 /**
  * 对接APP前置扫码
@@ -19,14 +20,17 @@ let timer = null;
  */
 export const handleAPPScanCode = ({
   controls,
+  getFormData,
   worksheetInfo,
+  masterRowId,
+  parentWorksheetId = worksheetInfo?.worksheetId,
   updateData = () => {},
   handleSubmit = () => {},
   onCancel = () => {},
-  handleReStart = () => {},
+  handleReStart,
   handOverNavigation = () => {},
+  isActive = () => true,
 }) => {
-  localStorage.removeItem('scanRelateRecordValues');
   if (!window.isMingDaoApp) return;
 
   // 允许扫码输入&在显示表单前先获取输入(文本、附件、关联记录)
@@ -54,8 +58,14 @@ export const handleAPPScanCode = ({
       controls,
       c => c.advancedSetting.createnext === '1' || (c.advancedSetting.getsave === '1' && !c.advancedSetting.createnext),
     ) !== -1;
-  clearTimeout(timer);
-  timer = setTimeout(() => {
+  let cancelled = false;
+  let submitting = false;
+  const active = () => !cancelled && isActive();
+  const relationValues = {};
+  const pendingRelations = new Map();
+  clearTimeout(pendingScanTimer);
+  const timer = setTimeout(() => {
+    if (!active()) return;
     compatibleMDJS('scanWithControls', {
       controls: scanCodeData,
       shouldStartWithControl: () => {
@@ -64,7 +74,7 @@ export const handleAPPScanCode = ({
         // 字段显示且非只读时, 返回true, 否则返回false
         // 返回false 后, App会继续请求下一个字段的情况
         // 如果没有其他字段了, 会调用success
-        return true;
+        return active();
       },
       updateH5watermark: h5watermark => {
         // 确认开始后, 如果是附件字段且包含h5watermak
@@ -82,6 +92,7 @@ export const handleAPPScanCode = ({
         return newText;
       },
       success: function (res) {
+        if (!active()) return;
         // 每个字段完成取值后都会执行一次
         const { finished, cid, result = {}, shouldRestart } = res || {};
         const { value } = result;
@@ -90,21 +101,51 @@ export const handleAPPScanCode = ({
         // shouldRestart // 用户放弃已存储的数据, 重新开始
 
         if (shouldRestart) {
-          handleReStart();
+          if (handleReStart) {
+            cancelled = true;
+            handleReStart();
+          }
+
           return;
         }
+
+        if (submitting) return;
 
         if (cid && value) {
           const currentControl = _.find(scanCodeData, v => v.controlId === cid);
 
+          if (!currentControl) return;
+
           if (currentControl.type === 29) {
             // 关联记录
-            handleRelateRow(currentControl, value, worksheetInfo, updateData);
+            pendingRelations.set(
+              cid,
+              Promise.resolve(
+                handleRelateRow(currentControl, value, worksheetInfo, updateData, {
+                  masterRowId,
+                  relationWorksheetId: parentWorksheetId,
+                  getFormData: () => getFormData?.() ?? scanFinishData,
+                  isActive: active,
+                  relationValues,
+                }),
+              ).catch(() => {
+                if (active()) {
+                  handleScanRelationLoaded({
+                    controlId: cid,
+                    controlName: currentControl.controlName,
+                    type: '2',
+                    msg: _l('操作失败，请稍后重试'),
+                  });
+                }
+
+                return false;
+              }),
+            );
           } else if (currentControl.type === 14) {
             // 附件
             const originValue = currentControl.value ? JSON.parse(currentControl.value) : [];
 
-            if (_.isObject(originValue)) {
+            if (_.isPlainObject(originValue)) {
               const { attachments = [], attachmentData = [] } = originValue;
               updateData({
                 controlId: cid,
@@ -133,10 +174,25 @@ export const handleAPPScanCode = ({
 
         // 执行至最后一个字段
         if (finished && isSave) {
-          handleSubmit(isContinueNext);
+          // 文本和附件沿用同步提交；旧调用方通过弹层或定时器提交，不返回保存结果。
+          if (!pendingRelations.size) {
+            handleSubmit(isContinueNext);
+            return;
+          }
+
+          submitting = true;
+          Promise.all([...pendingRelations.values()]).then(results => {
+            submitting = false;
+            if (!active()) return;
+            if (results.some(result => result === false)) return;
+
+            handleSubmit(isContinueNext);
+          });
         }
       },
       cancel: function () {
+        if (!active()) return;
+        cancelled = true;
         // 用户取消, H5端需要结束创建流程, 关闭创建页面
         handOverNavigation(true);
 
@@ -144,6 +200,12 @@ export const handleAPPScanCode = ({
       },
     });
   }, 200);
+  pendingScanTimer = timer;
+
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+  };
 };
 
 /**
@@ -154,54 +216,45 @@ export const handleAPPScanCode = ({
  * @param {*} updateData - 更新数据
  * @returns
  */
-export const handleRelateRow = (control = {}, content, worksheetInfo, updateData) => {
+export const handleRelateRow = (control = {}, content, worksheetInfo, updateData, relationContext = {}) => {
   const currentWorksheetId = control.dataSource;
 
   if (content.includes('worksheetshare') || content.includes('public/record')) {
     const shareId = (content.match(/\/worksheetshare\/(.*)/) || content.match(/\/public\/record\/(.*)/))[1];
-    sheetAjax
+    return sheetAjax
       .getShareInfoByShareId({
         shareId,
       })
       .then(result => {
+        if (relationContext.isActive && !relationContext.isActive()) return false;
         result = result.data || {};
         if (currentWorksheetId === result.worksheetId) {
-          getRelateData(control, content, { ...result, isShareLink: true }, worksheetInfo, updateData);
-        } else {
-          alert(_l('无法关联，此记录不在可关联的范围内'), 3);
-        }
-      });
-    return;
-  } else {
-    const result = content.match(/app\/(.*)\/(.*)\/(.*)\/row\/(.*)/);
-
-    if (result) {
-      const [, appId, worksheetId, viewId, rowId] = result;
-      const { scanlink } = _.get(control, 'advancedSetting') || {};
-
-      if (appId && worksheetId && viewId && rowId) {
-        if (scanlink !== '1') {
-          return;
-        }
-
-        if (currentWorksheetId === worksheetId) {
-          getRelateData(
+          return getRelateData(
             control,
             content,
-            { appId, worksheetId, viewId, rowId, isLink: true },
+            { ...result, isShareLink: true },
             worksheetInfo,
             updateData,
+            relationContext,
           );
         } else {
           alert(_l('无法关联，此记录不在可关联的范围内'), 3);
+          return false;
         }
-      } else {
-        getRelateData(control, content, {}, worksheetInfo, updateData);
-      }
-    } else {
-      getRelateData(control, content, {}, worksheetInfo, updateData);
-    }
+      });
   }
+
+  const result = content.match(/(?:^|\/)app\/([^/?#]+)\/([^/?#]+)\/(?:[^/?#]+\/)?row\/([^/?#]+)\/?(?:[?#].*)?$/);
+  if (!result) return getRelateData(control, content, {}, worksheetInfo, updateData, relationContext);
+
+  const [, appId, worksheetId, rowId] = result;
+  if (control.advancedSetting?.scanlink !== '1') return false;
+  if (currentWorksheetId !== worksheetId) {
+    alert(_l('无法关联，此记录不在可关联的范围内'), 3);
+    return false;
+  }
+
+  return getRelateData(control, content, { appId, rowId, isLink: true }, worksheetInfo, updateData, relationContext);
 };
 
 /**
@@ -213,13 +266,14 @@ export const handleRelateRow = (control = {}, content, worksheetInfo, updateData
  * @param {*} updateData - 更新数据
  * @returns
  */
-const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, updateData) => {
+const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, updateData, relationContext = {}) => {
   const { controlId, controlName } = control;
   const { scanlink, scancontrol, scancontrolid } = _.get(control, 'advancedSetting') || {};
   const scanControl =
     _.find(_.get(worksheetInfo, 'template.controls') || [], it => it.controlId === scancontrolid) || {};
 
-  const handleRelateResult = firstRow => {
+  const handleRelateResult = (firstRow = {}) => {
+    if (relationContext.isActive && !relationContext.isActive()) return false;
     const titleControl = _.find(_.get(control, 'relationControls'), i => i.attribute === 1) || {};
     const nameValue = titleControl ? firstRow[titleControl.controlId] : undefined;
     const relateDataInfo =
@@ -235,13 +289,10 @@ const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, up
           }
         : {};
     let isNoRepeat = true;
-    const scanRelateRecordValues = localStorage.getItem('scanRelateRecordValues')
-      ? JSON.parse(localStorage.getItem('scanRelateRecordValues'))
-      : {};
+    const scanRelateRecordValues = relationContext.relationValues || {};
 
     if (!scanRelateRecordValues[control.controlId] && !_.isEmpty(relateDataInfo)) {
       scanRelateRecordValues[control.controlId] = [relateDataInfo];
-      localStorage.setItem('scanRelateRecordValues', JSON.stringify(scanRelateRecordValues));
     } else {
       const currentRelateRecords = scanRelateRecordValues[control.controlId];
       isNoRepeat = _.findIndex(currentRelateRecords || [], v => v.sid === relateDataInfo.sid) === -1;
@@ -249,7 +300,6 @@ const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, up
         !_.isEmpty(relateDataInfo) && _.findIndex(currentRelateRecords || [], v => v.sid === relateDataInfo.sid) === -1
           ? currentRelateRecords.concat(relateDataInfo)
           : currentRelateRecords;
-      localStorage.setItem('scanRelateRecordValues', JSON.stringify(scanRelateRecordValues));
     }
 
     if (!_.isEmpty(firstRow)) {
@@ -268,11 +318,12 @@ const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, up
       type: !isNoRepeat ? '3' : _.isEmpty(firstRow) ? '1' : undefined,
       msg: !isNoRepeat ? undefined : _.isEmpty(firstRow) ? _l('无法关联，此记录不在可关联的范围内') : undefined,
     });
+    return !_.isEmpty(firstRow);
   };
 
   if (
     (scanlink !== '1' && RegExpValidator.isURL(content)) ||
-    (scancontrol !== '1' && !RegExpValidator.isURL(content))
+    (scancontrol !== '1' && !extra.isLink && !RegExpValidator.isURL(content))
   ) {
     handleScanRelationLoaded({
       controlId,
@@ -281,7 +332,7 @@ const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, up
       rowId: '',
       type: '2',
     });
-    return;
+    return false;
   }
 
   // isShareLink: 分享链接, isLink: 内部链接
@@ -289,7 +340,7 @@ const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, up
 
   // 处理公开分享链接（getFilterRows无权限访问）
   if (isShareLink) {
-    sheetAjax
+    return sheetAjax
       .getRowDetail({
         appId,
         worksheetId,
@@ -300,40 +351,54 @@ const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, up
         getType: 1,
       })
       .then(res => {
-        handleRelateResult(res.rowData ? JSON.parse(res.rowData) : undefined);
+        return handleRelateResult(res.rowData ? JSON.parse(res.rowData) : undefined);
       });
-    return;
   }
 
   const requestParams = {
     appId,
     worksheetId: control.dataSource,
     relationWorksheetId: worksheetInfo.worksheetId,
-    controlId: control.controlId,
-    viewId,
     searchType: 1,
+    status: 1,
+    getType: 7,
+    controlId,
+    // 预扫码通过主表、主记录和关联字段校验来源；新建记录没有主记录 ID。
+    ...(!window.isPublicWorksheet && {
+      relationWorksheetId: relationContext.relationWorksheetId || worksheetInfo.worksheetId,
+      masterRowId: relationContext.masterRowId,
+      relationControId: controlId,
+    }),
+  };
+  const getRows = window.isPublicWorksheet ? publicWorksheetAjax.getRelationRows : sheetAjax.chooseRelationRows;
+  const filterControls = getFilter({
+    control: { ...control, recordId: relationContext.masterRowId || control.recordId },
+    formData: relationContext.getFormData?.() ?? worksheetInfo.template?.controls,
+    appId: worksheetInfo.appId || appId,
+  });
+  if (filterControls === false) return handleRelateResult();
+
+  if (isLink) {
+    return getRows({
+      ...requestParams,
+      filterControls: [
+        ...filterControls,
+        { controlId: 'rowid', dataType: 2, spliceType: 1, filterType: 2, dynamicSource: [], values: [rowId] },
+      ],
+    }).then(res => handleRelateResult(_.find(res.data, { rowid: rowId })));
+  }
+
+  return getRows({
+    ...requestParams,
     pageSize: 20,
     pageIndex: 1,
-    status: 1,
     isGetWorksheet: true,
-    getType: 7,
     sortControls: [],
-    filterControls: rowId
-      ? [
-          {
-            controlId: 'rowid',
-            dataType: 2,
-            spliceType: 1,
-            filterType: 2,
-            dynamicSource: [],
-            values: [rowId],
-          },
-        ]
-      : [],
-    keyWords: isLink || (scancontrol === '1' && scancontrolid) ? '' : content,
+    filterControls,
+    keyWords: scancontrol === '1' && scancontrolid ? '' : content,
     langType: window.shareState.shareId ? getCurrentLangCode() : undefined,
     fastFilters:
-      scancontrol === '1' && scancontrolid && !rowId
+      scancontrol === '1' && scancontrolid
         ? [
             {
               controlId: scancontrolid,
@@ -348,14 +413,7 @@ const getRelateData = (control = {}, content, extra = {}, worksheetInfo = {}, up
             },
           ]
         : [],
-  };
-
-  const getFilterRowsPromise = window.isPublicWorksheet ? publicWorksheetAjax.getRelationRows : sheetAjax.getFilterRows;
-
-  getFilterRowsPromise(requestParams).then(res => {
-    const firstRow = res.data && res.data.length ? res.data[0] : {};
-    handleRelateResult(firstRow);
-  });
+  }).then(res => handleRelateResult(res.data?.[0]));
 };
 
 // 关联记录关联成功将当前关联数据通过js sdk返回给APP

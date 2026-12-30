@@ -7,6 +7,7 @@ import ClickAway from 'ming-ui/components/ClickAway';
 import DatePicker from 'src/components/Form/DesktopForm/widgets/Date';
 import { renderText } from 'src/utils/domain/control/display';
 import { WORKSHEETTABLE_FROM_MODULE } from 'src/utils/domain/worksheet/constants';
+import { getCurrentProject } from 'src/utils/services/project';
 import EditableCellCon from '../EditableCellCon';
 import CellErrorTips from './comps/CellErrorTip';
 
@@ -119,8 +120,10 @@ export default class Date extends React.Component {
       ignoreErrorMessage,
       appId,
       masterAppId,
+      projectId,
     } = this.props;
     const { value } = this.state;
+    const dateFormat = getCurrentProject(projectId).dateFormat;
     let cellPopupContainer = popupContainer;
 
     if (
@@ -157,9 +160,9 @@ export default class Date extends React.Component {
             {value ? (
               <div
                 className={cx('worksheetCellPureString userSelectNone ellipsis', { linelimit: needLineLimit })}
-                title={renderText({ ...cell, value }, { appId: masterAppId || appId })}
+                title={renderText({ ...cell, value }, { appId: masterAppId || appId, dateFormat })}
               >
-                {renderText({ ...cell, value }, { appId: masterAppId || appId })}
+                {renderText({ ...cell, value }, { appId: masterAppId || appId, dateFormat })}
               </div>
             ) : (
               <div className="w100 h100" />

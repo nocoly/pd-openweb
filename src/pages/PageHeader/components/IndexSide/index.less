@@ -12,10 +12,26 @@
   left: 0;
   box-sizing: border-box;
   width: 320px;
-  padding-bottom: 213px;
+  padding-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background-color: var(--color-background-card);
   box-shadow: var(--shadow-xl);
   z-index: 20;
+
+  > .indexSideHeaderWrap,
+  > .inputWrap,
+  > .cooperateWrap,
+  > .foldAllWrap {
+    flex-shrink: 0;
+  }
+
+  .sideAppList {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
 
   .indexSideHeaderWrap {
     box-sizing: border-box;

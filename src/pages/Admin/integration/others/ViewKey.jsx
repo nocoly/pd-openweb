@@ -1,11 +1,12 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
-import { VerifyPasswordConfirm } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import AuthorizationController from 'src/api/authorization';
 
-export default class ViewKey extends Component {
+class ViewKey extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -79,7 +80,7 @@ export default class ViewKey extends Component {
             onCancel={() => {
               this.handleChangeVisible(false);
             }}
-            onOk={() => VerifyPasswordConfirm.confirm({ onOk: this.updateKey })}
+            onOk={() => this.props.openVerifyPasswordConfirm({ onOk: this.updateKey })}
           >
             <div className="subLabel">{_l('重新生成将会影响到已经使用该密钥信息的服务，请确认操作')}</div>
           </Modal>
@@ -137,3 +138,5 @@ export default class ViewKey extends Component {
     );
   }
 }
+
+export default withOpeners(ViewKey, { openVerifyPasswordConfirm: useVerifyPasswordConfirm });

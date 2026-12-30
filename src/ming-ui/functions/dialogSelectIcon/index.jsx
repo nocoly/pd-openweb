@@ -5,8 +5,10 @@ import _ from 'lodash';
 import { bool, func, number, string } from 'prop-types';
 import { Icon, IconTabs } from 'ming-ui';
 import { Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { getThemeColors } from 'src/utils/services/project';
-import dialogSelectColor from '../dialogSelectColor';
+import { useDialogSelectColor } from '../dialogSelectColor';
 import AppNavStyle from './AppNavStyle';
 import './index.less';
 
@@ -128,11 +130,11 @@ export class SelectIcon extends Component {
               icon="add"
               className="textDisabled Font20"
               onClick={() => {
-                dialogSelectColor({
+                this.props.openDialogSelectColor({
                   onSave: color => {
                     const colors = [color].concat(customColors).slice(0, 5);
                     this.setState({ customColors: colors });
-                    localStorage.setItem('customColors', colors);
+                    safeLocalStorageSetItem('customColors', colors);
                     this.handleSelectColor(color);
                   },
                 });
@@ -258,7 +260,8 @@ export class SelectIcon extends Component {
             <IconTabs
               handleClick={this.handleClick}
               {..._.pick(this.state, ['iconColor', 'icon', 'lightColor', 'navColor'])}
-              {..._.pick(this.props, ['hideCustom', 'projectId'])}
+              projectId={projectId}
+              hideCustom={this.props.hideCustom || isSandboxEnvironment()}
               onClearIcon={
                 onClearIcon
                   ? () => {
@@ -275,44 +278,53 @@ export class SelectIcon extends Component {
   }
 }
 
-export function dialogSelectIcon(options = {}) {
-  let modal;
-  const colorList = getThemeColors(options.projectId);
-  const title = options.showNavigationConfig
+const getDialogSelectIconProps = props => ({
+  ...props,
+  onSelectCancel: props.onCancel,
+  closeFnName: 'onDestroy',
+});
+
+export function DialogSelectIconModal(props) {
+  const { holder: dialogSelectColorHolder, open: openDialogSelectColor } = useDialogSelectColor();
+  const { onClose, onDestroy, onSelectCancel } = props;
+  const colorList = getThemeColors(props.projectId);
+  const title = props.showNavigationConfig
     ? _l('应用名称和外观')
-    : options.hideInput
+    : props.hideInput
       ? _l('修改图标')
       : _l('修改名称和图标');
-  const handlePopState = () => modal.destroy();
+
+  React.useEffect(() => {
+    const handlePopState = () => onDestroy?.();
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
 
   const handleCancel = () => {
-    if (_.isFunction(options.onCancel)) {
-      options.onCancel();
-    }
+    onSelectCancel?.();
+    onClose();
   };
 
-  const handleContentCancel = () => {
-    modal.destroy();
-    handleCancel();
-  };
-
-  modal = Modal.info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    className: 'selectIconDialog',
-    content: <SelectIcon {...options} onCancel={handleContentCancel} />,
-    footer: null,
-    mask: { closable: options.overlayClosable !== false },
-    onCancel: handleCancel,
-    styles: MODAL_STYLES,
-    title,
-    width: options.hideColor || !colorList.length ? 570 : 960,
-    zIndex: options.zIndex,
-  });
-
-  window.addEventListener('popstate', handlePopState);
-
-  return modal;
+  return (
+    <Modal
+      open={props.visible}
+      centered
+      className="selectIconDialog"
+      footer={null}
+      mask={{ closable: props.overlayClosable !== false }}
+      onCancel={handleCancel}
+      styles={MODAL_STYLES}
+      title={title}
+      width={props.hideColor || !colorList.length ? 570 : 960}
+      zIndex={props.zIndex}
+    >
+      {dialogSelectColorHolder}
+      <SelectIcon {...props} onCancel={handleCancel} openDialogSelectColor={openDialogSelectColor} />
+    </Modal>
+  );
 }
 
-export default dialogSelectIcon;
+export function useDialogSelectIcon() {
+  return useFunctionWrapComponent(DialogSelectIconModal, getDialogSelectIconProps);
+}

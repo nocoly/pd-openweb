@@ -4,10 +4,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, UserHead } from 'ming-ui';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import sheetAjax from 'src/api/worksheet';
 import { useAddRecord } from 'worksheet/common/newRecord/addRecord';
 import { openControlAttachmentInNewTab } from 'worksheet/controllers/record';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import emptyCover from 'src/pages/worksheet/assets/emptyCover.png';
 import { isSameType } from 'src/pages/worksheet/common/ViewConfig/util.js';
 import CellControl from 'src/pages/worksheet/components/CellControls/index.jsx';
@@ -165,7 +166,7 @@ const TbWrap = styled.div`
   }
 `;
 
-export default function GroupCon(props) {
+function GroupCon(props) {
   const { open: openAddRecord, holder: addRecordHolder } = useAddRecord();
   const headContainer = useRef(null);
   const tbodyContainer = useRef(null);
@@ -348,7 +349,7 @@ export default function GroupCon(props) {
           rowId,
         });
         const { coverCid } = view;
-        previewAttachments(
+        props.openPreviewAttachments(
           {
             index: 0,
             attachments: allAttachments.map(attachment =>
@@ -430,6 +431,7 @@ export default function GroupCon(props) {
             {displayControlsInfo.map((o, index) => {
               return (
                 <TbWrap
+                  key={o.controlId}
                   className="tb Relative flexRow alignItemsCenter h100"
                   style={{ width: isM ? '100%' : widthConfig[index + 1] || minControlWidth }}
                 >
@@ -544,6 +546,7 @@ export default function GroupCon(props) {
             const hoverHandlers = getResourceRowHoverHandlers(viewId, i);
             return (
               <div
+                key={o.key}
                 className="th flexRow alignItemsCenter Relative"
                 id={`resourceGroup_${viewId}_${i}`}
                 style={{
@@ -585,6 +588,7 @@ export default function GroupCon(props) {
                       : widthConfig[index + 1] || minControlWidth;
                   return (
                     <TbWrap
+                      key={it.controlId}
                       className={cx('tb overflow_ellipsis WordBreak h100 flexRow alignItemsCenter')}
                       style={{
                         width: tbW,
@@ -679,3 +683,5 @@ export default function GroupCon(props) {
     </Wrap>
   );
 }
+
+export default withOpeners(GroupCon, { openPreviewAttachments: usePreviewAttachments });

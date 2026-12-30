@@ -2,14 +2,15 @@ import React, { Component } from 'react';
 import update from 'immutability-helper';
 import _ from 'lodash';
 import { arrayOf, func, shape, string } from 'prop-types';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { getTabTypeBySelectUser } from 'src/utils/domain/control/controlSelection';
 import { DYNAMIC_FROM_MODE } from 'src/utils/domain/control/dynamicValueConfig';
 import { DynamicInput, OtherFieldList, SelectOtherField } from '../components';
 import { DynamicValueInputWrap } from '../styled';
 
-export default class DateInput extends Component {
+class DateInput extends Component {
   static propTypes = {
     onDynamicValueChange: func,
     dynamicValue: arrayOf(shape({ cid: string, rcid: string, staticValue: string })),
@@ -93,7 +94,7 @@ export default class DateInput extends Component {
   openUserDialog = () => {
     const { globalSheetInfo, selectedAccountIds, unique } = this.getUserSelectContext();
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       showMoreInvite: false,
       title: _l('设置默认人员'),
       SelectUserSettings: {
@@ -125,6 +126,7 @@ export default class DateInput extends Component {
     const userField = (
       <OtherFieldList
         {...this.props}
+        rootClassName={this.props.staticOnly ? 'staticOnlyUserField' : undefined}
         totalWidth={usePopover}
         removeItem={this.removeItem}
         onClick={usePopover ? undefined : this.openUserDialog}
@@ -152,7 +154,12 @@ export default class DateInput extends Component {
             }}
             onSelect={this.handleSelectUser}
           >
-            <div style={{ width: 'calc(100% - 36px)' }}>{userField}</div>
+            <div
+              className={this.props.staticOnly ? 'staticOnlyUserFieldWrap' : undefined}
+              style={{ width: this.props.staticOnly ? '100%' : 'calc(100% - 36px)' }}
+            >
+              {userField}
+            </div>
           </UserSelectPopover>
         ) : (
           userField
@@ -162,3 +169,5 @@ export default class DateInput extends Component {
     );
   }
 }
+
+export default withOpeners(DateInput, { openDialogSelectUser: useDialogSelectUser });

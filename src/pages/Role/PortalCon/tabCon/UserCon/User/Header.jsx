@@ -6,10 +6,12 @@ import appManagement from 'src/api/appManagement';
 import externalPortalAjax from 'src/api/externalPortal';
 import { pageSizeForPortal } from 'src/pages/Role/PortalCon/tabCon/config';
 import PortalBar from 'src/pages/Role/PortalCon/tabCon/portalComponent/PortalBar';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 
 const ACTION_BUTTON_STYLE = { height: 32 };
 
 export default function (props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     showControls = [],
     portal = {},
@@ -89,7 +91,7 @@ export default function (props) {
   };
 
   const deleteRowsDialog = () => {
-    return Modal.confirm({
+    return modal.confirm({
       title: <span className="Red textError">{_l('注销%0个成员', selectedIds.length || 1)}</span>,
       okButtonProps: {
         danger: true,
@@ -134,6 +136,7 @@ export default function (props) {
 
   return (
     <>
+      {contextHolder}
       <div className="topAct justifyContentLeft">
         <div className={cx('title flexRow alignItemsCenter flex')}>
           <span className={cx('Font17 Bold pLeft20 mLeft20 WordBreak overflow_ellipsis mRight20')} title={props.title}>
@@ -183,7 +186,7 @@ export default function (props) {
                   return;
                 }
 
-                Modal.confirm({
+                modal.confirm({
                   title: _l('启用%0个用户', actionCounts.enable || 1),
                   okText: _l('启用%15005'),
                   content: _l('启用只对“停用”状态的用户生效；用户被启用后可以通过外部门户链接登录此应用'),
@@ -230,7 +233,7 @@ export default function (props) {
                   return;
                 }
 
-                Modal.confirm({
+                modal.confirm({
                   title: <span className="textError">{_l('确认取消邀请该用户吗')}</span>,
                   okButtonProps: {
                     danger: true,
@@ -253,7 +256,7 @@ export default function (props) {
                   return;
                 }
 
-                Modal.confirm({
+                modal.confirm({
                   title: <span className="textError">{_l('停用%0个用户', actionCounts.stop || 1)}</span>,
                   okButtonProps: {
                     danger: true,
@@ -298,42 +301,44 @@ export default function (props) {
                         {_l('编辑角色')}
                       </Button>
                     )}
-                    <Space.Compact>
-                      <Button
-                        type="primary"
-                        style={{ height: 32 }}
-                        className="Bold"
-                        onClick={() => setAddUserByTelDialog(true)}
-                      >
-                        {_l('邀请用户')}
-                      </Button>
-                      <Dropdown
-                        open={popupVisible}
-                        trigger={['click']}
-                        placement="bottomRight"
-                        onOpenChange={setPopupVisible}
-                        menu={{
-                          items: [
-                            {
-                              key: 'import',
-                              icon: <Icon className="Font18" type="new_excel" />,
-                              label: _l('从Excel导入数据'),
-                              onClick: () => {
-                                setAddUserDialog(true);
-                                setPopupVisible(false);
-                              },
-                            },
-                          ],
-                        }}
-                      >
+                    {!isSandboxEnvironment() && (
+                      <Space.Compact>
                         <Button
                           type="primary"
                           style={{ height: 32 }}
-                          icon={<Icon type="arrow-down" />}
-                          aria-label={_l('更多邀请方式')}
-                        />
-                      </Dropdown>
-                    </Space.Compact>
+                          className="Bold"
+                          onClick={() => setAddUserByTelDialog(true)}
+                        >
+                          {_l('邀请用户')}
+                        </Button>
+                        <Dropdown
+                          open={popupVisible}
+                          trigger={['click']}
+                          placement="bottomRight"
+                          onOpenChange={setPopupVisible}
+                          menu={{
+                            items: [
+                              {
+                                key: 'import',
+                                icon: <Icon className="Font18" type="new_excel" />,
+                                label: _l('从Excel导入数据'),
+                                onClick: () => {
+                                  setAddUserDialog(true);
+                                  setPopupVisible(false);
+                                },
+                              },
+                            ],
+                          }}
+                        >
+                          <Button
+                            type="primary"
+                            style={{ height: 32 }}
+                            icon={<Icon type="arrow-down" />}
+                            aria-label={_l('更多邀请方式')}
+                          />
+                        </Dropdown>
+                      </Space.Compact>
+                    )}
                   </React.Fragment>
                 );
               }}

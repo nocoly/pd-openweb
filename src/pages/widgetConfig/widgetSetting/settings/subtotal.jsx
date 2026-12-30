@@ -10,10 +10,11 @@ import { filterOnlyShowField } from 'src/utils/domain/control/filters';
 import { filterControlsFromAll, getControlByControlId } from 'src/utils/domain/control/filters';
 import { getIconByType, isShowUnitConfig, parseDataSource } from 'src/utils/domain/control/metadata';
 import { SYSTEM_CONTROL, WORKFLOW_SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
+import { getCurrentProject } from 'src/utils/services/project';
 import { useSheetInfo } from '../../hooks';
 import { SettingItem } from '../../styled';
 import PointerConfig from '../components/PointerConfig';
-import PreSuffix from '../components/PreSuffix';
+import { UnitSetting } from '../components/PreSuffix';
 
 const DATE_FORMULA_UNIT = [_l('分钟'), _l('小时'), _l('天'), _l('月'), _l('年')];
 
@@ -119,6 +120,24 @@ const renderTotalTypeOption = ({ data: item }) => (
 );
 
 export default function Subtotal(props) {
+  const { capabilities, onChange } = props;
+
+  if (capabilities) {
+    const { numshow } = getAdvanceSetting(props.data);
+    return (
+      <Fragment>
+        <PointerConfig {...props} />
+        {capabilities.includes('unit') && numshow !== '1' && (
+          <UnitSetting {...props} onChange={nextData => onChange(nextData, 'unit')} />
+        )}
+      </Fragment>
+    );
+  }
+
+  return <SubtotalSetting {...props} />;
+}
+
+function SubtotalSetting(props) {
   const { data, onChange, allControls, globalSheetInfo = {} } = props;
   const { sourceControlId, dataSource, enumDefault, enumDefault2, unit } = data;
   const { summaryresult = '0', numshow, reportempty } = getAdvanceSetting(data);
@@ -392,7 +411,16 @@ export default function Subtotal(props) {
               />
             )}
             {!isEmpty(filters) && (
-              <FilterItemTexts {...props} loading={loading} controls={filterColumns} editFn={() => setVisible(true)} />
+              <FilterItemTexts
+                {...props}
+                dateDisplayOptions={{
+                  dateFormat: getCurrentProject(get(sheetData, 'info.projectId') || globalSheetInfo.projectId)
+                    .dateFormat,
+                }}
+                loading={loading}
+                controls={filterColumns}
+                editFn={() => setVisible(true)}
+              />
             )}
           </SettingItem>
           {dataSource && !isEmpty(filters) && (includes([0, 5], enumDefault) || !sourceControlId) && (
@@ -421,12 +449,7 @@ export default function Subtotal(props) {
           {isShowUnitConfig() && (
             <Fragment>
               <PointerConfig {...props} />
-              {numshow !== '1' && (
-                <SettingItem>
-                  <div className="settingItemTitle">{_l('单位')}</div>
-                  <PreSuffix {...props} />
-                </SettingItem>
-              )}
+              {numshow !== '1' && <UnitSetting {...props} />}
             </Fragment>
           )}
 

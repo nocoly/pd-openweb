@@ -4,7 +4,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Button, Input } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import certificationApi from 'src/api/certification';
 import preall from 'src/common/entries/preall';
 import { getRequest } from 'src/utils/platform/browser/device';
@@ -46,6 +46,7 @@ const handleFocus = e => {
 };
 
 function IdentityAuth() {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const [fullName, setFullName] = useState('');
   const [idNumber, setIdNumber] = useState('');
   const [status, setStatus] = useState(VERIFY_STATUS.LOADING);
@@ -112,9 +113,12 @@ function IdentityAuth() {
             location.href = res.url;
             break;
           case 1:
-            new captcha(onGetFaceCertUrl, isOk => {
-              if (isOk) return;
-              setSubmitLoading(false);
+            openCaptcha({
+              callback: onGetFaceCertUrl,
+              onCancel: isOk => {
+                if (isOk) return;
+                setSubmitLoading(false);
+              },
             });
             break;
           default:
@@ -147,50 +151,55 @@ function IdentityAuth() {
     onGetFaceCertUrl();
   };
 
-  return status === VERIFY_STATUS.NORMAL ? (
-    <Wrapper>
-      <div className="tips">
-        {_l(
-          '请您填写本人正确的身份信息，系统会自动验证人脸同时保证您的隐私安全，若信息正确但未能有效通过认证，可联系在线客服或专属顾问。',
-        )}
-      </div>
-      <div className="flex paddingInline24">
-        <div className="labelText mTop32">{_l('姓名')}</div>
-        <Input
-          className="w100"
-          placeholder={_l('请输入姓名')}
-          value={fullName}
-          onChange={event => setFullName(event.target.value)}
-          onTouchStart={handleFocus}
-        />
-        <div className="labelText">{_l('身份证号')}</div>
-        <Input
-          className="w100"
-          placeholder={_l('请输入身份证号')}
-          value={idNumber}
-          onChange={event => setIdNumber(event.target.value)}
-          onTouchStart={handleFocus}
-        />
-      </div>
-      <div className="paddingInline24 mBottom24">
-        <Button type="primary" block shape="round" loading={submitLoading} onClick={onNext}>
-          {_l('下一步')}
-        </Button>
-      </div>
-    </Wrapper>
-  ) : (
-    <Wrapper className="justifyContentCenter alignItemsCenter">
-      {status === VERIFY_STATUS.LOADING ? (
-        <LoadDiv />
-      ) : (
-        <React.Fragment>
-          <Icon icon={status === VERIFY_STATUS.SUCCESS ? 'check_circle' : 'info'} className="Font64" />
-          <div className="mTop32 Font20 bold">
-            {status === VERIFY_STATUS.SUCCESS ? _l('个人认证已通过') : _l('二维码已失效，请刷新后重新扫码')}
+  return (
+    <>
+      {status === VERIFY_STATUS.NORMAL ? (
+        <Wrapper>
+          <div className="tips">
+            {_l(
+              '请您填写本人正确的身份信息，系统会自动验证人脸同时保证您的隐私安全，若信息正确但未能有效通过认证，可联系在线客服或专属顾问。',
+            )}
           </div>
-        </React.Fragment>
+          <div className="flex paddingInline24">
+            <div className="labelText mTop32">{_l('姓名')}</div>
+            <Input
+              className="w100"
+              placeholder={_l('请输入姓名')}
+              value={fullName}
+              onChange={event => setFullName(event.target.value)}
+              onTouchStart={handleFocus}
+            />
+            <div className="labelText">{_l('身份证号')}</div>
+            <Input
+              className="w100"
+              placeholder={_l('请输入身份证号')}
+              value={idNumber}
+              onChange={event => setIdNumber(event.target.value)}
+              onTouchStart={handleFocus}
+            />
+          </div>
+          <div className="paddingInline24 mBottom24">
+            <Button type="primary" block shape="round" loading={submitLoading} onClick={onNext}>
+              {_l('下一步')}
+            </Button>
+          </div>
+        </Wrapper>
+      ) : (
+        <Wrapper className="justifyContentCenter alignItemsCenter">
+          {status === VERIFY_STATUS.LOADING ? (
+            <LoadDiv />
+          ) : (
+            <React.Fragment>
+              <Icon icon={status === VERIFY_STATUS.SUCCESS ? 'check_circle' : 'info'} className="Font64" />
+              <div className="mTop32 Font20 bold">
+                {status === VERIFY_STATUS.SUCCESS ? _l('个人认证已通过') : _l('二维码已失效，请刷新后重新扫码')}
+              </div>
+            </React.Fragment>
+          )}
+        </Wrapper>
       )}
-    </Wrapper>
+      {captchaHolder}
+    </>
   );
 }
 

@@ -2,10 +2,12 @@ import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { ColorPicker, Icon } from 'ming-ui';
-import { Checkbox, Input, InputNumber, Select, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Flex, Input, InputNumber, Select, Tooltip } from 'ming-ui/antd-components';
 import { roundTypes } from 'statistics/Charts/common';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import RuleColor from './Color/RuleColor';
+
+const displayTargetStyle = { paddingInlineStart: 25 };
 
 export default class Label extends Component {
   constructor(props) {
@@ -23,12 +25,20 @@ export default class Label extends Component {
     const rightYShowNumber = rightYDisplaySetup.showNumber ?? true;
     const mobileShowNumber = displaySetup.mobileShowNumber ?? displaySetup.showNumber;
     const rightYMobileShowNumber = rightYDisplaySetup.mobileShowNumber ?? rightYShowNumber;
+    const showLabel = displaySetup.showDimension || displaySetup.showNumber || mobileShowNumber;
+    const showOverlapSetting = [
+      reportTypes.BarChart,
+      reportTypes.LineChart,
+      reportTypes.DualAxes,
+      reportTypes.BidirectionalBarChart,
+      reportTypes.WaterfallChart,
+    ].includes(reportType);
 
     const labelPercent = (
       <Fragment>
         <div className="flexRow valignWrapper">
           <Checkbox
-            className="mLeft0 mBottom16"
+            className={cx('mLeft0', { mBottom16: reportType !== reportTypes.PieChart })}
             checked={percent.enable}
             onChange={event => {
               onChangeDisplayValue('percent', {
@@ -41,7 +51,12 @@ export default class Label extends Component {
           </Checkbox>
         </div>
         {percent.enable && (
-          <div className="mBottom15 mLeft25">
+          <div
+            className={cx('mLeft25', {
+              mTop16: reportType === reportTypes.PieChart,
+              mBottom15: reportType !== reportTypes.PieChart,
+            })}
+          >
             <div className="mBottom8">{_l('保留小数')}</div>
             <InputNumber
               className="w100"
@@ -97,6 +112,47 @@ export default class Label extends Component {
         )}
       </Fragment>
     );
+
+    if (reportType === reportTypes.TreemapChart) {
+      return (
+        <Flex vertical gap={12}>
+          <Checkbox
+            checked={displaySetup.showNumber || mobileShowNumber}
+            onChange={event => {
+              const { checked } = event.target;
+              onChangeDisplaySetup({ showNumber: checked, mobileShowNumber: checked });
+            }}
+          >
+            {_l('显示数据')}
+          </Checkbox>
+          {(displaySetup.showNumber || mobileShowNumber) && (
+            <Flex vertical gap={4} style={displayTargetStyle}>
+              <div className="textSecondary">{_l('显示端')}</div>
+              <Flex gap={16}>
+                <Checkbox
+                  checked={displaySetup.showNumber}
+                  onChange={event => onChangeDisplayValue('showNumber', event.target.checked)}
+                >
+                  {_l('PC端')}
+                </Checkbox>
+                <Checkbox
+                  checked={mobileShowNumber}
+                  onChange={event => onChangeDisplayValue('mobileShowNumber', event.target.checked)}
+                >
+                  {_l('移动端')}
+                </Checkbox>
+              </Flex>
+            </Flex>
+          )}
+          <Checkbox
+            checked={percent.enable}
+            onChange={event => onChangeDisplayValue('percent', { ...percent, enable: event.target.checked })}
+          >
+            {_l('显示百分比')}
+          </Checkbox>
+        </Flex>
+      );
+    }
 
     if (reportType === reportTypes.PieChart) {
       return (
@@ -168,7 +224,7 @@ export default class Label extends Component {
       const onCancel = () => this.setState({ ruleColorModalVisible: false });
       return (
         <Fragment>
-          <div className="mBottom10">
+          <div>
             <div className="flexRow valignWrapper mBottom13">
               <Checkbox
                 className="mLeft0"
@@ -297,7 +353,7 @@ export default class Label extends Component {
                 }}
               />
             )}
-            <div className="flexRow valignWrapper mBottom5">
+            <div className={cx('flexRow valignWrapper', { mBottom5: displaySetup.showDimension })}>
               <Checkbox
                 className="mLeft0"
                 checked={displaySetup.showDimension}
@@ -312,7 +368,6 @@ export default class Label extends Component {
             </div>
             {displaySetup.showDimension && (
               <Input
-                className="mBottom16"
                 defaultValue={targetValueName}
                 onPressEnter={event => event.currentTarget.blur()}
                 onBlur={event => {
@@ -327,7 +382,7 @@ export default class Label extends Component {
           <Fragment>
             <div className="flexRow valignWrapper">
               <Checkbox
-                className="mLeft0 mBottom5"
+                className={cx('mLeft0', { mBottom5: displaySetup.showNumber })}
                 checked={showValueType && displaySetup.showNumber}
                 onChange={event => {
                   const { checked } = event.target;
@@ -347,7 +402,7 @@ export default class Label extends Component {
               </Checkbox>
             </div>
             {displaySetup.showNumber && (
-              <div className="mLeft25 mBottom16">
+              <div className="mLeft25">
                 <div className="flexRow valignWrapper">
                   <Checkbox
                     className="mLeft0 mBottom5"
@@ -378,7 +433,7 @@ export default class Label extends Component {
                 </div>
                 <div className="flexRow valignWrapper">
                   <Checkbox
-                    className="mLeft0 mBottom5"
+                    className="mLeft0"
                     checked={showValueType.includes('3')}
                     onChange={event => {
                       const { checked } = event.target;
@@ -505,7 +560,7 @@ export default class Label extends Component {
           </Fragment>
         ) : (
           <Fragment>
-            <div className={cx('flexRow valignWrapper', 'mBottom10')}>
+            <div className={cx('flexRow valignWrapper', { mBottom10: showLabel || showOverlapSetting })}>
               <Checkbox
                 className="flexRow mLeft0"
                 checked={displaySetup.showDimension || displaySetup.showNumber || mobileShowNumber}
@@ -521,8 +576,10 @@ export default class Label extends Component {
                 {reportType === reportTypes.FunnelChart ? _l('显示转化率') : _l('显示数据')}
               </Checkbox>
             </div>
-            {(displaySetup.showDimension || displaySetup.showNumber || mobileShowNumber) && (
-              <div className="mBottom16" style={{ marginLeft: 25 }}>
+            {showLabel && (
+              <div
+                className={cx('mLeft25', { mBottom16: showOverlapSetting || reportType === reportTypes.FunnelChart })}
+              >
                 <div className="mBottom5 textSecondary">{_l('显示端')}</div>
                 <div className="flexRow valignWrapper">
                   <Checkbox
@@ -554,10 +611,10 @@ export default class Label extends Component {
         )}
         {reportType === reportTypes.FunnelChart &&
           (displaySetup.showDimension || displaySetup.showNumber || mobileShowNumber) && (
-            <div className="mLeft25 mBottom12">
+            <div className="mLeft25">
               <Input
                 defaultValue={style.funnelConversionText || _l('转化率')}
-                maxLength={10}
+                maxLength={30}
                 onPressEnter={event => event.currentTarget.blur()}
                 onBlur={event => {
                   onChangeStyle({ funnelConversionText: event.target.value });
@@ -609,15 +666,10 @@ export default class Label extends Component {
             </Checkbox>
           </div>
         )}
-        {[
-          reportTypes.BarChart,
-          reportTypes.LineChart,
-          reportTypes.DualAxes,
-          reportTypes.BidirectionalBarChart,
-        ].includes(reportType) && (
+        {showOverlapSetting && (
           <div className="flexRow valignWrapper">
             <Checkbox
-              className="flexRow mLeft0 mBottom16"
+              className="flexRow mLeft0"
               checked={displaySetup.hideOverlapText}
               onChange={() => {
                 onChangeDisplayValue('hideOverlapText', !displaySetup.hideOverlapText);

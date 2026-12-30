@@ -5,7 +5,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Popover } from 'ming-ui/antd-components';
-import { chartNav } from 'statistics/common/chartNav';
+import { getReportTypeIcon } from 'statistics/common/chartRegistry';
 import { htmlEncodeReg } from 'src/utils/core/string';
 import * as actions from './redux/actions';
 
@@ -74,10 +74,7 @@ const LinkageBtn = props => {
               {res.map(item => (
                 <div className="linkageFilter mTop10" key={item.reportId}>
                   <div className="flexRow alignItemsCenter mBottom2">
-                    <Icon
-                      className="Font16 mRight5 colorPrimary"
-                      icon={_.find(chartNav, { type: item.reportType }).icon}
-                    />
+                    <Icon className="Font16 mRight5 colorPrimary" icon={getReportTypeIcon(item.reportType)} />
                     <div className="flex ellipsis bold">{item.reportName}</div>
                     <Icon
                       className="Font17 textTertiary pointer"

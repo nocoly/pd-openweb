@@ -3,7 +3,17 @@
 @warning-color: var(--color-warning);
 @info-color: var(--color-info);
 
-.mdNotification {
+.hap-notification.hap-notification-notice {
+  /* 与 Antd 容器同名，卡片不使用容器的视口高度及层级。 */
+  height: auto;
+  z-index: auto;
+  overscroll-behavior: auto;
+  &[class*='-notification-fade-leave'] {
+    &,
+    & * {
+      pointer-events: none !important;
+    }
+  }
   min-height: 100px;
   border-top: 4px solid var(--color-primary);
   &.error {

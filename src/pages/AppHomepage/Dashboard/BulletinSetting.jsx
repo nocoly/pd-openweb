@@ -159,8 +159,9 @@ const TitleInput = styled(AntdInput)`
   }
 `;
 
-export default function BulletinSetting(props) {
-  const { bulletinBoards = [], onClose, updatePlatformSetting } = props;
+function BulletinSettingContent(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const { bulletinBoards = [], updatePlatformSetting } = props;
   const [bulletins, setBulletins] = useState(
     !bulletinBoards.length
       ? [
@@ -225,7 +226,7 @@ export default function BulletinSetting(props) {
         return;
       }
 
-      Modal.confirm({
+      confirmModal.confirm({
         title: <span className="textError">{_l('删除此项')}</span>,
         okButtonProps: {
           danger: true,
@@ -298,20 +299,8 @@ export default function BulletinSetting(props) {
   };
 
   return (
-    <BulletinModal
-      open
-      mask={{ closable: true }}
-      keyboard
-      width={1000}
-      type="fixed"
-      footer={null}
-      styles={{
-        header: { display: 'none' },
-        body: { display: 'flex', padding: 0 },
-        container: { padding: 0 },
-      }}
-      onCancel={onClose}
-    >
+    <>
+      {modalContextHolder}
       <div className="leftWrapper">
         <div className="title">
           <span className="Font17 bold">{_l('宣传栏')}</span>
@@ -462,6 +451,27 @@ export default function BulletinSetting(props) {
           </Button>
         )}
       </div>
+    </>
+  );
+}
+
+export default function BulletinSetting(props) {
+  return (
+    <BulletinModal
+      open
+      mask={{ closable: true }}
+      keyboard
+      width={1000}
+      type="fixed"
+      footer={null}
+      styles={{
+        header: { display: 'none' },
+        body: { display: 'flex', padding: 0 },
+        container: { padding: 0 },
+      }}
+      onCancel={props.onClose}
+    >
+      <BulletinSettingContent {...props} />
     </BulletinModal>
   );
 }

@@ -22,18 +22,22 @@ const AdjustScreenWrap = styled.div`
   }
 `;
 
-const getConfig = () => [
-  {
-    type: 'editCanvas',
-    text: _l('编辑画布%07005'),
-    icon: 'settings',
-  },
-  {
-    type: 'editPage',
-    text: _l('编辑外部链接'),
-    icon: 'settings',
-  },
-  { type: 'divider' },
+const getConfig = isComputeApp => [
+  ...(isComputeApp
+    ? [{ type: 'editComputePage', text: _l('编辑网站页面'), icon: 'settings' }]
+    : [
+        {
+          type: 'editCanvas',
+          text: _l('编辑画布%07005'),
+          icon: 'settings',
+        },
+        {
+          type: 'editPage',
+          text: _l('编辑外部链接'),
+          icon: 'settings',
+        },
+        { type: 'divider' },
+      ]),
   {
     type: 'editName',
     text: _l('修改名称和图标%07004'),
@@ -76,7 +80,7 @@ export const getOperateMenuItems = ({
   moveSheetToOtherGroup = _.noop,
   openOtherAppDialog = _.noop,
 }) =>
-  getConfig()
+  getConfig(currentSheet.createType === 2)
     .filter(o => {
       // 加锁| 运营者=>修改名称和图标(详情页)
       if (_.get(appPkg, ['isLock']) || _.get(appPkg, ['permissionType']) === APP_ROLE_TYPE.RUNNER_ROLE) {
@@ -91,7 +95,7 @@ export const getOperateMenuItems = ({
       }
 
       if (o.type === 'editCanvas' || o.type === 'displaySetting') {
-        return !currentSheet.urlTemplate;
+        return currentSheet.createType !== 2 && !currentSheet.urlTemplate;
       }
 
       if (o.type === 'editPage') {

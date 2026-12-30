@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import DocumentTitle from 'react-document-title';
 import { useSetState } from 'react-use';
 import _ from 'lodash';
@@ -9,7 +9,7 @@ import ChangeLang from 'src/pages/AuthService/components/ChangeLang';
 import Footer from 'src/pages/AuthService/components/Footer.jsx';
 import 'src/pages/AuthService/components/form.less';
 import { AccountNextActions, ActionResult, InviteFromType } from 'src/pages/AuthService/config.js';
-import { getDes, getTitle } from 'src/pages/AuthService/register/util.js';
+import { getDes, getRegistrationRoute, getTitle } from 'src/pages/AuthService/register/util.js';
 import { getDataByFilterXSS, getDialCode, getEmailOrTel, isTel } from 'src/pages/AuthService/util.js';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { htmlEncodeReg } from 'src/utils/core/string';
@@ -20,6 +20,7 @@ import { WrapCom } from '../style';
 import { Add, CreateComp, CreateOrAdd, EditInfo, Form, InviteLinkExpirate, Name } from './container';
 import createPermissionCheckWrapper from './container/createPermissionCheckWrapper';
 import { Wrap } from './style';
+import { createRegistrationTracker } from './tracking';
 
 const Create = createPermissionCheckWrapper(CreateComp);
 
@@ -34,6 +35,8 @@ const defaultNextAction = () => {
 
 export default function () {
   const request = getRequest();
+  const registrationRoute = getRegistrationRoute();
+  const [registrationTracking] = useState(createRegistrationTracker);
   const [state, setState] = useSetState({
     // modeType: 1, // 1:手机号邮箱 2:用户名登录 其他:不使用账户登录方式
     // verifyType: request.loginModeType === 'verify' ? 'verifyCode' : 'password', //验证方式 'passWord' 密码 'verifyCode' 验证码
@@ -54,7 +57,7 @@ export default function () {
     regcode: '', // 企业码
     inviteInfo: [],
     confirmation: request.confirmation || '',
-    isLink: !!request.confirmation || location.href.indexOf('linkInvite') >= 0 || location.href.indexOf('join') >= 0,
+    isLink: !!request.confirmation || registrationRoute === 'linkinvite' || registrationRoute === 'join',
     onlyRead: false,
     onlyReadName: false,
     loginForAdd: false,
@@ -97,6 +100,10 @@ export default function () {
     onInit();
   }, []);
 
+  useEffect(() => {
+    if (!state.loading && !state.isLink && state.step === 'register') registrationTracking?.view();
+  }, [registrationTracking, state.loading, state.isLink, state.step]);
+
   const onInit = () => {
     // 注册来源
     const s = request.s || '';
@@ -109,17 +116,16 @@ export default function () {
     if (
       (window.platformENV.isOverseas || window.platformENV.isLocal) &&
       _.get(md, 'global.SysSettings.hideRegister') &&
-      (location.href.indexOf('/register') >= 0 ||
-        (location.href.indexOf('/linkInvite') >= 0 && request.projectId) || //主动注册
-        ((location.href.indexOf('/enterpriseRegister') >= 0 || location.href.indexOf('/enterpriseRegister') >= 0) &&
-          !request.type))
+      (registrationRoute === 'register' ||
+        (registrationRoute === 'linkinvite' && request.projectId) || //主动注册
+        (registrationRoute === 'enterpriseregister' && !request.type))
     ) {
       navigateTo('/login');
       return;
     }
 
     //(加入 ｜ 创建)组织
-    if (location.href.match(/enterpriseRegister(\.htm)?/i)) {
+    if (registrationRoute === 'enterpriseregister') {
       enterpriseRegister();
       initRegisterData();
     } else if (state.isLink) {
@@ -144,8 +150,8 @@ export default function () {
       let dialCode = '';
 
       if (isTel(mobile)) {
-        mobile = getEmailOrTel(mobile);
-        dialCode = getDialCode();
+        dialCode = getDialCode(true, mobile);
+        mobile = getEmailOrTel(mobile, dialCode);
       }
 
       accountInfo = { emailOrTel: mobile, dialCode };
@@ -189,7 +195,7 @@ export default function () {
     registerApi
       .checkInviteLink({
         confirmation: state.confirmation,
-        isLink: location.href.indexOf('linkInvite') >= 0,
+        isLink: registrationRoute === 'linkinvite',
       })
       .then(data => {
         setState({ loading: false });
@@ -211,7 +217,7 @@ export default function () {
             param.onlyRead = true;
             param.loginForAdd = !!inviteInfo.isNormal;
             if (isTel(inviteInfo.account)) {
-              param.dialCode = getDialCode();
+              param.dialCode = getDialCode(true, inviteInfo.account);
             }
           }
 
@@ -280,7 +286,7 @@ export default function () {
 
     switch (state.step) {
       case 'register':
-        return <Form {...param} />;
+        return <Form {...param} registrationTracking={state.isLink ? undefined : registrationTracking} />;
       case 'registerName':
         return <Name {...param} />;
       case 'createOrAdd':

@@ -1,10 +1,13 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Icon, LoadDiv, VerifyPasswordConfirm } from 'ming-ui';
-import { Button, Checkbox, Modal } from 'ming-ui/antd-components';
+import { Icon, LoadDiv } from 'ming-ui';
+import { Button, Checkbox } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import orderController from 'src/api/order';
-import { payDialogFunc } from 'src/components/pay/payDialog';
+import { usePayDialog } from 'src/components/pay/payDialog';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { addToken } from 'src/utils/platform/browser/download';
@@ -40,7 +43,7 @@ const _payStyleArr = [
   },
 ];
 
-export default class WaitingPay extends Component {
+export class WaitingPay extends Component {
   constructor() {
     super();
     Config.setPageTitle(_l('等待支付'));
@@ -98,7 +101,7 @@ export default class WaitingPay extends Component {
     if (request.ReturnUrl) {
       window.location.href = request.ReturnUrl;
     } else {
-      window.location.href = pathCompletion('/admin/billinfo/' + Config.projectId);
+      window.location.href = pathCompletion(`/admin/billing/${Config.projectId}/details/paid`);
     }
   };
 
@@ -251,15 +254,17 @@ export default class WaitingPay extends Component {
     if (this.state.payStyle == 'bankPay') {
       this.bankPay();
     } else if (this.state.payStyle == 'balancePay') {
-      VerifyPasswordConfirm.confirm({
+      this.props.openVerifyPasswordConfirm({
         onOk: password => this.setState({ password }, this.balancePay),
       });
     } else if (this.state.payStyle == 'wechartPay') {
-      Modal.confirm({
+      this.props.openConfirm({
         title: _l('确定以【微信支付】方式进行本次付款？'),
         onOk: () => {
           window.open(pathCompletion(`/wechatPay/${Config.projectId}/${orderId}`));
-          payDialogFunc({ url: request.ReturnUrl || pathCompletion(`/admin/billinfo/${Config.projectId}`) });
+          this.props.openPayDialog({
+            url: request.ReturnUrl || pathCompletion(`/admin/billing/${Config.projectId}/details/paid`),
+          });
         },
       });
     } else if (this.state.payStyle == 'aliPay') {
@@ -284,7 +289,7 @@ export default class WaitingPay extends Component {
 
   //信用点支付
   balancePay = () => {
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('确定以【信用点付款】方式进行本次付款？'),
       onOk: this.submitBalancePay,
     });
@@ -333,7 +338,7 @@ export default class WaitingPay extends Component {
   aliPay() {
     const request = getRequest();
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('确定以【支付宝付款】方式进行本次付款？'),
       onOk: () => {
         window.open(
@@ -341,7 +346,9 @@ export default class WaitingPay extends Component {
             md.global.Config.AjaxApiUrl + 'pay/alipay?projectId=' + Config.projectId + '&orderNumber=' + orderId,
           ),
         );
-        payDialogFunc({ url: request.ReturnUrl || pathCompletion(`/admin/billinfo/${Config.projectId}`) });
+        this.props.openPayDialog({
+          url: request.ReturnUrl || pathCompletion(`/admin/billing/${Config.projectId}/details/paid`),
+        });
         //操作日志
         orderController.addThreePartPayOrderLog({
           projectId: Config.projectId,
@@ -450,3 +457,9 @@ export default class WaitingPay extends Component {
     );
   }
 }
+
+export default withOpeners(WaitingPay, {
+  openConfirm: useAdminConfirm,
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
+  openPayDialog: usePayDialog,
+});

@@ -1,19 +1,27 @@
 import React, { Component, Fragment } from 'react';
-import { createRoot } from 'react-dom/client';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent, { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import Ajax from 'src/api/project';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
+import AdminConfirmScope from 'src/pages/Admin/components/AdminConfirmScope';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import Config from '../../../config';
 import WeChatServiceAccountList from './WeChatServiceAccountList';
 import './index.less';
 
-const PRIVATE_CONFIG_OPTIONS = [
+const getPlatformConfigOptions = () => [
+  { key: 'nickName', text: _l('服务号名称'), clickText: _l('取消绑定'), clickKey: 'unbind' },
+  { key: 'appId', text: _l('AppID'), clickText: _l('复制'), clickKey: 'copy' },
+  { key: 'funcInfo', text: _l('已授权权限'), clickText: _l('查看'), clickKey: 'view' },
+  { key: 'principalName', text: _l('主体名称') },
+];
+
+const getPrivateConfigOptions = () => [
   {
     key: 'nickName',
     text: _l('服务号名称'),
@@ -36,19 +44,55 @@ const PRIVATE_CONFIG_OPTIONS = [
   },
 ];
 
-const PLATFORM_CONFIG_OPTIONS = [
-  { key: 'nickName', text: _l('服务号名称'), clickText: _l('取消绑定'), clickKey: 'unbind' },
-  { key: 'appId', text: _l('AppID'), clickText: _l('复制'), clickKey: 'copy' },
-  { key: 'funcInfo', text: _l('已授权权限'), clickText: _l('查看'), clickKey: 'view' },
-  { key: 'principalName', text: _l('主体名称') },
-];
-const AUTH_OPTIONS = [
+const getAuthOptions = () => [
   { value: 2, text: _l('用户管理权限') },
   { value: 4, text: _l('网页服务权限') },
   { value: 7, text: _l('群发与通知权限') },
 ];
 
-export default class WeiXin extends Component {
+function AuthorizationDialog({ visible, onClose, funcInfo, onReset }) {
+  return (
+    <Modal
+      open={visible}
+      width={480}
+      className="weixinFuncInfoDialog"
+      keyboard
+      onCancel={onClose}
+      title={
+        <span>
+          {_l('已授权权限列表')}
+          <AdminConfirmScope>
+            {openConfirm => (
+              <span
+                className="Hand colorPrimary adminHoverColor Block Font13 mTop10"
+                onClick={() => onReset(openConfirm)}
+              >
+                {_l('重新授权')}
+              </span>
+            )}
+          </AdminConfirmScope>
+        </span>
+      }
+    >
+      <ul>
+        {getAuthOptions().map(item => (
+          <li
+            key={item.value}
+            className={cx('mTop10 textPrimary', { Hidden: !_.includes(funcInfo || [], item.value) })}
+          >
+            {item.text}
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
+function useAuthorizationDialog() {
+  return useFunctionWrapComponent(AuthorizationDialog);
+}
+
+class WeiXin extends Component {
   constructor(props) {
     super(props);
     Config.setPageTitle(_l('集成 - 微信服务号'));
@@ -92,45 +136,9 @@ export default class WeiXin extends Component {
     const { weiXinInfo } = this.state;
 
     if (clickKey === 'view') {
-      const root = createRoot(document.createElement('div'));
-
-      const handleClose = () => {
-        setTimeout(() => root.unmount(), 0);
-      };
-
-      const options = {
-        title: (
-          <span>
-            {_l('已授权权限列表')}
-            <span className="Hand colorPrimary adminHoverColor Block Font13 mTop10" onClick={this.handleReset}>
-              {_l('重新授权')}
-            </span>
-          </span>
-        ),
-        open: true,
-        width: 480,
-        className: 'weixinFuncInfoDialog',
-        keyboard: true,
-        onCancel: handleClose,
-      };
-
-      root.render(
-        <AntdConfigProvider>
-          <Modal {...options}>
-            <ul>
-              {AUTH_OPTIONS.map(item => {
-                return (
-                  <li className={cx('mTop10 textPrimary', { Hidden: !_.includes(data.funcInfo || [], item.value) })}>
-                    {item.text}
-                  </li>
-                );
-              })}
-            </ul>
-          </Modal>
-        </AntdConfigProvider>,
-      );
+      this.props.openAuthorizationDialog({ funcInfo: data.funcInfo, onReset: this.handleReset });
     } else if (clickKey === 'unbind') {
-      Modal.confirm({
+      this.props.openConfirm({
         title: <span className="Font17">{_l('取消绑定')}</span>,
         content: _l('取消绑定后，本组织内与服务号所有相关信息将失效（包含但不限于外部用户、模板消息）请您谨慎操作。'),
         onOk: () => {
@@ -153,8 +161,8 @@ export default class WeiXin extends Component {
     }
   }
 
-  handleReset = () => {
-    Modal.confirm({
+  handleReset = openConfirm => {
+    openConfirm({
       title: <span className="Font17">{_l('重新授权')}</span>,
       content: (
         <span>
@@ -177,7 +185,7 @@ export default class WeiXin extends Component {
   renderBindContent() {
     const { weiXinInfo = [], currentAppId } = this.state;
     const currentWeiXinInfo = weiXinInfo.filter(item => item.appId === currentAppId);
-    const CONFIGS = window.platformENV.isPlatform ? PLATFORM_CONFIG_OPTIONS : PRIVATE_CONFIG_OPTIONS;
+    const CONFIGS = window.platformENV.isPlatform ? getPlatformConfigOptions() : getPrivateConfigOptions();
 
     return (
       <Fragment>
@@ -285,3 +293,5 @@ export default class WeiXin extends Component {
     );
   }
 }
+
+export default withOpeners(WeiXin, { openConfirm: useAdminConfirm, openAuthorizationDialog: useAuthorizationDialog });

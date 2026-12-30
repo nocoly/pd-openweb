@@ -37,7 +37,8 @@ export default class Message extends Component {
           {item.templateStatus === 0 && <span className="yellow">{_l('模板审核中...')}</span>}
           {item.templateStatus === 2 && <span className="red">{_l('模板审核失败！')}</span>}
           <span className={cx({ textSecondary: item.templateStatus !== 1 })}>
-            【{item.companySignature}】{replaceField(item.smsContent, item.formulaMap)}
+            {item.companySignature && `【${item.companySignature}】`}
+            {replaceField(item.smsContent, item.formulaMap)}
           </span>
         </div>
       </div>

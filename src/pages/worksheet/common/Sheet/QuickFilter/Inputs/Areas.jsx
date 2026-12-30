@@ -48,8 +48,10 @@ export default function Areas(props) {
       }}
       handleClose={() => {
         setDefaultValue(null);
-        if (tempArea.current) {
-          onChange({ values: isMultiple ? _.uniqBy([...values, tempArea.current], 'id') : [tempArea.current] });
+        const area = tempArea.current;
+        if (isMultiple) tempArea.current = undefined;
+        if (area && !(isMultiple && values.some(value => value.id === area.id))) {
+          onChange({ values: isMultiple ? [...values, area] : [area] });
         }
 
         clearSearch();

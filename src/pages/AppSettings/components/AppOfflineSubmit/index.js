@@ -9,6 +9,7 @@ import EmptyStatus from '../EmptyStatus';
 import './index.less';
 
 export default function AppOfflineSubmit(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { appId } = props;
   const [loading, setLoading] = useState(true);
   const [sheetData, setSheetData] = useState([]);
@@ -109,6 +110,7 @@ export default function AppOfflineSubmit(props) {
 
   return (
     <div className="appOfflineSubmit flexColumn h100">
+      {modalContextHolder}
       <AppSettingHeader
         title={_l('APP离线提交')}
         customBtn={
@@ -197,7 +199,7 @@ export default function AppOfflineSubmit(props) {
                     <i
                       className="icon icon-trash Hand Font20"
                       onClick={() => {
-                        Modal.confirm({
+                        confirmModal.confirm({
                           className: 'deleteOfflineItemDialog',
                           title: <span className="textError">{_l('是否确认删除？')}</span>,
                           okText: _l('删除'),

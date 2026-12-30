@@ -5,7 +5,7 @@ import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
 import { FEATURE_PERMISSION, hasFeaturePermission } from 'src/utils/services/security/permission';
 import EditGroupModal from './EditGroupMenuItem';
 
-const ROLE_OPERATION = {
+const getRoleOperation = () => ({
   // 无权限
   0: [{ type: 'setGroup' }],
   1: [{ type: 'edit', icon: 'edit', text: _l('修改名称和图标%01007') }, { type: 'setGroup' }],
@@ -30,11 +30,11 @@ const ROLE_OPERATION = {
     { type: 'copy', icon: 'content-copy', text: _l('复制应用%01008') },
     { type: 'setGroup' },
   ],
-};
+});
 
 const DEFAULT_ROLE_OPERATION = [{ type: 'setGroup' }];
 
-const EXTERNAL_LINK_OPERATION = [
+const getExternalLinkOperation = () => [
   { type: 'setExternalLink', icon: 'settings', text: _l('设置外部链接') },
   { type: 'manageUser', icon: 'group', text: _l('管理用户') },
   { type: 'del', icon: 'trash', text: _l('删除') },
@@ -61,31 +61,22 @@ export default ({
   exported,
   ...propsRest
 }) => {
+  const isComputeApp = createType === 2;
   const [groupModalVisible, setGroupModalVisible] = useState(false);
   const allowDelete = !isExternalApp ? hasFeaturePermission(projectId, FEATURE_PERMISSION.DELETE_APP) : true;
-  let list = [...(ROLE_OPERATION[role] || DEFAULT_ROLE_OPERATION)].filter(item => allowDelete || item.type !== 'del');
+  const roleOperation = getRoleOperation();
+  const externalLinkOperation = getExternalLinkOperation();
+  let list = [...(roleOperation[role] || DEFAULT_ROLE_OPERATION)].filter(item => allowDelete || item.type !== 'del');
 
-  if (disabledCopy) {
+  if (disabledCopy || isComputeApp || !allowCreate) {
     list = list.filter(item => item.type !== 'copy');
-  }
-
-  if (!allowCreate) {
-    list = list.filter(item => item.type !== 'copy');
-  }
-
-  if (['external', 'star', 'personal'].includes(groupType)) {
-    list = list.filter(item => item.type !== 'setGroup');
   }
 
   if (isLock || createType === 1) {
     list = list.filter(item => ['setGroup', 'edit'].includes(item.type));
   }
 
-  if (isDashboard) {
-    list = list.filter(item => item.type !== 'setGroup');
-  }
-
-  if (sourceType === 60) {
+  if (sourceType === 60 && !isComputeApp) {
     if (!exported) {
       list = list.filter(item => item.type !== 'copy');
     }
@@ -95,8 +86,23 @@ export default ({
     }
 
     if (!list.some(item => item.type === 'del')) {
-      list.push(EXTERNAL_LINK_OPERATION[2]);
+      list.push(externalLinkOperation[2]);
     }
+  }
+
+  if (isComputeApp && !isLock && role >= APP_ROLE_TYPE.ADMIN_ROLE) {
+    const groupIndex = list.findIndex(item => item.type === 'setGroup');
+    list.splice(groupIndex + 1, 0, { type: 'editCompute', icon: 'settings', text: _l('编辑网站应用') });
+    const deleteIndex = list.findIndex(item => item.type === 'del');
+    list.splice(deleteIndex < 0 ? list.length : deleteIndex, 0, {
+      type: 'manageUser',
+      icon: 'group',
+      text: _l('管理用户'),
+    });
+  }
+
+  if (groupType === 'external' || (!isComputeApp && (isDashboard || ['star', 'personal'].includes(groupType)))) {
+    list = list.filter(item => item.type !== 'setGroup');
   }
 
   const getOperationItem = ({ type, icon, text }) =>
@@ -114,7 +120,7 @@ export default ({
       : {
           key: type,
           icon: <Icon icon={icon} />,
-          label: text,
+          label: isComputeApp && type === 'del' ? _l('删除') : text,
           danger: type === 'del',
           onClick: ({ domEvent }) => {
             domEvent.stopPropagation();
@@ -123,9 +129,14 @@ export default ({
         };
 
   const menuItems = list.map(getOperationItem);
+  const computeEditIndex = menuItems.findIndex(item => item.key === 'editCompute');
+
+  if (computeEditIndex > 0) {
+    menuItems.splice(computeEditIndex, 0, { type: 'divider' });
+  }
 
   if (createType === 1 && role >= APP_ROLE_TYPE.ADMIN_ROLE) {
-    const externalLinkItems = EXTERNAL_LINK_OPERATION.filter(
+    const externalLinkItems = externalLinkOperation.filter(
       item =>
         (role >= APP_ROLE_TYPE.POSSESS_ROLE || item.type !== 'del') &&
         !list.some(operation => operation.type === item.type),
@@ -157,6 +168,7 @@ export default ({
           {...propsRest}
           open
           projectId={projectId}
+          isDashboard={isDashboard}
           onUpdateAppBelongGroups={onUpdateAppBelongGroups}
           onCancel={() => setGroupModalVisible(false)}
         />

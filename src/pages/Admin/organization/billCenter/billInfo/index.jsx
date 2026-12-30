@@ -19,9 +19,10 @@ import { navigateTo } from 'src/router/navigation/navigateTo';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import PaginationWrap from '../../../components/PaginationWrap';
-import { getAITypeLabel } from '../../billing/config';
+import { getAITypeLabel, getAIWelfarePointTip } from '../../billing/config';
 import Common from '../common';
 import ApplyInvoice from './applyInvoice';
 import {
@@ -41,6 +42,7 @@ import {
 import InvoiceSetting from './invoiceSetting';
 
 const SELECT_FIELD_NAMES = { label: 'text', value: 'value' };
+const HEADER_SELECT_STYLES = { root: { paddingInline: 0 } };
 
 const licenseSupportInfoCache = {};
 
@@ -182,17 +184,22 @@ const getBillingAccountName = createAccountInfo => {
 
 const getAgentBillingCacheKey = (projectId, traceId) => `${projectId}_${traceId}`;
 
-const formatMsDate = dateStr => {
+// 历史 /Date/ 值保留到分钟，普通接口时间保留到秒。
+const formatMsDate = (dateStr, projectId) => {
   if (!dateStr) return '-';
   const match = /\/Date\((\d+)/.exec(String(dateStr));
 
   if (match) {
     const d = new Date(parseInt(match[1], 10));
     const pad = n => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return formatProjectDate(
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      projectId,
+      { timeFormat: 'HH:mm', fallbackFormat: 'YYYY-MM-DD' },
+    );
   }
 
-  return dateStr;
+  return formatProjectDate(dateStr, projectId, { timeFormat: 'HH:mm:ss' });
 };
 
 export default function BillInfo({ match }) {
@@ -519,7 +526,7 @@ export default function BillInfo({ match }) {
                   return _.isNil(value) || value === '' || !_.isFinite(Number(value)) || Number(value) !== 0;
                 })
                 .map((item, index) => {
-                  const timeText = formatMsDate(item.createTime);
+                  const timeText = formatMsDate(item.createTime, projectId);
                   const sceneLabel = item.scene ? getAITypeLabel(item.scene) : '';
                   const detailLabel =
                     sceneLabel && item.agentName
@@ -650,7 +657,11 @@ export default function BillInfo({ match }) {
 
               return (
                 <li key={orderId || recordId} className="recordItem">
-                  <div className="time overflow_ellipsis item Font14 textSecondary">{createTime}</div>
+                  <div className="time overflow_ellipsis item Font14 textSecondary">
+                    {getCurrentProject(projectId).dateFormat
+                      ? formatProjectDate(createTime, projectId, 'HH:mm:ss')
+                      : createTime}
+                  </div>
                   <div
                     className={cx('type item flex overflow_ellipsis', {
                       rechargeType: displayRecordType === 'recharge',
@@ -809,7 +820,9 @@ export default function BillInfo({ match }) {
           {aiBenefitData.list.map((item, index) => {
             const { traceId, scene, createTime, freeApplied } = item;
             const sceneLabel = getAITypeLabel(scene);
-            const timeText = formatMsDate(createTime);
+            const timeText = getCurrentProject(projectId).dateFormat
+              ? formatProjectDate(createTime, projectId, 'HH:mm') || '-'
+              : formatMsDate(createTime);
             const createAccountInfo = item.createAccountInfo;
             const accountName = getBillingAccountName(createAccountInfo);
             return (
@@ -873,7 +886,7 @@ export default function BillInfo({ match }) {
             className="colorPrimary adminHoverColor pointer"
             onClick={() => navigateTo(`/admin/billing/${projectId}/statistics`)}
           >
-            {_l('进入新版')}
+            {_l('当前账务')}
           </span>
           {!window.platformENV.isOverseas && (
             <div
@@ -918,11 +931,7 @@ export default function BillInfo({ match }) {
                 <Tooltip
                   title={
                     <Fragment>
-                      <div>
-                        {_l(
-                          '「AI 福利点」为平台赠送额度（1福利点=1个信用点），仅抵扣 Mingo AI 功能费用；使用时会优先消耗 AI 福利点，额度用尽后再从通用信用点扣费。',
-                        )}
-                      </div>
+                      <div>{getAIWelfarePointTip()}</div>
                       <div className="mTop12">
                         {_l('每月赠送%0福利点，当月1日00:00自动刷新，不累加。', grantedMonthlyCredits)}
                       </div>
@@ -976,13 +985,14 @@ export default function BillInfo({ match }) {
                   navigateTo(`/admin/billinfo/${projectId}/aiBenefit`);
                 }}
               >
-                <span className="TxtMiddle">{_l('AI 福利点消费')}</span>
+                <span className="TxtMiddle">{_l('AI 福利点')}</span>
               </li>
             )}
           </ul>
           <div className="flexRow alignCenter">
             <div className="dataFilter">
               <DatePickerFilter
+                dateFormat={getCurrentProject(projectId).dateFormat}
                 placement="bottomLeft"
                 tooltipProps={{ title: _l('按照时间筛选'), placement: 'top' }}
                 updateData={data => {
@@ -993,13 +1003,21 @@ export default function BillInfo({ match }) {
                   }
                 }}
               >
-                <span className="date textSecondary">
-                  <i className="Font18 icon-sidebar_calendar" />
-                </span>
+                <Button
+                  color="default"
+                  variant="text"
+                  size="small"
+                  aria-label={_l('按照时间筛选')}
+                  icon={<Icon icon="sidebar_calendar" className="Font18" />}
+                />
               </DatePickerFilter>
               {activeStartDate ? (
                 <div className="dateRange">
-                  {_l('%0 ~ %1', activeStartDate, activeEndDate)}
+                  {_l(
+                    '%0 ~ %1',
+                    formatProjectDate(activeStartDate, projectId, { fallbackFormat: 'YYYY-MM-DD' }),
+                    formatProjectDate(activeEndDate, projectId, { fallbackFormat: 'YYYY-MM-DD' }),
+                  )}
                   <i
                     className="icon-close"
                     onClick={() => {
@@ -1015,8 +1033,13 @@ export default function BillInfo({ match }) {
             </div>
 
             <Tooltip title={_l('刷新')} placement="top">
-              <div
-                className="mLeft10"
+              <Button
+                color="default"
+                variant="text"
+                size="small"
+                className="mLeft8"
+                aria-label={_l('刷新')}
+                icon={<Icon icon="refresh1" className="Font18" />}
                 onClick={() => {
                   if (isAiBenefitType) {
                     setAiBenefitParas({ page: 1 });
@@ -1024,9 +1047,7 @@ export default function BillInfo({ match }) {
                     updateParas({ pageIndex: 1 });
                   }
                 }}
-              >
-                <i className="icon icon-refresh1 textSecondary Font18 LineHeight24 pointer" />
-              </div>
+              />
             </Tooltip>
             {!isAiBenefitType && (
               <Tooltip title={_l('导出')} placement="top">
@@ -1034,10 +1055,10 @@ export default function BillInfo({ match }) {
                   color="default"
                   variant="text"
                   size="small"
-                  className="mLeft10"
+                  className="mLeft8"
                   aria-label={_l('导出')}
                   disabled={disabledExportBtn}
-                  icon={<Icon icon="download" />}
+                  icon={<Icon icon="download" className="Font18" />}
                   onClick={exportOrderRecord}
                 />
               </Tooltip>
@@ -1058,6 +1079,7 @@ export default function BillInfo({ match }) {
               <div className={cx('type item flex', { rechargeType: isRechargeType })}>
                 <Select
                   variant="borderless"
+                  styles={HEADER_SELECT_STYLES}
                   popupMatchSelectWidth={180}
                   options={
                     displayRecordType === 'paid' ? orderRecordPaidTypeDropdownData : orderRecordRechargeTypeDropdownData
@@ -1087,7 +1109,9 @@ export default function BillInfo({ match }) {
                   <div className="billStatus item pLeft20">
                     <Select
                       variant="borderless"
+                      styles={HEADER_SELECT_STYLES}
                       options={orderRecordStatusDropdownData}
+                      popupMatchSelectWidth={120}
                       fieldNames={SELECT_FIELD_NAMES}
                       value={status}
                       onChange={value => {

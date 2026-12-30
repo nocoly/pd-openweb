@@ -88,6 +88,7 @@ export default function WeekdaySetting({ data, onChange }) {
             const isSelect = _.includes(weekdayArr, value);
             return (
               <li
+                key={value}
                 className={cx({ active: isSelect })}
                 onClick={() => {
                   const newVal = isSelect ? weekdayArr.filter(i => i !== value) : weekdayArr.concat([value]);

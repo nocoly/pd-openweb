@@ -16,7 +16,7 @@ import { useSheetInfo } from '../../hooks';
 import { SettingItem } from '../../styled';
 import WorksheetReference from '../components/WorksheetReference';
 
-const SHEET_FIELD_TYPES = [
+const getSheetFieldTypes = () => [
   {
     value: '1',
     text: _l('仅显示'),
@@ -34,6 +34,7 @@ const getFieldsByControls = (controls = []) => {
 };
 
 export default function SheetField(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     data,
     allControls,
@@ -108,7 +109,7 @@ export default function SheetField(props) {
   }, [worksheetId, saveIndex]);
 
   const sureChangeToOnlyShow = () => {
-    Modal.confirm({
+    modal.confirm({
       title: <span className="Font16">{_l('修改他表字段类型为：仅显示')}</span>,
       content: (
         <span className="textTertiary">
@@ -133,6 +134,7 @@ export default function SheetField(props) {
 
   return (
     <div className="settingItemWrap">
+      {contextHolder}
       <SettingItem>
         <div className="settingItemTitle">{_l('关联记录')}</div>
         {loading ? (
@@ -202,7 +204,7 @@ export default function SheetField(props) {
         <Radio.Group
           size="middle"
           value={showType}
-          options={(SHEET_FIELD_TYPES || []).map(({ text, ...option }) => ({ ...option, label: text }))}
+          options={getSheetFieldTypes().map(({ text, ...option }) => ({ ...option, label: text }))}
           onChange={event => {
             const type = event.target.value;
 

@@ -1,115 +1,21 @@
 import React, { Component } from 'react';
-import { ActionSheet, List } from 'antd-mobile';
-import localForage from 'localforage';
+import { List } from 'antd-mobile';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
-import accountSetting from 'src/api/accountSetting';
-import login from 'src/api/login';
 import { navigateToLogin } from 'src/router/navigation/navigateTo';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
-import { removePssId } from 'src/utils/platform/auth/pssId';
-import { emitter } from 'src/utils/platform/browser/dom';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import { getDefaultThemeMode, setBodyThemeMode } from 'src/utils/platform/theme/theme';
+import { logoutAccount } from 'src/utils/services/auth/logout';
 import { getCurrentProject } from 'src/utils/services/project';
 import TabBar from '../components/TabBar';
 import MobileMyStatus from '../MobileMyStatus';
 
-const THEME_LIST = [
-  { text: _l('浅色'), key: 'light', icon: 'light_mode' },
-  { text: _l('深色'), key: 'dark', icon: 'dark_mode' },
-  { text: _l('跟随设备'), key: 'system', icon: 'mobile_phone' },
-];
-
 class MyHome extends Component {
-  requestPending = false;
-
-  constructor(props) {
-    super(props);
-
-    this.state = {
-      visible: false,
-      actionKey: getCookie('i18n_langtag') || window.getDefaultLangKey(),
-      themeVisible: false,
-      themeKey: localStorage.getItem('themeMode') || getDefaultThemeMode(),
-    };
-  }
-
-  get languageActions() {
-    return window.getAllowLangConfig().map(({ key, value }) => ({
-      key,
-      text: (
-        <div className="flexRow languageActionSheetItem">
-          <span className="Bold">{value}</span>
-          {key === this.state.actionKey && <Icon icon="done" />}
-        </div>
-      ),
-    }));
-  }
-
-  get themeActions() {
-    return THEME_LIST.map(({ key, text, icon }) => ({
-      key,
-      text: (
-        <div className="flexRow themeActionSheetItem">
-          <div className="actionItemTextBox">
-            <Icon icon={icon} />
-            <span className="Bold">{text}</span>
-          </div>
-          {key === this.state.themeKey && <Icon icon="done" />}
-        </div>
-      ),
-    }));
-  }
-
-  logout = () => {
-    if (this.requestPending) return;
-
-    window.currentLeave = true;
-
-    this.requestPending = true;
-    return login
-      .loginOut()
-      .then(data => {
-        if (data) {
-          localForage.clear();
-          removePssId();
-          window.localStorage.removeItem('LoginCheckList'); // accountId 和 encryptPassword 清理掉
-          navigateToLogin({ needReturnUrl: false });
-        }
-      })
-      .finally(() => {
-        this.requestPending = false;
-      });
-  };
-
-  handleAction = ({ key }) => {
-    this.setState({ actionKey: key });
-    accountSetting
-      .editAccountSetting({ settingType: '6', settingValue: getCurrentLangCode(key).toString() })
-      .then(res => {
-        if (res) {
-          setCookie('i18n_langtag', key);
-          window.location.reload();
-        } else {
-          alert(_l('设置失败，请稍后再试'), 2);
-        }
-      });
-  };
-
-  handleTheme = ({ key }) => {
-    this.setState({ themeKey: key, themeVisible: false });
-    localStorage.setItem('themeMode', key);
-    window.themeMode = key;
-    setBodyThemeMode(key);
-    if (['dark', 'light'].includes(key)) {
-      emitter.emit('CHANGE_THEME_MODE', key);
-    } else {
-      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      emitter.emit('CHANGE_THEME_MODE', isDark ? 'dark' : 'light');
-    }
-    // window.location.reload();
-  };
+  logout = () =>
+    logoutAccount({
+      isMobile: true,
+      onDefaultRedirect: () => navigateToLogin({ needReturnUrl: false }),
+    });
 
   render() {
     const isSandbox = isSandboxEnvironment();
@@ -141,7 +47,7 @@ class MyHome extends Component {
                   </div>
                 }
                 extra={
-                  <div className="Font15 textPrimary ellipsis" style={{ maxWidth: 180 }}>
+                  <div className="Font15 textTertiary ellipsis" style={{ maxWidth: 180 }}>
                     {currentProject.companyName}
                   </div>
                 }
@@ -152,34 +58,18 @@ class MyHome extends Component {
                 {_l('切换组织')}
               </List.Item>
             )}
-            {window.themeModeVisible && (
-              <List.Item
-                arrowIcon={<Icon icon="arrow-right-border" className="Font18 textTertiary" />}
-                prefix={
-                  <div className="themeWrapper valignWrapper flexRow">
-                    <Icon icon="dark-mode" className="Font16" />
-                  </div>
-                }
-                extra={
-                  <div className="Font15 textPrimary ellipsis" style={{ maxWidth: 180 }}>
-                    {THEME_LIST.find(item => item.key === this.state.themeKey)?.text}
-                  </div>
-                }
-                onClick={() => this.setState({ themeVisible: true })}
-              >
-                {_l('主题')}
-              </List.Item>
-            )}
             <List.Item
               arrowIcon={<Icon icon="arrow-right-border" className="Font18 textTertiary" />}
               prefix={
-                <div className="languageWrapper valignWrapper flexRow">
-                  <Icon icon="language" className="Font16" />
+                <div className="preferenceWrapper valignWrapper flexRow">
+                  <Icon icon="person" className="Font16" />
                 </div>
               }
-              onClick={() => this.setState({ visible: true })}
+              onClick={() => {
+                this.props.history.push(pathCompletion('/mobile/preferences', { hasDomain: false }));
+              }}
             >
-              {_l('系统语言')}
+              {_l('个人偏好设置')}
             </List.Item>
             {!isSandbox && (
               <List.Item
@@ -197,34 +87,6 @@ class MyHome extends Component {
             {_l('退出登录')}
           </a>
         </div>
-        <ActionSheet
-          extra={
-            <div className="flexRow header">
-              <span className="Font13">{_l('系统语言')}</span>
-              <div className="closeIcon" onClick={() => this.setState({ visible: false })}>
-                <Icon icon="close" />
-              </div>
-            </div>
-          }
-          visible={this.state.visible}
-          actions={this.languageActions}
-          onAction={this.handleAction}
-          onClose={() => this.setState({ visible: false })}
-        />
-        <ActionSheet
-          extra={
-            <div className="flexRow header">
-              <span className="Font13">{_l('主题')}</span>
-              <div className="closeIcon" onClick={() => this.setState({ themeVisible: false })}>
-                <Icon icon="close" />
-              </div>
-            </div>
-          }
-          visible={this.state.themeVisible}
-          actions={this.themeActions}
-          onAction={this.handleTheme}
-          onClose={() => this.setState({ themeVisible: false })}
-        />
         <TabBar action="myHome" />
       </div>
     );

@@ -35,6 +35,7 @@ const WrapHasPend = styled.div`
 `;
 
 export default function User(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const { appId, id } = props.match.params;
   const [{ disable, currentData, loading, hasPending }, setState] = useSetState({
     disable: false,
@@ -99,7 +100,7 @@ export default function User(props) {
   };
 
   const rejectDialog = rowIds => {
-    return Modal.confirm({
+    return modal.confirm({
       title: <span className="textError">{_l('你确认拒绝吗？')}</span>,
       okButtonProps: {
         danger: true,
@@ -133,6 +134,7 @@ export default function User(props) {
 
   return (
     <div>
+      {contextHolder}
       <UserInfoWrap
         show={true}
         isPage

@@ -6,10 +6,10 @@ import moment from 'moment';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Radio } from 'ming-ui/antd-components';
+import { DatePicker } from 'ming-ui/antd-mobile-components';
 import delegationApi from 'src/pages/workflow/api/delegation';
 import SelectAppDialog from 'mobile/components/SelectAppDialog/index.js';
 import SelectUser from 'mobile/components/SelectUser';
-import MobileDatePicker from 'src/ming-ui/components/MobileDatePicker';
 
 const ModalWrap = styled(Popup)`
   .description {
@@ -35,6 +35,9 @@ const ModalWrap = styled(Popup)`
       color: var(--color-error);
       font-size: 13px;
       font-weight: bold;
+    }
+    .organization {
+      border-radius: 8px;
     }
     .organization,
     .emptyAppWrap {
@@ -312,20 +315,20 @@ export default function DelegationConfigModal(props) {
                   <Icon icon="arrow-right-border" className="textTertiary" />
                 </div>
                 {startDateVisible && (
-                  <MobileDatePicker
-                    customHeader={_l('开始时间')}
-                    precision="minite"
-                    isOpen={startDateVisible}
+                  <DatePicker
+                    mode="datetime"
+                    precision="minute"
+                    visible={startDateVisible}
                     value={dateInfo?.startDate}
                     min={new Date(minYear, minMouth, day, hour, minute, second)}
                     onClose={() => {
                       setStartDateVisible(false);
                     }}
-                    onSelect={date => {
+                    onConfirm={date => {
                       setDateInfo({ ...dateInfo, startDate: date });
                       setStartDateVisible(false);
                     }}
-                    onCancel={() => {
+                    onClear={() => {
                       setDateInfo({ ...dateInfo, startDate: '' });
                       setStartDateVisible(false);
                     }}
@@ -353,20 +356,20 @@ export default function DelegationConfigModal(props) {
                   <Icon icon="arrow-right-border" className="textTertiary" />
                 </div>
                 {endDateVisible && (
-                  <MobileDatePicker
-                    customHeader={_l('结束时间')}
-                    precision="minite"
-                    isOpen={endDateVisible}
+                  <DatePicker
+                    mode="datetime"
+                    precision="minute"
+                    visible={endDateVisible}
                     value={dateInfo?.endDate}
                     min={dateInfo.startDate || new Date(minYear, minMouth, day, hour, minute, second)}
                     onClose={() => {
                       setEndDateVisible(false);
                     }}
-                    onSelect={date => {
+                    onConfirm={date => {
                       setDateInfo({ ...dateInfo, endDate: date });
                       setEndDateVisible(false);
                     }}
-                    onCancel={() => {
+                    onClear={() => {
                       setDateInfo({ ...dateInfo, endDate: '' });
                       setEndDateVisible(false);
                     }}

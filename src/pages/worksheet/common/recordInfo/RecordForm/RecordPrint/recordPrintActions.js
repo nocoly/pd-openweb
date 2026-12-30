@@ -3,7 +3,6 @@ import { v4 as uuidv4 } from 'uuid';
 import webCacheAjax from 'src/api/webCache';
 import worksheetAjax from 'src/api/worksheet';
 import { sendCloudPrint } from 'src/components/print/sendCloudPrint';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PRINT_TYPE } from 'src/pages/Print/core/config';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
@@ -19,6 +18,7 @@ export async function handleSystemPrintRecord({
   getType,
   workId,
   instanceId,
+  relationMaster,
   rowIds,
   printId = '',
   clientId,
@@ -39,6 +39,7 @@ export async function handleSystemPrintRecord({
     appId,
     workId,
     instanceId,
+    relationMaster,
     rowIds,
     appDetail,
     worksheetInfo,
@@ -93,6 +94,7 @@ export async function precheckTemplatePrint({ projectId, worksheetId, printId, r
 }
 
 export async function handleTemplateRecordPrint({
+  openBuriedUpgradeVersionDialog,
   worksheetId,
   viewId,
   recordId,
@@ -146,6 +148,7 @@ export async function handleTemplateRecordPrint({
 
     updatePrintStatus({ templateId: template.id, printLoading: true, showPrintGroup: false });
     sendCloudPrint({
+      openBuriedUpgradeVersionDialog,
       id: template.id,
       projectId,
       appId,
@@ -157,7 +160,7 @@ export async function handleTemplateRecordPrint({
   }
 
   if (template.type !== PRINT_TYPE.SYS_PRINT && featureType === '2') {
-    buriedUpgradeVersionDialog(projectId, VersionProductType.wordPrintTemplate);
+    openBuriedUpgradeVersionDialog(projectId, VersionProductType.wordPrintTemplate);
     return;
   }
 

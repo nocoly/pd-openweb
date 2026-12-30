@@ -1,17 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
+import cx from 'classnames';
 import _ from 'lodash';
-import { Select } from 'ming-ui/antd-components';
+import { Button, Select } from 'ming-ui/antd-components';
 import { getControlTypeName } from '../../../utils';
 
-export default ({ controls, sorts, updateSource }) => {
+export default ({ controls, sorts, updateSource, multiple = false }) => {
+  const [adding, setAdding] = useState(false);
+
   const renderTitle = controlId => {
     return <span>{_.find(controls, item => item.controlId === controlId).controlName}</span>;
   };
 
-  let ruleSort = [];
   const ruleControls = (controls || [])
     .filter(
-      item => _.includes([2, 6, 8, 15, 16, 31, 37, 38, 46], item.type) || (item.type === 29 && item.enumDefault === 2),
+      item =>
+        _.includes([2, 6, 8, 15, 16, 28, 31, 37, 38, 46], item.type) || (item.type === 29 && item.enumDefault === 2),
     )
     .map(item => {
       return {
@@ -26,13 +29,23 @@ export default ({ controls, sorts, updateSource }) => {
       };
     });
 
-  sorts = sorts.length && controls.find(item => item.controlId === sorts[0].controlId) ? sorts : [];
+  const sourceSorts = multiple ? sorts || [] : (sorts || []).slice(0, 1);
+  const visibleSorts = sourceSorts.filter(sort => controls?.some(item => item.controlId === sort.controlId));
+  const rows = !visibleSorts.length || (multiple && adding) ? [...visibleSorts, {}] : visibleSorts;
 
-  if (sorts.length) {
-    const { type, enumDefault, enumDefault2 } = controls.find(item => item.controlId === sorts[0].controlId);
+  const canAddSort =
+    !!visibleSorts.length &&
+    !adding &&
+    ruleControls.some(item => !visibleSorts.some(sort => sort.controlId === item.value));
+
+  const getRules = controlId => {
+    const control = (controls || []).find(item => item.controlId === controlId);
+    if (!control) return [];
+    const { type, enumDefault, enumDefault2 } = control;
+    let ruleSort;
 
     if (
-      _.includes([6, 8, 31], type) ||
+      _.includes([6, 8, 28, 31], type) ||
       (type === 29 && enumDefault === 2) ||
       (type === 37 && enumDefault2 === 6) ||
       (type === 38 && enumDefault === 1)
@@ -57,36 +70,92 @@ export default ({ controls, sorts, updateSource }) => {
         { label: _l('最旧的在前'), value: true },
       ];
     }
-  }
+
+    return ruleSort;
+  };
 
   return (
-    <div className="mTop15 flexRow">
-      <Select
-        allowClear
-        className="flowDropdown flex"
-        disabled={!ruleControls.length}
-        options={ruleControls}
-        value={sorts.length ? sorts[0].controlId : undefined}
-        showSearch
-        optionFilterProp="searchText"
-        labelRender={() => !!sorts.length && sorts[0].controlId && renderTitle(sorts[0].controlId)}
-        placeholder={_l('选择字段')}
-        onChange={controlId =>
-          updateSource({
-            sorts: controlId
-              ? [{ controlId, isAsc: false, controlType: controls.find(item => item.controlId === controlId).type }]
-              : [],
-          })
-        }
-      />
-      <Select
-        className="flowDropdown flex mLeft10"
-        disabled={!sorts.length}
-        options={ruleSort}
-        value={sorts.length ? sorts[0].isAsc : undefined}
-        placeholder={_l('选择规则')}
-        onChange={isAsc => updateSource({ sorts: [Object.assign({}, sorts[0], { isAsc })] })}
-      />
+    <div>
+      {rows.map((sort, index) => (
+        <div className="mTop15 flexRow" key={sort.controlId || 'new'}>
+          <Select
+            allowClear
+            className="flowDropdown flex"
+            disabled={!ruleControls.length}
+            options={ruleControls.filter(
+              item =>
+                !multiple ||
+                item.value === sort.controlId ||
+                !visibleSorts.some(selected => selected.controlId === item.value),
+            )}
+            value={sort.controlId}
+            showSearch
+            optionFilterProp="searchText"
+            labelRender={() => sort.controlId && renderTitle(sort.controlId)}
+            placeholder={_l('选择字段')}
+            onChange={controlId => {
+              const nextSorts = [...visibleSorts];
+
+              if (controlId) {
+                nextSorts[index] = {
+                  controlId,
+                  isAsc: false,
+                  controlType: controls.find(item => item.controlId === controlId).type,
+                };
+              } else {
+                nextSorts.splice(index, 1);
+              }
+
+              setAdding(false);
+              updateSource({ sorts: nextSorts });
+            }}
+          />
+          <Select
+            className="flowDropdown flex mLeft10"
+            disabled={!sort.controlId}
+            options={getRules(sort.controlId)}
+            value={sort.isAsc}
+            placeholder={_l('选择规则')}
+            onChange={isAsc =>
+              updateSource({
+                sorts: visibleSorts.map((item, itemIndex) => (itemIndex === index ? { ...item, isAsc } : item)),
+              })
+            }
+          />
+          {multiple && rows.length > 1 && (
+            <Button
+              type="text"
+              aria-label={_l('删除')}
+              onClick={() => {
+                if (!sort.controlId) setAdding(false);
+                else updateSource({ sorts: visibleSorts.filter((_, itemIndex) => itemIndex !== index) });
+              }}
+            >
+              <i className="icon-trash Font16" />
+            </Button>
+          )}
+        </div>
+      ))}
+      {multiple && (
+        <div className="addActionBtn mTop15">
+          <span
+            className={cx({ borderColorPrimary: canAddSort, 'textDisabled borderSecondary': !canAddSort })}
+            role="button"
+            tabIndex={canAddSort ? 0 : -1}
+            aria-disabled={!canAddSort}
+            onClick={() => canAddSort && setAdding(true)}
+            onKeyDown={event => {
+              if (canAddSort && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                setAdding(true);
+              }
+            }}
+          >
+            <i className="icon-add Font16" />
+            {_l('排序字段')}
+          </span>
+        </div>
+      )}
     </div>
   );
 };

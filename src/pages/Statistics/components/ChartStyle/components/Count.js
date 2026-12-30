@@ -3,13 +3,14 @@ import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Input, Segmented, Select, Tooltip } from 'ming-ui/antd-components';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
-import { normTypes } from '../../../enum';
+import { getNormTypes } from '../../../enum';
 
 export class Count extends Component {
   constructor(props) {
     super(props);
   }
   render() {
+    const normTypes = getNormTypes();
     const {
       reportType,
       smallTitle,
@@ -97,7 +98,7 @@ export class Count extends Component {
             />
           </div>
         )}
-        <div className="mBottom16">
+        <div>
           <div className="mBottom8">{_l('提示')}</div>
           <Input
             key={`${summary.controlId}-${summary.type}`}
@@ -154,7 +155,7 @@ export const Location = ({ summary, locationType, onChangeSummary }) => {
   const locationTypes = getLocationTypes(locationType);
 
   return (
-    <div className="mBottom16">
+    <div>
       <div className="mBottom8">{_l('位置')}</div>
       <Segmented
         block

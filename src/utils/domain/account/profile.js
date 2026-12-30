@@ -9,6 +9,7 @@ export const displayFieldForNameInfo = {
   6: { id: 'email', text: _l('邮箱') },
   8: { id: 'workSite', text: _l('工作地点') },
   7: { id: 'contactPhone', text: _l('工作电话') },
+  9: { id: 'workDuty', text: _l('工作职责') },
   51: { id: 'currentDepartmentName', text: _l('部门') },
   52: { id: 'currentDepartmentFullName', text: _l('部门') },
   53: { id: 'currentJobTitleName', text: _l('职位') },
@@ -25,7 +26,7 @@ export const displayFieldForNameInfo = {
  * 按账号资料或名片场景生成字段展示配置，并合并已有的掩码设置。
  */
 export const getFieldsData = (isCard, data = []) => {
-  let initFieldsData = [1, 3, 4, 5, 6, 8, 7].map(item => ({ ...displayFieldForNameInfo[item], typeId: item }));
+  let initFieldsData = [1, 3, 9, 4, 5, 6, 8, 7].map(item => ({ ...displayFieldForNameInfo[item], typeId: item }));
 
   if (isCard) {
     initFieldsData = [51, 53, 54, 55, 57, 60, 59].map(item => ({ ...displayFieldForNameInfo[item], typeId: item }));

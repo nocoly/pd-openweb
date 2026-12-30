@@ -7,8 +7,9 @@ import PropTypes from 'prop-types';
 import shallowEqual from 'shallowequal';
 import { Icon, ScrollView } from 'ming-ui';
 import { Menu as AntdMenu, Divider, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import groupController from 'src/api/group';
-import createGroup from 'src/pages/Group/createGroup/load';
+import { useCreateGroup } from 'src/pages/Group/createGroup/load';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import postEnum from '../../constants/postEnum';
@@ -195,7 +196,7 @@ class FeedLeftNav extends React.Component {
   createGroup = (e, projectId) => {
     e.preventDefault();
     e.stopPropagation();
-    createGroup({
+    this.props.openCreateGroup({
       projectId,
       callback(group) {
         window.location.href = pathCompletion(`/feed?groupId=${group.groupId}`);
@@ -423,7 +424,10 @@ class FeedLeftNav extends React.Component {
   }
 }
 
-export default connect(state => {
-  const { options } = state.post;
-  return { options };
-})(FeedLeftNav);
+export default withOpeners(
+  connect(state => {
+    const { options } = state.post;
+    return { options };
+  })(FeedLeftNav),
+  { openCreateGroup: useCreateGroup },
+);

@@ -6,6 +6,7 @@ export default {
   projectId: null,
   groupId: null, // gID
   accountId: null, // aId
+  filterAccounts: null, // 按人员筛选所选人员，不选时为 null
   startDate: null,
   endDate: null,
   postType: postEnum.POST_TYPE.all,

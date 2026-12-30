@@ -5,7 +5,6 @@ import { ConfigProvider, Empty } from 'ming-ui/antd-components';
 import sheetAjax from 'src/api/worksheet';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import { renderText } from 'src/utils/domain/control/display';
-import { controlState } from 'src/utils/domain/control/state';
 import { SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
 import { replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
 import { TEXT_FIELD_SHOWTEXT_TYPE, UPDATA_ITEM_CLASSNAME_BY_TYPE } from '../enum';
@@ -102,9 +101,8 @@ function WorksheetRecordLogSubTable(props) {
         );
         let _column = showControls.map(key => {
           let _cont = res.template.controls.concat(SYSTEM_CONTROL).find(l => l.controlId === key);
-          const visible = _cont ? controlState(_cont).visible : false;
-
-          return visible
+          // 子表日志沿用父记录日志的查看权限，不再按子表字段权限过滤。
+          return _cont
             ? {
                 title: _cont ? _cont.controlName : '',
                 width: 200,
@@ -230,6 +228,7 @@ function WorksheetRecordLogSubTable(props) {
 
           return (
             <span
+              key={item.recordId}
               className={`rectTag ${
                 editRowType === 'add'
                   ? 'newBackground'

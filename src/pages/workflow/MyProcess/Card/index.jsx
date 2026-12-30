@@ -3,9 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon, SvgIcon, UserHead } from 'ming-ui';
-import { Checkbox, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Flex, Tooltip } from 'ming-ui/antd-components';
+import { getCurrentProjectId } from 'src/pages/globalSearch/utils';
 import { FLOW_FAIL_REASON } from 'src/pages/workflow/WorkflowSettings/History/config';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { covertTime, FLOW_NODE_TYPE_STATUS, INSTANCELOG_STATUS, TABS } from '../config';
 import './index.less';
 
@@ -16,8 +18,10 @@ export default class Card extends Component {
   shouldComponentUpdate(nextProps) {
     return (
       !_.isEqual(this.props.item.id, nextProps.item.id) ||
+      this.props.item.status !== nextProps.item.status ||
       this.props.approveChecked !== nextProps.approveChecked ||
-      this.props.type !== nextProps.type
+      this.props.type !== nextProps.type ||
+      this.props.projectId !== nextProps.projectId
     );
   }
   renderHeader() {
@@ -70,7 +74,6 @@ export default class Card extends Component {
                 ? currentWorkFlowNode.name
                 : flowNode.name}
           </div>
-          <div className="info mLeft5 textSecondary Font13">{_l('处理中…')}</div>
         </div>
       );
       RenderRightHander = this.renderTime();
@@ -117,7 +120,10 @@ export default class Card extends Component {
       if (type === 0) {
         RenderRightHander = (
           <div className="textTertiary mRight10 mLeft10">
-            {createTimeSpan(type === 0 ? completeDate : operationTime)}
+            {formatProjectTimeSpan(
+              type === 0 ? completeDate : operationTime,
+              this.props.projectId || getCurrentProjectId(),
+            )}
           </div>
         );
       } else {
@@ -134,7 +140,10 @@ export default class Card extends Component {
               </Fragment>
             )}
             <div className="textTertiary mRight10 mLeft10">
-              {createTimeSpan(type === 0 ? completeDate : operationTime)}
+              {formatProjectTimeSpan(
+                type === 0 ? completeDate : operationTime,
+                this.props.projectId || getCurrentProjectId(),
+              )}
             </div>
             {RenderState}
           </div>
@@ -159,7 +168,6 @@ export default class Card extends Component {
                   ? currentWorkFlowNode.name
                   : flowNode.name}
             </div>
-            <div className="info mLeft5 textSecondary Font13">{_l('处理中…')}</div>
           </div>
         );
       } else {
@@ -185,6 +193,12 @@ export default class Card extends Component {
           {this.renderApp()}
           {RenderResultState}
           {!alreadyDisposeOrExamine && RenderState}
+          {status === 6 && (
+            <Flex align="center" gap={4} className="pendingRestart Font13">
+              <Icon icon="refresh1" className="Font16" />
+              <span>{_l('待重新发起')}</span>
+            </Flex>
+          )}
           {!alreadyDisposeOrExamine && this.renderTimeConsuming()}
           {this.renderSurplusTime()}
         </div>
@@ -315,7 +329,7 @@ export default class Card extends Component {
         <div className="appIcon" style={{ backgroundColor: app.iconColor }}>
           <SvgIcon url={app.iconUrl} fill="#fff" size={18} addClassName="mTop2" />
         </div>
-        <span className="textSecondary bold ellipsis" style={{ maxWidth: 460 }}>
+        <span className="textSecondary bold ellipsis" style={{ maxWidth: 430 }}>
           {app.name}
           <span className="dot" />
           {process.name}
@@ -330,9 +344,16 @@ export default class Card extends Component {
       <div className="textSecondary">
         <div className="pLeft16 flexRow">
           {stateTab === TABS.MY_SPONSOR || (type === 0 && stateTab === TABS.COMPLETE) ? (
-            <span>{createTimeSpan(dateConvertToUserZone(createDate))}</span>
+            <span>
+              {formatProjectTimeSpan(dateConvertToUserZone(createDate), this.props.projectId || getCurrentProjectId())}
+            </span>
           ) : (
-            <span>{createTimeSpan(dateConvertToUserZone(workItem?.receiveTime || createDate))}</span>
+            <span>
+              {formatProjectTimeSpan(
+                dateConvertToUserZone(workItem?.receiveTime || createDate),
+                this.props.projectId || getCurrentProjectId(),
+              )}
+            </span>
           )}
         </div>
       </div>

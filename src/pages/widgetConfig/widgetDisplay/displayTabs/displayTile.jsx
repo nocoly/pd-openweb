@@ -23,7 +23,7 @@ export default function DisplayTab(props) {
       {tabWidgets.map(data => {
         const row = _.head(getPathById(widgets, data.controlId));
         return (
-          <DisplayTabWrap className="displayRow tabItemWrap">
+          <DisplayTabWrap key={data.controlId} className="displayRow tabItemWrap">
             <DisplayItem {...props} key={data.controlId} data={data} displayItemType="tab" path={[row, 0]} />
           </DisplayTabWrap>
         );

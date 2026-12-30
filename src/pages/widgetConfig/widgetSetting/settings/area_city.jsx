@@ -42,6 +42,40 @@ const getInternationalAreaTypeOptions = () => [
 const isChina = value => _.includes(['CN'], value);
 
 export default function Area(props) {
+  const { capabilities } = props;
+
+  if (capabilities) {
+    return capabilities.includes('areaLevel') ? <AreaLevelSetting {...props} /> : null;
+  }
+
+  return <AreaSetting {...props} />;
+}
+
+export function AreaLevelSetting({ data, onChange }) {
+  const { enumDefault = 0, enumDefault2 } = data;
+  const { chooserange } = getAdvanceSetting(data);
+  const options =
+    enumDefault === 1
+      ? AREA_INTERNATION_DISPLAY_OPTION
+      : chooserange === 'CN'
+        ? AREA_DISPLAY_OPTION
+        : AREA_SPECIAL_DISPLAY_OPTION;
+
+  return (
+    <SettingItem>
+      <div className="settingItemTitle">{_l('选择层级')}</div>
+      <Select
+        className="w100"
+        options={options}
+        fieldNames={SELECT_FIELD_NAMES}
+        value={enumDefault2}
+        onChange={value => onChange({ enumDefault2: value }, 'areaLevel')}
+      />
+    </SettingItem>
+  );
+}
+
+function AreaSetting(props) {
   const { data, onChange, globalSheetInfo = {} } = props;
   const { enumDefault = 0, enumDefault2, controlId } = data;
   const { chooserange, commcountries } = getAdvanceSetting(data);
@@ -65,12 +99,6 @@ export default function Area(props) {
       getDefaultRange();
     }
   }, [controlId, enumDefault]);
-
-  const getAreaDisplay = () => {
-    if (enumDefault === 1) return AREA_INTERNATION_DISPLAY_OPTION;
-    if (chooserange === 'CN') return AREA_DISPLAY_OPTION;
-    return AREA_SPECIAL_DISPLAY_OPTION;
-  };
 
   // 获取地区/国家列表
   const getCityList = (keywords = '') => {
@@ -196,16 +224,7 @@ export default function Area(props) {
         </SettingItem>
       )}
 
-      <SettingItem>
-        <div className="settingItemTitle">{_l('选择层级')}</div>
-        <Select
-          className="w100"
-          options={getAreaDisplay()}
-          fieldNames={SELECT_FIELD_NAMES}
-          value={enumDefault2}
-          onChange={value => onChange({ enumDefault2: value })}
-        />
-      </SettingItem>
+      <AreaLevelSetting data={data} onChange={onChange} />
       {enumDefault === 1 && (
         <SettingItem>
           <div className="settingItemTitle">{_l('常用的国家/地区')}</div>

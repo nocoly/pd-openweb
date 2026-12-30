@@ -1,18 +1,10 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
 import qs from 'query-string';
-import { browserIsMobile } from 'src/utils/platform/browser/device';
-import renderPc from '../entrypoints/sharePc';
-import render from '../shareMobile';
+import NodeShare from '../common/NodeShare';
+import '../main.css';
 
-require.ensure([], () => {
-  const { projectId } = qs.parse(location.search.slice(1));
+const { projectId } = qs.parse(location.search.slice(1));
+const root = createRoot(document.getElementById('app'));
 
-  if (
-    (browserIsMobile() || location.href.indexOf('kcsharelocal') > -1) &&
-    location.href.indexOf('recordfile') < 0 &&
-    location.href.indexOf('rowfile') < 0
-  ) {
-    render(projectId);
-  } else {
-    renderPc(projectId);
-  }
-});
+root.render(<NodeShare projectId={projectId} />);

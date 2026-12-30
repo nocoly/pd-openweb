@@ -5,8 +5,10 @@ import moment from 'moment';
 import { any, array, bool, func, string } from 'prop-types';
 import styled from 'styled-components';
 import { LoadDiv, Support } from 'ming-ui';
-import { Checkbox, Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Dropdown, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import processVersion from '../../api/processVersion';
+import { useWorkflowConfirm } from 'src/pages/workflow/components/useWorkflowConfirm';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { SUPPORT_HREF } from '../enum';
 import HistoryListItem from './components/HistoryListItem';
@@ -37,7 +39,7 @@ const Box = styled.div`
     }
   }
 `;
-export default class HistoryList extends Component {
+class HistoryList extends Component {
   static propTypes = {
     processId: string,
     data: any,
@@ -174,7 +176,7 @@ export default class HistoryList extends Component {
     const { processId, onRefreshAccumulation } = this.props;
 
     const discardFun = () => {
-      Modal.confirm({
+      this.props.openConfirm({
         title: (
           <span
             style={{
@@ -187,7 +189,7 @@ export default class HistoryList extends Component {
         content: _l('这些已触发的流程实例将不会被执行'),
         okButtonProps: { danger: true },
         onOk: () => {
-          processVersion
+          return processVersion
             .remove({
               processIds: [processId],
             })
@@ -217,7 +219,7 @@ export default class HistoryList extends Component {
         {data.length ? (
           <ul className={cx('historyList', { littleData: data.length < 20 })}>
             {data.map((item, index) => (
-              <HistoryListItem key={index} index={index} {...item} {...res} />
+              <HistoryListItem key={item.id} index={index} {...item} {...res} />
             ))}
             {!hasMoreData && data.length > 20 && (
               <div className="noMoreDataText Font16 textSecondary">{_l('没有更多数据')}</div>
@@ -294,3 +296,5 @@ export default class HistoryList extends Component {
     );
   }
 }
+
+export default withOpeners(HistoryList, { openConfirm: useWorkflowConfirm });

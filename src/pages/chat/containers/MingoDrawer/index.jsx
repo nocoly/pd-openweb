@@ -7,11 +7,16 @@ import * as actions from 'src/pages/chat/redux/actions';
 
 const MingoDrawer = props => {
   const { drawerVisible, toolbarConfig, setToolbarConfig } = props;
-  const { mingoFixing } = toolbarConfig;
+  const { mingoFixing, mingoWindowed } = toolbarConfig;
   return (
     <Mingo
       drawerVisible={drawerVisible}
       mingoFixing={mingoFixing}
+      mingoWindowed={!!mingoWindowed}
+      onToggleWindowed={() => {
+        setToolbarConfig({ mingoWindowed: !mingoWindowed });
+        safeLocalStorageSetItem('mingoWindowed', !mingoWindowed);
+      }}
       onFixing={({ saveStateToLocal = true } = {}) => {
         setToolbarConfig({ mingoFixing: !mingoFixing });
         if (saveStateToLocal) {

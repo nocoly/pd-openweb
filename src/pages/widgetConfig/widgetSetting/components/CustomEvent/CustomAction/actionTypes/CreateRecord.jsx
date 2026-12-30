@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
 import cx from 'classnames';
 import _ from 'lodash';
@@ -26,8 +26,9 @@ const getDefaultInfo = (globalSheetInfo = {}) => {
 export default function CreateRecord(props) {
   const { actionData = {}, handleOk, globalSheetInfo = {} } = props;
   const defaultData = getDefaultInfo(globalSheetInfo);
+  const nextRenderKey = useRef((actionData.actionItems || []).length);
   const [{ advancedSetting, actionItems, controls, visible }, setState] = useSetState({
-    actionItems: actionData.actionItems || [],
+    actionItems: (actionData.actionItems || []).map((item, renderKey) => ({ ...item, renderKey })),
     advancedSetting: actionData.advancedSetting || defaultData,
     controls: [],
     visible: true,
@@ -35,7 +36,7 @@ export default function CreateRecord(props) {
 
   useEffect(() => {
     setState({
-      actionItems: actionData.actionItems || [],
+      actionItems: (actionData.actionItems || []).map((item, renderKey) => ({ ...item, renderKey })),
       advancedSetting: actionData.advancedSetting || defaultData,
       controls: [],
     });
@@ -72,7 +73,7 @@ export default function CreateRecord(props) {
       className="SearchWorksheetDialog"
       mask={{ closable: false }}
       onOk={() => {
-        handleOk({ ...actionData, actionItems, advancedSetting });
+        handleOk({ ...actionData, actionItems: actionItems.map(item => _.omit(item, 'renderKey')), advancedSetting });
         setState({ visible: false });
       }}
     >
@@ -93,7 +94,7 @@ export default function CreateRecord(props) {
             {actionItems.map((item, index) => {
               const { icon, currentControl } = getDetail(item.controlId);
               return (
-                <div className="setItem">
+                <div key={item.renderKey} className="setItem">
                   <div className="itemFiled itemFiledTitle ">
                     {icon && <Icon className="mRight8 Font14 textSecondary" icon={icon} />}
                     <span className={cx('flex overflow_ellipsis', { Red: _.isEmpty(currentControl) })}>
@@ -137,7 +138,11 @@ export default function CreateRecord(props) {
         )}
         <AddFields
           className={isEmpty ? 'mTop20' : ''}
-          handleClick={value => setState({ actionItems: actionItems.concat([{ controlId: value.controlId }]) })}
+          handleClick={value =>
+            setState({
+              actionItems: actionItems.concat([{ controlId: value.controlId, renderKey: nextRenderKey.current++ }]),
+            })
+          }
           selectControls={selectControls}
           text={_l('字段默认值')}
         />

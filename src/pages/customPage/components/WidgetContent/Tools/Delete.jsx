@@ -1,9 +1,17 @@
 import React from 'react';
 import _ from 'lodash';
-import { DeleteReconfirm as DeleteConfirm, Modal } from 'ming-ui/antd-components';
 
 export default props => {
-  const { widgetType, widget, allComponents, handleToolClick, handleUpdateDropdownVisible, renderItem } = props;
+  const {
+    widgetType,
+    widget,
+    allComponents,
+    handleToolClick,
+    handleUpdateDropdownVisible,
+    renderItem,
+    openConfirm,
+    openDeleteReconfirm,
+  } = props;
 
   if (['tabs', 'card'].includes(widgetType)) {
     const { componentConfig = {} } = widget;
@@ -18,7 +26,7 @@ export default props => {
         return;
       }
 
-      DeleteConfirm({
+      openDeleteReconfirm({
         title: _l('删除 “%0”', componentConfig.name),
         description: (
           <div>
@@ -39,7 +47,7 @@ export default props => {
   } else {
     const handleDeleteConfirm = () => {
       handleUpdateDropdownVisible(false);
-      Modal.confirm({
+      openConfirm({
         title: _l('删除组件'),
         content: _l('确定要删除此组件？'),
         okText: _l('删除'),

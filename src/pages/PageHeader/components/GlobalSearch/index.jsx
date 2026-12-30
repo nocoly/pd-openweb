@@ -7,6 +7,7 @@ import { navigateTo } from 'router/navigation/navigateTo';
 import Icon from 'ming-ui/components/Icon';
 import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
 import GlobalSearchAllContent from 'src/pages/globalSearch/containers/GlobalSearchAllContent';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import './index.less';
 
 class GlobalSearch extends Component {
@@ -118,6 +119,8 @@ class GlobalSearch extends Component {
 }
 
 export default function (props) {
+  if (isSandboxEnvironment()) return;
+
   const div = document.createElement('div');
   document.body.appendChild(div);
 

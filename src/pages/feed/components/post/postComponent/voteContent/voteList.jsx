@@ -110,6 +110,7 @@ class VoteList extends React.Component {
             .orderBy([voteItem.isPostVote ? 'count' : undefined, 'optionIndex'], [false, true])
             .map(o => (
               <VoteItem
+                openPreviewAttachments={this.props.openPreviewAttachments}
                 key={o.optionIndex}
                 optionType={voteItem.AvailableNumber > 1 ? 'checkbox' : 'radio'}
                 checked={this.state.checkedOptions.indexOf(o.optionIndex) >= 0}

@@ -77,7 +77,7 @@ function NotificationCard({ chatbotId, conversationId, functionData = {} }) {
         <div className="data-item-label">{_l('通知人')}</div>
         <div className="data-item-value users">
           {data.users.map(user => (
-            <div className="user">
+            <div key={user.accountId} className="user">
               <UserHead
                 user={{
                   userHead: user.avatarSmall || user.avatar,

@@ -21,7 +21,7 @@ const ChartListWrapper = styled.div`
     height: 300px;
     border: 1px solid var(--color-border-secondary);
     border-radius: 8px;
-    padding: 10px 20px 20px 20px;
+    padding: 10px 20px 10px;
     background: var(--color-background-card);
     .dragWrap {
       display: none;

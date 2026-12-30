@@ -3,14 +3,17 @@ import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, UserHead, UserName } from 'ming-ui';
-import { Button, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Button, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import actionLogAjax from 'src/api/actionLog';
 import downloadAjax from 'src/api/download';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { UpgradeVersionContent } from 'src/components/upgradeVersion';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { dealMaskValue } from 'src/utils/domain/control/mask';
 import RegExpValidator from 'src/utils/domain/validation/expression';
-import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import PageTableCon from '../components/PageTableCon';
 import SearchWrap from '../components/SearchWrap';
 import Config from '../config';
@@ -33,7 +36,7 @@ const LoginLogWrap = styled.div`
 `;
 
 const PAGE_SIZE = 50;
-export default class LoginLog extends Component {
+class LoginLog extends Component {
   constructor(props) {
     const columns = LOGIN_LOG_COLUMNS.filter(
       v =>
@@ -107,7 +110,15 @@ export default class LoginLog extends Component {
                 </div>
               );
             case 'date':
-              return <span>{dateConvertToUserZone(date)}</span>;
+              return (
+                <span>
+                  {formatProjectDate(date, Config.projectId, {
+                    timeFormat: 'HH:mm:ss',
+                    toUserZone: true,
+                    fallbackFormat: 'YYYY-MM-DD',
+                  })}
+                </span>
+              );
             case 'loginVenue':
               return <span>{log.title || ''}</span>;
             case 'loginType':
@@ -215,7 +226,7 @@ export default class LoginLog extends Component {
       .then(res => {
         this.setState({ disabledExportBtn: false });
         if (!res) {
-          Modal.confirm({
+          this.props.openConfirm({
             title: _l('数据导出超过100,000行，本次仅导出前100,000行记录'),
             okText: _l('导出'),
             onOk: () => {
@@ -246,12 +257,16 @@ export default class LoginLog extends Component {
     const licenseType = (md.global.Account.projects.find(o => o.projectId === Config.projectId) || {}).licenseType;
 
     if (licenseType === 0) {
-      return upgradeVersionDialog({
-        projectId: Config.projectId,
-        explainText: _l('请升级至付费版解锁'),
-        isFree: true,
-        dialogType: 'content',
-      });
+      return (
+        <UpgradeVersionContent
+          {...{
+            projectId: Config.projectId,
+            explainText: _l('请升级至付费版解锁'),
+            isFree: true,
+            dialogType: 'content',
+          }}
+        />
+      );
     }
 
     let searchList = [
@@ -264,6 +279,7 @@ export default class LoginLog extends Component {
       {
         type: 'selectTime',
         key: 'loginLogOutDate',
+        dateFormat: getCurrentProject(Config.projectId).dateFormat,
         label: _l('登录/登出时间'),
         placeholder: _l('最近30天'),
         maxRange: window.platformENV.isOverseas || window.platformENV.isLocal ? { value: 6, unit: 'month' } : undefined,
@@ -387,3 +403,5 @@ export default class LoginLog extends Component {
     );
   }
 }
+
+export default withOpeners(LoginLog, { openConfirm: useAdminConfirm });

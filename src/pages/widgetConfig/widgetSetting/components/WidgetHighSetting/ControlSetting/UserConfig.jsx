@@ -3,7 +3,9 @@ import cx from 'classnames';
 import update from 'immutability-helper';
 import _ from 'lodash';
 import { Dropdown, Select, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectDept, dialogSelectOrgRole, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { DYNAMIC_FROM_MODE } from 'src/utils/domain/control/dynamicValueConfig';
 import { SettingItem } from '../../../../styled';
@@ -29,6 +31,9 @@ const getId = item => {
 
 export default function UserConfig(props) {
   const { globalSheetInfo, data, onChange } = props;
+  const { open: openDialogSelectDept, holder: dialogSelectDeptHolder } = useDialogSelectDept();
+  const { open: openDialogSelectOrgRole, holder: dialogSelectOrgRoleHolder } = useDialogSelectOrgRole();
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
   const { enumDefault2 = 0 } = data;
   const chooseRange = getAdvanceSetting(data, 'chooserange') || [];
   const userType = getAdvanceSetting(data, 'usertype');
@@ -38,7 +43,7 @@ export default function UserConfig(props) {
     setVisible(false);
 
     if (item.id === 'assignGroup') {
-      dialogSelectDept({
+      openDialogSelectDept({
         projectId: globalSheetInfo.projectId,
         isIncludeRoot: false,
         unique: false,
@@ -72,7 +77,7 @@ export default function UserConfig(props) {
         onChange(handleAdvancedSettingChange(data, { chooserange: JSON.stringify(nextValue) }));
       };
 
-      dialogSelectUser({
+      openDialogSelectUser({
         showMoreInvite: false,
         SelectUserSettings: {
           unique: false,
@@ -88,7 +93,7 @@ export default function UserConfig(props) {
     }
 
     if (item.id === 'assignOrg') {
-      dialogSelectOrgRole({
+      openDialogSelectOrgRole({
         projectId: globalSheetInfo.projectId,
         unique: false,
         onSave: orgArr => {
@@ -154,7 +159,7 @@ export default function UserConfig(props) {
     const userInfo = safeParse(item.staticValue || '{}');
 
     return (
-      <FieldInfo $hideIcon={true}>
+      <FieldInfo key={_.get(safeParse(item.staticValue || '{}'), 'accountId')} $hideIcon={true}>
         <div className="name">
           {userInfo.departmentName || userInfo.organizeName || userInfo.fullname || userInfo.name || _l('已删除')}
         </div>
@@ -173,6 +178,9 @@ export default function UserConfig(props) {
 
   return (
     <Fragment>
+      {dialogSelectDeptHolder}
+      {dialogSelectOrgRoleHolder}
+      {dialogSelectUserHolder}
       {userType !== 2 && (
         <SettingItem>
           <div className="settingItemTitle">
@@ -223,6 +231,7 @@ export default function UserConfig(props) {
                         if (item.type === 4) {
                           return (
                             <OtherField
+                              key={JSON.stringify([item.rcid, item.cid])}
                               {...props}
                               dynamicValue={chooseRange}
                               controls={props.allControls || []}

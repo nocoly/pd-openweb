@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
 import { Radio } from 'ming-ui/antd-components';
 import taskFlowApi from 'src/pages/integration/api/taskFlow';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -96,6 +96,8 @@ const CardWrapper = styled.div`
 `;
 
 export default function CreateSyncTask(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { currentProjectId, source, dest } = props;
   const [syncType, setSyncType] = useState(SYNC_TYPE.NO_SELECT);
 
@@ -147,6 +149,7 @@ export default function CreateSyncTask(props) {
 
   return (
     <SyncTaskWrapper>
+      {buriedUpgradeVersionHolder}
       {syncType === SYNC_TYPE.NO_SELECT && (
         <div className="selectCreateType">
           <p className="titleText">{_l('选择创建方式')}</p>

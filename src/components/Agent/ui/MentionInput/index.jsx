@@ -1,9 +1,24 @@
-import React, { forwardRef, Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  Suspense,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
+import { Icon } from 'ming-ui';
+import { Dropdown } from 'ming-ui/antd-components';
+import computeApps from 'src/pages/compute/api/apps';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
+import { useWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
+import { fetchAppItems } from '../../appItems';
 import { fetchDefaultApps, readAppCache, searchApps, writeAppCache } from '../../appSource';
+import { canMentionCompute } from '../../promptAgents';
 import AppMentionPopup from './AppMentionPopup';
 
 const IS_MOBILE = browserIsMobile();
@@ -56,13 +71,63 @@ const Wrap = styled.div`
       pointer-events: none;
     }
 
-    /* @应用 chip：紫色加粗文字，无底色（对齐设计稿） */
     .appMention {
       color: var(--color-mingo);
       font-weight: 600;
       white-space: nowrap;
       cursor: default;
       user-select: all;
+    }
+    /* 新版桌面输入入口使用图标引用；移动端和旧入口保留原有 @ 文本样式。 */
+    .appMention.referenceMention {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 100%;
+      padding-inline: 4px;
+      border-radius: 4px;
+      background: var(--color-background-secondary);
+      color: var(--color-text-primary);
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: default;
+      user-select: all;
+      .referenceLabel {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .referenceIcon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        color: var(--color-white);
+        .icon {
+          font-size: 14px;
+        }
+        &.appItemIcon {
+          color: var(--color-text-tertiary);
+        }
+        .referenceSvg {
+          width: 14px;
+          height: 14px;
+          background: currentColor;
+          mask: var(--reference-icon) center / contain no-repeat;
+        }
+      }
+    }
+  }
+
+  &.desktopReferences .mentionEditor {
+    font-size: 14px;
+    .referenceMention {
+      font-size: 13px;
+      line-height: 20px;
+      vertical-align: baseline;
     }
   }
 
@@ -91,20 +156,50 @@ const Wrap = styled.div`
 `;
 
 // 创建一个 @应用 chip 节点
-function createMentionNode(app) {
+export function createMentionNode(app, showReferenceIcons) {
+  const isCompute = app.type === 'compute';
   const span = document.createElement('span');
   span.className = 'appMention';
   span.setAttribute('contenteditable', 'false');
   span.dataset.appId = app.id;
   span.dataset.appName = app.name;
+  span.dataset.mentionType = app.type || 'app';
+  if (app.appId) span.dataset.parentAppId = app.appId;
   if (app.projectId) span.dataset.projectId = app.projectId;
-  // @应用名称用应用自身主题色，缺省回退到 CSS 里的 mingo 色
-  if (app.iconColor) {
-    span.dataset.appColor = app.iconColor;
-    span.style.color = app.iconColor;
+
+  if (!showReferenceIcons && !isCompute) {
+    span.textContent = '@' + app.name;
+    if (app.iconColor) {
+      span.dataset.appColor = app.iconColor;
+      span.style.color = app.iconColor;
+    }
+
+    return span;
   }
 
-  span.textContent = '@' + app.name;
+  span.classList.add('referenceMention');
+  if (app.iconColor) span.dataset.appColor = app.iconColor;
+
+  const iconWrap = document.createElement('span');
+  iconWrap.className = app.appId || isCompute ? 'referenceIcon appItemIcon' : 'referenceIcon';
+  if (isCompute) iconWrap.style.color = 'var(--color-primary)';
+  else if (!app.appId) iconWrap.style.backgroundColor = app.iconColor || 'var(--color-mingo)';
+
+  const icon = document.createElement('i');
+  const icons = { worksheet: 'worksheet', custom_page: 'dashboard', chatbot: 'auto_awesome', compute: 'Compute' };
+
+  if (app.iconUrl) {
+    icon.className = 'referenceSvg';
+    icon.style.setProperty('--reference-icon', `url(${JSON.stringify(app.iconUrl)})`);
+  } else {
+    icon.className = `icon icon-${icons[app.type] || 'application'}`;
+  }
+
+  const label = document.createElement('span');
+  label.className = 'referenceLabel';
+  label.textContent = app.name;
+  iconWrap.append(icon);
+  span.append(iconWrap, label);
   return span;
 }
 
@@ -131,13 +226,35 @@ function focusContentEditableEnd(root) {
   applySelectionRange(range);
 }
 
+export function getVisibleMentionApps(apps, mentionedIds, currentAppId, currentItemId, allowRepeated = false) {
+  const visible = allowRepeated ? apps : apps.filter(app => !mentionedIds.includes(app.id));
+  if (!currentAppId || !currentItemId) return visible;
+
+  const index = visible.findIndex(app => app.appId === currentAppId && app.id === currentItemId);
+  if (index <= 0) return visible;
+
+  return [visible[index], ...visible.slice(0, index), ...visible.slice(index + 1)];
+}
+
+// 仅匹配行首或空白后的命令，避免把 URL、路径中的斜杠当成 Agent 选择。
+export function getAgentShortcut(text, caretOffset) {
+  if (typeof text !== 'string' || !Number.isInteger(caretOffset) || caretOffset < 0 || caretOffset > text.length)
+    return null;
+  const match = /(?:^|\s)\/([^/\s]*)$/.exec(text.slice(0, caretOffset));
+  return match ? { atIndex: match.index + (match[0].startsWith('/') ? 0 : 1), caretOffset, query: match[1] } : null;
+}
+
 function MentionInput(
   {
     projectId,
+    currentAppId,
+    showReferenceIcons = false,
+    initialMention,
     placeholder = _l('@应用提问或开始搭建一个新应用'),
     disabled = false,
     autoFocus = false,
     enableMention = true,
+    enableAppMention = true,
     submitOnEnter = true,
     // embedded：嵌入 PromptInput 等外壳时去掉自带边框/背景，由外壳负责
     embedded = false,
@@ -147,15 +264,34 @@ function MentionInput(
     onSubmit,
     onFocusChange,
     onSelectApp,
+    agentOptions = [],
+    onAgentChange,
   },
   ref,
 ) {
+  const workspaceEnv = useWorkspaceEnv();
   const editorRef = useRef(null);
+  const insertedInitialMention = useRef(null);
   const isComposingRef = useRef(false);
   // 失焦延迟关闭浮层的定时器；重新聚焦时需取消，避免点 @ 按钮后浮层被旧定时器关掉
   const blurTimerRef = useRef(null);
   // 最近一次检测到的 @ 上下文：{ node, atIndex, caretOffset }，供插入 chip 时定位
   const mentionCtxRef = useRef(null);
+  const agentCtxRef = useRef(null);
+  const [agentPicker, setAgentPicker] = useState(null);
+  const [agentIndex, setAgentIndex] = useState(0);
+  const agentPickerEnabled = !IS_MOBILE && !disabled && agentOptions.length > 0 && typeof onAgentChange === 'function';
+  const visibleAgents = useMemo(
+    () =>
+      agentPicker
+        ? agentOptions.filter(
+            option =>
+              !agentPicker.query ||
+              `${option.label} ${option.name}`.toLocaleLowerCase().includes(agentPicker.query.toLocaleLowerCase()),
+          )
+        : [],
+    [agentPicker, agentOptions],
+  );
 
   const [isEmpty, setIsEmpty] = useState(true);
   const [focused, setFocused] = useState(false);
@@ -163,9 +299,17 @@ function MentionInput(
   const [popupRect, setPopupRect] = useState(null);
   const [query, setQuery] = useState('');
   const [apps, setApps] = useState([]);
+  const [computeResults, setComputeResults] = useState(null);
+  const mentionProjectId = projectId || _.get(md, 'global.Account.projects[0].projectId');
+  const computeMentionEnabled = enableMention && canMentionCompute(mentionProjectId);
+  const computeKeyword = popupOpen && computeMentionEnabled ? query.trim() : '';
+  const visibleComputeApps =
+    computeKeyword && computeResults?.keyword === computeKeyword && computeResults.projectId === mentionProjectId
+      ? computeResults.apps
+      : [];
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  // 编辑器里已 @ 的应用 id，浮层需排除（不重复展示已加入的）
+  // 旧入口排除已引用项；新版桌面输入区允许重复插入 chip。
   const [mentionedIds, setMentionedIds] = useState([]);
 
   // 遍历 contenteditable 子节点，序列化成 { text, mentions }
@@ -185,7 +329,13 @@ function MentionInput(
       if (node.classList && node.classList.contains('appMention')) {
         const name = node.dataset.appName || '';
         text += '@' + name;
-        mentions.push({ type: 'app', id: node.dataset.appId, name, projectId: node.dataset.projectId || undefined });
+        mentions.push({
+          type: node.dataset.mentionType || 'app',
+          id: node.dataset.appId,
+          name,
+          ...(node.dataset.parentAppId ? { appId: node.dataset.parentAppId } : {}),
+          projectId: node.dataset.projectId || undefined,
+        });
       } else if (node.tagName === 'BR') {
         text += '\n';
       } else {
@@ -215,6 +365,8 @@ function MentionInput(
   const closePopup = useCallback(() => {
     setPopupOpen(false);
     mentionCtxRef.current = null;
+    agentCtxRef.current = null;
+    setAgentPicker(null);
   }, []);
 
   const openMobilePopup = useCallback(() => {
@@ -241,8 +393,8 @@ function MentionInput(
     if (!editorRef.current || !editorRef.current.contains(node)) return null;
 
     const before = node.textContent.slice(0, range.startOffset);
-    // 匹配光标紧邻的 @关键字（关键字内不含空白与第二个 @）
-    const m = /@([^@\s]*)$/.exec(before);
+    // 允许 @ 后留空格，关键字内不含空白与第二个 @。
+    const m = /@[ \u00a0\u3000]*([^@\s]*)$/.exec(before);
     if (!m) return null;
 
     return { node, atIndex: m.index, caretOffset: range.startOffset, query: m[1] };
@@ -259,7 +411,7 @@ function MentionInput(
         // 移动端唤起原生应用选择器时编辑器会失焦，空的 contenteditable 可能残留 <br>。
         // 先清掉无实际内容的占位 DOM，避免应用标签被追加到第二行。
         clearEmptyEditor(root);
-        const chip = createMentionNode(app);
+        const chip = createMentionNode(app, showReferenceIcons);
         const space = document.createTextNode(' ');
 
         root.append(chip, space);
@@ -275,7 +427,7 @@ function MentionInput(
       range.setEnd(ctx.node, ctx.caretOffset);
       range.deleteContents();
 
-      const chip = createMentionNode(app);
+      const chip = createMentionNode(app, showReferenceIcons);
       range.insertNode(chip);
 
       // chip 后补一个不间断空格，保证光标能落到 chip 之后并可继续输入
@@ -294,19 +446,67 @@ function MentionInput(
         requestAnimationFrame(() => focusContentEditableEnd(root));
       }
     },
-    [closePopup, emitChange],
+    [closePopup, emitChange, showReferenceIcons],
   );
 
   const openAppPicker = useCallback(() => {
-    if (onSelectApp) {
+    if (onSelectApp && !computeMentionEnabled) {
       onSelectApp(insertApp, closePopup);
     } else {
       openMobilePopup();
     }
-  }, [insertApp, onSelectApp, openMobilePopup, closePopup]);
+  }, [insertApp, onSelectApp, openMobilePopup, closePopup, computeMentionEnabled]);
+
+  const selectAgent = useCallback(
+    name => {
+      const ctx = agentCtxRef.current;
+      const root = editorRef.current;
+      if (!ctx || !root || !root.contains(ctx.node) || !agentOptions.some(option => option.name === name)) return;
+      const range = document.createRange();
+      range.setStart(ctx.node, ctx.atIndex);
+      range.setEnd(ctx.node, ctx.caretOffset);
+      range.deleteContents();
+      range.collapse(true);
+      root.focus();
+      applySelectionRange(range);
+      closePopup();
+      emitChange();
+      onAgentChange(name);
+    },
+    [agentOptions, closePopup, emitChange, onAgentChange],
+  );
 
   // 输入 / 光标变化后：上报内容 + 更新 @ 浮层状态
   const syncMentionState = useCallback(() => {
+    if (isComposingRef.current) return;
+    if (agentPickerEnabled) {
+      const selection = window.getSelection();
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      const node = range?.startContainer;
+      const root = editorRef.current;
+      const shortcut =
+        range?.collapsed && node?.nodeType === Node.TEXT_NODE && root?.contains(node)
+          ? getAgentShortcut(node.textContent, range.startOffset)
+          : null;
+
+      if (shortcut) {
+        const rect = range.getBoundingClientRect();
+        const editorRect = root.getBoundingClientRect();
+        agentCtxRef.current = { ...shortcut, node };
+        mentionCtxRef.current = null;
+        setPopupOpen(false);
+        setAgentIndex(0);
+        setAgentPicker({
+          query: shortcut.query,
+          left: rect.height ? rect.left - editorRect.left : 12,
+          top: rect.height ? rect.bottom - editorRect.top : 36,
+        });
+        return;
+      }
+    }
+
+    agentCtxRef.current = null;
+    setAgentPicker(null);
     if (!enableMention) {
       closePopup();
       return;
@@ -328,7 +528,7 @@ function MentionInput(
     } else {
       closePopup();
     }
-  }, [enableMention, detectMention, openAppPicker, closePopup]);
+  }, [enableMention, detectMention, openAppPicker, closePopup, agentPickerEnabled]);
 
   const handleInput = useCallback(() => {
     emitChange();
@@ -337,9 +537,8 @@ function MentionInput(
 
   // @ 浮层打开时，按 query 拉取应用列表（防抖 + 缓存）
   useEffect(() => {
-    if (!popupOpen) return undefined;
-    // projectId 缺省时回退到当前账号第一个组织；仍为空则不请求（接口强校验 ProjectId）
-    const pid = projectId || _.get(md, 'global.Account.projects[0].projectId');
+    if (!popupOpen || !enableAppMention) return undefined;
+    const pid = mentionProjectId;
 
     if (!pid) {
       const resetTimer = setTimeout(() => {
@@ -351,7 +550,7 @@ function MentionInput(
     }
 
     // 命中未过期缓存：直接用，跳过网络与 loading
-    const cacheKey = pid + '::' + query;
+    const cacheKey = pid + '::' + (currentAppId || '') + '::' + query;
     const cached = readAppCache(cacheKey);
 
     if (cached) {
@@ -374,7 +573,15 @@ function MentionInput(
 
     const timer = setTimeout(() => {
       // 应用列表共用 appSource：有关键字走 SearchMyApps；无关键字走收藏置顶的默认列表（见 appSource 注释）
-      const req = query ? searchApps(pid, query, { abortController }) : fetchDefaultApps(pid, { abortController });
+      const appRequest = query
+        ? searchApps(pid, query, { abortController })
+        : fetchDefaultApps(pid, { abortController });
+      const req = currentAppId
+        ? Promise.all([fetchAppItems(currentAppId, { abortController }), appRequest]).then(([items, otherApps]) => [
+            ...items.filter(item => !query || item.name.toLowerCase().includes(query.toLowerCase())),
+            ...otherApps,
+          ])
+        : appRequest;
 
       Promise.resolve(req)
         .then(list => {
@@ -399,15 +606,80 @@ function MentionInput(
       clearTimeout(timer);
       abortController.abort();
     };
-  }, [popupOpen, query, projectId]);
+  }, [popupOpen, query, mentionProjectId, currentAppId, enableAppMention]);
 
-  // 浮层展示与键盘导航统一用过滤后的列表：排除已 @ 进编辑器的应用
-  const visibleApps = apps.filter(a => !mentionedIds.includes(a.id));
+  useEffect(() => {
+    if (!computeKeyword) return undefined;
+
+    const abortController = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await computeApps.listApps(
+          { page: 1, pageSize: 100, keyword: computeKeyword, createSource: 'mingo' },
+          { abortController, silent: true, headers: { 'X-HAP-Compute-Org': mentionProjectId } },
+        );
+        if (abortController.signal.aborted) return;
+
+        const apps = (result?.apps || [])
+          .filter(app => app?.incarnation)
+          .map(app => ({
+            type: 'compute',
+            id: app.incarnation,
+            name: app.displayName || app.name || app.incarnation,
+            projectId: mentionProjectId,
+          }));
+
+        setComputeResults({ keyword: computeKeyword, projectId: mentionProjectId, apps });
+      } catch {
+        if (!abortController.signal.aborted) {
+          setComputeResults({ keyword: computeKeyword, projectId: mentionProjectId, apps: [] });
+        }
+      }
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      abortController.abort();
+    };
+  }, [computeKeyword, mentionProjectId]);
+
+  // 展示与键盘导航共用列表：已引用项去重，当前应用项置顶；不改变缓存中的原始顺序。
+  const currentItemId = workspaceEnv.appId === currentAppId ? workspaceEnv.itemId : undefined;
+  const visibleApps = getVisibleMentionApps(
+    [...(enableAppMention ? apps : []), ...visibleComputeApps],
+    mentionedIds,
+    currentAppId,
+    currentItemId,
+    showReferenceIcons && !IS_MOBILE,
+  );
 
   const handleKeyDown = useCallback(
     e => {
       // 输入法确认候选词不触发操作；换行模式保留浏览器原生编辑行为。
-      if (e.key === 'Enter' && (isComposingRef.current || e.nativeEvent.isComposing || !submitOnEnter)) return;
+      if (isComposingRef.current || e.nativeEvent.isComposing) return;
+      if (agentPicker && agentPickerEnabled) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closePopup();
+          return;
+        }
+
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          setAgentIndex(index =>
+            Math.max(0, Math.min(index + (e.key === 'ArrowDown' ? 1 : -1), visibleAgents.length - 1)),
+          );
+          return;
+        }
+
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (visibleAgents[agentIndex]) selectAgent(visibleAgents[agentIndex].name);
+          return;
+        }
+      }
+
+      if (e.key === 'Enter' && !submitOnEnter) return;
 
       // 浮层一旦打开，Esc 始终能关掉（即使列表为空/加载中），避免浮层无法消除
       if (popupOpen && e.key === 'Escape') {
@@ -445,7 +717,21 @@ function MentionInput(
         onSubmit && onSubmit(value);
       }
     },
-    [popupOpen, visibleApps, activeIndex, insertApp, closePopup, serialize, onSubmit, submitOnEnter],
+    [
+      popupOpen,
+      visibleApps,
+      activeIndex,
+      insertApp,
+      closePopup,
+      serialize,
+      onSubmit,
+      submitOnEnter,
+      agentPicker,
+      agentPickerEnabled,
+      visibleAgents,
+      agentIndex,
+      selectAgent,
+    ],
   );
 
   // 命令式 API
@@ -491,13 +777,33 @@ function MentionInput(
   }));
 
   useEffect(() => {
+    const root = editorRef.current;
+    if (!root || !initialMention || insertedInitialMention.current === initialMention) return;
+
+    insertedInitialMention.current = initialMention;
+    clearEmptyEditor(root);
+    const chip = createMentionNode(initialMention, showReferenceIcons);
+    const space = document.createTextNode(' ');
+    root.prepend(chip, space);
+    emitChange();
+    focusContentEditableEnd(root);
+  }, [initialMention, showReferenceIcons, emitChange]);
+
+  useEffect(() => {
     if (autoFocus) focusEnd();
   }, [autoFocus, focusEnd]);
 
   useEffect(() => () => clearTimeout(blurTimerRef.current), []);
 
   return (
-    <Wrap className={cx('mentionInputWrap', { disabled, focused, embedded })}>
+    <Wrap
+      className={cx('mentionInputWrap', {
+        disabled,
+        focused,
+        embedded,
+        desktopReferences: showReferenceIcons && !IS_MOBILE,
+      })}
+    >
       <div
         ref={editorRef}
         id={inputId}
@@ -514,7 +820,9 @@ function MentionInput(
         }}
         onInput={handleInput}
         onKeyDown={handleKeyDown}
-        onKeyUp={syncMentionState}
+        onKeyUp={event => {
+          if (!['Escape', 'Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) syncMentionState();
+        }}
         onClick={syncMentionState}
         onCompositionStart={() => {
           isComposingRef.current = true;
@@ -560,17 +868,70 @@ function MentionInput(
           blurTimerRef.current = setTimeout(closePopup, 150);
         }}
       />
-      {popupOpen && (
+      {agentPicker && agentPickerEnabled && (
+        <Dropdown
+          open
+          autoFocus={false}
+          trigger={[]}
+          placement="bottomLeft"
+          onOpenChange={open => {
+            if (!open) closePopup();
+          }}
+          styles={{ root: { minWidth: 160 } }}
+          menu={{
+            selectable: false,
+            onMouseDown: event => event.preventDefault(),
+            // Tab 进入菜单后仍属于选择过程，不能让编辑器的失焦定时器清掉命令上下文。
+            onFocus: () => clearTimeout(blurTimerRef.current),
+            onBlur: () => {
+              clearTimeout(blurTimerRef.current);
+              blurTimerRef.current = setTimeout(closePopup, 150);
+            },
+            items: visibleAgents.length
+              ? visibleAgents.map((option, index) => ({
+                  key: option.name,
+                  label: option.label,
+                  icon: <Icon icon={option.icon} className="Font16 textTertiary" />,
+                  style: {
+                    minHeight: 36,
+                    height: 36,
+                    boxSizing: 'border-box',
+                    fontSize: 13,
+                    background: index === agentIndex ? 'var(--color-background-hover)' : undefined,
+                  },
+                  onMouseEnter: () => setAgentIndex(index),
+                  onClick: () => selectAgent(option.name),
+                }))
+              : [{ key: 'empty', label: _l('无匹配结果'), disabled: true }],
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: agentPicker.left,
+              top: agentPicker.top,
+              width: 1,
+              height: 1,
+              pointerEvents: 'none',
+            }}
+          />
+        </Dropdown>
+      )}
+      {popupOpen && (enableAppMention || IS_MOBILE || visibleApps.length > 0) && (
         <Suspense fallback={null}>
           <AppMentionPopup
             rect={popupRect}
             apps={visibleApps}
-            loading={loading}
+            loading={loading && !visibleComputeApps.length}
+            enableAppMention={enableAppMention}
             activeIndex={activeIndex}
             isMobile={IS_MOBILE}
+            compact={showReferenceIcons}
             onHover={setActiveIndex}
             onSelect={insertApp}
             onClose={closePopup}
+            query={query}
             onSearch={setQuery}
           />
         </Suspense>

@@ -161,6 +161,7 @@ function TipsRender(props) {
               const isChecked = extendAttrValue.indexOf(item.id) > -1;
               return (
                 <span
+                  key={item.id}
                   className="flexRow alignItemsCenter Hand"
                   onClick={() => {
                     if (isChecked) {

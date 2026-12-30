@@ -4,18 +4,18 @@ import cx from 'classnames';
 import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, UserHead } from 'ming-ui';
-import { ConfigProvider, DatePicker, Select, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { ConfigProvider, Select, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import { TableWrap } from 'src/pages/integration/apiIntegration/style';
+import LogTimeRangePicker from 'src/pages/integration/components/LogTimeRangePicker';
 import Search from 'src/pages/workflow/components/Search/index.jsx';
 import { FLOW_STATUS } from 'src/pages/workflow/WorkflowSettings/History/config.js';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import LogDialog from '../../components/LogDialog';
-
-const isCompleteDateRange = range =>
-  Array.isArray(range) && range.length === 2 && range.every(date => moment.isMoment(date) && date.isValid());
 
 const Wrap = styled.div`
   background: var(--color-background-primary);
@@ -143,17 +143,13 @@ const Wrap = styled.div`
       }
     }
   }
-  .filterTimeRange {
-    width: 300px;
-    min-width: 170px;
-  }
   .dropSearchType,
   .statusDropdown {
     width: 94px;
   }
 `;
 
-export default function Log(props) {
+function Log(props) {
   const [{ list, id, show, loading, pageIndex, isAll, keyWord, type, status, time, user }, setState] = useSetState({
     list: [],
     id: '',
@@ -167,6 +163,8 @@ export default function Log(props) {
     time: ['', ''],
     user: {},
   });
+
+  const activeLog = show && list.find(o => o.id === id);
 
   const getHistoryListInfo = () => {
     if (isAll || loading) {
@@ -216,7 +214,7 @@ export default function Log(props) {
 
   const selectUsers = evt => {
     evt.stopPropagation();
-    dialogSelectUser({
+    props.openDialogSelectUser({
       title: _l('选择人员'),
       showMoreInvite: false,
       SelectUserSettings: {
@@ -295,7 +293,11 @@ export default function Log(props) {
       title: _l('时间'),
       dataIndex: 'createDate',
       render: (text, record) => {
-        return <span className="textTertiary">{record.createDate}</span>;
+        return (
+          <span className="textTertiary">
+            {formatProjectDate(record.createDate, props.connectInfo.companyId, { timeFormat: 'HH:mm:ss' })}
+          </span>
+        );
       },
     },
     {
@@ -493,24 +495,22 @@ export default function Log(props) {
             />
           </div>
         </div>
-        <DatePicker.RangePicker
-          allowClear
-          className="filterTimeRange mLeft10"
-          disabledDate={current => current && current.isBefore(moment().subtract(6, 'months'), 'day')}
-          format="YYYY/MM/DD HH:mm"
-          inputReadOnly
-          needConfirm
-          placeholder={[_l('开始时间'), _l('结束时间')]}
-          showNow={false}
-          showTime={{ format: 'HH:mm' }}
-          value={isCompleteDateRange(time) ? time : null}
-          onChange={range => {
-            setState({ time: isCompleteDateRange(range) ? range : ['', ''], pageIndex: 1, isAll: false });
-          }}
+        <LogTimeRangePicker
+          projectId={props.connectInfo.companyId}
+          value={time}
+          onChange={time => setState({ time, pageIndex: 1, isAll: false })}
         />
       </div>
       {renderCon()}
-      {show && <LogDialog info={list.find(o => o.id === id)} onCancel={() => setState({ show: false })} />}
+      {activeLog && (
+        <LogDialog
+          projectId={props.connectInfo.companyId}
+          info={activeLog}
+          onCancel={() => setState({ show: false })}
+        />
+      )}
     </Wrap>
   );
 }
+
+export default withOpeners(Log, { openDialogSelectUser: useDialogSelectUser });

@@ -30,7 +30,7 @@ const filterShowItem = control => {
 };
 
 function FilterShowItem(props) {
-  const { sheet, allControls, control, advancedSetting, onChangeAdvancedSetting } = props;
+  const { sheet, allControls, control, advancedSetting, onChangeAdvancedSetting, pageId, filterGroupId } = props;
   const { navshow = '1', navfilters } = advancedSetting;
   const [filterVisible, setFilterVisible] = useState(false);
   const [showCustomVisible, setShowCustomVisible] = useState(false);
@@ -54,7 +54,7 @@ function FilterShowItem(props) {
           setRelateControls(_.get(data, ['template', 'controls']));
         });
     }
-  }, [control.controlId]);
+  }, [control.controlId, control.dataSource, control.type, sheet?.worksheetId]);
 
   return (
     <div className="mBottom15">
@@ -98,6 +98,10 @@ function FilterShowItem(props) {
           </EditInfo>
           {showCustomVisible && (
             <SortCustom
+              getType={32}
+              parentWorksheetId={sheet.worksheetId}
+              pageId={pageId}
+              filterGroupId={filterGroupId}
               canShowNull
               fromCondition="fastFilter"
               maxCount={50}

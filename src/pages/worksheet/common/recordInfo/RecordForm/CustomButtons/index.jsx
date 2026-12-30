@@ -3,16 +3,18 @@ import cx from 'classnames';
 import _, { find, get, includes, isFunction, isUndefined } from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { SvgIcon, VerifyPasswordConfirm } from 'ming-ui';
+import { SvgIcon } from 'ming-ui';
 import { Button, Modal, Tooltip } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import { mdNotification } from 'ming-ui/functions';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
 import { useFunctionWrapOpener, withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
 import processAjax from 'src/pages/workflow/api/process';
 import { getRowDetail } from 'worksheet/api';
 import { useAddRecord } from 'worksheet/common/newRecord/addRecord';
 import IconText from 'worksheet/components/IconText';
+import { getButtonColor } from 'src/utils/domain/control/style';
 import { CUSTOM_BUTTOM_CLICK_TYPE } from 'src/utils/domain/worksheet/constants';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { appendDataToLocalPushUniqueId } from 'src/utils/platform/storage/local';
@@ -91,6 +93,8 @@ class CustomButtonActionController extends React.Component {
     recordId: PropTypes.string,
     workId: PropTypes.string,
     instanceId: PropTypes.string,
+    relationMaster: PropTypes.shape({}),
+    worksheetInfo: PropTypes.shape({}),
     buttons: PropTypes.arrayOf(PropTypes.shape({})),
     btnDisable: PropTypes.shape({}),
     loadBtns: PropTypes.func,
@@ -224,7 +228,7 @@ class CustomButtonActionController extends React.Component {
     }
 
     function verifyConform(removeNoneVerification) {
-      VerifyPasswordConfirm.confirm({
+      this.props.openVerifyPasswordConfirm({
         showVerifyType: true,
         allowNoVerify: !removeNoneVerification,
         isRequired: true,
@@ -337,7 +341,7 @@ class CustomButtonActionController extends React.Component {
 
       function verifyAndRun() {
         if (btn.verifyPwd) {
-          verifyPassword({
+          this.props.openVerifyPassword({
             projectId,
             checkNeedAuth: true,
             success: run,
@@ -502,6 +506,7 @@ class CustomButtonActionController extends React.Component {
     const { activeBtn = {} } = this;
     this.props.openAddRecord({
       isCustomButton: true,
+      showFillNext: true,
       title: this.activeBtn.name,
       className: 'worksheetRelateNewRecord recordOperateDialog',
       worksheetId: this.btnAddRelateWorksheetId,
@@ -514,6 +519,7 @@ class CustomButtonActionController extends React.Component {
         btnWorksheetId: worksheetId,
         btnRowId: recordId,
       },
+      writeControls: activeBtn.writeControls,
       customButtonConfirm: this.customButtonConfirm,
       defaultRelatedSheet: {
         worksheetId: this.masterRecord.worksheetId,
@@ -547,7 +553,7 @@ class CustomButtonActionController extends React.Component {
      * btn.writeObject 对象 1：本记录 2：关联记录
      * btn.writeType 类型 1：填写字段 2：新建关联记录
      **/
-    const { isAll, worksheetId, recordId, changeToSelectCurrentPageFromSelectAll } = this.props;
+    const { isAll, worksheetId, recordId, relationMaster, changeToSelectCurrentPageFromSelectAll } = this.props;
     let rowInfo;
 
     if (recordId) {
@@ -555,14 +561,28 @@ class CustomButtonActionController extends React.Component {
         worksheetId,
         getType: 1,
         rowId: recordId,
+        ...relationMaster,
       });
     } else {
-      const worksheetInfo = await worksheetAjax.getWorksheetInfo({
-        worksheetId,
-        getTemplate: true,
-      });
+      // 审批关联记录的字段模板由 getRowRelationRows 返回，不能用普通模板覆盖节点字段权限。
+      const isWorkflowRelation = relationMaster?.instanceId && relationMaster?.workId;
+      const worksheetInfo = isWorkflowRelation
+        ? this.props.worksheetInfo
+        : await worksheetAjax.getWorksheetInfo({ worksheetId, getTemplate: true });
+
+      if (isWorkflowRelation && !Array.isArray(worksheetInfo?.template?.controls)) {
+        alert(_l('无法获取字段权限，请刷新后重试'));
+        return;
+      }
+
       rowInfo = {
-        formData: worksheetInfo.template.controls,
+        formData: isWorkflowRelation
+          ? worksheetInfo.template.controls.map(control => ({
+              ...control,
+              // 填写弹层会按按钮配置重设 fieldPermission，先保留审批字段的不可见限制。
+              controlPermissions: control.fieldPermission?.[0] === '0' ? '000' : control.controlPermissions,
+            }))
+          : worksheetInfo.template.controls,
         advancedSetting: worksheetInfo.advancedSetting,
       };
     }
@@ -926,6 +946,8 @@ class CustomButtonActionController extends React.Component {
 const CustomButtonActionControllerWithOpeners = withOpeners(CustomButtonActionController, {
   openFunctionWrap: useFunctionWrapOpener,
   openAddRecord: useAddRecord,
+  openVerifyPassword: useVerifyPassword,
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
 });
 
 export function useCustomButtonActions(props) {
@@ -954,7 +976,7 @@ function CustomButtons(props) {
     isOperates,
     hideDisabled,
     isInCard,
-    onHideMoreBtn,
+    onHideMoreBtn = CustomButtonActionController.defaultProps.onHideMoreBtn,
   } = props;
   let { buttons } = props;
 
@@ -975,6 +997,10 @@ function CustomButtons(props) {
       const isTransparent = button.color === 'transparent';
       const color = isTransparent ? 'default' : button.color || 'primary';
       const variant = showAsPrimary && !isTransparent ? 'solid' : 'outlined';
+      const textColor =
+        variant === 'solid' && !isDisabled && typeof color === 'string' && color.startsWith('#')
+          ? getButtonColor(color).color
+          : undefined;
       const buttonIcon =
         !!button.iconUrl && !!button.icon && button.icon.endsWith('_svg') ? (
           <SvgIcon
@@ -1018,7 +1044,7 @@ function CustomButtons(props) {
             variant={variant}
             disabled={isDisabled}
             icon={buttonIcon}
-            style={{ maxWidth: '100%' }}
+            style={{ maxWidth: '100%', color: textColor }}
             onClick={event => {
               if (executeButton(button)) {
                 return;
@@ -1090,6 +1116,5 @@ function CustomButtons(props) {
 }
 
 CustomButtons.propTypes = CustomButtonActionController.propTypes;
-CustomButtons.defaultProps = CustomButtonActionController.defaultProps;
 
 export default CustomButtons;

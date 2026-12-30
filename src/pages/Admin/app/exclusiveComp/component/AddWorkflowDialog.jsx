@@ -351,7 +351,6 @@ function AddWorkflowDialog(props) {
                   appName={item.name}
                   defaultIcon={(START_APP_TYPE[item.child ? 'subprocess' : item.startAppType] || {}).iconName}
                   iconColor={(START_APP_TYPE[item.child ? 'subprocess' : item.startAppType] || {}).iconColor}
-                  createType={2}
                   ckeckSuccessCb={() => {
                     window.open(pathCompletion(`/workflowedit/${item.id}`), '_blank');
                   }}

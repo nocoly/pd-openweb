@@ -6,8 +6,9 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
 import { VerticalMiddle } from 'worksheet/components/Basics';
-import { purchaseMethodFunc } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
-import { versionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
+import { usePurchaseMethod } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
+import { useVersionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getCurrentProject } from 'src/utils/services/project';
@@ -110,6 +111,8 @@ const UpgradeWrap = styled.div`
 `;
 
 function AppCenterHeader(props) {
+  const { open: openPurchaseMethod, holder: purchaseMethodHolder } = usePurchaseMethod();
+  const { open: openVersionUpgrade, holder: versionUpgradeHolder } = useVersionUpgradeModal();
   const projectId = _.get(props, 'match.params.projectId');
   const projects = md.global.Account.projects;
   const [currentProject, setCurrentProject] = useState(() => {
@@ -221,11 +224,11 @@ function AppCenterHeader(props) {
     const isTrial = currentProject.licenseType == 2;
 
     if (window.platformENV.isOverseas) {
-      versionUpgradeModal({ projectId: currentProject.projectId });
+      openVersionUpgrade({ projectId: currentProject.projectId });
       return;
     }
 
-    purchaseMethodFunc({
+    openPurchaseMethod({
       projectId: currentProject.projectId,
       isTrial,
     });
@@ -233,6 +236,8 @@ function AppCenterHeader(props) {
 
   return (
     <Fragment>
+      {purchaseMethodHolder}
+      {versionUpgradeHolder}
       <Mask className="appCenterHeaderMask" />
       <Con className="appCenterHeader">
         <div className="flex flexRow">
@@ -256,7 +261,7 @@ function AppCenterHeader(props) {
               }}
               onOpenChange={setPopupVisible}
             >
-              <ProjectSwitch className="Font17 bold Hand" title={window.isMDClient ? location.origin : ''}>
+              <ProjectSwitch className="Font17 bold Hand" title={location.origin}>
                 <div className="companyName ellipsis">
                   {(_.find(projects, v => v.projectId === currentProject.projectId) || {}).companyName ||
                     currentProject.companyName}
@@ -286,18 +291,20 @@ function AppCenterHeader(props) {
             </UpgradeWrap>
           )}
         </div>
-        <Flex>
-          <DashboardSearch
-            onClick={() => {
-              GlobalSearch({
-                match: props.match,
-              });
-            }}
-          >
-            <Icon icon="search" />
-            <span>{_l('超级搜索(F)')}</span>
-          </DashboardSearch>
-        </Flex>
+        {!isSandboxEnvironment() && (
+          <Flex>
+            <DashboardSearch
+              onClick={() => {
+                GlobalSearch({
+                  match: props.match,
+                });
+              }}
+            >
+              <Icon icon="search" />
+              <span>{_l('超级搜索(F)')}</span>
+            </DashboardSearch>
+          </Flex>
+        )}
 
         <CommonUserHandle type="dashboard" currentProject={currentProject} />
       </Con>

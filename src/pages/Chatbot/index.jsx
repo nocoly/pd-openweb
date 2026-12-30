@@ -93,6 +93,7 @@ const Chatbot = props => {
   const isCharge = canEditApp(appPkg.permissionType);
   const appId = appPkg.id || data.appId;
   const chatbotName = getTranslateInfo(appId, null, chatbotId).name || data.name || chatbotAppItem.workSheetName;
+  const appName = getTranslateInfo(appId, null, appId).name || appPkg.name;
   const currentConversationId = data.conversationId || generatedConversationId;
   // 当前 URL 上的会话读不出来（被删除或无权访问）：正文换成异常态，顶部分享也一并收起
   const conversationUnavailable = !!data.conversationId && unavailableConversationId === data.conversationId;
@@ -404,7 +405,7 @@ const Chatbot = props => {
           onClose={() => setShareVisible(false)}
         />
       )}
-      {isEmbed && <DocumentTitle title={chatbotName} />}
+      {chatbotName && <DocumentTitle title={isEmbed ? chatbotName : `${chatbotName} - ${appName || _l('应用')}`} />}
     </Wrap>
   );
 };

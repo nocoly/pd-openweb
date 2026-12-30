@@ -329,7 +329,11 @@ function RecordFav(props) {
                       <div className="Font15 Bold mLeft15 mTop30">{_l('按应用')}</div>
                       <ScrollView className="navList flex mTop15 pRight24">
                         {[...favApps.map(o => o[0])].map(o => {
-                          return <div className="mBottom10">{renderNavItem(o)}</div>;
+                          return (
+                            <div key={o.appId} className="mBottom10">
+                              {renderNavItem(o)}
+                            </div>
+                          );
                         })}
                       </ScrollView>
                     </React.Fragment>
@@ -433,6 +437,7 @@ function RecordFav(props) {
             {recordList.map(item => (
               <Item
                 {...item}
+                key={item.favoriteId}
                 forCard={props.forCard}
                 remove={() => onDel(item)}
                 onShowRecord={() => {

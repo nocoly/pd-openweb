@@ -12,6 +12,7 @@ import CustomSelectDate from 'src/pages/Admin/components/CustomSelectDate';
 import CustomTableCom from 'src/pages/Admin/components/CustomTableCom';
 import SelectUser from 'src/pages/Admin/components/SelectUser';
 import { formatFileSize } from 'src/utils/core/file';
+import { getCurrentProject } from 'src/utils/services/project';
 import { formatter, getDayRangeByDateValue, USE_ANALYTICS_HIDDEN_DATE_VALUES } from '../../util';
 import ViewInactive from '../ViewInactive';
 
@@ -88,9 +89,9 @@ export default class ByUser extends Component {
                     {departments.map((v, depIndex) => {
                       const fullName = (this.state.fullDepartmentInfo[v.departmentId] || '').split('/');
                       return (
-                        <div className={cx({ mBottom8: depIndex < departments.length - 1 })}>
+                        <div key={v.departmentId} className={cx({ mBottom8: depIndex < departments.length - 1 })}>
                           {fullName.map((n, i) => (
-                            <span>
+                            <span key={fullName.slice(0, i + 1).join('/')}>
                               {n}
                               {fullName.length - 1 > i && <span className="mLeft8 mRight8">/</span>}
                             </span>
@@ -287,6 +288,7 @@ export default class ByUser extends Component {
           />
           <div className="w200">
             <CustomSelectDate
+              dateFormat={getCurrentProject(this.props.projectId).dateFormat}
               className="mLeft16 w100"
               hiddenDateValues={USE_ANALYTICS_HIDDEN_DATE_VALUES}
               dateInfo={dateInfo}

@@ -9,6 +9,7 @@ import { Icon } from 'ming-ui';
 import { Modal, Select, Tooltip } from 'ming-ui/antd-components';
 import LogAjax from 'src/pages/integration/api/log.js';
 import MonitorAjax from 'src/pages/integration/api/monitor.js';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const Wrap = styled.div`
   flex: 1;
@@ -259,7 +260,7 @@ function Monitor(props) {
 
       setState({
         totalPages,
-        list: content,
+        list: content.map(item => ({ ...item, renderKey: _.uniqueId('task-log-') })),
       });
     });
   };
@@ -413,8 +414,8 @@ function Monitor(props) {
             )}
             {list.map(o => {
               return (
-                <div className={cx('trCon flexRow alignItemsCenter')}>
-                  <div className="item flex">{moment(Number(o.createTime)).format('YYYY-MM-DD HH:mm')}</div>
+                <div key={o.renderKey} className={cx('trCon flexRow alignItemsCenter')}>
+                  <div className="item flex">{formatProjectDate(Number(o.createTime), projectId, 'HH:mm')}</div>
                   <div className="item flex">{!o.ip ? o.operator : `${o.operator}（${o.ip}）`}</div>
                   <div className="item flex2 WordBreak">{o.center}</div>
                   <div

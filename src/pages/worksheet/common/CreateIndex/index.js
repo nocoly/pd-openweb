@@ -454,7 +454,7 @@ export default class CreateIndex extends Component {
 
             {QA_TEXT.map(v => {
               return (
-                <Fragment>
+                <Fragment key={v.qa}>
                   <div className="desTitle  mTop16" onClick={() => this.openAndClose(v.qa)}>
                     <span className="Hand"> {v.title}</span>
                   </div>

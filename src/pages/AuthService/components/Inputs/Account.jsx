@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
-import DialCodeSelectInstance from 'ming-ui/components/PhoneNumberInput/DialCodeSelect';
+import DialCodePopover from 'ming-ui/antd-components/PhoneNumberInput/DialCodePopover';
 import {
   buildCountryOptions,
   getDefaultCode,
@@ -12,7 +12,6 @@ import {
   getDefaultCountry,
   getPhoneInputLocale,
   getPreferredCountries,
-  initIntlTelInput,
 } from 'ming-ui/components/PhoneNumberInput/util';
 
 const isPhoneAccount = value => {
@@ -33,8 +32,6 @@ export default function (props) {
     focusDiv,
     warnList = [],
   } = props;
-  const dialCodeTriggerRef = useRef(null);
-  const dialCodeInstanceRef = useRef(null);
   const onChangeRef = useRef(onChange);
   const isComposingRef = useRef(false);
   const [compositionValue, setCompositionValue] = useState(null);
@@ -62,11 +59,6 @@ export default function (props) {
   const normalizedDialCode = isPhone ? currentDialCode : '';
   const shouldNormalizeAccount =
     !!rawAccountValue && (accountValue !== rawAccountValue || dialCode !== normalizedDialCode);
-  const dialCodeStateRef = useRef({
-    value: `${currentDialCode}${accountValue}`,
-    code: currentDialCode,
-  });
-
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
@@ -79,55 +71,6 @@ export default function (props) {
       dialCode: normalizedDialCode,
     });
   }, [shouldNormalizeAccount, accountValue, normalizedDialCode]);
-
-  useEffect(() => {
-    const value = `${currentDialCode}${accountValue}`;
-
-    dialCodeStateRef.current = { value, code: currentDialCode };
-
-    if (dialCodeInstanceRef.current) {
-      dialCodeInstanceRef.current.value = value;
-      dialCodeInstanceRef.current.code = currentDialCode;
-    }
-  }, [accountValue, currentDialCode]);
-
-  useEffect(() => {
-    if (!isPhone || onlyRead || !dialCodeTriggerRef.current) return;
-
-    const { value, code } = dialCodeStateRef.current;
-    const instance = new DialCodeSelectInstance({
-      dom: dialCodeTriggerRef.current,
-      value,
-      defaultCountry,
-      preferredCountries,
-      locale,
-      onSelectCode: nextCode => {
-        const selectedCountry = _.find(countryOptions, item => item.code === nextCode);
-
-        onChangeRef.current({ dialCode: nextCode });
-
-        if (selectedCountry?.iso2) {
-          safeLocalStorageSetItem('DefaultCountry', selectedCountry.iso2.toLowerCase());
-        }
-      },
-    });
-
-    instance.value = value;
-    instance.code = code;
-    dialCodeInstanceRef.current = instance;
-
-    return () => {
-      instance._destroy?.();
-
-      if (dialCodeInstanceRef.current === instance) {
-        dialCodeInstanceRef.current = null;
-      }
-    };
-  }, [isPhone, onlyRead, defaultCountry, preferredCountries, locale, countryOptions]);
-
-  useEffect(() => {
-    initIntlTelInput().setCode(currentDialCode);
-  }, [currentDialCode]);
 
   const onChangeAccount = (e, forceCommit = false) => {
     const inputValue = e.target.value;
@@ -166,16 +109,29 @@ export default function (props) {
     >
       <div className={cx('authAccountControl', { onlyRead })}>
         {isPhone && (
-          <div
-            className="authAccountDialCodeTrigger"
-            ref={dialCodeTriggerRef}
-            role="button"
-            tabIndex="-1"
-            aria-haspopup="dialog"
+          <DialCodePopover
+            code={currentDialCode}
+            preferredCountries={preferredCountries}
+            locale={locale}
+            disabled={onlyRead}
+            onSelectCode={nextCode => {
+              const selectedCountry = _.find(countryOptions, item => item.code === nextCode);
+              onChange({ dialCode: nextCode });
+              if (selectedCountry?.iso2) {
+                safeLocalStorageSetItem('DefaultCountry', selectedCountry.iso2.toLowerCase());
+              }
+            }}
           >
-            <span className="authAccountDialCodeValue">{currentDialCode}</span>
-            <Icon icon="arrow-down" className="authAccountDialCodeArrow" />
-          </div>
+            <div
+              className="authAccountDialCodeTrigger"
+              role="button"
+              tabIndex={onlyRead ? -1 : 0}
+              aria-haspopup="dialog"
+            >
+              <span className="authAccountDialCodeValue">{currentDialCode}</span>
+              <Icon icon="arrow-down" className="authAccountDialCodeArrow" />
+            </div>
+          </DialCodePopover>
         )}
         <input
           type="text"

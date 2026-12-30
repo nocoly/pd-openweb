@@ -51,23 +51,32 @@ class ThumbnailItem extends React.Component {
       let imagePath = attachment.viewUrl || '';
 
       if (imagePath) {
-        const urlObj = new URL(imagePath);
-        imagePath += urlObj.search ? `&imageView2/2/h/70` : `?imageView2/2/h/70`;
+        try {
+          const urlObj = new URL(imagePath);
+          imagePath += urlObj.search ? `&imageView2/2/h/70` : `?imageView2/2/h/70`;
+        } catch {
+          // 历史附件可能返回无效地址，使用文件占位，避免整个预览渲染失败。
+          imagePath = '';
+        }
       }
 
-      content = (
-        <img
-          onError={() => {
-            this.setState({
-              error: true,
-            });
-          }}
-          onContextMenu={e => e.preventDefault()}
-          src={imagePath}
-          alt=""
-        />
-      );
-    } else {
+      if (imagePath) {
+        content = (
+          <img
+            onError={() => {
+              this.setState({
+                error: true,
+              });
+            }}
+            onContextMenu={e => e.preventDefault()}
+            src={imagePath}
+            alt=""
+          />
+        );
+      }
+    }
+
+    if (!content) {
       const bgColor = typeColors[getFileIconNameByExt(ext)] || 'var(--color-text-tertiary)';
       content = (
         <span className="typeBlock" style={{ backgroundColor: bgColor }}>

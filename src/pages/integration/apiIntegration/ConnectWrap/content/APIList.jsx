@@ -8,7 +8,7 @@ import { Icon, LoadDiv, SearchInput, SortableList } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 import processAjax from 'src/pages/workflow/api/process.js';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import APISetting from 'src/pages/integration/apiIntegration/APIWrap';
 import APICard from 'src/pages/integration/components/APICard';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
@@ -50,8 +50,11 @@ const Wrap = styled.div`
 // 用户可以上下拖动卡片进行排序，拖动释放后自动保存排序；
 // 点击卡片可以侧拉弹出API详情；
 function APIList(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
+  const [modal, modalContextHolder] = Modal.useModal();
   const { companyId, id, updateList } = props;
-  let str = 'https://alifile.mingdaocloud.com/open/js/apilibrary_v7.js' + '?' + moment().format('YYYYMMDD');
+  let str = 'https://alifile.mingdaocloud.com/open/js/apilibrary_v8.js' + '?' + moment().format('YYYYMMDD');
   const featureType = getFeatureStatus(companyId, VersionProductType.apiIntergration);
   const [{ list, keywords, show, listId, loading, pageIndex, publishing, showType, change, listSearch }, setState] =
     useSetState({
@@ -187,7 +190,7 @@ function APIList(props) {
    * 复制工作流
    */
   const onCopyProcess = item => {
-    Modal.confirm({
+    modal.confirm({
       title: _l('复制“%0”', item.name),
       // description: _l('将复制目标工作流的所有节点和配置'),
       okText: _l('复制'),
@@ -226,7 +229,7 @@ function APIList(props) {
       },
       { isIntegration: true },
     );
-    const modal = Modal.confirm({
+    const confirmDialog = modal.confirm({
       title: (
         <span className="Red textError">
           {cite.length > 0 ? <Icon type="warning" className="mRight8" /> : ''}
@@ -241,7 +244,7 @@ function APIList(props) {
               <span
                 className="colorPrimary Font14 mLeft3 Hand"
                 onClick={() => {
-                  modal.destroy();
+                  confirmDialog.destroy();
                   setApiSettingKey(key => key + 1);
                   setState({
                     show: true,
@@ -350,84 +353,87 @@ function APIList(props) {
 
   return (
     <Wrap className="">
-      {
-        <div className="apiCon">
-          {!(!keywords && list.length <= 0) && (
-            <div className="headCon flexRow">
-              <div className="flex searchCon">
-                <SearchInput
-                  placeholder={_l('搜索 API')}
-                  value={keywords}
-                  className="search"
-                  variant="outlined"
-                  onChange={v => {
-                    setState({
-                      keywords: v,
-                      listSearch: list.filter(o => o.name.toLocaleLowerCase().indexOf(v.toLocaleLowerCase()) >= 0),
-                    });
-                  }}
-                />
-              </div>
-              {!(!props.isConnectOwner && props.connectData.hasAuth) && props.type !== 2 && (
-                <Button
-                  color="primary"
-                  shape="round"
-                  variant="solid"
-                  onClick={() => {
-                    if (props.type === 2) {
-                      //安装的连接，添加=>继续安装
-                      showInstallDialog();
-                    } else {
-                      //自定义的的连接，添加=>创建
-                      setState({ show: true, listId: '' });
-                      props.hasChange();
-                    }
-                  }}
-                >
-                  {_l('添加 API')}
-                </Button>
-              )}
-            </div>
-          )}
-          <div className="con mTop25">
-            {(keywords ? listSearch.length <= 0 : list.length <= 0) && pageIndex === 1 ? (
-              noDataRender()
-            ) : loading && pageIndex === 1 ? (
-              <LoadDiv />
-            ) : (
-              <SortableList
-                items={keywords ? listSearch : list}
-                itemKey="id"
-                renderItem={options => (
-                  <APICard
-                    {...options}
-                    item={options.item}
-                    sortIndex={options.index}
-                    isConnectOwner={props.isConnectOwner}
-                    canEdit={(props.type === 1 || _.get(props.connectData, 'info.allowEdit')) && props.isConnectOwner}
-                    onOpenInfo={item => {
-                      setState({ show: true, listId: item.id });
-                    }}
-                    switchEnabled={item => {
-                      switchEnabled(item);
-                    }}
-                    onCopyProcess={item => {
-                      onCopyProcess(item);
-                    }}
-                    onDel={item => {
-                      onDel(item);
-                    }}
-                    onOpenLog={item => setState({ show: true, listId: item.id, showType: 2 })}
-                  />
-                )}
-                onSortEnd={handleSortEnd}
-                helperClass={'boderRadAll_5'}
+      {buriedUpgradeVersionHolder}
+      {modalContextHolder}
+
+      <div className="apiCon">
+        {!(!keywords && list.length <= 0) && (
+          <div className="headCon flexRow">
+            <div className="flex searchCon">
+              <SearchInput
+                placeholder={_l('搜索 API')}
+                value={keywords}
+                className="search"
+                variant="outlined"
+                onChange={v => {
+                  setState({
+                    keywords: v,
+                    listSearch: list.filter(o => o.name.toLocaleLowerCase().indexOf(v.toLocaleLowerCase()) >= 0),
+                  });
+                }}
               />
+            </div>
+            {!(!props.isConnectOwner && props.connectData.hasAuth) && props.type !== 2 && (
+              <Button
+                color="primary"
+                shape="round"
+                variant="solid"
+                onClick={() => {
+                  if (props.type === 2) {
+                    //安装的连接，添加=>继续安装
+                    showInstallDialog();
+                  } else {
+                    //自定义的的连接，添加=>创建
+                    setState({ show: true, listId: '' });
+                    props.hasChange();
+                  }
+                }}
+              >
+                {_l('添加 API')}
+              </Button>
             )}
-            {loading && pageIndex !== 1 && <LoadDiv />}
           </div>
+        )}
+        <div className="con mTop25">
+          {(keywords ? listSearch.length <= 0 : list.length <= 0) && pageIndex === 1 ? (
+            noDataRender()
+          ) : loading && pageIndex === 1 ? (
+            <LoadDiv />
+          ) : (
+            <SortableList
+              items={keywords ? listSearch : list}
+              itemKey="id"
+              renderItem={options => (
+                <APICard
+                  {...options}
+                  item={options.item}
+                  projectId={props.companyId}
+                  sortIndex={options.index}
+                  isConnectOwner={props.isConnectOwner}
+                  canEdit={(props.type === 1 || _.get(props.connectData, 'info.allowEdit')) && props.isConnectOwner}
+                  onOpenInfo={item => {
+                    setState({ show: true, listId: item.id });
+                  }}
+                  switchEnabled={item => {
+                    switchEnabled(item);
+                  }}
+                  onCopyProcess={item => {
+                    onCopyProcess(item);
+                  }}
+                  onDel={item => {
+                    onDel(item);
+                  }}
+                  onOpenLog={item => setState({ show: true, listId: item.id, showType: 2 })}
+                />
+              )}
+              onSortEnd={handleSortEnd}
+              helperClass={'boderRadAll_5'}
+            />
+          )}
+          {loading && pageIndex !== 1 && <LoadDiv />}
         </div>
-      }
+      </div>
+
       {show && (
         <APISetting
           key={apiSettingKey}

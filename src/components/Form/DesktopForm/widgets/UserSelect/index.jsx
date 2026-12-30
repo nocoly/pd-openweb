@@ -180,8 +180,8 @@ const UserSelect = props => {
       >
         <div className={cx('customFormControlTags userSelectTag', { clickActive: showMenu })} key={item.accountId}>
           {from === FROM.SHARE || from === FROM.WORKFLOW ? (
-            <div class="cursorDefault userHead InlineBlock" style={{ width: 26, height: 26 }}>
-              <img class="circle" width="26" height="26" src={item.avatar} />
+            <div className="cursorDefault userHead InlineBlock" style={{ width: 26, height: 26 }}>
+              <img className="circle" width="26" height="26" src={item.avatar} />
             </div>
           ) : (
             <UserHead

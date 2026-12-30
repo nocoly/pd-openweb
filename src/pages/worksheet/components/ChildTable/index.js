@@ -3,6 +3,7 @@ import { connect, Provider } from 'react-redux';
 import { get, isFunction } from 'lodash';
 import DataFormat from 'src/components/Form/core/DataFormat';
 import { useSelectRecords } from 'src/components/SelectRecords';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import ChildTable from './ChildTable';
 import generateStore from './redux/store';
 import './style.less';
@@ -13,8 +14,12 @@ const ChildTableComp = connect(state => ({
   rows: state.rows,
   lastAction: state.lastAction,
 }))(props => {
-  const { baseLoading } = props;
+  const { baseLoading, base = {} } = props;
   const { open: openSelectRecords, holder: selectRecordsHolder } = useSelectRecords();
+
+  if (base.worksheetInfo && isAppSandboxNotEnabled(base.worksheetInfo.resultCode)) {
+    return <span style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</span>;
+  }
 
   if (baseLoading) {
     return (

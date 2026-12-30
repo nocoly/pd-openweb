@@ -2,7 +2,7 @@ import { isEqual } from 'lodash';
 import { CHANGE_STATUS } from '../constants';
 import { createChangeRow, formatChangedValue, getContrastSides } from './changeModel';
 
-/** 沙盒环境中 originalData 是当前侧、data 是基线侧；正式环境由调用方交换两侧。 */
+/** originalData 是当前应用、data 是对比包；是否交换两侧由调用方传入本次对比方向。 */
 const parseProcessSnapshot = value => {
   const root = safeParse(value) || {};
 

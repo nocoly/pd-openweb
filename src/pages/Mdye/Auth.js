@@ -59,19 +59,24 @@ function renderCard({ title, lines = [], buttons = [] }) {
     app.style.display = 'none';
   }
 
-  const card = createElement('div', 'con flex flex-col');
-  const content = createElement('div', 'content flex-1');
+  const card = createElement('div', 'cliAuthCard');
+  const content = createElement('div', 'cliAuthContent');
 
-  content.appendChild(createElement('div', 'title', title));
+  const emblem = createElement('div', 'cliAuthEmblem');
+  emblem.setAttribute('aria-hidden', 'true');
+  emblem.appendChild(createElement('i', 'MD_Icon icon-lock'));
+  content.appendChild(emblem);
+  content.appendChild(createElement('h1', 'cliAuthTitle', title));
   lines.forEach(line => content.appendChild(createElement('div', line.className, line.text)));
   card.appendChild(content);
 
   if (buttons.length) {
-    const footer = createElement('div', 'footer flex items-center');
+    const footer = createElement('div', 'cliAuthFooter');
 
     buttons.forEach(({ text, secondary, onClick }) => {
-      const button = createElement('div', secondary ? 'button second' : 'button', text);
+      const button = createElement('button', secondary ? 'cliAuthButton secondary' : 'cliAuthButton', text);
 
+      button.type = 'button';
       button.addEventListener('click', onClick);
       footer.appendChild(button);
     });
@@ -79,27 +84,35 @@ function renderCard({ title, lines = [], buttons = [] }) {
     card.appendChild(footer);
   }
 
-  const page = createElement('div', 'page flex items-center content-center');
+  const page = createElement('div', 'cliAuthPage');
 
   page.appendChild(card);
   document.body.appendChild(page);
 }
 
-function authorize(callbackUrl) {
-  const matched = document.cookie.match(/md_pss_id=(\w+)/);
+function authorize(callbackUrl, httpOnly) {
+  let pssId;
 
-  if (!matched) {
+  try {
+    pssId = httpOnly ? window.localStorage.getItem('md_pss_id') : document.cookie.match(/md_pss_id=(\w+)/)?.[1];
+  } catch {
+    pssId = '';
+  }
+
+  if (!pssId) {
     goLogin();
     return;
   }
 
-  location.href = callbackUrl + '?t=' + btoa(matched[1]);
+  location.href = callbackUrl + '?t=' + btoa(pssId);
 }
 
 globalApi
   .getGlobalMeta()
   .then(res => {
-    const account = res['md.global']?.Account || {};
+    const globalData = res['md.global'];
+    const account = globalData?.Account || {};
+    const httpOnly = globalData?.Config?.HttpOnly;
     const config = getConfig();
     const callbackUrl = getLocalCallbackUrl(config.url);
 
@@ -113,28 +126,28 @@ globalApi
         title: _l('无法完成授权'),
         lines: [
           {
-            className: 'description m-top24',
+            className: 'cliAuthDescription',
             text: _l('回调地址不是本机地址，可能是被伪造的授权链接，已阻止跳转。'),
           },
-          { className: 'url m-top12', text: config.url || '' },
+          { className: 'cliAuthUrl', text: config.url || '' },
         ],
       });
       return;
     }
 
     renderCard({
-      title: _l('授权本地开发工具'),
+      title: _l('授权登录'),
       lines: [
         {
-          className: 'description m-top24',
-          text: _l('mdye-cli 将获得当前账号的登录凭证，用于在本地调试插件。请确认这次授权是你本人发起的。'),
+          className: 'cliAuthDescription',
+          text: _l('本地开发工具将使用当前账号登录，用于调试插件。请确认本次授权由你本人发起。'),
         },
-        { className: 'description m-top12', text: _l('当前账号：%0', account.fullname || '') },
-        { className: 'url m-top12', text: callbackUrl },
+        { className: 'cliAuthAccount', text: _l('当前账号：%0', account.fullname || '') },
+        { className: 'cliAuthUrl', text: callbackUrl },
       ],
       buttons: [
         { text: _l('取消'), secondary: true, onClick: () => window.close() },
-        { text: _l('授权'), onClick: () => authorize(callbackUrl) },
+        { text: _l('确认授权'), onClick: () => authorize(callbackUrl, httpOnly) },
       ],
     });
   })

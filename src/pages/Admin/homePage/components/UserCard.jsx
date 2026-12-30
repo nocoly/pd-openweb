@@ -2,7 +2,7 @@ import React from 'react';
 import _ from 'lodash';
 import { Support } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import addFriends from 'src/components/addFriends';
+import { useAddFriends } from 'src/components/addFriends';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import PurchaseExpandPack from '../../components/PurchaseExpandPack';
 import { formatValue, getValue } from '../utils';
@@ -11,9 +11,11 @@ import { formatValue, getValue } from '../utils';
 export default function UserCard(props) {
   const { projectId, data, isMingdaoSaas, isTrial, isFree } = props;
   const isShowInviteUser = (md.global.Account.projects || []).some(it => it.licenseType === 1);
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
 
   return (
     <div className="infoCard row1">
+      {addFriendsHolder}
       <div>
         <div className="Font16 bold textPrimary mBottom6 valignWrapper mBottom6">
           {_l('用户')}
@@ -48,7 +50,7 @@ export default function UserCard(props) {
       </div>
       {isShowInviteUser && (
         <div className="buttons">
-          <Button type="primary" shape="round" onClick={() => addFriends({ projectId: projectId, fromType: 4 })}>
+          <Button type="primary" shape="round" onClick={() => openAddFriends({ projectId: projectId, fromType: 4 })}>
             {_l('邀请成员')}
           </Button>
         </div>

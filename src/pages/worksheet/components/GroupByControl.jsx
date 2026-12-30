@@ -4,14 +4,16 @@ import { includes } from 'lodash';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { UserHead } from 'ming-ui';
-import { Dropdown } from 'ming-ui/antd-components';
+import { Icon as ScoreIcon, UserHead } from 'ming-ui';
+import { Dropdown, Rate } from 'ming-ui/antd-components';
 import { useAddRecord } from 'worksheet/common/newRecord/addRecord';
-import CustomScore from 'src/ming-ui/components/CustomScore';
 import Options from 'src/pages/worksheet/components/CellControls/Options';
+import { getScoreDisplayConfig } from 'src/utils/domain/control/score';
 import { controlState } from 'src/utils/domain/control/state';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { FROM } from 'src/utils/domain/worksheet/relation';
+
+const SCORE_RATE_STYLE = { fontSize: 'inherit' };
 
 const Con = styled.div`
   display: flex;
@@ -33,11 +35,6 @@ const Con = styled.div`
     .cellOption {
       max-width: 100%;
     }
-    .customScoreWrap {
-      .StarScore-item:not(.active) {
-        display: none;
-      }
-    }
   }
   .count {
     color: var(--color-text-tertiary);
@@ -52,11 +49,13 @@ const Con = styled.div`
   .cellOptions .cellOption {
     margin: 0;
   }
-  .Score-wrapper.customScoreWrap .text {
-    color: var(--color-text-title);
-    font-size: 14px;
-    font-weight: bold;
-    margin-left: 5px !important;
+  .mdRateWrap {
+    gap: 5px !important;
+    .mdRateText {
+      color: var(--color-text-title);
+      font-size: 14px;
+      font-weight: bold;
+    }
   }
   .hoverShow {
     display: none;
@@ -146,9 +145,25 @@ export function ControlContent(props) {
       </div>
     );
   } else if (control.type === WIDGETS_TO_API_TYPE_ENUM.SCORE) {
+    const score = Number(name) || 0;
+    const { count, icon, foregroundColor, hover, customTooltips, showText } = getScoreDisplayConfig(control, score);
+
     return (
       <div className="controlContent">
-        <CustomScore hideTip backgroundColor="var(--color-border-primary)" score={name} data={control} disabled />
+        <Rate
+          className="scoreRate"
+          style={SCORE_RATE_STYLE}
+          count={Math.max(0, Math.min(count, Math.ceil(score)))}
+          foregroundColor={foregroundColor}
+          hover={hover}
+          {...(customTooltips && { customTooltips })}
+          showText={showText}
+          hideTip
+          backgroundColor="var(--color-border-primary)"
+          score={score}
+          character={<ScoreIcon className="Font18" icon={icon} />}
+          disabled
+        />
       </div>
     );
   } else if (control.type === WIDGETS_TO_API_TYPE_ENUM.USER_PICKER) {

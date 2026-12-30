@@ -1,4 +1,13 @@
 .aliasDialog {
+  > .hap-modal-container {
+    max-height: calc(100vh - 64px);
+
+    > .hap-modal-body {
+      display: flex;
+      flex-direction: column;
+    }
+  }
+
   .text {
     margin: 0;
     padding: 0;
@@ -18,6 +27,9 @@
   }
   .tableAlias {
     margin-top: 16px;
+    padding: 0 1px 1px;
+    overflow-y: auto;
+
     .topDiv,
     .listDiv {
       display: flex;
@@ -36,6 +48,15 @@
       }
       span:last-child {
         flex: 258;
+      }
+    }
+    .topDiv {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+
+      > span {
+        margin-top: 0;
       }
     }
     .listDiv {

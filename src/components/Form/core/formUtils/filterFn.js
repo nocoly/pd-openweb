@@ -1,10 +1,10 @@
 import _ from 'lodash';
 import moment from 'moment';
 import { accDiv, accMul } from 'src/utils/core/arithmetic';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
 import { getDatePickerConfigs } from 'src/utils/domain/control/date';
 import { redefineComplexControl } from 'src/utils/domain/control/normalization';
 import { isEmptyValue, toFixed } from 'src/utils/domain/control/number';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { getConditionType, getTypeKey } from 'src/utils/domain/worksheet/filterCondition';
 import {
   API_ENUM_TO_TYPE,
@@ -366,7 +366,24 @@ const dayFn = (filterData = {}, value, isGT, currentControl = {}, appTimeZone) =
   }
 };
 
-export default function filterFn({ filterData, originControl, data = [], recordId, appTimeZone }) {
+function getChildTableRowsForValidation(store, useInitializedChildTableRows) {
+  const state = store && store.getState();
+  if (!state || state.baseLoading) return;
+
+  // 新建记录的整表赋值已写入行，即使未打开子表、未运行 loadRows。
+  if (!state.dataLoading || (useInitializedChildTableRows && state.base?.reset && _.isEmpty(state.filterControls))) {
+    return state.rows;
+  }
+}
+
+export default function filterFn({
+  filterData,
+  originControl,
+  data = [],
+  recordId,
+  appTimeZone,
+  useInitializedChildTableRows,
+}) {
   try {
     let { filterType = '', dataType = '', dynamicSource = [], dateRange, dateRangeType } = filterData;
     const control = redefineComplexControl(originControl);
@@ -542,8 +559,6 @@ export default function filterFn({ filterData, originControl, data = [], recordI
 
     value = formatControlValue(value, control);
     compareValue = formatControlValue(compareValue, currentControl);
-
-    let store, state;
 
     switch (filterType) {
       //   LIKE: 1, // 包含
@@ -960,18 +975,13 @@ export default function filterFn({ filterData, originControl, data = [], recordI
               }
             }
 
-          case CONTROL_FILTER_WHITELIST.SUBLIST.value: // 子表
-            store = control.store;
-            state = store && store.getState();
-            if (state && state.rows && !state.baseLoading && !state.dataLoading) {
-              return filterEmptyChildTableRows(state.rows).length <= 0;
-            } else {
-              if (_.isObject(value)) {
-                return filterEmptyChildTableRows(value.rows).length <= 0;
-              }
-
-              return value === '0' || !value;
-            }
+          case CONTROL_FILTER_WHITELIST.SUBLIST.value: {
+            // 子表
+            const rows = getChildTableRowsForValidation(control.store, useInitializedChildTableRows);
+            if (rows) return filterEmptyChildTableRows(rows).length <= 0;
+            if (_.isObject(value)) return filterEmptyChildTableRows(value.rows).length <= 0;
+            return value === '0' || !value;
+          }
 
           default:
             return true;
@@ -1050,18 +1060,13 @@ export default function filterFn({ filterData, originControl, data = [], recordI
               }
             }
 
-          case CONTROL_FILTER_WHITELIST.SUBLIST.value: // 子表
-            store = control.store;
-            state = store && store.getState();
-            if (state && state.rows && !state.baseLoading && !state.dataLoading) {
-              return filterEmptyChildTableRows(state.rows).length > 0;
-            } else {
-              if (_.isObject(value)) {
-                return filterEmptyChildTableRows(value.rows).length > 0;
-              }
-
-              return Number(value) > 0;
-            }
+          case CONTROL_FILTER_WHITELIST.SUBLIST.value: {
+            // 子表
+            const rows = getChildTableRowsForValidation(control.store, useInitializedChildTableRows);
+            if (rows) return filterEmptyChildTableRows(rows).length > 0;
+            if (_.isObject(value)) return filterEmptyChildTableRows(value.rows).length > 0;
+            return Number(value) > 0;
+          }
 
           default:
             return true;

@@ -5,7 +5,7 @@ import { SvgIcon, UserHead } from 'ming-ui';
 import { Button, Input, Modal, Skeleton } from 'ming-ui/antd-components';
 import api from 'src/api/appManagement';
 import marketplaceApi from 'src/api/marketplace';
-import { checkCertification } from 'src/components/checkCertification';
+import { useCheckCertification } from 'src/components/checkCertification';
 import RestrictAccessStatus from 'src/components/restrictAccessStatus';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import overduePic from './overdue.png';
@@ -49,7 +49,7 @@ const STATUS_TO_TEXT = {
     text: _l('应用已被彻底删除，如需使用请重新安装'),
   },
 };
-export default class UnusualContent extends Component {
+class UnusualContent extends Component {
   static propTypes = {
     status: oneOf([2, 3, 4, 5]),
   };
@@ -207,7 +207,7 @@ export default class UnusualContent extends Component {
             <Button
               type="primary"
               onClick={() => {
-                checkCertification({
+                this.props.checkCertification({
                   projectId: _.get(appPkg, 'projectId'),
                   checkSuccess: () =>
                     this.setState({
@@ -273,3 +273,13 @@ export default class UnusualContent extends Component {
     );
   }
 }
+
+export default React.forwardRef(function UnusualContentWithCertification(props, ref) {
+  const { open: checkCertification, holder } = useCheckCertification();
+  return (
+    <>
+      {holder}
+      <UnusualContent {...props} checkCertification={checkCertification} ref={ref} />
+    </>
+  );
+});

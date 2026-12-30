@@ -4,8 +4,7 @@ import cx from 'classnames';
 import _, { isEmpty } from 'lodash';
 import PropTypes, { bool, func, string } from 'prop-types';
 import styled from 'styled-components';
-import { Textarea } from 'ming-ui';
-import { Popover } from 'ming-ui/antd-components';
+import { Input, Popover } from 'ming-ui/antd-components';
 import { formatControlToServer } from 'src/components/Form/core/utils';
 import Checkbox from 'src/components/Form/DesktopForm/widgets/Checkbox';
 import Dropdown from 'src/components/Form/DesktopForm/widgets/Dropdown';
@@ -33,6 +32,7 @@ const OTHER_OPTION_POPOVER_ANCHOR_STYLE = {
   inset: 0,
   pointerEvents: 'none',
 };
+const OTHER_OPTION_TEXTAREA_STYLE = { height: 122, resize: 'none' };
 const getBodyPopupContainer = () => document.body;
 
 const OtherOptionCon = styled.div`
@@ -80,13 +80,12 @@ function OtherOptionTextInput(props) {
   const { className, value = '', onChange, handleSave, onSave } = props;
   const textRef = useRef();
   useEffect(() => {
-    try {
-      textRef.current.textarea.focus();
-      textRef.current.textarea.selectionStart = textRef.current.textarea.selectionEnd =
-        textRef.current.textarea.value.length;
-    } catch (err) {
-      console.log(err);
-    }
+    const textarea = textRef.current?.resizableTextArea?.textArea;
+    if (!textarea) return;
+
+    textarea.focus();
+    const cursorPosition = textarea.value.length;
+    textarea.setSelectionRange(cursorPosition, cursorPosition);
   }, []);
   return (
     <OtherOptionTextInputCon className={className}>
@@ -97,12 +96,11 @@ function OtherOptionTextInput(props) {
           {_l('重新选择')}
         </span>
       </div>
-      <Textarea
+      <Input.TextArea
         ref={textRef}
         value={value}
-        minHeight={122}
-        maxHeight={122}
-        onChange={onChange}
+        style={OTHER_OPTION_TEXTAREA_STYLE}
+        onChange={event => onChange(event.target.value)}
         onKeyDown={e => {
           if (e.key === 'Enter') {
             handleSave();
@@ -634,7 +632,8 @@ export default class Options extends React.Component {
                   return <div key={index}>{label}</div>;
                 }
 
-                const optionStyle = getOptionStyle(option, cell);
+                const optionStyle =
+                  option.key === 'other' && cell.controlId !== 'wfstatus' ? {} : getOptionStyle(option, cell);
 
                 return (
                   <span
@@ -655,6 +654,8 @@ export default class Options extends React.Component {
         </Fragment>
       );
     }
+
+    const isEditingOtherOption = isediting && !!otherOptionContent;
 
     return (
       <React.Fragment>
@@ -683,14 +684,14 @@ export default class Options extends React.Component {
           isediting={isediting}
           onIconClick={() => updateEditingStatus(true)}
         >
-          {content}
+          {!isEditingOtherOption && content}
           <Popover
             align={OTHER_OPTION_POPOVER_ALIGN}
             content={otherOptionContent}
             destroyOnHidden
             getPopupContainer={getBodyPopupContainer}
             motion={TEXT_EDITOR_POPOVER_MOTION}
-            open={isediting && !!otherOptionContent}
+            open={isEditingOtherOption}
             placement="bottomLeft"
             noPadding
             styles={POPOVER_STYLES}

@@ -6,9 +6,10 @@ import SVG from 'svg.js';
 import { Icon, UpgradeIcon } from 'ming-ui';
 import { Dropdown, Popover } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import TaskFlow from 'src/pages/integration/api/taskFlow.js';
 import { Circle } from 'worksheet/styled';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import ChangeName from 'src/pages/integration/components/ChangeName';
 import Avator from 'src/pages/integration/dataIntegration/TaskCon/TaskCanvas/components/Avator';
 import Des from 'src/pages/integration/dataIntegration/TaskCon/TaskCanvas/components/Des';
@@ -164,7 +165,7 @@ const DelNode = styled.div`
   }
 `;
 
-class TaskNode extends Component {
+class TaskNodeBase extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -215,6 +216,8 @@ class TaskNode extends Component {
   };
 
   renderPopup = () => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { nodeData, currentProjectId } = this.props;
     const { pathIds = [], nodeId, y } = nodeData;
 
@@ -482,5 +485,6 @@ class TaskNode extends Component {
     );
   }
 }
+const TaskNode = withOpeners(TaskNodeBase, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });
 
 export default TaskNode;

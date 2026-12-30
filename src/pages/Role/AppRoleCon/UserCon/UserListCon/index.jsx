@@ -2,11 +2,15 @@ import React from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, UserHead } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
-import { dialogSelectDept, dialogSelectJob, dialogSelectOrgRole, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectJob } from 'ming-ui/functions/dialogSelectJob';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import AppAjax from 'src/api/appManagement';
 import BatchDialog from 'src/pages/Role/AppRoleCon/component/BatchDialog';
 import { getColor, getIcon, getTxtColor, userStatusList } from 'src/pages/Role/AppRoleCon/UserCon/config';
+import { useRoleConfirm } from 'src/pages/Role/component/useRoleConfirm';
 import { sysRoleType } from 'src/pages/Role/config.js';
 import { WrapTableCon } from 'src/pages/Role/style';
 import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -16,7 +20,7 @@ import Apply from './Apply';
 import Outsourcing from './Outsourcing';
 import User from './User';
 
-export default class UserListCon extends React.Component {
+class UserListCon extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -90,7 +94,7 @@ export default class UserListCon extends React.Component {
    */
   addJobToRole = () => {
     const { projectId = '', roleId } = this.props;
-    dialogSelectJob({
+    this.props.openDialogSelectJob({
       showCompanyName: false,
       projectId,
       isAppRole: true,
@@ -109,7 +113,7 @@ export default class UserListCon extends React.Component {
     const { roleInfos = [] } = appRole;
     const roleInfo = roleInfos.find(o => o.roleId === roleId);
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       selectedDepartment: [],
       unique: false,
@@ -136,7 +140,7 @@ export default class UserListCon extends React.Component {
   addUserToRole = (accountIds = []) => {
     const { projectId, roleId } = this.props;
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       showMoreInvite: false,
       overlayClosable: false,
       SelectUserSettings: {
@@ -186,7 +190,7 @@ export default class UserListCon extends React.Component {
     const { outsourcing = {}, userList = [] } = appRole;
     const { memberModels = [] } = outsourcing;
     let data = [...memberModels, ...userList].find(o => o.id === userIds[0].split('_')[0]);
-    Modal.confirm({
+    this.props.openConfirm({
       title: (
         <span className="WordBreak">
           {userIds.length > 1
@@ -214,7 +218,7 @@ export default class UserListCon extends React.Component {
     const { outsourcing = {}, userList = [] } = appRole;
     const { memberModels = [] } = outsourcing;
     let data = [...memberModels, ...userList].find(o => o.id === userIds[0].split('_')[0]);
-    Modal.confirm({
+    this.props.openConfirm({
       title: userIds.length > 1 ? _l('你确认移出%0个用户吗？', userIds.length) : _l('你确认将“%0”移出吗？', data.name),
       closable: false,
       onOk: () => {
@@ -432,7 +436,7 @@ export default class UserListCon extends React.Component {
             addDepartmentToRole={this.addDepartmentToRole}
             addJobToRole={this.addJobToRole}
             addOrgRole={() => {
-              dialogSelectOrgRole({
+              this.props.openDialogSelectOrgRole({
                 projectId,
                 showCompanyName: false,
                 overlayClosable: false,
@@ -578,3 +582,11 @@ export default class UserListCon extends React.Component {
     );
   }
 }
+
+export default withOpeners(UserListCon, {
+  openConfirm: useRoleConfirm,
+  openDialogSelectDept: useDialogSelectDept,
+  openDialogSelectJob: useDialogSelectJob,
+  openDialogSelectOrgRole: useDialogSelectOrgRole,
+  openDialogSelectUser: useDialogSelectUser,
+});

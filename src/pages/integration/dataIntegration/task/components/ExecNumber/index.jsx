@@ -3,13 +3,16 @@ import _ from 'lodash';
 import { Modal, Switch } from 'ming-ui/antd-components';
 import projectSettingAjax from 'src/api/projectSetting';
 import monitorAjax from 'src/pages/integration/api/monitor';
-import { purchaseMethodFunc } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
-import { versionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
+import { usePurchaseMethod } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
+import { useVersionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
 import PurchaseExpandPack from 'src/pages/Admin/components/PurchaseExpandPack';
 
 let ajaxPromise = {};
 
 export default ({ projectId }) => {
+  const [modal, modalContextHolder] = Modal.useModal();
+  const { open: openPurchaseMethod, holder: purchaseMethodHolder } = usePurchaseMethod();
+  const { open: openVersionUpgrade, holder: versionUpgradeHolder } = useVersionUpgradeModal();
   const [autoOrder, setAutoOrder] = useState(false);
   const [balance, setBalance] = useState(0);
   const licenseType = md.global.Account.projects.find(o => o.projectId === projectId).licenseType;
@@ -60,7 +63,7 @@ export default ({ projectId }) => {
 
   const handleAutoOrder = checked => {
     if (!checked) {
-      Modal.confirm({
+      modal.confirm({
         title: _l('是否开启自动订购？'),
         content: _l('开启后，当月剩余执行额度为2%时，自动购买 10信用点/1万行 的单月包，从账户信用点余额中扣款。'),
         onOk: () => setAutoPurchaseDataPipelineExtPack(!checked),
@@ -86,6 +89,9 @@ export default ({ projectId }) => {
 
   return (
     <div className="flexRow alignItemsCenter">
+      {modalContextHolder}
+      {purchaseMethodHolder}
+      {versionUpgradeHolder}
       {arithmeticLoading ? (
         _l('加载中...')
       ) : (
@@ -126,9 +132,7 @@ export default ({ projectId }) => {
               <span
                 className="colorPrimary hoverColorPrimaryDark mLeft10 NoUnderline"
                 onClick={() => {
-                  window.platformENV.isOverseas
-                    ? versionUpgradeModal({ projectId })
-                    : purchaseMethodFunc({ projectId });
+                  window.platformENV.isOverseas ? openVersionUpgrade({ projectId }) : openPurchaseMethod({ projectId });
                 }}
               >
                 <span className="Bold">{_l('购买付费版')}</span>

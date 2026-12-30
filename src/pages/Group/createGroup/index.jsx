@@ -2,12 +2,11 @@ import React, { Fragment, useEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
 import _ from 'lodash';
 import styled from 'styled-components';
-import { Avatar, Icon } from 'ming-ui';
-import { Input, Modal, Radio, Select, Switch, Tooltip } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import { dialogSelectDept } from 'ming-ui/functions';
+import { Icon } from 'ming-ui';
+import { Avatar, Input, Modal, Radio, Select, Switch, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
 import groupAjax from 'src/api/group';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
 import { getStringBytes } from 'src/utils/core/string';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { getCurrentProject } from 'src/utils/services/project';
@@ -52,27 +51,10 @@ const GROUP_TYPES = [
   },
 ];
 
-function ExpireDialogHolder({ orgId, setGroupState }) {
-  const [modal, modalContextHolder] = Modal.useModal();
-  const lastOrgIdRef = useRef(orgId);
-
-  useEffect(() => {
-    expireDialogAsync(orgId, { modal })
-      .then(() => {
-        lastOrgIdRef.current = orgId;
-        setGroupState({ disabledCreate: false });
-      })
-      .catch(() => {
-        setGroupState({ disabledCreate: true, orgId: lastOrgIdRef.current });
-      });
-  }, [modal, orgId, setGroupState]);
-
-  return modalContextHolder;
-}
-
-function CreateGroup(props) {
+export default function CreateGroup(props) {
   const { visible, projectId, onClose, callback } = props;
-  const [modal, modalContextHolder] = Modal.useModal();
+  const { open: checkExpire, holder: upgradeVersionDialogHolder } = useExpireDialogAsync();
+  const { open: openDialogSelectDept, holder: dialogSelectDeptHolder } = useDialogSelectDept();
   const currentProject = projectId ? { projectId } : getCurrentProject(localStorage.getItem('currentProjectId'));
   const [
     {
@@ -102,13 +84,24 @@ function CreateGroup(props) {
     avatarName: undefined,
     createLoading: false,
   });
+  const lastOrgIdRef = useRef(currentProject.projectId);
+
   useEffect(() => {
     if (orgId) {
       setState({ hideOfficial: !checkPermission(orgId, PERMISSION_ENUM.GROUP_MANAGE) });
     } else {
       setState({ hideOfficial: true });
     }
-  }, [orgId, setState]);
+
+    checkExpire(orgId)
+      .then(() => {
+        lastOrgIdRef.current = orgId;
+        setState({ disabledCreate: false });
+      })
+      .catch(() => {
+        setState({ disabledCreate: true, orgId: lastOrgIdRef.current });
+      });
+  }, [checkExpire, orgId, setState]);
 
   const onCreate = () => {
     if (!name) return alert(_l('群组名称不能为空'), 3);
@@ -141,8 +134,7 @@ function CreateGroup(props) {
   const onSelectDept = () => {
     if (!orgId) return;
 
-    dialogSelectDept({
-      modal,
+    openDialogSelectDept({
       projectId: orgId,
       unique: true,
       selectFn: data => setState({ department: data[0], isOfficial: !_.isEmpty(data[0]) }),
@@ -241,6 +233,7 @@ function CreateGroup(props) {
       <Fragment>
         {GROUP_TYPES.map(l => (
           <Radio
+            key={l.value}
             value={l.value}
             checked={type === l.value}
             onChange={() =>
@@ -269,8 +262,8 @@ function CreateGroup(props) {
       onOk={onCreate}
       onCancel={onClose}
     >
-      <ExpireDialogHolder orgId={orgId} setGroupState={setState} />
-      {modalContextHolder}
+      {upgradeVersionDialogHolder}
+      {dialogSelectDeptHolder}
       <ContentWrap>
         {!projectId && (
           <div className="group">
@@ -315,8 +308,4 @@ function CreateGroup(props) {
       </ContentWrap>
     </Modal>
   );
-}
-
-export default function createGroup(props) {
-  functionWrap(CreateGroup, props);
 }

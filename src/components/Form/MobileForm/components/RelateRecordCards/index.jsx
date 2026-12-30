@@ -6,20 +6,24 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Skeleton } from 'ming-ui/antd-components';
+import { MobileConfirmPopup } from 'ming-ui/antd-mobile-components';
 import autoSize from 'ming-ui/components/AutoSize';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import sheetAjax from 'src/api/worksheet';
-import { mobileSelectRecord } from 'mobile/components/RecordCardListDialog';
+import { useMobileSelectRecord } from 'mobile/components/RecordCardListDialog';
 import { RecordInfoModal as MobileRecordInfoModal } from 'mobile/Record';
 import { WithoutRows } from 'mobile/RecordList/SheetRows';
 import ChildTableContext from 'worksheet/components/ChildTable/ChildTableContext';
 import { FROM } from 'src/components/Form/core/config';
 import { getIsScanQR } from 'src/components/Form/MobileForm/components/ScanQRCode';
 import MobileNewRecord from 'src/pages/worksheet/common/newRecord/MobileNewRecord';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import { getTitleTextFromRelateControl } from 'src/utils/domain/control/display';
 import { completeControls, controlState } from 'src/utils/domain/control/state';
 import { withKeepShowRowIds } from 'src/utils/domain/control/value';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
 import { filterRowsByKeywords } from 'src/utils/domain/worksheet/record';
+import { getRelationMaster } from 'src/utils/domain/worksheet/relationMaster';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { addBehaviorLog } from 'src/utils/services/project';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
@@ -38,6 +42,30 @@ const MAX_COUNT = 200;
 const LIST_LOAD_PAGE_SIZE = 200;
 const LIST_MAX_LOAD_COUNT = 1000;
 const TABLE_PAGE_SIZE = 20;
+
+// 页签切换会重建列表状态，待保存操作必须从表单值恢复，不能只保存在组件内。
+function getPendingRelationChanges(value) {
+  if (typeof value === 'string' && value.startsWith('deleteRowIds: ') && value !== 'deleteRowIds: all') {
+    return { addedIds: [], deletedIds: value.slice('deleteRowIds: '.length).split(',').filter(Boolean) };
+  }
+
+  const records = safeParse(value, 'array');
+  return {
+    addedIds: Array.isArray(records) ? records.filter(row => row?.isNew).map(row => row.sid) : [],
+    deletedIds: Array.isArray(records?.[0]?.deletedIds) ? records[0].deletedIds : [],
+  };
+}
+
+// 关联表格形态（多条 + 表格 / 标签页表格 / 列表），对应 PC 端 RelateRecordTable
+const isRelateTableControl = (control = {}) => {
+  const { advancedSetting = {}, enumDefault } = control;
+  const showtype = parseInt(advancedSetting.originShowType || advancedSetting.showtype, 10);
+
+  return enumDefault === 2 && _.includes([2, 5, 6], showtype);
+};
+
+// 所在记录是从另一条记录的关联表格打开的：关联表格取数带上那条主记录（由记录详情经 controlProps 注入）
+const getTableRelationMaster = control => (isRelateTableControl(control) ? control.relationMaster : undefined);
 
 const isPortraitOrientation = () => {
   const orientation = _.get(window, 'screen.orientation.type');
@@ -164,14 +192,24 @@ const OperateWrap = styled.div`
 
 const RelateRecordRoot = styled.div`
   position: relative;
+  pointer-events: ${props => (props.$loading ? 'none' : 'auto')};
 
   .relateDropdownControls {
     gap: 8px;
   }
 `;
 
+const RelateRecordLoadingMask = styled.div`
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: var(--color-background-overlay-white);
+  pointer-events: auto;
+`;
+
 const HorizontalRelateTableContent = styled.div`
   position: relative;
+  pointer-events: ${props => (props.$loading ? 'none' : 'auto')};
   display: flex;
   flex-direction: column;
   height: ${props => (props.$height ? `${props.$height}px` : '100%')};
@@ -275,7 +313,7 @@ const RelateFlatCardWrap = styled.div`
   }
 
   &.hasActions {
-    .rowHeader {
+    .rowHeader:not(.hasCover) {
       padding-right: 64px !important;
     }
   }
@@ -296,6 +334,8 @@ const RelateFlatCardWrap = styled.div`
       height: 26px;
       font-size: 26px;
       color: var(--color-text-tertiary);
+      background: var(--color-background-primary);
+      border-radius: 50%;
     }
   }
 `;
@@ -359,6 +399,7 @@ class RelateRecordCards extends Component {
     }
 
     this.treeTabRemovePendingIds = new Set();
+    const pendingChanges = getPendingRelationChanges(props.control.value);
     this.state = {
       sheetTemplateLoading: hasRelateControl,
       controls: hasRelateControl
@@ -369,8 +410,8 @@ class RelateRecordCards extends Component {
       mobileRecordkeyWords: '',
       count: props.count,
       records: props.records || [],
-      deletedIds: props.deletedIds || [],
-      addedIds: props.addedIds || [],
+      deletedIds: props.deletedIds || pendingChanges.deletedIds,
+      addedIds: props.addedIds || pendingChanges.addedIds,
       showLoadMore,
       isLoadingMore: false,
       loading: shouldLoadInitialRecords(props),
@@ -384,6 +425,7 @@ class RelateRecordCards extends Component {
       isPortraitOrientation: isPortraitOrientation(),
       treeParentRecord: null,
       treeTabAdding: false,
+      pendingDeleteRecord: null,
     };
   }
 
@@ -416,9 +458,24 @@ class RelateRecordCards extends Component {
   componentDidUpdate(prevProps, prevState) {
     if (prevProps !== this.props) {
       const control = this.props.control || {};
+      // 保存后的 flag 可能先于 Form 初始化 effect 的干净值到达。
+      // 值回填时也要同步增删标记，否则已保存的新增记录仍会被当作本轮新增。
+      const pendingChanges =
+        prevProps.control.value !== control.value ? getPendingRelationChanges(control.value) : this.state;
+
+      if (
+        !_.isEqual(pendingChanges.addedIds, this.state.addedIds) ||
+        !_.isEqual(pendingChanges.deletedIds, this.state.deletedIds)
+      ) {
+        this.setState({ addedIds: pendingChanges.addedIds, deletedIds: pendingChanges.deletedIds });
+      }
+
       const exitedBatchOperate =
         _.get(prevProps, 'relationActionParams.isEdit') && !_.get(this.props, 'relationActionParams.isEdit');
+      // 批量操作列表的异步回填不能恢复已取消的关联或覆盖待保存的新增记录。
+      const hasPendingChanges = pendingChanges.addedIds.length > 0 || pendingChanges.deletedIds.length > 0;
       const relationActionRowsChanged =
+        !hasPendingChanges &&
         this.props.relationActionControlId === control.controlId &&
         !_.isEqual(this.props.relationActionRows, prevProps.relationActionRows);
       const loadsRecordsFromApi = shouldLoadInitialRecords(this.props);
@@ -441,26 +498,48 @@ class RelateRecordCards extends Component {
       }
 
       if (this.props.flag !== prevProps.flag) {
+        // 无需重新请求的页签也要使旧请求失效，避免其晚返回污染新字段。
+        this.loadRecordsRequestId = (this.loadRecordsRequestId || 0) + 1;
+        this.lastEmittedRecordsValue = undefined;
+        const pendingChanges = getPendingRelationChanges(control.value);
+        const hasRestoredChanges = pendingChanges.addedIds.length > 0 || pendingChanges.deletedIds.length > 0;
+        const resetState = {
+          ...pendingChanges,
+          keywords: '',
+          isMobileSearchFocus: false,
+          pageIndex: 1,
+          tablePageIndex: 1,
+          isLoadingMore: false,
+          showLoadMore: this.props.records.length < this.props.count,
+        };
+
         if (shouldReloadRecords) {
+          const keepRecords =
+            prevProps.recordId === this.props.recordId &&
+            _.isEqual(
+              _.pick(prevProps.control, ['controlId', 'recordId', 'worksheetId', 'dataSource']),
+              _.pick(control, ['controlId', 'recordId', 'worksheetId', 'dataSource']),
+            );
+
           this.setState(
             {
-              records: [],
-              count: 0,
-              addedIds: [],
-              deletedIds: [],
+              ...resetState,
+              // 同一关联字段刷新时保留列表，首批响应返回后替换。
+              ...(hasRestoredChanges
+                ? { records: this.props.records, count: this.props.count }
+                : !keepRecords
+                  ? { records: [], count: 0 }
+                  : {}),
               loading: true,
-              tablePageIndex: 1,
             },
             () => this.loadMoreRecords(1, this.props),
           );
         } else {
           this.setState({
+            ...resetState,
             records: this.props.records,
             count: this.props.count,
-            addedIds: [],
-            deletedIds: [],
             loading: false,
-            tablePageIndex: 1,
           });
 
           if (_.get(this, 'props.control.isSubList')) {
@@ -483,7 +562,7 @@ class RelateRecordCards extends Component {
         );
       }
 
-      if (relationActionRowsChanged) {
+      if (relationActionRowsChanged && !shouldReloadRecords) {
         const removedRowIds = exitedBatchOperate
           ? _.get(prevProps, 'relationActionParams.selectedRecordIds') || []
           : [];
@@ -497,19 +576,25 @@ class RelateRecordCards extends Component {
           ),
           count: this.props.relationActionCount,
           loading: false,
-          tablePageIndex: 1,
+          tablePageIndex: Math.min(
+            state.tablePageIndex,
+            Math.max(Math.ceil(this.props.relationActionCount / TABLE_PAGE_SIZE), 1),
+          ),
         }));
       }
 
       if (
+        !shouldReloadRecords &&
         !shouldIgnoreTransientEmptyRecords &&
         !relationActionRowsChanged &&
-        !_.isEqual(this.props.records, prevProps.records)
+        !_.isEqual(this.props.records, prevProps.records) &&
+        (this.lastEmittedRecordsValue === undefined ||
+          JSON.stringify(this.props.records) !== this.lastEmittedRecordsValue)
       ) {
         this.setState({
           records: this.props.records,
           count: this.props.count,
-          ...(shouldReloadRecords ? {} : { loading: false }),
+          loading: false,
           tablePageIndex: 1,
         });
       }
@@ -573,6 +658,29 @@ class RelateRecordCards extends Component {
     return showControls.map(scid => _.find(controls, c => c.controlId === scid)).filter(identity);
   }
 
+  getDisplayControls(controls, showControls, titleControl) {
+    const cached = this.displayControlsCache;
+
+    if (
+      cached &&
+      cached.controls === controls &&
+      cached.titleControl === titleControl &&
+      _.isEqual(cached.showControls, showControls)
+    ) {
+      return cached.value;
+    }
+
+    const value = {
+      controls: _.uniqBy(
+        [...showControls.map(id => _.find(controls, { controlId: id })), titleControl].filter(identity),
+        'controlId',
+      ),
+      showControls: [...showControls],
+    };
+    this.displayControlsCache = { controls, showControls: value.showControls, titleControl, value };
+    return value;
+  }
+
   get onlyRelateByScanCode() {
     const [, , onlyRelateByScanCode] = (_.get(this, 'props.control.strDefault') || '').split('').map(b => !!+b);
     return onlyRelateByScanCode;
@@ -588,11 +696,12 @@ class RelateRecordCards extends Component {
   }
 
   get isMobileTable() {
-    const { control = {} } = this.props;
-    const { advancedSetting = {}, enumDefault } = control;
-    const showtype = parseInt(advancedSetting.originShowType || advancedSetting.showtype, 10);
+    return isRelateTableControl(this.props.control);
+  }
 
-    return enumDefault === 2 && _.includes([2, 5, 6], showtype);
+  get isPagedTable() {
+    const advancedSetting = this.props.control.advancedSetting || {};
+    return this.isMobileTable && !advancedSetting.layercontrolid && advancedSetting.h5showtype === '3';
   }
 
   get isRealCard() {
@@ -628,6 +737,7 @@ class RelateRecordCards extends Component {
     const allowTreeTabAdd = isTreeTable && control.showRelateRecordEmpty;
 
     return (
+      !control.relationEditBlocked &&
       (!records.length || enumDefault === 2 || this.showAddAsDropdown) &&
       from !== FROM.SHARE &&
       enumDefault2 !== 11 &&
@@ -653,7 +763,13 @@ class RelateRecordCards extends Component {
 
   get allowNewRecord() {
     const { control = {}, editable } = this.props;
-    return editable && control.enumDefault2 !== 1 && control.enumDefault2 !== 11 && !window.isPublicWorksheet;
+    return (
+      !control.relationEditBlocked &&
+      editable &&
+      control.enumDefault2 !== 1 &&
+      control.enumDefault2 !== 11 &&
+      !window.isPublicWorksheet
+    );
   }
 
   hasRelateControl(relationControls, showControls) {
@@ -668,9 +784,15 @@ class RelateRecordCards extends Component {
     sheetAjax
       .getWorksheetInfo({ worksheetId: dataSource, getTemplate: true, relationWorksheetId: worksheetId })
       .then(data => {
+        if (isAppSandboxNotEnabled(data.resultCode)) {
+          this.setState({ worksheetResultCode: data.resultCode, sheetTemplateLoading: false });
+          return;
+        }
+
         this.setState({
           controls: replaceControlsTranslateInfo((nextProps || this.props).appId, dataSource, data.template.controls),
           sheetTemplateLoading: false,
+          worksheetResultCode: undefined,
           enablePayment: data.enablePayment,
         });
       });
@@ -707,7 +829,7 @@ class RelateRecordCards extends Component {
       isLoadingMore: true,
       loading: isListStyle || pageIndex === 1,
     });
-    sheetAjax
+    return sheetAjax
       .getRowRelationRows({
         worksheetId,
         rowId: recordId,
@@ -718,15 +840,22 @@ class RelateRecordCards extends Component {
         instanceId,
         workId,
         keywords,
+        ...getTableRelationMaster(nextControl),
       })
       .then(res => {
-        if (requestId !== this.loadRecordsRequestId) return;
+        if (this.unmounted || requestId !== this.loadRecordsRequestId) return;
 
         this.setState(
           state => {
             const data = _.get(res, 'data') || [];
-            const shouldReset = (disabled || formDisabled) && pageIndex === 1;
-            const mergedRecords = shouldReset ? data : _.uniqBy([...state.records, ...data], 'rowid');
+            const hasPendingChanges = state.addedIds.length > 0 || state.deletedIds.length > 0;
+            const shouldReset =
+              !hasPendingChanges &&
+              pageIndex === 1 &&
+              (disabled || formDisabled || (nextProps && shouldLoadInitialRecords(nextProps)));
+            const mergedRecords = (shouldReset ? data : _.uniqBy([...state.records, ...data], 'rowid')).filter(
+              row => !state.deletedIds.includes(row.rowid) || state.addedIds.includes(row.rowid),
+            );
             const newRecords = isListStyle ? mergedRecords.slice(0, LIST_MAX_LOAD_COUNT) : mergedRecords;
             const nextLoadedCount = loadedCount + data.length;
             const shouldContinueLoading = isListStyle && data.length > 0 && nextLoadedCount < res.count;
@@ -737,20 +866,29 @@ class RelateRecordCards extends Component {
               isLoadingMore: shouldContinueLoading,
               loading: shouldContinueLoading,
               showLoadMore:
-                newRecords.length < Math.min(res.count, isListStyle ? LIST_MAX_LOAD_COUNT : res.count) &&
+                (hasPendingChanges ? pageIndex * pageSize < res.count : newRecords.length < res.count) &&
+                (!isListStyle || newRecords.length < LIST_MAX_LOAD_COUNT) &&
                 data.length > 0,
             };
 
             if (
+              !hasPendingChanges &&
               _.includes(MOBILE_TABLE_SHOW_TYPES, _.get(advancedSetting, 'showtype')) &&
               _.includes([FROM.H5_EDIT, FROM.RECORDINFO, FROM.DRAFT], from)
             ) {
               newState.count = res.count;
             }
 
+            // 已加载记录全部取消时，历史值只保留删除指令，不含总数；用服务端总数恢复剩余数量。
+            if (hasPendingChanges && String(nextControl.value).startsWith('deleteRowIds: ')) {
+              newState.count = Math.max(res.count - state.deletedIds.length + state.addedIds.length, 0);
+            }
+
             return newState;
           },
           () => {
+            if (this.unmounted || requestId !== this.loadRecordsRequestId) return;
+
             const data = _.get(res, 'data') || [];
             const nextLoadedCount = loadedCount + data.length;
 
@@ -764,6 +902,12 @@ class RelateRecordCards extends Component {
             }
           },
         );
+      })
+      .catch(error => {
+        if (this.unmounted || requestId !== this.loadRecordsRequestId) return;
+
+        this.setState({ isLoadingMore: false, loading: false });
+        alertIfNotUnauthorized(error, _l('加载失败'), 2);
       });
   };
 
@@ -778,6 +922,8 @@ class RelateRecordCards extends Component {
   handleChange(searchByChange) {
     const { recordId, onChange } = this.props;
     const { count, records, isLoadingMore, showLoadMore, pageIndex, deletedIds = [], addedIds = [] } = this.state;
+    // 父表单序列化后的回传是本次编辑的确认，不能重置页码或覆盖随后补取的数据。
+    this.lastEmittedRecordsValue = JSON.stringify(records);
     onChange({
       deletedIds,
       addedIds,
@@ -785,7 +931,7 @@ class RelateRecordCards extends Component {
       count: count,
       searchByChange,
     });
-    if (recordId && !isLoadingMore && showLoadMore && records.length < 20) {
+    if (!this.isPagedTable && recordId && !isLoadingMore && showLoadMore && records.length < 20) {
       this.loadMoreRecords(pageIndex + 1);
     }
   }
@@ -806,11 +952,15 @@ class RelateRecordCards extends Component {
             .filter(r => r.rowid !== deletedRecord.rowid)
             .map(row => {
               const childrenIds = safeParse(row.childrenids, 'array');
+              const isChild = row.pid === deletedRecord.rowid;
+              const isParent = childrenIds.includes(deletedRecord.rowid);
+
+              if (!isChild && !isParent) return row;
 
               return {
                 ...row,
-                pid: row.pid === deletedRecord.rowid ? '' : row.pid,
-                ...(childrenIds.includes(deletedRecord.rowid)
+                ...(isChild ? { pid: '' } : {}),
+                ...(isParent
                   ? { childrenids: JSON.stringify(childrenIds.filter(rowid => rowid !== deletedRecord.rowid)) }
                   : {}),
               };
@@ -824,7 +974,22 @@ class RelateRecordCards extends Component {
     );
   };
 
-  handleDelete = deletedRecord => {
+  handleDelete = (deletedRecord, confirmBeforeDelete = false) => {
+    const { control = {} } = this.props;
+    if (control.relationEditBlocked) return;
+    const shouldConfirmDelete =
+      confirmBeforeDelete || control.renderAsRecordInfo || (this.isCard && control.enumDefault === 2);
+
+    if (shouldConfirmDelete) {
+      this.setState({ pendingDeleteRecord: deletedRecord });
+      return;
+    }
+
+    this.deleteRecord(deletedRecord);
+  };
+
+  deleteRecord = deletedRecord => {
+    if (this.props.control.relationEditBlocked) return;
     if (!this.shouldDirectSaveTreeTab()) {
       this.removeRecordFromState(deletedRecord);
       return;
@@ -959,6 +1124,7 @@ class RelateRecordCards extends Component {
   };
 
   handleAdd = newAdded => {
+    if (this.props.control.relationEditBlocked) return;
     if (!newAdded.length) return;
 
     if (!this.shouldDirectSaveTreeTab()) {
@@ -1034,12 +1200,8 @@ class RelateRecordCards extends Component {
 
       return item;
     });
-    this.setState(
-      {
-        records: updatedRecords,
-      },
-      this.handleChange,
-    );
+    // 详情已独立保存，仅刷新卡片内容；关联关系未变，不触发主记录的字段变更。
+    this.setState({ records: updatedRecords });
   };
 
   handleReplaceRecord = oldRecord => {
@@ -1101,6 +1263,7 @@ class RelateRecordCards extends Component {
 
   handleClick = () => {
     const { control } = this.props;
+    if (control.relationEditBlocked) return;
     const { records } = this.state;
     const { enumDefault2 } = control;
     const { isRealCard } = this;
@@ -1135,6 +1298,7 @@ class RelateRecordCards extends Component {
         getType: from === FROM.DRAFT || isDraft ? 21 : undefined,
         instanceId,
         workId,
+        ...getTableRelationMaster(control),
       })
       .then(res => {
         const children = (res.data || []).map(row => ({ ...row, pid: parentRow.rowid }));
@@ -1144,6 +1308,10 @@ class RelateRecordCards extends Component {
         }));
         return children;
       });
+  };
+
+  handleScanSelectRecords = keyWords => {
+    this.handleSelectRecord(this.handleAdd, { keyWords, isScan: true });
   };
 
   handleSelectRecord(onOk = () => {}, options = {}) {
@@ -1208,7 +1376,7 @@ class RelateRecordCards extends Component {
         : {}),
     };
     this.setState({ showMobileSelectRecord: true });
-    mobileSelectRecord(Object.assign(selectOptions, options));
+    this.props.openMobileSelectRecord(Object.assign(selectOptions, options));
   }
 
   renderRecordsCon({ showExpand = false, expandShowType = 'current' } = {}) {
@@ -1227,7 +1395,9 @@ class RelateRecordCards extends Component {
     } = this.state;
     const controlPermission = controlState(control, from);
     const allowRemove =
-      (control.advancedSetting.allowcancel !== '0' || enumDefault === 1) && controlPermission.editable;
+      !control.relationEditBlocked &&
+      (control.advancedSetting.allowcancel !== '0' || enumDefault === 1) &&
+      controlPermission.editable;
     const mobileIsEdit = !disabled && !formDisabled;
     const isTreeTable = isMobileTable && !!advancedSetting.layercontrolid;
     const allowTreeTabAdd = isTreeTable && control.showRelateRecordEmpty;
@@ -1236,7 +1406,7 @@ class RelateRecordCards extends Component {
         ? filterRowsByKeywords({ rows: sourceRecords, controls: this.state.controls, keywords })
         : sourceRecords;
 
-    if (loading) {
+    if (loading && !sourceRecords.length) {
       if (enumDefault === 2 && (isCard || isMobileTable)) {
         return <MultiRecordLoading />;
       }
@@ -1271,11 +1441,13 @@ class RelateRecordCards extends Component {
       }
 
       const isDropdown = this.mobileShowAddAsDropdown;
-      const showControls = isDropdown ? safeParse(advancedSetting.chooseshowids, 'array') : control.showControls || [];
+      const showControlIds = isDropdown
+        ? safeParse(advancedSetting.chooseshowids, 'array')
+        : control.showControls || [];
       const titleControl =
         _.find(this.state.controls, { controlId: advancedSetting.showtitleid }) ||
         _.find(this.state.controls, { attribute: 1 });
-      const controls = _.uniqBy([...this.controls, titleControl].filter(identity), 'controlId');
+      const { controls, showControls } = this.getDisplayControls(this.state.controls, showControlIds, titleControl);
       // 勾选“按用户权限过滤”时与 PC 一致，只按 controlPermissions 筛选，保留原始字段状态。
       const cardControls =
         (control.strDefault || '')[0] === '1'
@@ -1326,8 +1498,16 @@ class RelateRecordCards extends Component {
 
       const { relationActionParams = {}, updateActionParams = () => {} } = this.props;
       const { isEdit: isBatchOperate, selectedRecordIds = [] } = relationActionParams;
+
+      // 列表和表格的 onDelete 只在其确认弹层确认后触发。
+      const deleteConfirmedRow = rowid => {
+        const record = _.find(showRecords, { rowid });
+        if (record) this.deleteRecord(record);
+      };
+
       const commonTableProps = {
         allowcancel: allowRemove,
+        coverControl: _.find(this.state.controls, { controlId: control.coverCid }),
         appId,
         cellErrors: {},
         control,
@@ -1341,7 +1521,8 @@ class RelateRecordCards extends Component {
           const record = _.find(showRecords, { rowid });
 
           if (record) {
-            this.handleDelete(record);
+            // 卡片只上报删除意图，由父组件负责确认。
+            this.handleDelete(record, true);
           }
         },
         onOpen: handleOpenRecord,
@@ -1396,7 +1577,7 @@ class RelateRecordCards extends Component {
                 addBehaviorLog('worksheetRecord', dataSource, { rowId: row.rowid });
                 this.setState({ previewRecord: { recordId: row.rowid } });
               }}
-              onRemove={this.handleDelete}
+              onRemove={record => this.handleDelete(record, true)}
               projectId={projectId || control.projectId}
               rows={showRecords}
               sheetSwitchPermit={sheetSwitchPermit}
@@ -1404,10 +1585,16 @@ class RelateRecordCards extends Component {
               worksheetId={dataSource}
             />
           ) : isMultiTable && h5showtype === '1' ? (
-            <MobileTable {...commonTableProps} isRelateRecordTable showHeader={!!keywords || !_.isEmpty(showRecords)} />
+            <MobileTable
+              {...commonTableProps}
+              onDelete={deleteConfirmedRow}
+              isRelateRecordTable
+              showHeader={!!keywords || !_.isEmpty(showRecords)}
+            />
           ) : forceTable || (isMultiTable && h5showtype === '3') ? (
             <TableComponent
               {...commonTableProps}
+              onDelete={deleteConfirmedRow}
               h5height={this.state.h5height}
               isRelateRecordTable
               showHeader={!!keywords || !_.isEmpty(showRecords)}
@@ -1574,7 +1761,9 @@ class RelateRecordCards extends Component {
     const { records } = this.state;
     const controlPermission = controlState(control, from);
     const allowRemove =
-      (control.advancedSetting.allowcancel !== '0' || enumDefault === 1) && controlPermission.editable;
+      !control.relationEditBlocked &&
+      (control.advancedSetting.allowcancel !== '0' || enumDefault === 1) &&
+      controlPermission.editable;
 
     return (
       <RecordTagsWrap>
@@ -1620,6 +1809,7 @@ class RelateRecordCards extends Component {
       hint,
       showRelateRecordEmpty,
       sourceBtnName,
+      renderAsRecordInfo,
     } = control;
     const sourceEntityName = getTranslateInfo(appId, null, dataSource).recordName || control.sourceEntityName;
     const {
@@ -1649,6 +1839,10 @@ class RelateRecordCards extends Component {
     } = this;
     const isScanQR = getIsScanQR();
     const multiple = enumDefault === 2;
+
+    if (isAppSandboxNotEnabled(this.state.worksheetResultCode)) {
+      return <span style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</span>;
+    }
 
     if (sheetTemplateLoading) {
       return (
@@ -1687,14 +1881,13 @@ class RelateRecordCards extends Component {
           worksheetId={dataSource}
           filterControls={filterControls}
           parentWorksheetId={worksheetId}
+          masterRowId={recordId}
           control={control}
           relateRecordIds={records.map(r => r.rowid)}
           onChange={data => {
             this.handleAdd([data]);
           }}
-          onOpenRecordCardListDialog={keyWords => {
-            this.handleSelectRecord(this.handleAdd, { keyWords, isScan: true });
-          }}
+          onOpenRecordCardListDialog={this.handleScanSelectRecords}
         >
           <div className="scanButton">
             <i className="scanIcon icon icon-qr_code_19 Font20 textSecondary"></i>
@@ -1728,7 +1921,9 @@ class RelateRecordCards extends Component {
             <div className="editOperateBtns flexRow alignItemsCenter">
               {addRelationButtonVisible && (
                 <div
-                  className={cx('customFormControlBox customFormButton', { disabled: treeTabAdding })}
+                  className={cx('customFormControlBox customFormButton mobileFormAddButton', {
+                    disabled: treeTabAdding,
+                  })}
                   onClick={() => !treeTabAdding && this.handleClick()}
                 >
                   <Icon
@@ -1743,6 +1938,7 @@ class RelateRecordCards extends Component {
           )}
           {!hideTableOperations && showSearch && (
             <SearchInput
+              key={this.props.flag}
               inputWidth={100}
               searchIcon={
                 <div className="operateBtnBox">
@@ -1795,7 +1991,7 @@ class RelateRecordCards extends Component {
                 </div>
               </span>
             )}
-          {!hideTableOperations && showTableHeader && !isMobileSearchFocus && !mobileIsEdit && !keywords && (
+          {!hideTableOperations && showTableHeader && !isMobileSearchFocus && !keywords && (
             <Fragment>
               {!isTreeTable && !expanded && currentH5ShowType !== '3' && (
                 <span
@@ -1844,7 +2040,7 @@ class RelateRecordCards extends Component {
 
     if (isInitialEmpty && !multiple && isCard && mobileIsEdit && !showNewRecord) {
       const addRelationButton = addRelationButtonVisible ? (
-        <div className="customFormControlBox customFormButton" onClick={this.handleClick}>
+        <div className="customFormControlBox customFormButton mobileFormAddButton" onClick={this.handleClick}>
           <Icon icon="plus" />
           <span>{sourceBtnName || sourceEntityName || ''}</span>
         </div>
@@ -1881,9 +2077,12 @@ class RelateRecordCards extends Component {
 
     const shouldShowMargin = mobileShowAddAsDropdown && !disabled;
     let marginClass = disabled ? 'mBottom10' : 'mBottom14';
+    const isLoading = this.state.loading || this.state.isLoadingMore;
+    const loadingMask = isLoading && <RelateRecordLoadingMask role="status" aria-label={_l('加载中')} />;
 
     return (
-      <RelateRecordRoot>
+      <RelateRecordRoot $loading={isLoading} aria-busy={isLoading}>
+        {loadingMask}
         {(showSearch || showTableHeader) &&
           (!isInitialEmptyMultiRecord || mobileIsEdit || allowTreeTabAdd) &&
           renderOperateComp(false, isInitialEmptyMultiRecord)}
@@ -1897,6 +2096,7 @@ class RelateRecordCards extends Component {
               className={cx('customFormControlBox controlMinHeight customFormControlCapsuleBox', {
                 controlEditReadonly: !formDisabled && records.length && disabled,
                 controlDisabled: formDisabled,
+                recordInlineMultiSelect: renderAsRecordInfo && enumDefault === 2,
               })}
               onClick={() => {
                 if (!disabled && !disabledManualWrite) this.handleClick();
@@ -1908,7 +2108,12 @@ class RelateRecordCards extends Component {
                 <span className="flex customFormPlaceholder">{renderHint()}</span>
               )}
               {(!disabled || !formDisabled) && !onlyRelateByScanCode && (
-                <Icon icon="arrow-right-border" className="Font16 textDisabled" />
+                <Icon
+                  icon="arrow-right-border"
+                  className={cx('Font16 textDisabled', {
+                    recordInlineSelectArrow: renderAsRecordInfo && enumDefault === 2,
+                  })}
+                />
               )}
             </div>
           )}
@@ -1924,11 +2129,14 @@ class RelateRecordCards extends Component {
             onMaskClick={() => this.setState({ showExpand: false, expandShowType: 'current' })}
           >
             <HorizontalRelateTableContent
+              $loading={isLoading}
+              aria-busy={isLoading}
               $isHorizontal={isExpandTable}
               $isHorizontalPortrait={isHorizontalPortrait}
               $height={isExpandTable ? (isHorizontalPortrait ? viewportSize.width : viewportSize.height) : undefined}
               $width={isExpandTable ? (isHorizontalPortrait ? viewportSize.height : viewportSize.width) : undefined}
             >
+              {loadingMask}
               <div
                 className={cx('Relative w100 h100 flexColumn', {
                   expandChildTableCon: !isExpandTable,
@@ -1997,6 +2205,8 @@ class RelateRecordCards extends Component {
               controlId,
               ..._.pick(control.mobileApprovalRecordInfo, ['instanceId', 'workId']),
             }}
+            // 关联表格所在的主记录，打开的记录取数、保存及其内部关联表格取数时带上，供后端按主记录校验权限
+            relationMaster={this.isMobileTable ? getRelationMaster(control) : undefined}
             viewId={advancedSetting.openview || control.viewId}
             rowId={previewRecord && previewRecord.recordId}
             from={from === FROM.DRAFT ? 3 : 1}
@@ -2056,9 +2266,25 @@ class RelateRecordCards extends Component {
             }}
           />
         )}
+        <MobileConfirmPopup
+          confirmText={_l('取消关联')}
+          confirmType="delete"
+          title={_l('你确定要取消关联吗？')}
+          closeOnMaskClick
+          visible={!!this.state.pendingDeleteRecord}
+          onCancel={() => this.setState({ pendingDeleteRecord: null })}
+          onConfirm={() => {
+            const { pendingDeleteRecord } = this.state;
+            this.setState({ pendingDeleteRecord: null }, () => {
+              if (pendingDeleteRecord) this.deleteRecord(pendingDeleteRecord);
+            });
+          }}
+        />
       </RelateRecordRoot>
     );
   }
 }
 
-export default autoSize(RelateRecordCards, { onlyWidth: true });
+export default autoSize(withOpeners(RelateRecordCards, { openMobileSelectRecord: useMobileSelectRecord }), {
+  onlyWidth: true,
+});

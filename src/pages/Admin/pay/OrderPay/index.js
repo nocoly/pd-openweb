@@ -6,14 +6,18 @@ import _ from 'lodash';
 import { match } from 'path-to-regexp';
 import { LoadDiv, Qr } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import paymentAjax from 'src/api/payment';
 import preall from 'src/common/entries/preall';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import ApplyInvoiceBtn from 'src/pages/invoice/ApplyInvoiceBtn';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
 import { browserIsMobile, getRequest } from 'src/utils/platform/browser/device';
 import { getPathWithoutSubPath } from 'src/utils/platform/navigation/path';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import PayErrorIcon from '../components/PayErrorIcon';
-import { getOrderStatusInfo, PAY_CHANNEL_TYPE } from '../config';
+import { getOrderStatusInfo, getPayMethods, PAY_CHANNEL_TYPE } from '../config';
+import { formatCurrencyAmount, loadCurrencySymbols } from '../currencyAmount';
 import { formatDate } from '../util';
 import './index.less';
 
@@ -36,13 +40,23 @@ const getOrderPayParams = () => {
   return params || {};
 };
 
-export default class OrderPay extends Component {
+// 扫码和唤起支付宝时传递当前语言，不转发微信授权码等其他查询参数。
+const getOrderQrUrl = orderId => {
+  const { paymentModule } = getOrderPayParams();
+  const lang = getCurrentLang();
+  const langQuery = lang ? `?sys_lang=${encodeURIComponent(lang)}` : '';
+  return `${md.global.Config.WebUrl}orderpay/${orderId}${paymentModule ? '/' + paymentModule : ''}${langQuery}`;
+};
+
+class OrderPay extends Component {
   constructor(props) {
     super(props);
 
     this.state = {
       orderInfo: {},
       loading: true,
+      showStripePayConfirm: false,
+      stripeConfirmLoading: false,
     };
     this.promise = null;
     this.timer = null;
@@ -58,12 +72,14 @@ export default class OrderPay extends Component {
   }
 
   componentWillUnmount() {
+    this.unmounted = true;
+    this.promise = null;
     clearTimeout(this.timer);
     window.removeEventListener('visibilitychange', this.handleVisibilityChange);
   }
 
   handleVisibilityChange = () => {
-    if (!document.hidden && this.state.orderStatus === 0) {
+    if (!document.hidden && this.state.orderStatus === 0 && !this.state.showStripePayConfirm) {
       clearTimeout(this.timer);
       this.getData();
     }
@@ -81,12 +97,17 @@ export default class OrderPay extends Component {
     }
 
     const { code } = getRequest() || {};
-    const orderInfo = await paymentAjax.getPayOrder({
+    const promise = paymentAjax.getPayOrder({
       orderId: orderId,
       paymentModule: params.paymentModule ? Number(params.paymentModule) : undefined,
     });
+    this.promise = promise;
+    const orderInfo = await promise;
+    await loadCurrencySymbols([orderInfo]);
+    if (promise !== this.promise) return;
     orderInfo.msg = _.includes([7, 8], orderInfo.status) ? _l('订单已取消') : orderInfo.msg;
-    const { status, wechatPayStatus, expireCountdown, msg, amount, expireTime } = orderInfo || {};
+    const { status, wechatPayStatus, expireCountdown, msg, amount, expireTime, merchantPaymentChannel } =
+      orderInfo || {};
 
     if (status !== 0 || !!msg) {
       this.setState({
@@ -101,7 +122,7 @@ export default class OrderPay extends Component {
     if (amount <= 0) {
       clearTimeout(this.timer);
       expireTime !== 0 && this.handleCountDown(expireCountdown);
-    } else {
+    } else if (merchantPaymentChannel !== PAY_CHANNEL_TYPE.STRIPE) {
       this.pollOrderStatus(orderInfo);
 
       if (window.isWeiXin && wechatPayStatus === 2 && code && browserIsMobile() && !payLoading) {
@@ -110,7 +131,84 @@ export default class OrderPay extends Component {
       }
     }
 
-    this.setState({ orderInfo: orderInfo, orderStatus: status, loading: false, expireCountdown });
+    this.setState({
+      orderInfo,
+      orderStatus: status,
+      loading: false,
+      expireCountdown,
+    });
+  };
+
+  // 新页承接恢复后的 Checkout 会话，订单页保留支付确认入口。
+  handleStripePay = async () => {
+    if (!window.platformENV.isOverseas || window.platformENV.isLocal) return;
+    if (this.stripePayPending || this.state.showStripePayConfirm) return;
+
+    const payWindow = window.open('', '_blank');
+
+    if (!payWindow) {
+      alert(_l('请允许浏览器打开新窗口后重试'), 2);
+      return;
+    }
+
+    payWindow.opener = null;
+    this.stripePayPending = true;
+    this.setState({ payLoading: true });
+
+    try {
+      const session =
+        this.stripeCheckoutSession?.expiresAt * 1000 > Date.now()
+          ? this.stripeCheckoutSession
+          : await paymentAjax.stripePay({ orderId: this.state.orderInfo.orderId }, { silent: true });
+
+      if (this.unmounted || payWindow.closed) {
+        payWindow.close();
+        return;
+      }
+
+      const url = new URL(session.checkoutUrl);
+
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid checkout URL');
+
+      this.stripeCheckoutSession = session;
+      payWindow.location.replace(url.href);
+      this.setState({ showStripePayConfirm: true });
+    } catch (error) {
+      payWindow.close();
+      if (!this.unmounted) alertIfNotUnauthorized(error, error.errorMessage || _l('发起支付失败，请稍后重试'), 2);
+    } finally {
+      this.stripePayPending = false;
+      if (!this.unmounted) this.setState({ payLoading: false });
+    }
+  };
+
+  // 查询前使旧详情刷新失效，避免迟到的响应覆盖渠道核实结果。
+  handleStripePayConfirm = async () => {
+    if (!window.platformENV.isOverseas || window.platformENV.isLocal) return;
+    if (this.stripePayPending || !this.state.showStripePayConfirm) return;
+
+    this.stripePayPending = true;
+    this.promise = null;
+    this.setState({ stripeConfirmLoading: true });
+
+    try {
+      const orderInfo = await paymentAjax.queryStripePayOrder(
+        { orderId: this.state.orderInfo.orderId },
+        { silent: true },
+      );
+
+      if (this.unmounted) return;
+
+      this.setState({ orderInfo, orderStatus: orderInfo.status, showStripePayConfirm: false });
+      if (orderInfo.status !== 1) alert(_l('尚未支付成功，请确认后重试'), 2);
+    } catch (error) {
+      if (this.unmounted) return;
+      this.setState({ showStripePayConfirm: false });
+      alertIfNotUnauthorized(error, error.errorMessage || _l('查询支付状态失败，请稍后重试'), 2);
+    } finally {
+      this.stripePayPending = false;
+      if (!this.unmounted) this.setState({ stripeConfirmLoading: false });
+    }
   };
 
   // 支付宝支付
@@ -319,7 +417,7 @@ export default class OrderPay extends Component {
               <div className="orderInfoItem">
                 <span>{_l('支付金额：')}</span>
                 <span className="color_4c bold Font32">
-                  {_l('%0元', amount <= 0 ? 0 : formatNumberThousand(amount))}
+                  {formatCurrencyAmount(amount <= 0 ? 0 : formatNumberThousand(amount), orderInfo)}
                 </span>
               </div>
               <div className="orderInfoItem">
@@ -333,7 +431,9 @@ export default class OrderPay extends Component {
               {_.includes([1, 2, 3, 5], orderStatus) && amount > 0 && (
                 <div className="orderInfoItem">
                   <span>{_l('支付方式：')}</span>
-                  <span className="bold">{payOrderType === 0 ? _l('支付宝') : _l('微信')}</span>
+                  <span className="bold">
+                    {(_.find(getPayMethods(), item => item.value === payOrderType) || {}).label || '-'}
+                  </span>
                 </div>
               )}
               <div className="orderInfoItem">
@@ -408,9 +508,8 @@ export default class OrderPay extends Component {
 
   renderOrderQrCode = (orderId, type) => {
     const isMobile = browserIsMobile();
-    const params = getOrderPayParams();
 
-    Modal.confirm({
+    this.props.openConfirm({
       mask: {
         closable: true,
       },
@@ -420,11 +519,7 @@ export default class OrderPay extends Component {
       content: (
         <Fragment>
           <div className="qrCode">
-            <Qr
-              content={`${md.global.Config.WebUrl}orderpay/${orderId}${params.paymentModule ? '/' + params.paymentModule : ''}`}
-              width={250}
-              height={250}
-            />
+            <Qr content={getOrderQrUrl(orderId)} width={250} height={250} />
           </div>
           <div className="bold mTop10 TxtCenter Font15">
             {type == 1 ? _l('请使用微信扫码支付') : _l('请使用支付宝扫码支付')}
@@ -434,8 +529,27 @@ export default class OrderPay extends Component {
     });
   };
 
+  renderStripePayConfirm = () => (
+    <Modal
+      open={this.state.showStripePayConfirm}
+      title={_l('已完成支付？')}
+      width={480}
+      closable={false}
+      mask={{ closable: false }}
+      keyboard={false}
+      footer={
+        <div className="TxtCenter">
+          <Button type="primary" loading={this.state.stripeConfirmLoading} onClick={this.handleStripePayConfirm}>
+            {_l('确定')}
+          </Button>
+        </div>
+      }
+    >
+      <div className="pTop10 pBottom10">{_l('如果支付过程遇到问题或者支付失败，请及时联系我们')}</div>
+    </Modal>
+  );
+
   render() {
-    const params = getOrderPayParams();
     const { loading, orderInfo = {}, orderStatus, payLoading, expireCountdown, errorMessage } = this.state;
     const {
       description,
@@ -449,15 +563,14 @@ export default class OrderPay extends Component {
       msg,
       merchantPaymentChannel,
     } = orderInfo;
+    const isStripe = merchantPaymentChannel === PAY_CHANNEL_TYPE.STRIPE;
     const isMobile = browserIsMobile();
     const isAli = navigator.userAgent.toLowerCase().indexOf('alipay') !== -1; // 支付宝环境
     const { text } = getOrderStatusInfo(orderStatus, msg || errorMessage);
     const statusTxt = _.isUndefined(orderStatus) ? '' : text;
     const m = Math.floor((expireCountdown / 60) % 60);
     const s = Math.floor(expireCountdown % 60);
-    const currentUrl = encodeURIComponent(
-      `${md.global.Config.WebUrl}orderpay/${orderId}${params.paymentModule ? '/' + params.paymentModule : ''}`,
-    );
+    const currentUrl = encodeURIComponent(getOrderQrUrl(orderId));
 
     return (
       <div className={cx('orderPayWrap', { mobileWrap: isMobile })}>
@@ -483,7 +596,7 @@ export default class OrderPay extends Component {
               )}
               <div className="colorPrimary mBottom24 TxtCenter">
                 <span className={cx('amount', isMobile ? 'Font50' : 'Font40')}>
-                  ¥ {amount <= 0 ? 0 : formatNumberThousand(amount)}
+                  {formatCurrencyAmount(amount <= 0 ? 0 : formatNumberThousand(amount), orderInfo)}
                 </span>
               </div>
               <div className="flexRow mBottom20 Font15">
@@ -504,7 +617,11 @@ export default class OrderPay extends Component {
               </div>
             </div>
             {isMobile && <div className="flex"></div>}
-            {window.isWeiXin || isAli || amount <= 0 ? (
+            {isStripe && amount > 0 ? (
+              <Button type="primary" loading={payLoading} className="stripePayBtn" onClick={this.handleStripePay}>
+                {payLoading ? _l('处理中...') : _l('前往 Stripe 支付')}
+              </Button>
+            ) : window.isWeiXin || isAli || amount <= 0 ? (
               <Button
                 type="primary"
                 shape="round"
@@ -513,13 +630,16 @@ export default class OrderPay extends Component {
                   if (payLoading) return;
 
                   if (window.isWeiXin && wechatPayStatus !== 2) {
-                    alert(_l(merchantPaymentChannel === 1 ? '微信环境内不支持支付宝支付' : '商户暂不支持微信支付'), 2);
+                    alert(
+                      merchantPaymentChannel === 1 ? _l('微信环境内不支持支付宝支付') : _l('商户暂不支持微信支付'),
+                      2,
+                    );
                     return;
                   }
 
                   if (isAli && aliPayStatus !== 2) {
                     alert(
-                      _l(merchantPaymentChannel === 2 ? _l('支付宝环境内不支持微信支付') : '商户暂不支持支付宝支付'),
+                      merchantPaymentChannel === 2 ? _l('支付宝环境内不支持微信支付') : _l('商户暂不支持支付宝支付'),
                       2,
                     );
                     return;
@@ -580,6 +700,7 @@ export default class OrderPay extends Component {
             )}
           </div>
         )}
+        {this.renderStripePayConfirm()}
       </div>
     );
   }
@@ -589,3 +710,5 @@ const Comp = preall(OrderPay, { allowNotLogin: true });
 const root = createRoot(document.querySelector('#app'));
 
 root.render(<Comp />);
+
+export default withOpeners(OrderPay, { openConfirm: useAdminConfirm });

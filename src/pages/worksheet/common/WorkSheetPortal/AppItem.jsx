@@ -7,6 +7,7 @@ import { transferValue } from 'src/utils/domain/control/value';
 import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { getEmbedValue } from 'src/utils/services/app/embed';
+import { openComputePage } from 'src/utils/services/appCenter';
 import Drag from '../WorkSheetLeft/Drag';
 import MoreOperation from '../WorkSheetLeft/MoreOperation';
 import { convertColor } from '../WorkSheetLeft/WorkSheetItem';
@@ -29,6 +30,10 @@ const AppItem = props => {
   const url = getNavigateUrl();
 
   const handleNewOpen = () => {
+    if (appItem.createType === 2) {
+      return openComputePage({ urlTemplate });
+    }
+
     const dataSource = transferValue(urlTemplate);
     const urlList = [];
     dataSource.map(o => {

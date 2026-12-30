@@ -3,13 +3,13 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, Support, SvgIcon } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import congratulationImg from '../images/congratulation.png';
 import successImg from '../images/succuss.png';
 import './index.less';
 
-export default class DialogCreateApp extends Component {
+class DialogCreateApp extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -117,6 +117,7 @@ export default class DialogCreateApp extends Component {
           )
         }
       >
+        {this.props.modalContextHolder}
         <div className="createAppWrap">
           <div
             className={cx('Relative', {
@@ -141,7 +142,7 @@ export default class DialogCreateApp extends Component {
                     icon="edit Hand"
                     className="textDisabled editApp"
                     onClick={() => {
-                      dialogSelectIcon({
+                      this.props.openDialogSelectIcon({
                         projectId,
                         icon: appInfo.icon,
                         name: appInfo.appName,
@@ -158,12 +159,12 @@ export default class DialogCreateApp extends Component {
               <img src={successImg} className={cx('successImg', { successBg: createAppStatus && !createAppLoading })} />
             )}
             <div className={cx('appName bold TxtCenter ellipsis', { bgColor: !createAppStatus && !createAppLoading })}>
-              <label ref={node => (this.inputBox = node)} id="label" class="occupation"></label>
+              <label ref={node => (this.inputBox = node)} id="label" className="occupation"></label>
               {editAppName ? (
                 <input
                   type="text"
                   id="input"
-                  class={cx('inputCon TxtCenter bold bgColor')}
+                  className={cx('inputCon TxtCenter bold bgColor')}
                   value={appInfo.appName}
                   onChange={e => {
                     let val = e.target.value;
@@ -180,7 +181,7 @@ export default class DialogCreateApp extends Component {
                 />
               ) : (
                 <span
-                  class={cx('inputCon ellipsis TxtCenter bold lineH46', {
+                  className={cx('inputCon ellipsis TxtCenter bold lineH46', {
                     bgColor: !createAppStatus && !createAppLoading,
                   })}
                   onClick={() => {
@@ -205,7 +206,7 @@ export default class DialogCreateApp extends Component {
             <div className="sheetInfo">
               {importSheets.map(item => {
                 return (
-                  <div className="sheetInfoItem flexRow">
+                  <div key={item.sheetId} className="sheetInfoItem flexRow">
                     {item.sheetId === currentSheetId && isEditSheetName ? (
                       <div className="flex">
                         <input
@@ -269,4 +270,16 @@ export default class DialogCreateApp extends Component {
       </Modal>
     );
   }
+}
+
+export default function DialogCreateAppWithModal(props) {
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
+
+  return (
+    <DialogCreateApp
+      {...props}
+      openDialogSelectIcon={openDialogSelectIcon}
+      modalContextHolder={dialogSelectIconHolder}
+    />
+  );
 }

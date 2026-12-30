@@ -2,13 +2,13 @@ import React from 'react';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Dropdown } from 'ming-ui/antd-components';
-import createCalendar from 'src/components/createCalendar/load';
-import createTask from 'src/components/createTask/load';
 import './postOperateList.css';
 
 class FastCreateTaskSchedule extends React.Component {
   static propTypes = {
     selectText: PropTypes.any.isRequired,
+    openCreateCalendar: PropTypes.func.isRequired,
+    openCreateTask: PropTypes.func.isRequired,
     handFastCreate: PropTypes.func,
     style: PropTypes.any,
   };
@@ -28,7 +28,7 @@ class FastCreateTaskSchedule extends React.Component {
 
   toggleCreateNewCalender = () => {
     const selectText = _.clone(this.props.selectText);
-    createCalendar({
+    this.props.openCreateCalendar({
       Message: selectText,
     });
     this.closeMenu();
@@ -37,9 +37,9 @@ class FastCreateTaskSchedule extends React.Component {
   toggleCreateNewTask = () => {
     const selectText = _.clone(this.props.selectText);
 
-    createTask({
+    this.props.openCreateTask({
       Description: selectText,
-      isFromPost: true,
+      defaultShowDescription: true,
     });
     this.closeMenu();
   };

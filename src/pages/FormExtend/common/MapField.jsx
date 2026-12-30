@@ -34,7 +34,7 @@ const fieldsConfig = {
       desc: _l('可映射状态：已支付、待支付、已退款、部分退款、退款中'),
     },
     { controlId: 'payMethod', controlName: _l('支付方式'), type: [2, 11] },
-    { controlId: 'merchantPaymentChannel', controlName: _l('支付通道'), type: [2, 11] },
+    { controlId: 'merchantPaymentChannel', controlName: _l('支付渠道'), type: [2, 11] },
     { controlId: 'createOrderTime', controlName: _l('下单时间'), type: [16] },
     { controlId: 'payTime', controlName: _l('支付时间'), type: [16] },
     { controlId: 'refundFee', controlName: _l('退款金额'), type: [8] },
@@ -110,9 +110,9 @@ export default class MapField extends Component {
 
     const columns = controls
       .filter(({ controlId }) => !_.includes([...NORMAL_SYSTEM_FIELDS_SORT, ...WORKFLOW_SYSTEM_FIELDS_SORT], controlId))
-      .map(({ controlName, controlId, type }) => ({
+      .map(({ controlName, translate_controlName, controlId, type }) => ({
         iconName: getIconByType(type),
-        label: controlName,
+        label: translate_controlName ?? controlName,
         value: controlId,
         type: _.includes([6, 31, 37], type) ? 8 : type === 9 ? 11 : type,
       }));

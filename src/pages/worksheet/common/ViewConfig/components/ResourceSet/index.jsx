@@ -257,11 +257,15 @@ export default function ResourceSet(props) {
         <div className="showtimeCon mTop10" onClick={() => setState({ show: true })}>
           <div className="flex LineHeight22">
             {(_.get(props, 'view.advancedSetting.showtime') || '').split('|').map(o => {
-              return <div className="textPrimary ">{o}</div>;
+              return (
+                <div key={o} className="textPrimary ">
+                  {o}
+                </div>
+              );
             })}
           </div>
-          <div class="edit LineHeight22">
-            <i class="icon-edit textTertiary hoverColorPrimary Font16 Hand"></i>
+          <div className="edit LineHeight22">
+            <i className="icon-edit textTertiary hoverColorPrimary Font16 Hand"></i>
           </div>
         </div>
       )}

@@ -38,7 +38,7 @@ export default class AppIntro extends Component {
     const props = this.props || {};
     const state = this.state || {};
     return (
-      compareProps(props, nextProps, ['description', 'isEditing', 'showRemark']) ||
+      compareProps(props, nextProps, ['description', 'isEditing', 'showRemark', 'fullscreenTitle']) ||
       nextState.isEditing !== state.isEditing
     );
   }
@@ -68,6 +68,7 @@ export default class AppIntro extends Component {
     const { isEditing } = this.state;
     return (
       <Editor
+        fullscreenTitle={this.props.fullscreenTitle}
         data={data}
         className="appIntroDescriptionEditor"
         summary={summary}

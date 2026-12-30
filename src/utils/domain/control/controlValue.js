@@ -9,6 +9,7 @@ export function formatColumnToText(column, numberOnly, noMask, options = {}) {
     noSplit: numberOnly,
     noMask: noMask,
     doNotHandleTimeZone: options.doNotHandleTimeZone,
+    appId: options.appId,
   });
 }
 

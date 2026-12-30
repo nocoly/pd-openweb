@@ -283,9 +283,11 @@ function CodeEdit(props, ref) {
   );
 }
 
-export default forwardRef(CodeEdit);
+const ForwardedCodeEdit = forwardRef(CodeEdit);
 
-CodeEdit.propTypes = {
+export default ForwardedCodeEdit;
+
+ForwardedCodeEdit.propTypes = {
   control: shape({}),
   dialogWidth: number,
   dialogHeight: number,

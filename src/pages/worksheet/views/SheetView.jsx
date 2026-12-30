@@ -5,7 +5,7 @@ import cx from 'classnames';
 import _, { get, identity, isFunction, pick } from 'lodash';
 import PropTypes, { bool, func, shape } from 'prop-types';
 import { v4 as uuidv4 } from 'uuid';
-import { Skeleton } from 'ming-ui/antd-components';
+import { Modal, Skeleton } from 'ming-ui/antd-components';
 import autoSize from 'ming-ui/components/AutoSize';
 import worksheetAjax from 'src/api/worksheet';
 import { getRowDetail } from 'worksheet/api';
@@ -32,6 +32,7 @@ import DataFormat from 'src/components/Form/core/DataFormat';
 import { openMingoCreateRecord } from 'src/components/Mingo/modules/CreateRecordBot';
 import { filterButtonBySheetSwitchPermit } from 'src/pages/worksheet/common/filterButtonBySheetSwitchPermit';
 import { useBatchSetDialog } from 'src/pages/worksheet/common/ViewConfig/components/BatchSet';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import { putControlByOrder } from 'src/utils/domain/control/editorLayout';
 import { permitList } from 'src/utils/domain/control/formEnum';
@@ -180,11 +181,14 @@ const GroupTitleCell = React.memo(
       ...style,
       height: 34,
     };
+
     if (columnIndex === 0) {
       let newClassName = className;
+
       if (fixedColumnCount === 0 || fixedColumnCount === 1) {
         newClassName += ' cellRight2px';
       }
+
       newStyle.width = getColumnWidth(0) + getColumnWidth(1);
       newStyle.backgroundColor = 'var(--color-background-secondary)';
       return (
@@ -210,9 +214,11 @@ const GroupTitleCell = React.memo(
         />
       );
     }
+
     if (columnIndex === 1) {
       return null;
     }
+
     const newClassName = className + ' noRightBorder';
     const { groupRowsSummary } = sheetViewData;
     const summaryType = control && get(groupRowsSummary, `types.${control.controlId}`);
@@ -306,9 +312,11 @@ const MemoizedRowHead = React.memo(
   }) => {
     const { allowAdd, worksheetId, projectId } = worksheetInfo;
     const { allWorksheetIsSelected, sheetSelectedRows } = sheetViewConfig;
+
     if (_.isEmpty(view) && !chartId) {
       return <span />;
     }
+
     let isGroupTableView = !!getGroupControlId(view);
     return (
       <RowHead
@@ -437,8 +445,10 @@ class TableViewBase extends React.Component {
         __lastRefreshFlag: get(props, 'sheetViewData.refreshFlag'),
       };
     }
+
     const patch = {};
     const changeView = state.__lastWorksheetId === props.worksheetId && state.__lastViewId !== props.viewId;
+
     if (changeView) {
       const navGroupData = (get(props, 'worksheetInfo.template.controls') || []).find(
         o => o.controlId === get(props, 'view.navGroup[0].controlId'),
@@ -449,17 +459,21 @@ class TableViewBase extends React.Component {
         !get(props, 'view.navGroup[0].viewId') &&
         (get(props, 'view.navGroup') || []).length > 0;
       const noNavGroup = navGroupToSearch && _.isEmpty(props.navGroupFilters);
+
       if (!(noNavGroup || get(props, 'view.advancedSetting.clicksearch') === '1')) {
         patch.buttonsCheckStatus = {};
       }
     }
+
     if (state.__lastViewId !== props.viewId) patch.__lastViewId = props.viewId;
     if (state.__lastWorksheetId !== props.worksheetId) patch.__lastWorksheetId = props.worksheetId;
     const nextRefreshFlag = get(props, 'sheetViewData.refreshFlag');
+
     if (state.__lastRefreshFlag !== nextRefreshFlag) {
       patch.disableMaskDataControls = {};
       patch.__lastRefreshFlag = nextRefreshFlag;
     }
+
     return _.isEmpty(patch) ? null : patch;
   }
   constructor(props) {
@@ -478,10 +492,12 @@ class TableViewBase extends React.Component {
     if (isFunction(props.initAbortController)) {
       props.initAbortController();
     }
+
     this.handlePaste = this.handlePaste.bind(this);
   }
   componentDidMount() {
     const { view, fetchRows, setRowsEmpty, navGroupFilters, noLoadAtDidMount, setViewLayout = () => {} } = this.props;
+
     if (this.chartId) {
       fetchRows({
         isFirst: true,
@@ -503,6 +519,7 @@ class TableViewBase extends React.Component {
         buttonsCheckStatus: {},
       });
     }
+
     document.body?.addEventListener('click', this.outerClickEvent);
     emitter.addListener('RELOAD_RECORD_INFO', this.updateRecordEvent);
     emitter.addListener('RELOAD_SHEET_VIEW', this.props.refresh);
@@ -519,6 +536,7 @@ class TableViewBase extends React.Component {
       );
       return width;
     };
+
     window.addEventListener('paste', this.handlePaste);
   }
   getOperateButtons = props => {
@@ -536,9 +554,11 @@ class TableViewBase extends React.Component {
       buttons: sheetButtons,
       printList,
     });
+
     if (!rows.length || !operatesButtons.length) {
       return 0;
     }
+
     return Math.max(
       ...rows.map(r => {
         const buttons = filterButtonBySheetSwitchPermit(operatesButtons, this.sheetSwitchPermit, view.viewId, r);
@@ -570,14 +590,17 @@ class TableViewBase extends React.Component {
         setViewLayout = () => {},
       } = this.props;
       const changeView = prevProps.worksheetId === this.props.worksheetId && prevProps.viewId !== this.props.viewId;
+
       if (!_.isEqual(get(this.props, ['navGroupFilters']), get(prevProps, ['navGroupFilters']))) {
         changePageIndex(1);
       }
+
       const noNavGroup = this.navGroupToSearch(this.props) && _.isEmpty(navGroupFilters);
       const quickFilterNeedClickToSearch =
         !(this.props.chartId || this.props.chartIdFromUrl) &&
         get(this.props, 'view.advancedSetting.clicksearch') === '1' &&
         _.isEmpty(quickFilter);
+
       if (changeView) {
         abortRequest();
         if (noNavGroup || get(view, 'advancedSetting.clicksearch') === '1') {
@@ -631,6 +654,7 @@ class TableViewBase extends React.Component {
       ) {
         refresh();
       }
+
       if (
         _.some(['view.advancedSetting.liststyle'], key => !_.isEqual(get(this.props, key), get(prevProps, key))) ||
         _.some(
@@ -643,6 +667,7 @@ class TableViewBase extends React.Component {
           reset: true,
         });
       }
+
       if (
         this.props.operateButtonLoading !== prevProps.operateButtonLoading ||
         this.props.sheetViewData.loading !== prevProps.sheetViewData.loading ||
@@ -651,6 +676,7 @@ class TableViewBase extends React.Component {
       ) {
         const { pageIndex, pageSize } = this.props.sheetFetchParams;
         const key = `${pageIndex}x${pageSize}`;
+
         if (
           !this.props.operateButtonLoading &&
           !this.props.sheetViewData.loading &&
@@ -659,12 +685,15 @@ class TableViewBase extends React.Component {
             !_.isEqual(this.getOperateButtons(this.props), this.getOperateButtons(prevProps)))
         ) {
           const operatesButtons = this.getOperateButtons(this.props);
+
           if (operatesButtons.length && !_.get(window, 'shareState.shareId')) {
             const rows = this.props.sheetViewData.rows;
             const rowIds = rows.map(r => r.rowid).filter(identity);
+
             if (_.isEmpty(rowIds)) {
               return;
             }
+
             worksheetAjax
               .checkWorksheetRowsBtn({
                 worksheetId: this.props.worksheetId,
@@ -689,7 +718,9 @@ class TableViewBase extends React.Component {
         }
       }
     }
+
     const { view } = this.props;
+
     if (
       !_.isEqual(prevProps.foldedMap, this.props.foldedMap) ||
       (!!getGroupControlId(view) &&
@@ -771,6 +802,7 @@ class TableViewBase extends React.Component {
     if (this.refreshTimer) {
       clearInterval(this.refreshTimer);
     }
+
     abortRequest();
     delete window[`getTableColumnWidth-${this.props.worksheetId}`];
     // 清理缓存
@@ -780,6 +812,7 @@ class TableViewBase extends React.Component {
   }
   handlePaste(e) {
     if (
+      isSandboxEnvironment() ||
       !!document.querySelector('.hap-modal-root') ||
       window.cellisediting ||
       window.cellisfocus ||
@@ -791,6 +824,7 @@ class TableViewBase extends React.Component {
     ) {
       return;
     }
+
     const text = e.clipboardData.getData('text');
     openMingoCreateRecord(text);
   }
@@ -836,6 +870,7 @@ class TableViewBase extends React.Component {
   updateRecordEvent = ({ worksheetId, recordId }) => {
     const { viewId, updateRows, hideRows, sheetViewData } = this.props;
     const { rows } = sheetViewData;
+
     if (worksheetId === this.props.worksheetId && _.find(rows, r => r.rowid === recordId)) {
       getRowDetail({
         checkView: true,
@@ -893,19 +928,24 @@ class TableViewBase extends React.Component {
   addRecordToViewEvent = ({ worksheetId, record } = {}) => {
     const { addRecord, sheetViewData } = this.props;
     const rowId = _.get(record, 'rowid');
+
     if (worksheetId !== this.props.worksheetId || !rowId || _.find(sheetViewData.rows, r => r.rowid === rowId)) {
       return;
     }
+
     addRecord(record);
   };
   handleCellClick = (cell, row) => {
     const { allowOpenRecord = true } = this.props;
+
     if (!row || !row.rowid) {
       return;
     }
+
     if (get(this, 'props.worksheetInfo.isRequestingRelationControls') || allowOpenRecord === false) {
       return;
     }
+
     const { worksheetId, view } = this.props;
     handleRecordClick(view, row, () => {
       addBehaviorLog('worksheetRecord', worksheetId, {
@@ -915,9 +955,11 @@ class TableViewBase extends React.Component {
         recordInfoVisible: row,
         recordId: row.rowid,
       };
+
       if (cell && cell.type === 29 && cell.enumDefault === 2) {
         newState.activeRelateTableControlIdOfRecord = cell.controlId;
       }
+
       window.activeTableId = undefined;
       this.setState(newState);
     });
@@ -935,9 +977,11 @@ class TableViewBase extends React.Component {
   };
   get levelCount() {
     const levelCount = get(this, 'props.treeTableViewData.levelCount');
+
     if (levelCount && Number(levelCount) <= 5) {
       return levelCount;
     }
+
     return 1;
   }
   get showControlStyle() {
@@ -983,10 +1027,13 @@ class TableViewBase extends React.Component {
       this._lastPropsHash = currentHash;
       return true;
     }
+
     const hasChanged = Object.keys(currentHash).some(key => currentHash[key] !== this._lastPropsHash[key]);
+
     if (hasChanged) {
       this._lastPropsHash = currentHash;
     }
+
     return hasChanged;
   }
 
@@ -1001,6 +1048,7 @@ class TableViewBase extends React.Component {
       : this.props.controls.filter(it => !_.includes(WORKFLOW_SYSTEM_FIELDS_SORT, it.controlId));
     const { sheetHiddenColumns } = this.props.sheetViewConfig;
     let { showControls = [] } = view || {};
+
     if (showControlIds && showControlIds.length) {
       // 有视图配置(showControls)时按其顺序排列，并保留 showControls 中不存在的选中列(放末尾)；
       // 未关联视图或视图未配置显示列时，尊重传入的 showControlIds 顺序
@@ -1009,6 +1057,7 @@ class TableViewBase extends React.Component {
         : showControlIds;
       return orderedIds.map(cid => _.find(controls, { controlId: cid })).filter(_.identity);
     }
+
     let columns = [];
     const hiddenColumnIds = (this.showColumnControl ? [] : sheetHiddenColumns).concat(view.controls || []); //view.controls 为视图配置的隐藏列，需始终过滤
     let filteredControls = controls
@@ -1036,6 +1085,7 @@ class TableViewBase extends React.Component {
         sysids = [];
         syssort = [];
       }
+
       columns = filteredControls
         .filter(
           c =>
@@ -1074,9 +1124,11 @@ class TableViewBase extends React.Component {
             .filter(_.identity),
         );
     }
+
     if (!columns.length) {
       columns = [{}];
     }
+
     const noSystemColumns = columns.filter(
       it => !_.includes([...WORKFLOW_SYSTEM_FIELDS_SORT, ...NORMAL_SYSTEM_FIELDS_SORT], it.controlId),
     );
@@ -1095,6 +1147,7 @@ class TableViewBase extends React.Component {
       });
       columns = (titleControl ? [titleControl] : []).concat(newColumns);
     }
+
     this.columnsNoPersonalSetting = columns;
     const personalSetting = safeParse(get(view, 'advancedSetting.personal_setting'));
 
@@ -1112,6 +1165,7 @@ class TableViewBase extends React.Component {
         ...showControls.filter(c => !controlsSorts.includes(c.controlId)),
       ];
     }
+
     if (isTreeTableView && columns[0]) {
       const appendWidth = getTreeExpandCellWidth(maxLevel, rows.length);
       this.expandCellAppendWidth = appendWidth;
@@ -1119,6 +1173,7 @@ class TableViewBase extends React.Component {
       columns[0].hideFrozen = true;
       columns[0].isTreeExpandCell = true;
     }
+
     return this.isManageView ? getHighAuthControls(columns) : columns;
   }
   get columns() {
@@ -1203,19 +1258,25 @@ class TableViewBase extends React.Component {
     const { numberWidth } = this;
     const showOperate = (get(view, 'advancedSetting.showquick') || '1') === '1';
     const showNumber = (get(view, 'advancedSetting.showno') || '1') === '1' && !isTreeTableView;
+
     if (this.rowHeadOnlyNum) {
       return numberWidth + 24;
     }
+
     let rowHeadWidth = 24 + 24 + 8;
+
     if (showNumber || this.hasBatch) {
       rowHeadWidth += numberWidth + 8;
     }
+
     if (this.tableType === 'classic') {
       rowHeadWidth += 24 - 8;
     }
+
     if (this.tableType !== 'classic' && showOperate && !showNumber && !this.hasBatch) {
       rowHeadWidth -= 18;
     }
+
     return rowHeadWidth + 8;
   }
   get needClickToSearch() {
@@ -1223,6 +1284,7 @@ class TableViewBase extends React.Component {
   }
   get sheetSwitchPermit() {
     const { sheetSwitchPermit } = this.props;
+
     if (this.isManageView) {
       return sheetSwitchPermit.map(l => ({
         ...l,
@@ -1230,6 +1292,7 @@ class TableViewBase extends React.Component {
         viewIds: [],
       }));
     }
+
     return sheetSwitchPermit;
   }
   get isManageView() {
@@ -1318,6 +1381,7 @@ class TableViewBase extends React.Component {
     const { disableMaskDataControls } = this.state;
     const isShowWorkflowSys = isOpenPermit(permitList.sysControlSwitch, this.sheetSwitchPermit);
     let param = {};
+
     if (this.showColumnControl) {
       const { personal_setting } = getAdvanceSetting(view);
       const personalSetting = safeParse(personal_setting || '{}');
@@ -1336,6 +1400,7 @@ class TableViewBase extends React.Component {
           },
         );
       };
+
       param.clearHiddenColumn = () => {
         saveView(
           viewId,
@@ -1349,8 +1414,10 @@ class TableViewBase extends React.Component {
         );
       };
     }
+
     return (
       <ColumnHead
+        openConfirm={this.props.openConfirm}
         isDraft={isDraft}
         isCharge={isCharge}
         count={sheetViewData.count}
@@ -1401,9 +1468,11 @@ class TableViewBase extends React.Component {
                   }),
                 {},
               );
+
               if (!get(window, 'shareState.shareId')) {
                 saveColumnStylesToLocal(changes);
               }
+
               updateColumnStyles(changes);
             },
           });
@@ -1434,6 +1503,7 @@ class TableViewBase extends React.Component {
         }}
         updateDefaultScrollLeft={() => {
           const scrollX = document.querySelector(`.id-${tableId}-id .scroll-x .scroll-viewport`);
+
           if (scrollX) {
             updateDefaultScrollLeft(scrollX.scrollLeft);
           }
@@ -1454,6 +1524,7 @@ class TableViewBase extends React.Component {
           if (_.isFunction(_.get(this.table, 'current.table.refs.setScrollX'))) {
             this.table.current.table.refs.setScrollX(0);
           }
+
           if (_.isFunction(_.get(this.table, 'current.table.refs.setScroll'))) {
             this.table.current.table.refs.setScroll(0);
           }
@@ -1503,6 +1574,7 @@ class TableViewBase extends React.Component {
         rows: [],
       });
     };
+
     const handleSelect = (newSelected, selectRowId) => {
       if (allWorksheetIsSelected) {
         selectRows({
@@ -1517,12 +1589,15 @@ class TableViewBase extends React.Component {
         });
       } else {
         const selectIndex = _.findIndex(data, r => r.rowid === selectRowId);
+
         if (this.shiftActive) {
           let startIndex = Math.min(...[selectIndex, this.shiftActiveRowIndex]);
           let endIndex = Math.max(...[selectIndex, this.shiftActiveRowIndex]);
+
           if (endIndex > data.length - 1) {
             endIndex = data.length - 1;
           }
+
           selectRows({
             rows: _.unionBy(
               data
@@ -1540,6 +1615,7 @@ class TableViewBase extends React.Component {
         }
       }
     };
+
     const handleReverseSelect = () => {
       if (allWorksheetIsSelected) {
         selectRows({
@@ -1559,14 +1635,17 @@ class TableViewBase extends React.Component {
         });
       }
     };
+
     const handleHideRows = rowIds => {
       hideRows(rowIds);
       getWorksheetSheetViewSummary();
     };
+
     const handleOpenRecord = () => {
       this.handleCellClick(undefined, data[rowIndex], rowIndex);
       setHighLight(this.tableId, rowIndex);
     };
+
     return (
       <MemoizedRowHead
         className={className}
@@ -1731,10 +1810,12 @@ class TableViewBase extends React.Component {
     const { loadGroupMore } = this.props;
     const { fixedColumnCount } = this.props.sheetViewConfig;
     let newClassName = className + ' loadMoreCell';
+
     if (columnIndex === 0) {
       if (fixedColumnCount === 0 || fixedColumnCount === 1) {
         newClassName += ' cellRight2px';
       }
+
       style.width = getColumnWidth(0) + getColumnWidth(1);
       return (
         <div style={style} className={newClassName}>
@@ -1748,6 +1829,7 @@ class TableViewBase extends React.Component {
               if (row.isLoading) {
                 return;
               }
+
               loadGroupMore(row.groupKey);
             }}
           >
@@ -1763,9 +1845,11 @@ class TableViewBase extends React.Component {
         </div>
       );
     }
+
     if (columnIndex === 1) {
       return null;
     }
+
     return <div style={style} className={newClassName}></div>;
   };
   // 分组按钮在 operatesButtons 里是 group_ref，其 btnId 是合成的 group:xxx，
@@ -1815,11 +1899,14 @@ class TableViewBase extends React.Component {
   debounceUpdateControlOfRow(delay = 500) {
     const { updateControlOfRow } = this.props;
     const timers = new Map();
+
     return function ({ recordId, cell: { controlId: cid, value: newValue }, rules }) {
       const key = [recordId, cid, newValue].join('-');
+
       if (timers.has(key)) {
         clearTimeout(timers.get(key));
       }
+
       timers.set(
         key,
         setTimeout(() => {
@@ -1845,10 +1932,12 @@ class TableViewBase extends React.Component {
       }) || {};
     const { projectId, rules = [] } = worksheetInfo;
     const asyncUpdateControlOfRow = this.debounceUpdateControlOfRow();
+
     const asyncUpdateCell = (cid, newValue) => {
       if (typeof newValue === 'object' || cid === cell.controlId) {
         return;
       }
+
       asyncUpdateControlOfRow({
         recordId: row.rowid,
         cell: {
@@ -1858,6 +1947,7 @@ class TableViewBase extends React.Component {
         rules,
       });
     };
+
     const dataFormat = new DataFormat({
       data: controls
         .filter(c => c.advancedSetting)
@@ -1986,20 +2076,24 @@ class TableViewBase extends React.Component {
     const { rowHeadWidth } = this;
     let isGroupTableView = !!getGroupControlId(view);
     let fixedColumnCount = sheetViewConfig.fixedColumnCount;
+
     if (isTreeTableView) {
       fixedColumnCount = fixedColumnCount + 1;
     } else if (isGroupTableView && fixedColumnCount < 1) {
       fixedColumnCount = 1;
     }
+
     if (isGroupTableView && !_.isEmpty(foldedMap)) {
       rows = rows.filter(({ groupKey }) => !foldedMap[groupKey]);
     }
+
     const rowHeights =
       isGroupTableView &&
       rows.map(row => {
         if (row.rowid === 'groupTitle') {
           return 34;
         }
+
         return ROW_HEIGHT[view.rowHeight] || 34;
       });
     const getRowHeight = rowIndex => rowHeights[rowIndex];
@@ -2032,6 +2126,7 @@ class TableViewBase extends React.Component {
                   tempViewIdForRecordInfo: undefined,
                 });
               }
+
               if (this.tableType === 'classic') {
                 window.activeTableId = this.tableId;
               }
@@ -2265,10 +2360,10 @@ class TableViewBase extends React.Component {
             allowAdjustScale={false}
             allowExportAsImage={false}
             customButtons={[
-              <span className="mLeft10 mRight20 Hand" onClick={expandAllTreeTableViewNode}>
+              <span key={'expand-all'} className="mLeft10 mRight20 Hand" onClick={expandAllTreeTableViewNode}>
                 {_l('展开全部')}
               </span>,
-              <span className="Hand" onClick={collapseAllTreeTableViewNode}>
+              <span key={'collapse-all'} className="Hand" onClick={collapseAllTreeTableViewNode}>
                 {_l('收起全部')}
               </span>,
             ]}
@@ -2280,7 +2375,9 @@ class TableViewBase extends React.Component {
   }
 }
 const TableView = autoSize(TableViewBase);
+
 function SheetViewConnecter(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     view,
     isTreeTableView,
@@ -2302,10 +2399,12 @@ function SheetViewConnecter(props) {
   }, [filters.keyWords, isTreeTableView, sheetViewData, treeTableViewData]);
   return (
     <React.Fragment>
+      {contextHolder}
       {batchEditRecordHolder}
       {batchSetDialogHolder}
       <TableView
         {...props}
+        openConfirm={modal.confirm}
         openBatchEditRecord={openBatchEditRecord}
         openBatchSetDialog={openBatchSetDialog}
         fullShowTable={get(context, 'config.fullShowTable') && !isTreeTableView}
@@ -2332,6 +2431,7 @@ function SheetViewConnecter(props) {
     </React.Fragment>
   );
 }
+
 SheetViewConnecter.propTypes = {
   view: shape({}),
   isTreeTableView: bool,

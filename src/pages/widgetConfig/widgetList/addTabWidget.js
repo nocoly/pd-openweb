@@ -44,6 +44,7 @@ function AddTabWidget(props) {
               const active = item.value === position;
               return (
                 <div
+                  key={item.value}
                   className={cx('tabPositionItem', { active })}
                   onClick={() => {
                     if (active) return;

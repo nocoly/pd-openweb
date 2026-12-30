@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { BgIconButton } from 'ming-ui';
 import { antAlert } from 'ming-ui/functions/alert';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import {
   anonAttachmentType,
   ensureAnonymousSession,
@@ -38,6 +39,7 @@ export default function AnonAttachmentSlot({
   createSession,
   children,
 }) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const inputRef = useRef(null);
 
   async function handlePick(e) {
@@ -57,7 +59,7 @@ export default function AnonAttachmentSlot({
 
     try {
       // 先完成匿名会话/验证码，再进入上传占位，避免验证码弹层背后出现未开始的上传流程。
-      const sid = sessionId || (await (createSession || ensureAnonymousSession)());
+      const sid = sessionId || (await (createSession ? createSession() : ensureAnonymousSession(openCaptcha)));
 
       if (!sessionId && sid && onSessionChange) onSessionChange(sid);
 
@@ -74,7 +76,7 @@ export default function AnonAttachmentSlot({
       onChange(prev => [...prev, ...placeholders]);
       onAfterAdd && onAfterAdd();
 
-      const uploaded = await uploadAnonymousFiles(accepted, sid);
+      const uploaded = await uploadAnonymousFiles(accepted, sid, openCaptcha);
       const hasError = placeholders.some((_, i) => !uploaded[i]);
 
       onChange(prev =>
@@ -135,6 +137,7 @@ export default function AnonAttachmentSlot({
           onClick={() => inputRef.current?.click()}
         />
       )}
+      {captchaHolder}
     </>
   );
 }

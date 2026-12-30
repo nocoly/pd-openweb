@@ -134,8 +134,8 @@ const AppIcon = styled.div`
 `;
 
 const AppName = styled.div`
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
   color: var(--color-text-primary);
   overflow: hidden;
   text-overflow: ellipsis;

@@ -6,7 +6,8 @@ import worksheetAjax from 'src/api/worksheet';
 import FilterDetailName from 'worksheet/common/WorkSheetFilter/components/FilterDetailName';
 import useSaveTemplateConfirm from 'src/pages/Print/components/SaveDia/saveTemplateConfirm';
 import { FILTER } from 'src/utils/domain/control/dynamicValue';
-import { addBehaviorLog } from 'src/utils/services/project';
+import { addBehaviorLog, getCurrentProject } from 'src/utils/services/project';
+import { normalizeQrCodeSize } from './codeSize';
 import {
   A4_LAYOUT,
   BAR_LAYOUT,
@@ -19,6 +20,8 @@ import {
 import { useGeneratePdf } from './GeneratingPdf';
 import Preview from './Preview';
 import Sider from './Sider';
+import { readPrintConfig, serializePrintConfig } from './templateConfig';
+import { normalizeTextLineHeight } from './textConfig';
 import {
   createBarLabeObjectFromConfig,
   createQrLabeObjectFromConfig,
@@ -36,6 +39,7 @@ const Con = styled.div`
 const Header = styled.div`
   padding: 0 24px 0 3px;
   height: 50px;
+  flex-shrink: 0;
   background: var(--color-background-primary);
   box-shadow: 0px 1px 4px 1px rgba(0, 0, 0, 0.1608);
   z-index: 2;
@@ -68,6 +72,7 @@ const Main = styled.div`
   display: flex;
   overflow: hidden;
 `;
+
 function getDefaultConfig(printType) {
   return {
     sourceType: 1,
@@ -77,6 +82,7 @@ function getDefaultConfig(printType) {
     showControlName: true,
     showBarValue: true,
     firstIsBold: true,
+    lineHeight: 1,
     layout:
       {
         [PRINT_TYPE.A4]: A4_LAYOUT.A1x1,
@@ -88,6 +94,7 @@ function getDefaultConfig(printType) {
     position: 1,
   };
 }
+
 export default function PrintQrBarCode(props) {
   const requestPending = useRef(false);
   const { open: openSaveTemplateConfirm, holder: saveTemplateConfirmHolder } = useSaveTemplateConfirm();
@@ -118,29 +125,39 @@ export default function PrintQrBarCode(props) {
   const { id, name } = base;
   const sourceType = printType === PRINT_TYPE.BAR ? 2 : 1;
   const [loading, setLoading] = useState(!!id);
+  const [previewZoom, setPreviewZoom] = useState(200);
   const [previewRow, setPreviewRow] = useState(selectedRows[0] || {});
   const [previewRowPublicUrl, setPreviewRowPublicUrl] = useState({});
-  const [config, setConfig] = useState({
-    ...getDefaultConfig(printType),
-    sourceType: sourceType,
-    sourceControlId:
-      printType === PRINT_TYPE.BAR && sourceType === SOURCE_TYPE.CONTROL ? controls[0].controlId : undefined,
-    printType,
-    showTexts: [
-      getDefaultText({
-        printType,
-        sourceType,
+  const [config, setConfig] = useState(() =>
+    normalizeTextLineHeight(
+      normalizeQrCodeSize({
+        ...getDefaultConfig(printType),
+        sourceType: sourceType,
         sourceControlId:
           printType === PRINT_TYPE.BAR && sourceType === SOURCE_TYPE.CONTROL ? controls[0].controlId : undefined,
-        controls,
+        printType,
+        showTexts: [
+          getDefaultText({
+            printType,
+            sourceType,
+            showControlName: false,
+            sourceControlId:
+              printType === PRINT_TYPE.BAR && sourceType === SOURCE_TYPE.CONTROL ? controls[0].controlId : undefined,
+            controls,
+          }),
+        ].filter(_.identity),
       }),
-    ].filter(_.identity),
-  });
+    ),
+  );
+  const dateFormat = getCurrentProject(projectId).dateFormat;
   let labelObject;
+
   if (config.printType === PRINT_TYPE.QR || config.printType === PRINT_TYPE.A4) {
     labelObject = createQrLabeObjectFromConfig(
       config,
       getCodeContent({
+        appId,
+        dateFormat,
         printType: config.printType,
         sourceType: config.sourceType,
         sourceControlId: config.sourceControlId,
@@ -156,6 +173,8 @@ export default function PrintQrBarCode(props) {
       }),
       getCodeTexts(
         {
+          appId,
+          dateFormat,
           showTexts: config.showTexts,
           showControlName: config.showControlName,
           firstIsBold: config.firstIsBold,
@@ -172,6 +191,8 @@ export default function PrintQrBarCode(props) {
     labelObject = createBarLabeObjectFromConfig(
       config,
       getCodeContent({
+        appId,
+        dateFormat,
         printType: config.printType,
         sourceType: config.sourceType,
         sourceControlId: config.sourceControlId,
@@ -180,6 +201,8 @@ export default function PrintQrBarCode(props) {
       }),
       getCodeTexts(
         {
+          appId,
+          dateFormat,
           showTexts: config.showTexts,
           showControlName: config.showControlName,
           firstIsBold: config.firstIsBold,
@@ -193,7 +216,9 @@ export default function PrintQrBarCode(props) {
       },
     );
   }
+
   const maxLineNumber = (labelObject || {}).maxLineNumber || 0;
+
   function handlePrint() {
     const printTypeObj = {
       1: 'printQRCode',
@@ -219,11 +244,13 @@ export default function PrintQrBarCode(props) {
       navGroupFilters,
     });
   }
+
   function handleKeyDown(e) {
     if (e.keyCode === 27) {
       onClose();
     }
   }
+
   function updatePreviewRowShareUrl(recordId) {
     if (viewId) {
       worksheetAjax
@@ -240,6 +267,7 @@ export default function PrintQrBarCode(props) {
       setPreviewRowPublicUrl('error');
     }
   }
+
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
     (async () => {
@@ -248,32 +276,34 @@ export default function PrintQrBarCode(props) {
           id,
           projectId,
         });
-        setConfig({
-          ...config,
-          ...data.config,
-        });
+        setConfig(oldConfig => readPrintConfig(data, oldConfig));
         setBase(_.omit(data, 'config'));
         setLoading(false);
       }
+
       if (_.isEmpty(previewRow)) {
-        const resData = await worksheetAjax.getFilterRows({
+        const resData = await worksheetAjax.chooseRelationRows({
           worksheetId,
+          viewId: viewId || undefined,
           pageSize: 1,
           pageIndex: 1,
           status: 1,
           notGetTotal: true,
           searchType: 1,
-          getType: 7,
+          getType: 5,
         });
+
         if (!_.isEmpty(resData.data)) {
           setPreviewRow(resData.data[0]);
           updatePreviewRowShareUrl(resData.data[0].rowid);
         }
       }
     })();
+
     if (!_.isEmpty(previewRow)) {
       updatePreviewRowShareUrl(previewRow.rowid);
     }
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -298,6 +328,7 @@ export default function PrintQrBarCode(props) {
                   alert(_l('名称不能为空'), 3);
                   return;
                 }
+
                 setBase({
                   ...base,
                   name: value,
@@ -313,7 +344,10 @@ export default function PrintQrBarCode(props) {
           <Button
             size="large"
             type={mode === 'editTemplate' || mode === 'newTemplate' ? 'primary' : 'default'}
+            disabled={loading}
             onClick={() => {
+              if (requestPending.current) return;
+
               let args = {
                 id: id || '',
                 projectId,
@@ -324,26 +358,34 @@ export default function PrintQrBarCode(props) {
                   sourceControlId: config.sourceControlId || '',
                 },
               };
+
               function update(cb = () => {}) {
                 if (requestPending.current) return;
 
+                const payload = { ...args, ...serializePrintConfig(args.config, args.advanceSettings) };
                 requestPending.current = true;
                 return worksheetAjax
-                  .saveRecordCodePrintConfig(args)
+                  .saveRecordCodePrintConfig(payload)
                   .then(data => {
+                    setConfig(oldConfig =>
+                      oldConfig.useLegacyLayout
+                        ? normalizeQrCodeSize({ ...oldConfig, useLegacyLayout: false })
+                        : oldConfig,
+                    );
                     alert(_l('保存成功'));
-                    if (!id) {
-                      setBase({
-                        ...base,
-                        id: data,
-                      });
-                    }
+                    setBase(oldBase => ({
+                      ...oldBase,
+                      id: id || data,
+                      advanceSettings: payload.advanceSettings,
+                    }));
+
                     cb();
                   })
                   .finally(() => {
                     requestPending.current = false;
                   });
               }
+
               if (id) {
                 args = Object.assign(args, base);
                 update();
@@ -404,10 +446,20 @@ export default function PrintQrBarCode(props) {
                   }) || _.includes([37], c.type),
               )}
               onUpdate={changes => {
-                setConfig(oldConfig => ({
-                  ...oldConfig,
-                  ...changes,
-                }));
+                setConfig(oldConfig =>
+                  normalizeTextLineHeight(
+                    normalizeQrCodeSize({
+                      ...oldConfig,
+                      useLegacyLayout:
+                        oldConfig.useLegacyLayout &&
+                        oldConfig.printType !== PRINT_TYPE.A4 &&
+                        changes.lineHeight === undefined &&
+                        changes.lineHeightMm === undefined &&
+                        changes.qrCodeSizeMm === undefined,
+                      ...changes,
+                    }),
+                  ),
+                );
               }}
             />
           ))}
@@ -420,6 +472,8 @@ export default function PrintQrBarCode(props) {
               : {}
           }
           config={config}
+          zoom={previewZoom}
+          onZoomChange={setPreviewZoom}
           labelObject={labelObject}
         />
       </Main>

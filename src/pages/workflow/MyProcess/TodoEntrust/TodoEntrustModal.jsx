@@ -4,10 +4,12 @@ import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, ScrollView, SvgIcon, UserHead, UserName } from 'ming-ui';
 import { DatePicker, Modal, Radio, Select } from 'ming-ui/antd-components';
-import { dialogSelectApp, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import delegationApi from 'src/pages/workflow/api/delegation';
 import PointImg from 'src/pages/workflow/asset/point.png';
 import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const FormItem = styled.div`
   margin-top: 25px;
@@ -140,6 +142,8 @@ const disabledDateTime = date => {
 };
 
 export default function TodoEntrustModal(props) {
+  const { open: openDialogSelectApp, holder: dialogSelectAppHolder } = useDialogSelectApp();
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
   const {
     type = 1,
     companyId,
@@ -175,8 +179,10 @@ export default function TodoEntrustModal(props) {
       return;
     }
 
-    dialogSelectApp({
+    openDialogSelectApp({
       projectId: formData.companyId,
+      useProjectDateFormat: true,
+      timeFormat: 'HH:mm:ss',
       title: _l('添加应用'),
       ajaxFun: type === 1 ? 'getMyApp' : 'getUserApp',
       ajaxParam:
@@ -200,7 +206,7 @@ export default function TodoEntrustModal(props) {
   const onAddOrChangeMember = (userType = 'trustee') => {
     const isTrustee = userType === 'trustee';
 
-    dialogSelectUser({
+    openDialogSelectUser({
       fromAdmin: type === 2,
       SelectUserSettings: {
         filterAccountIds: isTrustee && type === 1 ? [md.global.Account.accountId] : [],
@@ -354,6 +360,8 @@ export default function TodoEntrustModal(props) {
         </React.Fragment>
       }
     >
+      {dialogSelectAppHolder}
+      {dialogSelectUserHolder}
       {type === 1 && (
         <FormItem>
           <span className="bold">{_l('组织')}</span>
@@ -388,7 +396,7 @@ export default function TodoEntrustModal(props) {
               showTime
               disabledDate={date => moment().isAfter(date)}
               disabledTime={disabledDateTime}
-              format="YYYY-MM-DD HH:mm"
+              format={value => formatProjectDate(value, formData.companyId, 'HH:mm')}
               defaultValue={isEdit ? moment(formData.startDate || formData.createDate) : formData.startDate}
               allowClear={true}
               onChange={startDate => updateDataSource({ startDate })}
@@ -406,7 +414,7 @@ export default function TodoEntrustModal(props) {
               showNow={false}
               disabledDate={date => moment().isAfter(date)}
               disabledTime={disabledDateTime}
-              format="YYYY-MM-DD HH:mm"
+              format={value => formatProjectDate(value, formData.companyId, 'HH:mm')}
               defaultValue={formData.endDate}
               allowClear={true}
               onChange={endDate => updateDataSource({ endDate })}
@@ -421,6 +429,7 @@ export default function TodoEntrustModal(props) {
           {ENTRUST_SCOPE.filter(item => (item.value === 2 ? formData.companyId : true)).map(item => {
             return (
               <Radio
+                key={item.value}
                 checked={item.value === formData.scope}
                 onChange={() => {
                   updateDataSource({

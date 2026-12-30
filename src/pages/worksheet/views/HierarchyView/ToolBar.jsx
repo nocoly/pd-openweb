@@ -145,6 +145,7 @@ export default class ToolBar extends Component {
       allowExportAsImage = true,
       customButtons = [],
       mobileViewType,
+      isPortalBottomNav,
       hierarchyTopLevelDataCount,
     } = this.props;
     const { initExport } = this.state;
@@ -209,7 +210,13 @@ export default class ToolBar extends Component {
               <Fragment>
                 <div className="line"></div>
                 <SearchRecord
-                  popupClassName={isMobileSingleView ? 'singleViewSearchRecordDropdown' : 'mobileSearchRecordDropdown'}
+                  popupClassName={
+                    isMobileSingleView
+                      ? 'singleViewSearchRecordDropdown'
+                      : isPortalBottomNav
+                        ? 'portalBottomNavSearchRecordDropdown'
+                        : 'mobileSearchRecordDropdown'
+                  }
                   queryKey={searchData.queryKey}
                   data={searchData.data}
                   onSearch={record => {
@@ -234,7 +241,12 @@ export default class ToolBar extends Component {
             />
           </Tooltip>
         )}
-        {customButtons}
+        {React.Children.toArray(customButtons).length > 0 && (
+          <Fragment>
+            {isMobile && <div className="line"></div>}
+            {customButtons}
+          </Fragment>
+        )}
       </ToolBarWrap>
     );
   }

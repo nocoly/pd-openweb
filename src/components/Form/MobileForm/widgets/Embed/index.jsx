@@ -30,7 +30,24 @@ const EmbedWrap = styled.div`
       display: none !important;
     }
     .toolBarWrap {
-      ${props => (props.$isMobileView ? 'left: 12px!important; margin-left: 0; width: 200px;' : '')}
+      ${props =>
+        props.$isMobileView
+          ? `
+            left: 12px !important;
+            margin-left: 0;
+            width: max-content;
+            max-width: calc(100% - 104px);
+            white-space: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+            &::-webkit-scrollbar {
+              display: none;
+            }
+            > * {
+              flex-shrink: 0;
+            }
+          `
+          : ''}
     }
     .fixedTabs {
       display: none;
@@ -58,7 +75,7 @@ const EmbedWrap = styled.div`
   }
 `;
 const LoadableChartContent = lazy(() => import('mobile/CustomPage/ChartContent'));
-const LoadableEmbedPreview = lazy(() => import('../../../widgets/Embed/EmbedPreview'));
+const LoadableEmbedPreview = lazy(() => import('../../../components/EmbedPreview'));
 
 const Embed = props => {
   const {
@@ -252,7 +269,7 @@ const Embed = props => {
             ref={iframeRef}
             width="100%"
             height="100%"
-            frameborder="0"
+            frameBorder="0"
             allowtransparency="true"
             webkitallowfullscreen="true"
             mozallowfullscreen="true"

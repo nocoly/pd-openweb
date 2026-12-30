@@ -1,4 +1,5 @@
 import React, { Component, Fragment } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import _ from 'lodash';
 import moment from 'moment';
 import 'moment/locale/zh-cn';
@@ -13,7 +14,9 @@ import {
   timeTypes,
   unitTypes,
 } from 'statistics/common/timeUtils';
+import { SYSTEM_DATE_CONTROL_IDS } from 'src/utils/domain/control/date';
 import { formatNumberFromInput } from 'src/utils/domain/control/number';
+import { getCurrentProject } from 'src/utils/services/project';
 
 const { RangePicker } = DatePicker;
 
@@ -51,7 +54,6 @@ export default class TimeModal extends Component {
         endUnit: 1,
       },
       customRangeDay: false,
-      dropdownVisible: false,
     };
   }
   handleSave = () => {
@@ -80,12 +82,7 @@ export default class TimeModal extends Component {
           value={filterRangeId}
           suffixIcon={<Icon icon="expand_more" className="textTertiary Font20" />}
           onChange={value => {
-            this.setState(
-              {
-                filterRangeId: value,
-              },
-              this.handleSave,
-            );
+            this.setState({ filterRangeId: value });
           }}
           options={controls.map(item => ({
             value: item.controlId,
@@ -134,9 +131,6 @@ export default class TimeModal extends Component {
 
                 this.setState(data);
               }}
-              onOpenChange={visible => {
-                this.setState({ dropdownVisible: visible });
-              }}
               options={getTextOptions(newDropdownScopeData)}
             />
             <TimeZoneTag appId={appId} position={{ top: 1, bottom: 1 }} />
@@ -164,15 +158,18 @@ export default class TimeModal extends Component {
     );
   }
   renderRangePicker() {
-    const { rangeValue } = this.state;
+    const { projectId } = this.props;
+    const { rangeValue, filterRangeId } = this.state;
+    const dateFormat = SYSTEM_DATE_CONTROL_IDS.includes(filterRangeId) ? getCurrentProject(projectId).dateFormat : '';
     return (
       <div className="mLeft10">
         <RangePicker
           className="rangePickerInput"
           allowClear={false}
           suffixIcon={null}
-          format="YYYY/MM/DD"
-          value={rangeValue ? rangeValue.split('-').map(item => moment(item)) : null}
+          format={(dateFormat || 'YYYY/MM/DD').replace(/#EN#$/, '')}
+          locale={dateFormat?.includes('#EN#') ? en_US : undefined}
+          value={rangeValue ? rangeValue.split('-').map(item => moment(item, 'YYYY/MM/DD')) : null}
           onChange={date => {
             const [start, end] = date;
             this.setState({
@@ -326,12 +323,10 @@ export default class TimeModal extends Component {
     );
   }
   render() {
-    const { dropdownVisible } = this.state;
     const { visible, onCancel } = this.props;
     return (
       <Modal
         title={_l('时间范围')}
-        style={dropdownVisible ? { top: -100 } : {}}
         width={560}
         className="chartModal"
         open={visible}

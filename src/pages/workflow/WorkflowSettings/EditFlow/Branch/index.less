@@ -4,13 +4,6 @@
     position: relative;
     padding-top: 16px;
     background-color: var(--color-background-secondary);
-    &.workflowBoxPending {
-      .workflowExecBeforeLine {
-        &::before {
-          background-color: var(--color-text-placeholder) !important;
-        }
-      }
-    }
     ~ .workflowLineBtn {
       &::before {
         content: '';
@@ -39,12 +32,6 @@
         width: 1px;
         height: 100%;
         background-color: var(--color-text-placeholder);
-      }
-      &.workflowExecBeforeLine {
-        &::before {
-          width: 3px;
-          background-color: var(--color-primary);
-        }
       }
       > .workflowBox {
         padding-top: 36px !important;

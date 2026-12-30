@@ -5,7 +5,9 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Dropdown as AntdDropdown, Modal, Select, Tooltip } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
+import DeletedSourceMessage from 'src/components/AppSandbox/environment/DeletedSourceMessage';
 import SelectOtherWorksheetDialog from 'src/pages/worksheet/components/SelectWorksheet/SelectOtherWorksheetDialog';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { getDefaultCheckedOption, getDefaultOptions, getOptions } from 'src/utils/domain/control/options';
 import { canEditApp } from 'src/utils/domain/permission/app';
@@ -16,7 +18,7 @@ import MoreOption from './MoreOption';
 import Options from './Options';
 import SelectOptionList from './SelectOptionList';
 
-const OPTION_TYPE = [
+const getOptionTypes = () => [
   {
     value: 1,
     label: _l('自定义'),
@@ -138,6 +140,7 @@ const genDefaultOptionsAndChecked = () => {
 };
 
 export default function SelectOptions(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const { data, onChange, globalSheetInfo = {}, fromPortal = false } = props;
   const { type, controlId, strDefault, enumDefault, enumDefault2, options, dataSource } = data;
   const { appId, projectId } = globalSheetInfo;
@@ -169,6 +172,12 @@ export default function SelectOptions(props) {
   const getOptionDetail = () => {
     worksheetAjax.getCollectionByCollectId({ collectionId: dataSource }).then(({ msg, data, code }) => {
       if (code === 1) {
+        if (isSandboxEnvironment() && !data) {
+          setOptionList(current => ({ ...current, appId: undefined }));
+          setStatus(true);
+          return;
+        }
+
         setMore(getOptions(data).length > 9);
         setOptionList(data);
         setStatus(!data.appName);
@@ -209,7 +218,7 @@ export default function SelectOptions(props) {
       return;
     }
 
-    Modal.confirm({
+    modal.confirm({
       title: _l('转为自定义选项'),
       width: 480,
       content: (
@@ -226,13 +235,14 @@ export default function SelectOptions(props) {
 
   return (
     <SettingItem>
+      {contextHolder}
       <OptionsWrap>
         <div className="title Bold">{_l('选项')}</div>
         <Select
           className="w100"
           disabled={!isNewControl}
           value={dataSource ? 2 : 1}
-          options={OPTION_TYPE}
+          options={getOptionTypes()}
           onChange={value => {
             if (value === 2) {
               setVisible({ selectVisible: true });
@@ -288,14 +298,22 @@ export default function SelectOptions(props) {
             <OptionListItem $isMore={isMore}>
               <div className="title Bold">
                 <div className="name flexColumn breakAll">
-                  <span>
-                    {(optionList || {}).name}
-                    {` ( ${(getOptions(optionList) || []).length} )`}
-                  </span>
-                  {!deleteStatus ? (
-                    <span className="textSecondary">{optionList.appName}</span>
+                  {deleteStatus && isSandboxEnvironment() ? (
+                    <DeletedSourceMessage
+                      appId={optionList.collectionId === dataSource ? optionList.appId : undefined}
+                    />
                   ) : (
-                    <span className="textDisabled">{_l('无所属应用')}</span>
+                    <Fragment>
+                      <span>
+                        {(optionList || {}).name}
+                        {` ( ${(getOptions(optionList) || []).length} )`}
+                      </span>
+                      {!deleteStatus ? (
+                        <span className="textSecondary">{optionList.appName}</span>
+                      ) : (
+                        <span className="textDisabled">{_l('无所属应用')}</span>
+                      )}
+                    </Fragment>
                   )}
                 </div>
                 <div className="operate flexCenter">
@@ -358,7 +376,7 @@ export default function SelectOptions(props) {
                       'hide',
                     );
                     return (
-                      <li>
+                      <li key={key}>
                         <div className="flexCenter flex overflow_ellipsis">
                           {optionList.colorful && <div className="colorWrap" style={{ backgroundColor: color }}></div>}
                           <div className="name flex overflow_ellipsis">{value}</div>

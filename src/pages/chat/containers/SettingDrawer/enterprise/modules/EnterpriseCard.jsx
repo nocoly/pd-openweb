@@ -48,7 +48,12 @@ export default function EnterpriseCard({
   const [loading, setLoading] = useState(false);
   const [userInfo, setUserInfo] = useState({});
   const [editingUserInfo, setEditingUserInfo] = useState(null);
-  const actions = useEnterpriseCardActions({ card, getData, onEdit: setEditingUserInfo, onOpenReportRelation });
+  const { actions, holder: actionsHolder } = useEnterpriseCardActions({
+    card,
+    getData,
+    onEdit: setEditingUserInfo,
+    onOpenReportRelation,
+  });
   const { currentLicense = {}, closedOperatorName, closedTime } = card;
   const { departmentInfos = [], jobInfos = [] } = userInfo;
   const projectStatus = formatProjectStatus(card);
@@ -85,6 +90,7 @@ export default function EnterpriseCard({
 
   return (
     <Fragment>
+      {actionsHolder}
       <div
         className={cx('enterpriseCardItem', { active: showItem, currentProject: isCurrentProject })}
         onClick={handleChangeShow}
@@ -161,18 +167,12 @@ export default function EnterpriseCard({
               <div className="extendItemBox">
                 <div className="extendItemLabel textSecondary">{_l('组织名片')}</div>
                 <div className="extendRight">
-                  <div className="flexRow mBottom8">
-                    <div className="extendRightLabel">{_l('姓名')}</div>
-                    <div>{userInfo.fullname || _l('未填写')}</div>
-                  </div>
-                  <div className="flexRow mBottom8">
-                    <div className="extendRightLabel">{_l('部门')}</div>
-                    <div>{departmentInfos.length ? getItems(departmentInfos, 'departmentName') : _l('未填写')}</div>
-                  </div>
-                  <div className="flexRow">
-                    <div className="extendRightLabel">{_l('职位')}</div>
-                    <div>{jobInfos.length ? getItems(jobInfos, 'jobName') : _l('未填写')}</div>
-                  </div>
+                  <div className="extendRightLabel">{_l('姓名')}</div>
+                  <div>{userInfo.fullname || _l('未填写')}</div>
+                  <div className="extendRightLabel">{_l('部门')}</div>
+                  <div>{departmentInfos.length ? getItems(departmentInfos, 'departmentName') : _l('未填写')}</div>
+                  <div className="extendRightLabel">{_l('职位')}</div>
+                  <div>{jobInfos.length ? getItems(jobInfos, 'jobName') : _l('未填写')}</div>
                 </div>
               </div>
               <div className="extendItemBox textSecondary">

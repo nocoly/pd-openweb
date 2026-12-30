@@ -2,6 +2,8 @@
 import cx from 'classnames';
 import moment from 'moment';
 import { Dropdown } from 'ming-ui/antd-components';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Config from '../../../../config';
 import DatePickerFilter from './datePickerFilter';
 import StatTable from './StatTable';
@@ -68,6 +70,7 @@ export default class Stat extends React.Component {
         placement="bottomRight"
         popupRender={() => (
           <DatePickerFilter
+            dateFormat={getCurrentProject(Config.projectId).dateFormat}
             updateData={data => {
               this.setState({
                 datePickerVisible: false,
@@ -79,7 +82,15 @@ export default class Stat extends React.Component {
         )}
         trigger={['click']}
       >
-        <div className="selectDateInput">{startDate && endDate ? _l('%0 至 %1', startDate, endDate) : ''}</div>
+        <div className="selectDateInput">
+          {startDate && endDate
+            ? _l(
+                '%0 至 %1',
+                formatProjectDate(startDate, Config.projectId, { fallbackFormat: 'YYYY-MM-DD' }),
+                formatProjectDate(endDate, Config.projectId, { fallbackFormat: 'YYYY-MM-DD' }),
+              )
+            : ''}
+        </div>
       </Dropdown>
     );
   }

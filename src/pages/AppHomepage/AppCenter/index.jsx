@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { withRouter } from 'react-router-dom';
 import DocumentTitle from 'react-document-title';
 import _ from 'lodash';
@@ -82,6 +82,7 @@ function AppCenter(props) {
   const [platformSetting, setPlatformSetting] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [myPermissions, setMyPermissions] = useState([]);
+  const permissionRequest = useRef(null);
   const [advancedThemes, setAdvancedThemes] = useState([]);
   const themeChannel = getAdvancedThemeChannel(location.host);
   const themeAssetUrlPrefix = DASHBOARD_THEME_ASSET_URL_PREFIX;
@@ -97,12 +98,23 @@ function AppCenter(props) {
         }
     : {};
   const dashboardColor = getDashboardColor((platformSetting || {}).color);
+
+  // 切换组织后，旧请求的结果不能覆盖当前组织的权限。
+  function loadPermissions(projectId) {
+    permissionRequest.current = projectId === 'external' ? null : getMyPermissions(projectId, false);
+    const request = permissionRequest.current;
+    request
+      ?.then(ids => {
+        if (permissionRequest.current === request) setMyPermissions(ids);
+      })
+      .catch(_.noop);
+  }
+
   useEffect(() => {
     emitter.addListener('CHANGE_CURRENT_PROJECT', changeProject);
     loadPlatformSetting(currentProject.projectId);
     getTodoCount().then(data => setCountData(data));
-    currentProject.project !== 'external' &&
-      getMyPermissions(currentProject.projectId, false).then(permissionIds => setMyPermissions(permissionIds));
+    loadPermissions(currentProject.projectId);
     !window.platformENV.isOverseas &&
       !window.platformENV.isLocal &&
       fetch(`${themeAssetUrlPrefix}/themes.json?${moment().format('YYYY_MM_DD_') + Math.floor(moment().hour() / 24)}`)
@@ -117,6 +129,7 @@ function AppCenter(props) {
         .catch(_.noop);
 
     return () => {
+      permissionRequest.current = null;
       emitter.removeListener('CHANGE_CURRENT_PROJECT', changeProject);
     };
   }, []);
@@ -125,10 +138,10 @@ function AppCenter(props) {
 
   function changeProject(project) {
     getKey() === 'app' && navigateTo('/app/my', false, true);
+    setMyPermissions([]);
     setCurrentProject(project);
     loadPlatformSetting(project.projectId);
-    project.projectId !== 'external' &&
-      getMyPermissions(project.projectId, false).then(permissionIds => setMyPermissions(permissionIds));
+    loadPermissions(project.projectId);
   }
 
   const loadPlatformSetting = projectId => {
@@ -197,6 +210,7 @@ function AppCenter(props) {
           <React.Fragment>
             <DocumentTitle title={_l('工作台')} />
             <Dashboard
+              key={`${md.global.Account.accountId}_${currentProject.projectId}`}
               currentProject={currentProject}
               projectId={currentProject.projectId}
               countData={countData}

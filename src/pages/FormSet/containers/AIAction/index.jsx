@@ -9,6 +9,7 @@ import BtnRangeDrop from 'src/pages/FormSet/components/BtnRangeDrop';
 import MoreOption from 'src/pages/FormSet/components/MoreOption';
 import TrashDialog from 'src/pages/FormSet/components/Trash';
 import { redefineComplexControl } from 'src/utils/domain/control/normalization';
+import { getWorksheetButtonDisplayName } from 'src/utils/services/translation/app';
 import CreateAIActionDialog from './CreateAIActionDialog';
 
 const LoadableEditAIActionDrawer = lazy(() => import('./EditAIActionDrawer'));
@@ -33,7 +34,10 @@ const renderViewScopeText = ({ item = {}, views = [] }) => {
 
   if (viewIds.length > 0) {
     return viewIds
-      .map(viewId => (views.find(view => view.viewId === viewId) || {}).name)
+      .map(viewId => {
+        const view = views.find(view => view.viewId === viewId);
+        return view?.translate_name ?? view?.name;
+      })
       .filter(Boolean)
       .join(',');
   }
@@ -338,6 +342,8 @@ export default function AIAction(props) {
                 useDragHandle
                 canDrag={canDrag}
                 renderItem={({ item, DragHandle }) => {
+                  const displayName = getWorksheetButtonDisplayName(worksheetInfo.appId, item);
+
                   return (
                     <div className="aiActionItem">
                       <DragHandle>
@@ -367,8 +373,8 @@ export default function AIAction(props) {
                           />
                         </div>
                       ) : (
-                        <Tooltip title={item.name}>
-                          <div className="flex ellipsis pRight20">{item.name}</div>
+                        <Tooltip title={displayName}>
+                          <div className="flex ellipsis pRight20">{displayName}</div>
                         </Tooltip>
                       )}
                       <div className="flex">

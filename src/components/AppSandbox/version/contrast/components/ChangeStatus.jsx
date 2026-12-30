@@ -22,8 +22,13 @@ const Status = styled.span`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
+  width: fit-content;
+  min-width: 38px;
+  max-width: 100%;
   height: 24px;
+  padding-inline: 6px;
+  box-sizing: border-box;
+  flex-shrink: 0;
   border-radius: 6px;
   background-color: ${({ $backgroundColor }) => $backgroundColor};
   color: ${({ $color }) => $color};

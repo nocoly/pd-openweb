@@ -4,6 +4,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Checkbox, Popover, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import {
   addUserToSet,
   fetchApproval,
@@ -508,11 +510,7 @@ class UserTable extends React.Component {
   };
 
   renderCon = () => {
-    if (this.props.allCount !== 0) {
-      return this.renderUsers(this.props);
-    } else {
-      return this.renderNullState();
-    }
+    return this.props.allCount === 0 ? null : this.renderUsers(this.props);
   };
 
   renderUsers = props => {
@@ -523,7 +521,7 @@ class UserTable extends React.Component {
       usersCurrentPage = searchAccountIds.filter(user => user.accountId === searchId[0]);
     }
 
-    if (_.isEmpty(usersCurrentPage)) return '';
+    if (_.isEmpty(usersCurrentPage)) return null;
 
     const currentTypeColumnsInfo = this.getCurrentTypeColumnsInfo(columnsInfo);
     const hasHorizontalScroll = this.hasHorizontalScroll(
@@ -535,6 +533,7 @@ class UserTable extends React.Component {
     return usersCurrentPage.map((user, index) => {
       return (
         <UserItem
+          openConfirm={this.props.openConfirm}
           authority={authority}
           user={user}
           projectId={projectId}
@@ -588,6 +587,7 @@ class UserTable extends React.Component {
   render() {
     const {
       isLoading,
+      allCount,
       projectId,
       dispatch,
       typeCursor,
@@ -608,6 +608,8 @@ class UserTable extends React.Component {
         <div className="tbodyContainer" ref={node => (this.tbodyContainer = node)} onScroll={this.bodyScroll}>
           {isLoading ? (
             <LoadDiv size="small" className="mTop30" />
+          ) : allCount === 0 ? (
+            this.renderNullState()
           ) : (
             <table className="usersTable overflowTable" cellSpacing="0">
               <tbody>{this.renderCon()}</tbody>
@@ -689,4 +691,4 @@ const mapStateToProp = state => {
 
 const connectedUserTable = connect(mapStateToProp)(UserTable);
 
-export default connectedUserTable;
+export default withOpeners(connectedUserTable, { openConfirm: useAdminConfirm });

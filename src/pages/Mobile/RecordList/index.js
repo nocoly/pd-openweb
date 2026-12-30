@@ -6,11 +6,12 @@ import { SpinLoading, Tabs } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
 import { WaterMark } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import FixedPage from 'mobile/App/FixedPage.jsx';
 import DocumentTitle from 'mobile/components/DocumentTitle';
 import { AddRecordBtn, BatchOperationBtn } from 'mobile/components/RecordActions';
 import { RecordInfoModal } from 'mobile/Record';
-import { openAddRecord } from 'mobile/Record/addRecord';
+import { useMobileAddRecord } from 'mobile/Record/addRecord';
 import { addNewRecord } from 'src/pages/worksheet/redux/actions';
 import { updateHierarchyConfigLevel } from 'src/pages/worksheet/views';
 import { VIEW_DISPLAY_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -345,7 +346,7 @@ let RecordList = class RecordList extends Component {
                           defaultFormDataEditable: true,
                         }
                       : {};
-                  openAddRecord({
+                  this.props.openMobileAddRecord({
                     ...param,
                     className: 'full',
                     worksheetInfo,
@@ -442,7 +443,7 @@ let RecordList = class RecordList extends Component {
   }
 };
 RecordList = withRouter(AppPermissions(RecordList));
-export default connect(
+const ConnectedRecordList = connect(
   state => ({
     ..._.pick(
       state.mobile,
@@ -487,3 +488,5 @@ export default connect(
       dispatch,
     ),
 )(RecordList);
+
+export default withOpeners(ConnectedRecordList, { openMobileAddRecord: useMobileAddRecord });

@@ -5,6 +5,7 @@ import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Skeleton } from 'ming-ui/antd-components';
 import { navigateTo } from 'src/router/navigation/navigateTo';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import SideAppGroup from './SideAppGroup';
 import './index.less';
 
@@ -207,55 +208,53 @@ export default function SideContent(props) {
         />
       </div>
 
-      <div className="flexRow cooperateWrap">
-        {NATIVE_MODULES.filter(
-          item =>
-            !(
-              (item.id === 'hr' && !md.global.Account.hrVisible) ||
-              md.global.SysSettings.forbidSuites.indexOf(item.key) > -1
-            ),
-        ).map(item => (
-          <div
-            className="cooperateItem flex"
-            onClick={() => {
-              item.id === 'hr' ? window.open(item.href) : navigateTo(item.href);
-            }}
-          >
-            <Icon
-              icon={item.icon}
-              className="Font20"
-              style={{
-                color: item.color,
+      {!isSandboxEnvironment() && (
+        <div className="flexRow cooperateWrap">
+          {NATIVE_MODULES.filter(
+            item =>
+              !(
+                (item.id === 'hr' && !md.global.Account.hrVisible) ||
+                md.global.SysSettings.forbidSuites.indexOf(item.key) > -1
+              ),
+          ).map(item => (
+            <div
+              key={item.id}
+              className="cooperateItem flex"
+              onClick={() => {
+                item.id === 'hr' ? window.open(item.href) : navigateTo(item.href);
               }}
-            />
-            <div className="textTertiary mTop5">{item.text}</div>
-          </div>
-        ))}
-      </div>
+            >
+              <Icon
+                icon={item.icon}
+                className="Font20"
+                style={{
+                  color: item.color,
+                }}
+              />
+              <div className="textTertiary mTop5">{item.text}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="foldAllWrap" onClick={() => onExpandCollapse()}>
         {expandKeys.length === 0 ? _l('全部展开') : _l('全部收起')}
       </div>
 
-      {loading && posX !== 0 ? (
-        <Skeleton
-          className="pAll20"
-          active
-          paragraph={{
-            rows: 9,
-            width: ['60%', '30%', '40%', '60%', '30%', '40%', '60%', '30%', '40%'],
-          }}
-        />
-      ) : (
-        <div
-          style={{
-            height: '100%',
-            overflowY: 'auto',
-          }}
-        >
-          {renderAppGroups()}
-        </div>
-      )}
+      <div className="sideAppList">
+        {loading && posX !== 0 ? (
+          <Skeleton
+            className="pAll20"
+            active
+            paragraph={{
+              rows: 9,
+              width: ['60%', '30%', '40%', '60%', '30%', '40%', '60%', '30%', '40%'],
+            }}
+          />
+        ) : (
+          renderAppGroups()
+        )}
+      </div>
     </Fragment>
   );
 }

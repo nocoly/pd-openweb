@@ -1,9 +1,9 @@
-import React, { useContext } from 'react';
+import React from 'react';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon } from 'ming-ui';
-import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import { FROM } from '../../../../core/config';
 import './style.less';
@@ -31,7 +31,7 @@ const relationDelArr = [
 
 const RelationList = props => {
   const { data, from, disabled, onDelete } = props;
-  const { openPreviewAttachments = previewAttachments } = useContext(RecordInfoContext) || props;
+  const { openPreviewAttachments } = props;
 
   const handleLinkClick = (item, e) => {
     const { type } = item;
@@ -134,4 +134,4 @@ const RelationList = props => {
   return <ul className="customFormRelationList">{data.map((item, i) => renderItem(item, i))}</ul>;
 };
 
-export default RelationList;
+export default withOpeners(RelationList, { openPreviewAttachments: usePreviewAttachments });

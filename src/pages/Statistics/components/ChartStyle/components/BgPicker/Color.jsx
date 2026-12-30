@@ -1,6 +1,6 @@
 import React from 'react';
 import { ColorPicker } from 'ming-ui';
-import { replaceColor } from 'statistics/Charts/NumberChart';
+import { replaceColor } from 'statistics/Charts/NumberChart/transform';
 
 export default props => {
   const { themeColor, value, colorPickerRef, config, onChange } = props;

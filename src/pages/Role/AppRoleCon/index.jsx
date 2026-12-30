@@ -5,7 +5,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
 import LoadDiv from 'ming-ui/components/LoadDiv';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import AppAjax from 'src/api/appManagement';
 import * as actions from 'src/pages/Role/AppRoleCon/redux/actions';
 import { ROLE_CONFIG } from 'src/pages/Role/config';
@@ -47,7 +48,7 @@ class Con extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
-      tab: 'user',
+      tab: props.initialRoleId && props.canEditApp ? 'roleSet' : 'user',
       rolesVisibleConfig: null,
       notify: false,
     };
@@ -67,7 +68,7 @@ class Con extends React.Component {
       canEditUser,
       appId,
     });
-    if (!isAdmin) {
+    if (!isAdmin && !(this.props.initialRoleId && canEditApp)) {
       this.setState({
         tab: 'user',
       });
@@ -151,7 +152,7 @@ class Con extends React.Component {
       },
     } = this.props;
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       showMoreInvite: false,
       SelectUserSettings: {
         projectId,
@@ -204,6 +205,7 @@ class Con extends React.Component {
                 .map(o => {
                   return (
                     <span
+                      key={o.key}
                       className={cx('tab Hand Font14 Bold', { cur: this.state.tab === o.key })}
                       id={`tab_${o.key}`}
                       onClick={() => {
@@ -226,7 +228,7 @@ class Con extends React.Component {
                   );
                 })}
             </div>
-            <div className="flexRow alignItemsCenter" style={{ 'justify-content': 'flex-end' }}>
+            <div className="flexRow alignItemsCenter" style={{ justifyContent: 'flex-end' }}>
               {(canEditApp || canEditUser) && (
                 <div className="flexRow pRight20 actCheckCon">
                   <Tooltip
@@ -299,4 +301,6 @@ const mapStateToProps = state => ({
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
 
-export default connect(mapStateToProps, mapDispatchToProps)(Con);
+export default withOpeners(connect(mapStateToProps, mapDispatchToProps)(Con), {
+  openDialogSelectUser: useDialogSelectUser,
+});

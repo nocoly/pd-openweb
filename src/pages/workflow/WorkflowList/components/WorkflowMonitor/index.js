@@ -1,8 +1,9 @@
 import React, { Component } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowMonitor from 'src/pages/workflow/api/processVersion.js';
-import checkIsAppAdmin from 'src/components/checkIsAppAdmin';
+import { useCheckIsAppAdmin } from 'src/components/checkIsAppAdmin';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import ExecutionDetails from './ExecutionDetails';
 import HistoryChart from './HistoryChart';
@@ -18,7 +19,7 @@ const MonitorWrap = styled.div`
   flex: 1;
   position: relative;
 `;
-export default class WorkflowMonitor extends Component {
+class WorkflowMonitor extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -182,7 +183,7 @@ export default class WorkflowMonitor extends Component {
           changeSorter={this.changeSorter}
           updateDetailList={this.updateDetailList}
           checkIsAppAdmin={(appId, id, name) =>
-            checkIsAppAdmin({
+            this.props.openCheckIsAppAdmin({
               appId,
               title: _l('管理工作流“%0”', name),
               description: _l('如果你不是工作流所在应用的管理员，需要将自己加为管理员以获得权限'),
@@ -200,3 +201,5 @@ export default class WorkflowMonitor extends Component {
     );
   }
 }
+
+export default withOpeners(WorkflowMonitor, { openCheckIsAppAdmin: useCheckIsAppAdmin });

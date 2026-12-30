@@ -99,6 +99,19 @@
         opacity: 0.5;
       }
     }
+    &.batchNode {
+      display: inline-flex;
+      align-items: center;
+      width: @node-width + 32px;
+      .userItem {
+        flex: 1;
+        min-width: 0;
+      }
+      .reportRelationNodeCheckbox {
+        margin-left: 8px;
+        margin-right: 2px;
+      }
+    }
   }
 
   .circle (@border-type: solid) {

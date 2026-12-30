@@ -452,7 +452,7 @@ export default {
     return mdyAPI('Order', 'AddThreePartPayOrderLog', args, options);
   },
   /**
-   * 余额/信用点支付
+   * 余额/信用点支付；仅在最终扣费成功后旁路记录余额结算事件。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 网络id
    * @param {string} args.orderId 订单id

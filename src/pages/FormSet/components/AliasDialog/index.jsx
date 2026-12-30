@@ -22,6 +22,19 @@ const CONFIG = {
   },
 };
 
+function BatchGenerateButton({ onGenerate }) {
+  const [modal, contextHolder] = Modal.useModal();
+
+  return (
+    <>
+      {contextHolder}
+      <i className="batchAlias mLeft10 InlineBlock Hand" onClick={() => onGenerate(modal.confirm)}>
+        {_l('批量生成')}
+      </i>
+    </>
+  );
+}
+
 export default function AliasDialog(props) {
   const { onClose, data = [], worksheetId, appId, controlTypeList: controlTypeListProp = [], type = 'control' } = props;
   const isEditControl = type === 'control';
@@ -82,42 +95,45 @@ export default function AliasDialog(props) {
     };
   }, []);
 
-  const onBatchGenerate = useCallback(() => {
-    if (loadingRef.current) return;
+  const onBatchGenerate = useCallback(
+    openConfirm => {
+      if (loadingRef.current) return;
 
-    Modal.confirm({
-      title: _l('确定批量生成别名？'),
-      content: isEditControl
-        ? _l('根据字段名的拼音自动生成别名，若字段名为英文则直接取字段名作为别名，此操作不会影响已设置的别名。')
-        : _l('根据视图名的拼音自动生成别名，若视图名为英文则直接取视图名作为别名，此操作不会影响已设置的别名。'),
-      onOk: () => {
-        loadingRef.current = true;
-        sheetAjax[isEditControl ? 'editGenerateControlsDefaultAlias' : 'editGenerateViewDefaultAlias'](
-          isEditControl
-            ? {
-                worksheetId,
-                appId,
+      openConfirm({
+        title: _l('确定批量生成别名？'),
+        content: isEditControl
+          ? _l('根据字段名的拼音自动生成别名，若字段名为英文则直接取字段名作为别名，此操作不会影响已设置的别名。')
+          : _l('根据视图名的拼音自动生成别名，若视图名为英文则直接取视图名作为别名，此操作不会影响已设置的别名。'),
+        onOk: () => {
+          loadingRef.current = true;
+          sheetAjax[isEditControl ? 'editGenerateControlsDefaultAlias' : 'editGenerateViewDefaultAlias'](
+            isEditControl
+              ? {
+                  worksheetId,
+                  appId,
+                }
+              : {
+                  worksheetId,
+                },
+          )
+            .then(res => {
+              if (!mountedRef.current) return;
+              setAliasData(res.data.controls || res.data);
+              setIsUpdate(true);
+            })
+            .catch(_requestError2 => {
+              if (mountedRef.current) {
+                alertIfNotUnauthorized(_requestError2, _l('生成失败'), 2);
               }
-            : {
-                worksheetId,
-              },
-        )
-          .then(res => {
-            if (!mountedRef.current) return;
-            setAliasData(res.data.controls || res.data);
-            setIsUpdate(true);
-          })
-          .catch(_requestError2 => {
-            if (mountedRef.current) {
-              alertIfNotUnauthorized(_requestError2, _l('生成失败'), 2);
-            }
-          })
-          .finally(() => {
-            loadingRef.current = false;
-          });
-      },
-    });
-  }, [worksheetId, appId, isEditControl]);
+            })
+            .finally(() => {
+              loadingRef.current = false;
+            });
+        },
+      });
+    },
+    [worksheetId, appId, isEditControl],
+  );
 
   const onChangeAlias = useCallback(
     (value, item) => {
@@ -208,9 +224,7 @@ export default function AliasDialog(props) {
           <span>{_l('类型')}</span>
           <span>
             {isEditControl ? _l('字段别名') : _l('视图别名')}
-            <i className="batchAlias mLeft10 InlineBlock Hand" onClick={onBatchGenerate}>
-              {_l('批量生成')}
-            </i>
+            <BatchGenerateButton onGenerate={onBatchGenerate} />
           </span>
         </div>
         {aliasData.map((item, i) => {

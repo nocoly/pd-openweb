@@ -1,4 +1,5 @@
 import _ from 'lodash';
+import { normalizeComputeWebsiteUrl } from 'src/utils/domain/compute/websiteUrl';
 import { transferValue } from 'src/utils/domain/control/value';
 import { getEmbedValue } from 'src/utils/services/app/embed';
 
@@ -128,6 +129,41 @@ export const transferExternalLinkUrl = (urlTemplate, projectId, appId) => {
   });
   return transferUrl;
 };
+
+export function openExternalLink(urlTemplate, projectId, appId) {
+  const url = typeof urlTemplate === 'string' && transferExternalLinkUrl(urlTemplate, projectId, appId);
+
+  if (!url || !url.trim()) {
+    alert(_l('无法获取外部链接'), 2);
+    return;
+  }
+
+  window.open(url);
+}
+
+export function openComputePage({ urlTemplate }) {
+  let url;
+
+  try {
+    url = normalizeComputeWebsiteUrl(urlTemplate);
+  } catch {
+    url = '';
+  }
+
+  if (!url) {
+    alert(_l('无法获取网站应用地址'), 2);
+    return;
+  }
+
+  const tab = window.open(url, '_blank');
+
+  if (!tab) {
+    alert(_l('请允许浏览器弹出窗口后重试'), 3);
+    return;
+  }
+
+  tab.opener = null;
+}
 
 /** 根据关键字筛选应用名称。 */
 export const getFilterApps = (apps, keywords) => {

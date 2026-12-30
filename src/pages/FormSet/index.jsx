@@ -4,10 +4,12 @@ import _ from 'lodash';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
 import LoadDiv from 'ming-ui/components/LoadDiv';
 import sheetAjax from 'src/api/worksheet';
+import DeliveryRefresh from 'src/components/Agent/host/DeliveryRefresh';
 import ErrorState from 'src/components/errorPage/errorState';
 import Header from 'src/components/worksheetConfigHeader';
 import { navigateToApp } from 'src/pages/widgetConfig/navigation';
-import { getTranslateInfo } from 'src/utils/services/app';
+import { useProvideWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
+import { ensureAppLangData, getTranslateInfo } from 'src/utils/services/app';
 import { replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
 import { MODULE_TYPE_TO_NAME } from './config';
 import AIAction from './containers/AIAction';
@@ -17,6 +19,7 @@ import CustomBtnFormSet from './containers/CustomBtnFormSet';
 import EditProtect from './containers/EditProtect';
 import FormIndexSetting from './containers/FormIndexSetting';
 import FunctionalSwitch from './containers/FunctionalSwitch';
+import ImportTemplate from './containers/ImportTemplate';
 import Print from './containers/Print';
 import Share from './containers/Share';
 import Sidenav from './containers/Sidenav';
@@ -24,7 +27,7 @@ import SubmitFormSetting from './containers/SubmitFormSetting/index';
 import './index.less';
 
 export default function FormSet(props) {
-  const { match = { params: {} } } = props;
+  const { match = { params: {} }, location } = props;
   const { worksheetId, type = '' } = match.params;
 
   const [worksheetName, setWorksheetName] = useState('');
@@ -35,6 +38,22 @@ export default function FormSet(props) {
   const [noRight, setNoRight] = useState(false);
   const mountedRef = useRef(false);
   const requestIdRef = useRef(0);
+
+  // 表单设置 URL 上只有 worksheetId，所属应用来自 getWorksheetInfo，靠这里上报运行时位置。
+  useProvideWorkspaceEnv(
+    worksheetInfo.appId && worksheetInfo.worksheetId === worksheetId
+      ? {
+          projectId: worksheetInfo.projectId,
+          appId: worksheetInfo.appId,
+          // 应用名与应用内展示同口径先走多语言替换；取不到则留空不传（该字段可选）
+          appName: getTranslateInfo(worksheetInfo.appId, null, worksheetInfo.appId).name || worksheetInfo.appName,
+          itemType: 'worksheet',
+          itemId: worksheetId,
+          itemName: worksheetInfo.name,
+          scene: 'formSet',
+        }
+      : null,
+  );
 
   const getWorksheetInfo = useCallback(() => {
     const requestId = requestIdRef.current + 1;
@@ -49,8 +68,16 @@ export default function FormSet(props) {
         getViews: true,
         getSwitchPermit: true,
       })
-      .then(data => {
+      .then(async data => {
         if (!mountedRef.current || requestId !== requestIdRef.current) return;
+
+        // 0：非成员 1：表负责人（弃用） 2：管理员 3：成员 4:开发者 6:开发者+运营者
+        const canEdit = [2, 4, 6].includes(data.roleType);
+
+        if (canEdit) {
+          await ensureAppLangData(data.appId);
+          if (!mountedRef.current || requestId !== requestIdRef.current) return;
+        }
 
         data.name = getTranslateInfo(data.appId, null, worksheetId).name || data.name;
         data.template.controls = replaceControlsTranslateInfo(data.appId, worksheetId, data.template.controls);
@@ -62,8 +89,7 @@ export default function FormSet(props) {
           clearSpecificKeys: ['Worksheet_GetWorksheetInfo', 'Worksheet_GetWorksheetById'],
         });
 
-        //0：非成员 1：表负责人（弃用） 2：管理员 3：成员 4:开发者 6:开发者+运营者
-        if (![2, 4, 6].includes(data.roleType)) {
+        if (!canEdit) {
           setNoRight(true);
           setLoading(false);
         } else {
@@ -72,7 +98,13 @@ export default function FormSet(props) {
           setLoading(false);
           setWorksheetControls(data.template.controls);
           setWorksheetRuleControls(controls);
-          setWorksheetInfo(data);
+          setWorksheetInfo({
+            ...data,
+            views: data.views?.map(view => ({
+              ...view,
+              translate_name: view.translate_name ?? getTranslateInfo(data.appId, null, view.viewId).name,
+            })),
+          });
         }
       });
   }, [worksheetId]);
@@ -109,9 +141,16 @@ export default function FormSet(props) {
       case 'alias':
         return <Alias {...param} />;
       case 'display':
-        return <ColumnRules {...{ worksheetControls, worksheetRuleControls, worksheetInfo, loading, noRight }} />;
+        return (
+          <ColumnRules
+            {...{ worksheetControls, worksheetRuleControls, worksheetInfo, loading, noRight }}
+            ruleId={new URLSearchParams(location?.search).get('ruleId')}
+          />
+        );
       case 'printTemplate':
         return <Print {...param} />;
+      case 'importTemplate':
+        return <ImportTemplate {...param} />;
       case 'functionalSwitch':
         return <FunctionalSwitch {...param} />;
       case 'customAction':
@@ -167,7 +206,9 @@ export default function FormSet(props) {
           <DocumentTitle
             title={_l('表单设置 - %0 - %1', MODULE_TYPE_TO_NAME[type || 'submitForm'], worksheetName || '')}
           />
-          <ErrorBoundary>{renderCon(type)}</ErrorBoundary>
+          <DeliveryRefresh worksheetId={worksheetId} settingType={type}>
+            <ErrorBoundary>{renderCon(type)}</ErrorBoundary>
+          </DeliveryRefresh>
         </div>
       )}
     </div>

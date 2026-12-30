@@ -3,7 +3,6 @@ import { assign, isEmpty, isObject, trim } from 'lodash';
 import _ from 'lodash';
 import moment from 'moment';
 import qs from 'query-string';
-import { Modal } from 'ming-ui/antd-components';
 import { sanitizePostMessageHtml } from 'src/utils/core/sanitizeHtml';
 import { NODE_SORT_BY, NODE_SORT_TYPE, PICK_TYPE, ROOT_PERMISSION_TYPE } from '../constant/enum';
 
@@ -258,6 +257,7 @@ export function confirm(
   yesText = undefined,
   noText = undefined,
   options = {},
+  openConfirm,
 ) {
   return new Promise((resolve, reject) => {
     const container = {};
@@ -276,7 +276,7 @@ export function confirm(
       container.cancelText = noText;
     }
 
-    Modal.confirm({
+    openConfirm({
       ...options,
       wrapClassName: Math.random(),
       title: header,

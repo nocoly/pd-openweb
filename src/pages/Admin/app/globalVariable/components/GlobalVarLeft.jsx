@@ -73,6 +73,7 @@ export default function GlobalVarLeft(props) {
               appList.map(app => {
                 return (
                   <div
+                    key={app.appId}
                     className={cx('listItem', { isActive: activeItem === app.appId })}
                     onClick={() => onSelect(app.appId)}
                   >

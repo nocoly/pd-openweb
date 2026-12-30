@@ -3,12 +3,15 @@ import { generate } from '@ant-design/colors';
 import _ from 'lodash';
 import { array, bool, element, func, string } from 'prop-types';
 import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import homeAppAjax from 'src/api/homeApp';
 import { mapAttachmentForRequest } from 'src/components/Agent/agentService';
+import { queueInitialPrompt } from 'src/components/Agent/promptAgents';
 import { MINGO_TASK_TYPE } from 'src/components/Mingo/ChatBot/enum';
 import { canBuildAppWithMingo } from 'src/components/Mingo/permission';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { navigateTo } from 'src/router/navigation/navigateTo';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { emitter } from 'src/utils/platform/browser/dom';
@@ -23,7 +26,7 @@ const LoadableDialogImportExcelCreate = lazy(() => import('src/pages/worksheet/c
 const LoadableExternalLinkDialog = lazy(() => import('./ExternalLinkDialog'));
 const LoadableImportApp = lazy(() => import('src/pages/Admin/app/appManagement/modules/ImportApp.jsx'));
 
-export default class AddAppItem extends Component {
+class AddAppItem extends Component {
   static propTypes = {
     createAppFromEmpty: func,
     projectId: string,
@@ -41,6 +44,15 @@ export default class AddAppItem extends Component {
 
   state = { createEntryVisible: false, externalLinkDialogVisible: false, createAppDialogVisible: false };
 
+  componentDidMount() {
+    this.unmounted = false;
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
+    this.resolveCreateDB?.(null);
+  }
+
   // AI 创建：把首条消息（与已上传附件）交给全局 Mingo 抽屉内的 Agent，唤起后自动提交进入 plan 流程
   handleAiSubmit = (text, attachments) => {
     const { groupId } = this.props;
@@ -48,8 +60,7 @@ export default class AddAppItem extends Component {
     const uploaded = (attachments || []).filter(f => f.status === 'uploaded').map(mapAttachmentForRequest);
 
     if (!trimmed && !uploaded.length) return;
-    window.mingoInitialMessage = trimmed;
-    window.mingoInitialAttachments = uploaded;
+    queueInitialPrompt({ message: trimmed, attachments: uploaded, agentName: 'app-plan-builder' });
 
     // 分组内创建：把分组 id 交接给 Agent，拼进 stream context.groupId，让新建应用归入该分组
     window.mingoInitialGroupId = groupId;
@@ -61,7 +72,9 @@ export default class AddAppItem extends Component {
 
   // 「更多创建方式」入口，复用原有 handler 与子弹窗，保留原 feature 门禁
   buildCreateActions = () => {
-    const { projectId, myPermissions = [] } = this.props;
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
+    const { projectId, myPermissions = [], inline } = this.props;
     const hasAppResourceAuth = hasPermission(myPermissions, PERMISSION_ENUM.APP_RESOURCE_SERVICE);
     const importFeatureType = getFeatureStatus(projectId, VersionProductType.appImportExport);
     const hasDataBase =
@@ -105,14 +118,16 @@ export default class AddAppItem extends Component {
         id: 'importExcelCreateApp',
         variant: 'row',
         icon: 'new_excel',
-        title: _l('从Excel创建'),
+        title: inline ? _l('从Excel创建') : _l('从 Excel 创建'),
+        desc: _l('将 Excel 数据转换为应用'),
         onClick: () => this.setState({ dialogImportExcel: true }),
       },
       {
         id: 'installLoacal',
         variant: 'row',
         icon: 'worksheet_import',
-        title: _l('导入MDY文件'),
+        title: inline ? _l('导入MDY文件') : _l('导入 MDY 文件'),
+        desc: _l('导入已有的应用文件'),
         hidden: !importFeatureType,
         onClick: () => {
           if (importFeatureType === 2) {
@@ -128,6 +143,7 @@ export default class AddAppItem extends Component {
         variant: 'row',
         icon: 'add_link',
         title: _l('添加外部链接'),
+        desc: _l('将外部网站添加为应用入口'),
         onClick: () => this.setState({ externalLinkDialogVisible: true }),
       },
     ];
@@ -163,13 +179,12 @@ export default class AddAppItem extends Component {
     }
   };
 
-  handleAiCreateApp = data => {
-    const { createAppDbInstanceId } = this.state;
+  handleAiCreateApp = (data, dbInstanceId = this.state.createAppDbInstanceId) => {
     const { projectId } = this.props;
     const COLORS = getThemeColors(projectId);
     const iconColor = COLORS[_.random(0, COLORS.length - 1)];
     const lightColor = generate(iconColor)[0];
-    this.props.createAppFromEmpty(
+    return this.props.createAppFromEmpty(
       {
         projectId,
         icon: '0_lego',
@@ -177,13 +192,30 @@ export default class AddAppItem extends Component {
         navColor: iconColor,
         lightColor,
         permissionType: 200,
-        dbInstanceId: createAppDbInstanceId,
+        dbInstanceId,
         ...data,
       },
       appId => {
         navigateTo('/app/' + appId);
       },
     );
+  };
+
+  // 内嵌表单提交后再选择数据库，取消选择时保留表单。
+  handleCreateApp = async data => {
+    const { projectId, myPermissions = [] } = this.props;
+    let dbInstanceId;
+
+    if (
+      getFeatureStatus(projectId, VersionProductType.dataBase) === '1' &&
+      (!window.platformENV.isPlatform || window.platformENV.isHap) &&
+      hasPermission(myPermissions, PERMISSION_ENUM.APP_RESOURCE_SERVICE)
+    ) {
+      dbInstanceId = await this.getMyDbInstances('createApp');
+      if (dbInstanceId === null) return false;
+    }
+
+    return this.handleAiCreateApp(data, dbInstanceId);
   };
 
   renderImportApp = () => {
@@ -228,7 +260,10 @@ export default class AddAppItem extends Component {
     const { openDBInstanceFrom, importAppParams } = this.state;
     this.setState({ DBInstancesDialog: false, openDBInstanceFrom: undefined });
 
-    if (openDBInstanceFrom === 'createFromEmpty') {
+    if (openDBInstanceFrom === 'createApp') {
+      this.resolveCreateDB?.(dbInstanceId);
+      this.resolveCreateDB = null;
+    } else if (openDBInstanceFrom === 'createFromEmpty') {
       this.setState({
         createAppDialogVisible: true,
         createAppDbInstanceId: dbInstanceId,
@@ -243,6 +278,12 @@ export default class AddAppItem extends Component {
         },
       );
     }
+  };
+
+  handleCancelDB = () => {
+    this.resolveCreateDB?.(null);
+    this.resolveCreateDB = null;
+    this.setState({ DBInstancesDialog: false, openDBInstanceFrom: undefined });
   };
 
   renderDBInstances = () => {
@@ -262,20 +303,37 @@ export default class AddAppItem extends Component {
         visible={DBInstancesDialog}
         options={options}
         onOk={this.handleSelectedDB}
-        onCancel={() => this.setState({ DBInstancesDialog: false, openDBInstanceFrom: undefined })}
+        onCancel={this.handleCancelDB}
       />
     );
   };
 
   handleAddAppItemClick = e => {
     e.stopPropagation();
-    this.setState({ createEntryVisible: true });
+    this.setState({ createEntryVisible: true, createEntryMethod: undefined });
+  };
+
+  handleComputeClick = () => {
+    const { projectId } = this.props;
+
+    if (isSandboxEnvironment() || getFeatureStatus(projectId, VersionProductType.compute) !== '1') return;
+
+    this.setState({ createEntryVisible: true, createEntryMethod: 'compute' });
   };
 
   getMyDbInstances = async from => {
     const res = await homeAppAjax.getMyDbInstances({
       projectId: this.props.projectId,
     });
+
+    if (from === 'createApp') {
+      if (this.unmounted) return null;
+      if (!res?.length) return '';
+      return new Promise(resolve => {
+        this.resolveCreateDB = resolve;
+        this.setState({ DBInstances: res, DBInstancesDialog: true, openDBInstanceFrom: from });
+      });
+    }
 
     if (res && res.length) {
       this.setState({
@@ -295,7 +353,13 @@ export default class AddAppItem extends Component {
 
   render() {
     const { inline, groupId, projectId, groupType, children, className = '', createAppFromEmpty } = this.props;
-    const { createEntryVisible, dialogImportExcel, externalLinkDialogVisible, createAppDialogVisible } = this.state;
+    const {
+      createEntryVisible,
+      dialogImportExcel,
+      externalLinkDialogVisible,
+      createAppDialogVisible,
+      createEntryMethod,
+    } = this.state;
 
     return (
       <React.Fragment>
@@ -308,6 +372,7 @@ export default class AddAppItem extends Component {
               showAi={canBuildAppWithMingo(projectId)}
               actions={this.buildCreateActions()}
               onAiSubmit={this.handleAiSubmit}
+              onComputeClick={this.handleComputeClick}
             />
           </Suspense>
         ) : children ? (
@@ -322,6 +387,11 @@ export default class AddAppItem extends Component {
           <Suspense fallback={null}>
             <LoadableCreateAppEntryDialog
               projectId={projectId}
+              myPermissions={this.props.myPermissions}
+              initialMethod={createEntryMethod}
+              onSave={this.handleCreateApp}
+              createAppFromEmpty={createAppFromEmpty}
+              databaseSelector={this.renderDBInstances()}
               showAi={canBuildAppWithMingo(projectId)}
               actions={this.buildCreateActions()}
               onAiSubmit={this.handleAiSubmit}
@@ -350,7 +420,7 @@ export default class AddAppItem extends Component {
           </Suspense>
         )}
         {this.renderImportApp()}
-        {this.renderDBInstances()}
+        {!createEntryVisible && this.renderDBInstances()}
         {externalLinkDialogVisible && (
           <Suspense fallback={null}>
             <LoadableExternalLinkDialog
@@ -364,3 +434,4 @@ export default class AddAppItem extends Component {
     );
   }
 }
+export default withOpeners(AddAppItem, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });

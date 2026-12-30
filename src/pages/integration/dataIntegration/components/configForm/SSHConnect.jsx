@@ -124,6 +124,7 @@ const DialogWrapper = styled.div`
 `;
 
 export default function SSHConnect(props) {
+  const [modal, modalContextHolder] = Modal.useModal();
   const { data = {}, onChange, projectId, setSubmitDisabled, disabled } = props;
   const [sshOptions, setSshOptions] = useState([]);
   const sshSelectRef = useRef();
@@ -224,7 +225,7 @@ export default function SSHConnect(props) {
 
   const onDelete = (e, option) => {
     e.stopPropagation();
-    Modal.confirm({
+    modal.confirm({
       title: <span className="textError">{_l('删除SSH连接')}</span>,
       content: _l('确认要删除该SSH连接吗？'),
       okButtonProps: {
@@ -267,6 +268,7 @@ export default function SSHConnect(props) {
 
   return (
     <Wrapper>
+      {modalContextHolder}
       <SSHCheckbox
         disabled={disabled}
         checked={!!data.enableSsh}

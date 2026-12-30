@@ -1,9 +1,11 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import { LoadDiv } from 'ming-ui';
-import { ConfigProvider, Input, Modal, Spin } from 'ming-ui/antd-components';
+import { ConfigProvider, Input, Spin } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import transferController from 'src/api/transfer';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import Empty from '../../common/TableEmpty';
 import PaginationWrap from '../../components/PaginationWrap';
 import Config from '../../config';
@@ -12,7 +14,7 @@ import './index.less';
 
 const { Search } = Input;
 
-export default class OutsourcingList extends Component {
+class OutsourcingList extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -144,7 +146,7 @@ export default class OutsourcingList extends Component {
 
   //移除成员
   handleDelete = accountId => {
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('您确定要将成员从各个模块移除吗?')}</span>,
       content: _l(
         '您选择的成员可能有任务负责人/群组管理员，移除后相关负责人将替换为企业小秘书（企业小秘书作为暂时接管相关模块的负责人，后续成员可根据自己的需求随时进行替换）',
@@ -211,7 +213,7 @@ export default class OutsourcingList extends Component {
             url = '/apps/kc/';
         }
 
-        Modal.confirm({
+        this.props.openConfirm({
           content: <DetailDialog data={data.list} typeName={typeName} url={url} urlDetail={urlDetail} />,
           footer: null,
         });
@@ -294,3 +296,5 @@ export default class OutsourcingList extends Component {
     );
   }
 }
+
+export default withOpeners(OutsourcingList, { openConfirm: useAdminConfirm });

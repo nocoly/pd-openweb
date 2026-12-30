@@ -1,5 +1,4 @@
-﻿import { dialogSelectUser } from 'ming-ui/functions';
-import chatController from 'src/api/chat';
+﻿import chatController from 'src/api/chat';
 import groupController from 'src/api/group';
 import taskCenterController from 'src/api/taskCenter';
 
@@ -72,11 +71,11 @@ export function createNewTask(openCreateTask) {
   });
 }
 
-export function createNewChat() {
+export function createNewChat(openDialogSelectUser) {
   return new Promise((resolve, reject) => {
     let selectionSubmitted = false;
 
-    dialogSelectUser({
+    openDialogSelectUser({
       sourceId: 0,
       fromType: 0,
       showMoreInvite: false,

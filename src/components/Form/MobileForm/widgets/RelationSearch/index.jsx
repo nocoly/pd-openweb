@@ -7,8 +7,9 @@ import { LoadDiv } from 'ming-ui';
 import { Skeleton } from 'ming-ui/antd-components';
 import sheetAjax from 'src/api/worksheet';
 import { RecordInfoModal } from 'mobile/Record';
-import { openAddRecord } from 'mobile/Record/addRecord';
+import { useMobileAddRecord } from 'mobile/Record/addRecord';
 import { WithoutRows } from 'mobile/RecordList/SheetRows';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import { RELATION_SEARCH_SHOW_TYPE } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
 import { RECORD_INFO_FROM } from 'src/utils/domain/worksheet/constants';
@@ -187,6 +188,7 @@ const RowHeightPopupContent = styled.div`
 `;
 
 export default function RelationSearch(props) {
+  const { open: openMobileAddRecord, holder: mobileAddRecordHolder } = useMobileAddRecord();
   const {
     isDialog,
     from,
@@ -274,10 +276,23 @@ export default function RelationSearch(props) {
           relationWorksheetId: worksheetId,
         })
         .then(res => {
+          if (isAppSandboxNotEnabled(res.resultCode)) {
+            if (requestId !== cache.current.loadRequestId) return null;
+
+            setState(oldState => ({
+              ...oldState,
+              worksheetResultCode: res.resultCode,
+              loading: false,
+              isLoadingMore: false,
+            }));
+            return null;
+          }
+
           setWorksheetAllowAdd(res.allowAdd);
           return _.get(res, 'template.controls') || [];
         });
-      setState(oldState => ({ ...oldState, controls: relationControls }));
+      if (relationControls === null) return;
+      setState(oldState => ({ ...oldState, controls: relationControls, worksheetResultCode: undefined }));
     }
 
     if (requestId !== cache.current.loadRequestId) return;
@@ -330,7 +345,11 @@ export default function RelationSearch(props) {
       const responseRecords = _.isArray(_.get(res, 'data')) ? res.data : [];
       const responseCount = Number.isFinite(_.get(res, 'count')) ? res.count : responseRecords.length;
 
-      setWorksheetAllowAdd(_.get(res, 'worksheet.allowAdd'));
+      // 后续分页不请求工作表信息，保留已有权限；显式返回的权限仍需同步。
+      if (pageIndex === 1 || _.has(res, 'worksheet.allowAdd')) {
+        setWorksheetAllowAdd(_.get(res, 'worksheet.allowAdd'));
+      }
+
       if (_.get(res, 'worksheet.template.controls')) {
         res.worksheet.template.controls = replaceControlsTranslateInfo(
           res.worksheet.appId,
@@ -389,7 +408,7 @@ export default function RelationSearch(props) {
     [control.formData, state],
   );
   const handleAddRecord = useCallback(() => {
-    openAddRecord({
+    openMobileAddRecord({
       className: 'full',
       isDraft: control.from === RECORD_INFO_FROM.DRAFT,
       worksheetId: control.dataSource,
@@ -509,6 +528,7 @@ export default function RelationSearch(props) {
         : records.slice(0, 3);
     const commonProps = {
       appId: control.appId,
+      coverControl: _.find(controls, { controlId: control.coverCid }),
       cellErrors: {},
       control: {
         ...control,
@@ -574,7 +594,7 @@ export default function RelationSearch(props) {
           from={from}
           hideExpandAll={enumDefault === 1 || (useMultipleCardStyle && mobileIsEdit)}
           inheritCardStyle
-          openRecordOnClick={(enumDefault === 1 || useMultipleCardStyle) && allowOpenRecord}
+          openRecordOnClick={allowOpenRecord}
         />
       );
     }
@@ -588,7 +608,10 @@ export default function RelationSearch(props) {
     return (
       <OperateWrap className="w100 flexRow" $separate>
         {!expanded && !isMobileSearchFocus && allowNewRecord && (
-          <div className="addRecordButton customFormControlBox customFormButton" onClick={handleAddRecord}>
+          <div
+            className="addRecordButton customFormControlBox customFormButton mobileFormAddButton"
+            onClick={handleAddRecord}
+          >
             <i className="icon icon-plus Font16 mRight6" />
             <span>{entityName || _l('记录')}</span>
           </div>
@@ -636,7 +659,7 @@ export default function RelationSearch(props) {
             </div>
           </span>
         )}
-        {!isMobileSearchFocus && !mobileIsEdit && !keywords && (
+        {!isMobileSearchFocus && !keywords && (
           <Fragment>
             {!expanded && currentH5ShowType !== '3' && (
               <span
@@ -681,6 +704,10 @@ export default function RelationSearch(props) {
 
   const isInitialEmpty = !loading && !keywords && _.isEmpty(records);
 
+  if (isAppSandboxNotEnabled(state.worksheetResultCode)) {
+    return <span style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</span>;
+  }
+
   if (loading && !keywords && enumDefault === 2 && showRelateRecordEmpty && _.isEmpty(records)) {
     return <MultiRecordLoading />;
   }
@@ -703,6 +730,7 @@ export default function RelationSearch(props) {
 
   return (
     <Fragment>
+      {mobileAddRecordHolder}
       {loading &&
         !useConfiguredTableLoadingPosition &&
         (enumDefault === 2 && useConfiguredRenderer ? (

@@ -1,10 +1,12 @@
 import React, { Component } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import _ from 'lodash';
 import moment from 'moment';
 import { func, number, shape } from 'prop-types';
 import { DatePicker, DateRangePicker } from 'ming-ui/antd-components';
-import { getDatePickerConfigs } from 'src/utils/domain/control/date';
+import { getDatePickerConfigs, getShowFormat, withSystemDateFormat } from 'src/utils/domain/control/date';
 import { DYNAMIC_FROM_MODE } from 'src/utils/domain/control/dynamicValueConfig';
+import { getCurrentProject } from 'src/utils/services/project';
 import { DynamicInput, OtherFieldList, SelectOtherField } from '../components';
 import { DynamicValueInputWrap, WrapMaxOrMin } from '../styled';
 
@@ -92,10 +94,17 @@ export default class DateInput extends Component {
   };
 
   renderContent() {
-    const { data, withMaxOrMin, from } = this.props;
+    const { data, withMaxOrMin, from, globalSheetInfo } = this.props;
     const { isDynamic, defValue = '' } = this.state;
     const dateProps = getDatePickerConfigs(data);
     const formatMode = dateProps.formatMode;
+    const displayControl = withSystemDateFormat(
+      data,
+      getCurrentProject(globalSheetInfo?.projectId).dateFormat || 'YYYY-MM-DD',
+    );
+    const displayFormat = displayControl === data ? formatMode : getShowFormat(displayControl);
+    const locale =
+      displayControl !== data && displayControl.advancedSetting?.showformat?.includes('#EN#') ? en_US : undefined;
 
     if (isDynamic) {
       return <OtherFieldList {...this.props} onClick={this.handleClick} formatMode={formatMode} />;
@@ -111,7 +120,8 @@ export default class DateInput extends Component {
             value={minValue && maxValue ? [moment(minValue, formatMode), moment(maxValue, formatMode)] : []}
             showTime={dateProps.mode === 'datetime'}
             picker={dateProps.mode === 'datetime' ? 'date' : dateProps.mode}
-            format={dateProps.formatMode}
+            format={displayFormat}
+            locale={locale}
             onChange={time => this.handleDateChange(time, formatMode)}
           />
         </WrapMaxOrMin>
@@ -122,7 +132,8 @@ export default class DateInput extends Component {
       <DatePicker
         value={defValue ? moment(defValue) : ''}
         className="datePicker"
-        format={dateProps.formatMode}
+        format={displayFormat}
+        locale={locale}
         showTime={dateProps.mode === 'datetime'}
         picker={dateProps.mode === 'datetime' ? 'date' : dateProps.mode}
         onChange={time => this.handleDateChange(time, formatMode)}

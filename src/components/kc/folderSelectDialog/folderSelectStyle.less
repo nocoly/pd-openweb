@@ -1,0 +1,176 @@
+.folderPickerToolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.folderPickerPath {
+  display: flex;
+  box-shadow: none;
+  gap: 6px;
+  align-items: center;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  min-height: 28px;
+  button {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: var(--color-primary);
+    white-space: nowrap;
+    cursor: pointer;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+    &:disabled {
+      color: var(--color-text-secondary);
+      cursor: default;
+    }
+  }
+}
+.folderPickerList {
+  height: min(380px, 50vh);
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border-secondary);
+  border-bottom: 1px solid var(--color-border-secondary);
+  padding: 8px 0;
+}
+.folderPickerRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  &:hover {
+    background: var(--color-background-hover);
+  }
+  &.selected {
+    background: var(--color-primary-transparent);
+  }
+  &.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .folderPickerIcon {
+    flex-shrink: 0;
+    width: 28px;
+    height: 32px;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+}
+.folderPickerName {
+  flex: 1;
+  min-width: 0;
+  button {
+    border: 0;
+    background: transparent;
+    display: block;
+    padding: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--color-text-title);
+    text-align: left;
+    cursor: pointer;
+  }
+  small {
+    display: block;
+    color: var(--color-text-tertiary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.folderPickerVisibility {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 6px 0 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  > i:first-child {
+    font-size: 18px;
+  }
+  &.closed {
+    color: var(--color-error);
+  }
+  &:disabled {
+    cursor: default;
+  }
+}
+.folderPickerPermissions {
+  width: 250px;
+  max-width: 70vw;
+  .folderPickerPermissionTitle {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  button {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    color: var(--color-text-title);
+    cursor: pointer;
+    &:hover {
+      background: var(--color-background-hover);
+    }
+    &.active {
+      color: var(--color-primary);
+    }
+  }
+  small {
+    display: block;
+    color: var(--color-text-tertiary);
+    margin-top: 4px;
+  }
+}
+.folderPickerGroup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  padding: 12px 10px 6px;
+  cursor: pointer;
+}
+.folderPickerSummary {
+  padding-top: 12px;
+  color: var(--color-text-secondary);
+  min-height: 32px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folderPickerCreate {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+}
+.folderPickerEmpty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: var(--color-text-tertiary);
+}

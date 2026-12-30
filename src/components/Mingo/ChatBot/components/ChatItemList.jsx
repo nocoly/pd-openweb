@@ -79,6 +79,7 @@ const Con = styled(ScrollView)`
 `;
 
 function ChatHistoryItem({
+  modal,
   item,
   currentChatId,
   allowShareChat,
@@ -107,7 +108,7 @@ function ChatHistoryItem({
               label: <span className="mLeft10">{_l('重命名')}</span>,
               onClick: () => {
                 setMenuVisible(false);
-                Modal.confirm({
+                modal.confirm({
                   title: _l('重命名对话'),
                   width: window.innerWidth - 20 > 480 ? 480 : window.innerWidth - 20,
                   content: (
@@ -149,7 +150,7 @@ function ChatHistoryItem({
               label: <span className="mLeft10">{_l('删除')}</span>,
               onClick: () => {
                 setMenuVisible(false);
-                Modal.confirm({
+                modal.confirm({
                   title: (
                     <span
                       style={{
@@ -223,6 +224,7 @@ function ChatHistoryItem({
 }
 
 export default function ChatItemList(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     className,
     isMobile,
@@ -247,6 +249,7 @@ export default function ChatItemList(props) {
       })}
       onClick={onClick}
     >
+      {contextHolder}
       {header}
       {showHeader && (
         <div className="header t-flex t-items-center t-space-between">
@@ -274,13 +277,14 @@ export default function ChatItemList(props) {
           <Fragment>
             {!chatListData.length && <div className="emptyStatus">{_l('暂无历史记录')}</div>}
             {!!chatListData.length &&
-              chatListData.map((item, i) => (
+              chatListData.map(item => (
                 <ChatHistoryItem
                   isMobile={isMobile}
                   allowShareChat={allowShareChat}
                   isLand={isLand}
-                  key={i}
+                  key={item.chatId}
                   item={item}
+                  modal={modal}
                   currentChatId={currentChatId}
                   onClick={() => {
                     onSelect(item);

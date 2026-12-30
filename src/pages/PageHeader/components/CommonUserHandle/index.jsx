@@ -10,12 +10,13 @@ import { Button, Dropdown, Tooltip } from 'ming-ui/antd-components';
 import appManagementApi from 'src/api/appManagement';
 import privateGuideApi from 'src/api/privateGuide';
 import { VerticalMiddle } from 'worksheet/components/Basics';
-import addFriends from 'src/components/addFriends';
+import { useAddFriends } from 'src/components/addFriends';
 import { hasBackStageAdminAuth } from 'src/components/checkPermission';
-import createCalendar from 'src/components/createCalendar/load';
-import createTask from 'src/components/createTask/load';
-import createFeed from 'src/pages/feed/components/createFeed/load';
-import createGroup from 'src/pages/Group/createGroup/load';
+import useCreateCalendar from 'src/components/createCalendar/useCreateCalendar';
+import { useCreateShare } from 'src/components/createShare/createShare';
+import { useCreateFeed } from 'src/pages/feed/components/createFeed/load';
+import { useCreateGroup } from 'src/pages/Group/createGroup/load';
+import { useTaskCreation } from 'src/pages/task/components/TaskCreationScope';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -44,7 +45,14 @@ const AdminEntry = styled(VerticalMiddle)`
   }
 `;
 
-function getAddMenuItems() {
+function getAddMenuItems(
+  openCreateGroup,
+  openAddFriends,
+  openCreateShare,
+  openCreateFeed,
+  openCreateCalendar,
+  openCreateTask,
+) {
   const feedVisible = !md.global.SysSettings.forbidSuites.includes('1');
   const taskVisible = !md.global.SysSettings.forbidSuites.includes('2');
   const calendarVisible = !md.global.SysSettings.forbidSuites.includes('3');
@@ -54,19 +62,19 @@ function getAddMenuItems() {
       key: 'create-feed',
       icon: <i className="icon icon-edit Font18" />,
       label: _l('创建动态'),
-      onClick: () => createFeed(),
+      onClick: () => openCreateFeed({ openCreateShare }),
     },
     taskVisible && {
       key: 'create-task',
       icon: <i className="icon icon-task-responsible Font18" />,
       label: _l('创建任务'),
-      onClick: () => createTask(),
+      onClick: () => openCreateTask(),
     },
     calendarVisible && {
       key: 'create-calendar',
       icon: <i className="icon icon-bellSchedule Font18" />,
       label: _l('创建日程'),
-      onClick: () => createCalendar(),
+      onClick: () => openCreateCalendar(),
     },
     knowledgeVisible && {
       key: 'upload-file',
@@ -83,13 +91,13 @@ function getAddMenuItems() {
       key: 'invite-member',
       icon: <i className="icon icon-invite Font18" />,
       label: _l('邀请'),
-      onClick: () => addFriends({ selectProject: true }),
+      onClick: () => openAddFriends({ selectProject: true }),
     },
     {
       key: 'create-group',
       icon: <i className="icon icon-group Font18" />,
       label: _l('群组'),
-      onClick: () => createGroup({}),
+      onClick: () => openCreateGroup({}),
     },
   ].filter(Boolean);
 }
@@ -140,7 +148,20 @@ let CommonUserHandle = class CommonUserHandle extends Component {
         {['native', 'integration'].includes(type) && (
           <Fragment>
             {type === 'native' && (
-              <Dropdown trigger={['click']} placement="bottom" menu={{ items: getAddMenuItems() }}>
+              <Dropdown
+                trigger={['click']}
+                placement="bottom"
+                menu={{
+                  items: getAddMenuItems(
+                    this.props.openCreateGroup,
+                    this.props.openAddFriends,
+                    this.props.openCreateShare,
+                    this.props.openCreateFeed,
+                    this.props.openCreateCalendar,
+                    this.props.openCreateTask,
+                  ),
+                }}
+              >
                 <div className="addOperationIconWrap mLeft20 mRight15 pointer">
                   <Icon icon="add_circle" className="Font26" />
                 </div>
@@ -219,7 +240,37 @@ let CommonUserHandle = class CommonUserHandle extends Component {
   }
 };
 CommonUserHandle = withRouter(CommonUserHandle);
-export default CommonUserHandle;
+const CommonUserHandleWithRouter = CommonUserHandle;
+
+export default function CommonUserHandleWithOpeners(props) {
+  const { open: openCreateGroup, holder: createGroupHolder } = useCreateGroup();
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
+  const { open: openCreateShare, holder: createShareHolder } = useCreateShare();
+  const { open: openCreateFeed, holder: createFeedHolder } = useCreateFeed();
+  const { open: openCreateCalendar, holder: createCalendarHolder } = useCreateCalendar();
+  const { open: openCreateTask, holder: createTaskHolder } = useTaskCreation();
+
+  return (
+    <Fragment>
+      {createGroupHolder}
+      {addFriendsHolder}
+      {createShareHolder}
+      {createFeedHolder}
+      {createCalendarHolder}
+      {createTaskHolder}
+      <CommonUserHandleWithRouter
+        {...props}
+        openCreateGroup={openCreateGroup}
+        openAddFriends={openAddFriends}
+        openCreateShare={openCreateShare}
+        openCreateFeed={openCreateFeed}
+        openCreateCalendar={openCreateCalendar}
+        openCreateTask={openCreateTask}
+      />
+    </Fragment>
+  );
+}
+
 let LeftCommonUserHandle = class LeftCommonUserHandle extends Component {
   static propTypes = {
     type: string,

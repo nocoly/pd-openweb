@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const datasource = {
+var datasource = {
   /**
    * 获取数据源类型列表
    *

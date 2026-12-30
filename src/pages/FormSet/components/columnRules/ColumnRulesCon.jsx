@@ -4,7 +4,8 @@ import { bindActionCreators } from 'redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, ScrollView, SortableList, Support } from 'ming-ui';
-import { Button, Drawer } from 'ming-ui/antd-components';
+import { Button, Drawer, Flex } from 'ming-ui/antd-components';
+import { MingoCreationInput as CreationInput } from 'src/components/Agent/host';
 import DrawerFooter from '../DrawerFooter';
 import { hasRuleChanged, TAB_TYPES, TABS_DISPLAY } from './config';
 import EditBox from './EditBox';
@@ -94,19 +95,29 @@ class ColumnRulesCon extends React.Component {
     return (
       <Fragment>
         <div className="columnRuleTitle">
-          <div className="flexRow">
+          <Flex align="center" gap={16}>
             <span className="Font17 Bold flex LineHeight36">{_l('业务规则')}</span>
+            <CreationInput
+              appId={this.props.worksheetInfo?.appId}
+              projectId={this.props.worksheetInfo?.projectId}
+              worksheetId={this.props.worksheetInfo?.worksheetId}
+              worksheetName={this.props.worksheetInfo?.name}
+              objectType="business_rule"
+              existingObjects={columnRulesListData}
+              constraints={{ ruleType: activeTab }}
+            />
             {activeTab !== TAB_TYPES.LOCK_RULE && (
               <Button type="primary" shape="round" icon={<Icon icon="plus" />} onClick={() => addColumnRules()}>
                 {_l('添加规则')}
               </Button>
             )}
-          </div>
+          </Flex>
           <div className="columnRuleTabs">
             {TABS_DISPLAY.map(item => {
               const list = columnRulesListData.filter(i => i.type === item.value);
               return (
                 <div
+                  key={item.value}
                   className={cx('tabItem', { active: activeTab === item.value })}
                   onClick={() => {
                     if (hasRuleChanged(columnRulesListData, selectRules)) return;

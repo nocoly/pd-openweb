@@ -5,7 +5,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import worksheetAjax from 'src/api/worksheet';
-import { openMobileRecordInfo } from 'src/pages/Mobile/Record';
+import { useMobileRecordInfo } from 'src/pages/Mobile/Record';
 import { updateDraftTotalInfo } from 'src/pages/worksheet/common/WorksheetDraft/utils';
 import DraftList from './DraftList';
 
@@ -32,6 +32,7 @@ const TotalNumWrap = styled.span`
 `;
 
 function MobileDraftList(props) {
+  const { open: openMobileRecordInfo, holder: mobileRecordInfoHolder } = useMobileRecordInfo();
   const {
     visible,
     onCancel = () => {},
@@ -45,7 +46,7 @@ function MobileDraftList(props) {
 
   const getDraftData = () => {
     worksheetAjax
-      .getFilterRows({
+      .chooseRelationRows({
         appId,
         worksheetId: worksheetId || worksheetInfo.worksheetId,
         getType: 21,
@@ -62,48 +63,51 @@ function MobileDraftList(props) {
 
   return (
     <BrowserRouter>
-      <ModalWrap onClose={onCancel} visible={visible} className="mobileModal full">
-        <div className="flexColumn h100">
-          <div className="flexRow valignWrapper pTop15 pLeft20 pRight20 pBottom8">
-            <div className="flex Font15 textTertiary leftAlign ellipsis">{_l('共%0条', draftData.length)}</div>
-            <Icon icon="cancel" className="Font22 textTertiary" onClick={onCancel} />
+      <Fragment>
+        {mobileRecordInfoHolder}
+        <ModalWrap onClose={onCancel} visible={visible} className="mobileModal full">
+          <div className="flexColumn h100">
+            <div className="flexRow valignWrapper pTop15 pLeft20 pRight20 pBottom8">
+              <div className="flex Font15 textTertiary leftAlign ellipsis">{_l('共%0条', draftData.length)}</div>
+              <Icon icon="cancel" className="Font22 textTertiary" onClick={onCancel} />
+            </div>
+            <DraftList
+              draftData={draftData}
+              appId={appId}
+              worksheetId={worksheetId}
+              worksheetInfo={worksheetInfo}
+              addNewRecord={addNewRecord}
+              getDraftData={getDraftData}
+              updateDraftList={(rowId, rowData) => {
+                let data = _.clone(draftData);
+
+                if (!rowData) {
+                  data = data.filter(it => it.rowid !== rowId);
+                } else {
+                  const index = _.findIndex(data, it => it.rowid === rowId);
+                  data[index] = rowData;
+                }
+
+                updateDraftTotal(data.length);
+                setDraftDataList(data);
+
+                if (rowId && _.get(worksheetInfo, 'advancedSetting.subafter') === '3') {
+                  openMobileRecordInfo({
+                    className: 'full',
+                    appId: appId,
+                    worksheetId: worksheetId,
+                    rowId: rowId,
+                    viewId: _.get(worksheetInfo, 'advancedSetting.subview'),
+                    from: 3,
+                    enablePayment: worksheetInfo.enablePayment,
+                    filledByAiMap: props.mobileFilledByAiMap,
+                  });
+                }
+              }}
+            />
           </div>
-          <DraftList
-            draftData={draftData}
-            appId={appId}
-            worksheetId={worksheetId}
-            worksheetInfo={worksheetInfo}
-            addNewRecord={addNewRecord}
-            getDraftData={getDraftData}
-            updateDraftList={(rowId, rowData) => {
-              let data = _.clone(draftData);
-
-              if (!rowData) {
-                data = data.filter(it => it.rowid !== rowId);
-              } else {
-                const index = _.findIndex(data, it => it.rowid === rowId);
-                data[index] = rowData;
-              }
-
-              updateDraftTotal(data.length);
-              setDraftDataList(data);
-
-              if (rowId && _.get(worksheetInfo, 'advancedSetting.subafter') === '3') {
-                openMobileRecordInfo({
-                  className: 'full',
-                  appId: appId,
-                  worksheetId: worksheetId,
-                  rowId: rowId,
-                  viewId: _.get(worksheetInfo, 'advancedSetting.subview'),
-                  from: 3,
-                  enablePayment: worksheetInfo.enablePayment,
-                  filledByAiMap: props.mobileFilledByAiMap,
-                });
-              }
-            }}
-          />
-        </div>
-      </ModalWrap>
+        </ModalWrap>
+      </Fragment>
     </BrowserRouter>
   );
 }

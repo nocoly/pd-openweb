@@ -134,13 +134,14 @@ export const menuList = [
       {
         name: _l('账务'),
         key: 'billinfo',
+        menuPath: '/admin/billing/:projectId/statistics',
         routes: [
           {
             path: '/admin/billinfo/:projectId/:type?',
             component: () => import('./organization/billCenter/billInfo'),
           },
           {
-            path: '/admin/billing/:projectId/:tab?',
+            path: '/admin/billing/:projectId/:tab?/:detailTab?',
             component: () => import('./organization/billing'),
           },
           {
@@ -296,6 +297,7 @@ export const menuList = [
       {
         name: _l('应用沙盒'),
         key: 'appSandbox',
+        featureId: VersionProductType.appSandbox,
         routes: [
           {
             path: '/admin/appSandbox/:projectId',
@@ -306,6 +308,7 @@ export const menuList = [
       {
         name: _l('审核与升级'),
         key: 'reviewUpgrade',
+        featureId: VersionProductType.appSandbox,
         routes: [
           {
             path: '/admin/reviewUpgrade/:projectId',
@@ -417,15 +420,15 @@ export const menuList = [
       },
       {
         name: _l('OAuth 应用'),
-        key: 'thirdapp',
+        key: 'oauth',
         routes: [
           {
-            path: '/admin/thirdapp/:projectId/:type?',
-            component: () => import('./integration/thirdpartyApp'),
+            path: '/admin/oauth/:projectId/:type?',
+            component: () => import('./integration/oauth'),
           },
           {
             path: '/admin/thirdapp/:projectId/:type?',
-            component: () => import('./integration/thirdpartyApp'),
+            component: () => import('./integration/oauth/LegacyOAuthRedirect'),
           },
         ],
       },

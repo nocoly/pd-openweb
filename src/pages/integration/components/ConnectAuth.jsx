@@ -88,7 +88,7 @@ const renderList = fields => {
         </div>
         {fields.map(o => {
           return (
-            <div className="flexRow line">
+            <div key={o.controlId} className="flexRow line">
               <div className="flex WordBreak">{o.controlName}</div>
               <div className="flex WordBreak">{o.value}</div>
             </div>
@@ -191,7 +191,7 @@ function ConnectAuth(props) {
               {(node.fields || []).filter(o => !!o.fieldValue).length >= 2 ? (
                 <span>{_l('已获取')}</span>
               ) : (
-                <span class="Red">{_l('未获取')}</span>
+                <span className="Red">{_l('未获取')}</span>
               )}
             </div>
           </div>
@@ -479,7 +479,7 @@ function ConnectAuth(props) {
                     {(node.controls || []).length > 0 ? (
                       <span>{_l('已获取')}</span>
                     ) : (
-                      <span class="Red">{_l('未获取')}</span>
+                      <span className="Red">{_l('未获取')}</span>
                     )}
                   </div>
                 </div>
@@ -536,8 +536,12 @@ function ConnectAuth(props) {
     }
 
     return (
-      <div
-        className="btn Hand"
+      <Button
+        color="primary"
+        shape="round"
+        size="small"
+        variant="outlined"
+        wide
         onClick={() => {
           setState({
             showEdit: true,
@@ -545,7 +549,7 @@ function ConnectAuth(props) {
         }}
       >
         {str}
-      </div>
+      </Button>
     );
   };
 

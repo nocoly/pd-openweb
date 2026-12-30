@@ -28,6 +28,7 @@ function getAgentErrorMessageMap() {
     invalid_request: _l('请求参数无效'),
     session_not_found: _l('会话已删除'),
     message_not_found: _l('消息不存在'),
+    agent_handoff_recovery_required: _l('转交执行状态需要核实，请刷新会话查看已有结果'),
     regenerate_not_supported: _l('该类对话暂不支持重新生成'),
     checkpoint_not_found: _l('会话已过期或不存在，请重新开始'),
     checkpoint_expired: _l('会话已过期，请重新开始'),

@@ -36,6 +36,8 @@ export default {
   * @param {string} args.rowId 工作表行记录id
   * @param {string} args.controlId 控件id
   * @param {string} args.attachmentShareId 附件分享id
+  * @param {string} args.instanceId 流程实例ID
+  * @param {string} args.workId 运行节点ID
   * @param {string} args.parentWorksheetId 主表id
 子表的清况
   * @param {string} args.parentRowId 主记录id

@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useRef, useState } from 'react';
+import React, { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { get, omit, pick } from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
@@ -10,6 +10,7 @@ import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 
 const AttachmentsWrap = styled.div`
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   display: flex;
@@ -73,6 +74,7 @@ const AttachmentsList = styled.div`
 
 const Footer = styled.div`
   display: flex;
+  flex-shrink: 0;
   padding: 0 15px;
 `;
 
@@ -106,6 +108,31 @@ const Attachments = ({ disabled, scanId, scanInfo, defaultAttachments }) => {
   const [attachments, setAttachments] = useState(defaultAttachments);
   const control = get(scanInfo, ['control']);
   const UploadWrapper = disabled ? Fragment : QiniuUpload;
+
+  useLayoutEffect(() => {
+    // 部分 WebView 的 100dvh 包含原生导航栏，限制扫码上传页的高度以保证底栏可见。
+    const viewport = window.visualViewport;
+    const app = document.getElementById('app');
+    if (!viewport || !app) return;
+
+    const previousMaxHeight = app.style.maxHeight;
+    const rootStyle = document.documentElement.style;
+    const previousOverscrollBehaviorY = rootStyle.overscrollBehaviorY;
+    rootStyle.overscrollBehaviorY = 'none';
+
+    const syncHeight = () => {
+      if (viewport.scale === 1 && viewport.height > 0) app.style.maxHeight = `${viewport.height}px`;
+    };
+
+    syncHeight();
+    viewport.addEventListener('resize', syncHeight);
+    return () => {
+      viewport.removeEventListener('resize', syncHeight);
+      app.style.maxHeight = previousMaxHeight;
+      rootStyle.overscrollBehaviorY = previousOverscrollBehaviorY;
+    };
+  }, []);
+
   useEffect(() => {
     cache.current.attachmentsCount = attachments.length;
   }, [attachments.length]);

@@ -174,12 +174,14 @@ function renderValue(value, tone = 'default') {
     if (hasStructuredShape) {
       return <CodeBlock code={value} language={inferLanguage(value)} />;
     }
+
     return <Plain $tone={tone}>{value}</Plain>;
   }
 
   if (typeof value === 'object') {
     return <CodeBlock code={JSON.stringify(value, null, 2)} language="json" />;
   }
+
   return <Plain $tone={tone}>{String(value)}</Plain>;
 }
 

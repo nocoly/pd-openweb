@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 //
 // 约定：topic 用 `<来源>:<动作>` 命名，比如：
 //   chat → builder：'file:begin' / 'file:delta' / 'file:end' / 'file:write' / 'file:edit' / 'file:focus'
-//   builder → chat：'builder:user-edit' / 'builder:request-prompt' / 'builder:close' / 'builder:generate'
+//   builder → chat：'builder:add-edit' / 'builder:close' / 'builder:generate'
 // 双方都不需要预先约定具体 topic 列表，使用方按需加。
 //
 // 用法：
@@ -24,6 +24,7 @@ export function AgentBusProvider({ children }) {
       set = new Set();
       listenersRef.current.set(topic, set);
     }
+
     set.add(handler);
     return () => {
       set.delete(handler);
@@ -56,6 +57,7 @@ export function useAgentBus() {
   if (!ctx) {
     throw new Error('useAgentBus must be used within <AgentBusProvider>');
   }
+
   return ctx;
 }
 

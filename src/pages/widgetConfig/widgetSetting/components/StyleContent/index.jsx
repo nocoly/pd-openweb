@@ -5,31 +5,43 @@ import MobileTableSetting from 'src/pages/widgetConfig/widgetSetting/components/
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { supportSettingCollapse } from 'src/utils/domain/control/capabilities';
 import { updateConfig } from 'src/utils/domain/control/editorSetting';
-import { isSheetDisplay } from 'src/utils/domain/control/style';
+import { canSetWidgetCardStyle, canSetWidgetTitleStyle, isSheetDisplay } from 'src/utils/domain/control/style';
 import WidgetConfigRuleItem from '../../../../FormSet/components/columnRules/WidgetConfigRuleItem';
 import { SettingCollapseWrap } from '../../content/styled';
 import WidgetStyle from '../WidgetStyle';
 import { CardItem, WidgetItem } from './StyleContentItems';
 
 const getItems = props => {
-  const { data = {}, status = {}, from } = props;
+  const { data = {}, status = {}, from, batchActive = [], batchMode, batchTableContent } = props;
+  const controls = batchMode && batchActive.length ? batchActive : [data];
   const defaultItem = [];
 
-  defaultItem.push({
-    key: 'default',
-    label: _l('字段'),
-    children: <WidgetItem {...props} />,
-  });
+  if (!batchMode || controls.every(canSetWidgetTitleStyle)) {
+    defaultItem.push({
+      key: 'default',
+      label: _l('字段'),
+      children: <WidgetItem {...props} />,
+    });
+  }
 
-  if (
-    _.includes([29, 51], data.type) &&
-    (data.enumDefault !== 2 || !_.includes(['5', '6'], data.advancedSetting?.showtype))
-  ) {
+  if (controls.every(canSetWidgetCardStyle)) {
     defaultItem.push({
       key: 'card',
       label: _l('卡片'),
       children: <CardItem {...props} />,
     });
+  }
+
+  if (batchMode) {
+    if (batchTableContent) {
+      defaultItem.push({
+        key: 'table',
+        label: _l('表格'),
+        children: batchTableContent,
+      });
+    }
+
+    return defaultItem;
   }
 
   if (from !== 'subList') {
@@ -65,12 +77,14 @@ const getItems = props => {
 };
 
 export default function StyleCardContent(props) {
-  const { data = {}, onChange } = props;
+  const { data = {}, onChange, batchMode } = props;
   const items = getItems(props);
   const totalKeys = items.map(i => i.key);
   const collapseKey = `${data.controlId}-${totalKeys.join('-')}`;
 
   useEffect(() => {
+    if (batchMode) return;
+
     const cardTitleStyle = getAdvanceSetting(data, 'cardtitlestyle');
     const cardValueStyle = getAdvanceSetting(data, 'cardvaluestyle');
 
@@ -95,7 +109,7 @@ export default function StyleCardContent(props) {
         }),
       );
     }
-  }, [data, onChange]);
+  }, [batchMode, data, onChange]);
 
   return (
     <SettingCollapseWrap

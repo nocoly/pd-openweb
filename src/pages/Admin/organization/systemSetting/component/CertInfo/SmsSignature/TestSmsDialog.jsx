@@ -1,40 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import _ from 'lodash';
-import { Input, Modal } from 'ming-ui/antd-components';
-import { createIntlTelInput } from 'ming-ui/components/PhoneNumberInput/util';
-import { captcha } from 'ming-ui/functions';
+import { Modal } from 'ming-ui/antd-components';
+import IntlTelInput from 'ming-ui/antd-components/PhoneNumberInput/IntlTelInput';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import certificationApi from 'src/api/certification';
 import userApi from 'src/api/user';
 import { checkForm } from 'src/pages/Admin/user/membersDepartments/structure/constant';
 
+const CN_COUNTRIES = ['cn'];
+
 function TestSms(props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const { onCancel, signId, signName, projectId } = props || {};
-  const mobileRef = useRef(null);
+  const [mobilePhone, setMobilePhone] = useState('');
   const itiRef = useRef(null);
   const [sendLoading, setSendLoading] = useState(false);
 
   useEffect(() => {
-    if (mobileRef && mobileRef.current) {
-      itiRef.current && itiRef.current.destroy();
-      itiRef.current = createIntlTelInput(mobileRef.current, {
-        customPlaceholder: '',
-        separateDialCode: true,
-        showSelectedDialCode: true,
-        initialCountry: 'cn',
-        onlyCountries: ['cn'],
-        allowDropdown: false,
-      });
-
-      if (itiRef.current) {
-        userApi.getAccountBaseInfo().then(res => {
-          itiRef.current.setNumber(res?.mobilePhone || '');
-        });
-      }
-    }
-
+    let active = true;
+    userApi.getAccountBaseInfo().then(res => {
+      if (active) setMobilePhone(res?.mobilePhone || '');
+    });
     return () => {
-      itiRef.current && itiRef.current.destroy();
+      active = false;
     };
   }, []);
 
@@ -85,9 +74,12 @@ function TestSms(props) {
         });
     };
 
-    new captcha(onSend, isOk => {
-      if (isOk) return;
-      setSendLoading(false);
+    openCaptcha({
+      callback: onSend,
+      onCancel: isOk => {
+        if (isOk) return;
+        setSendLoading(false);
+      },
     });
   };
 
@@ -109,14 +101,17 @@ function TestSms(props) {
       <div className="textSecondary bold mBottom8 mTop8">{_l('短信内容')}</div>
       <div className="">{_l('【%0】您的验证码是1234，感谢您的使用！', signName)}</div>
       <div className="textSecondary bold mBottom8 mTop16">{_l('手机号')}</div>
-      <Input
-        type="tel"
-        className="w100"
-        ref={input => {
-          mobileRef.current = input?.input;
-        }}
-        placeholder={_l('请输入手机号')}
+      <IntlTelInput
+        ref={itiRef}
+        value={mobilePhone}
+        onChange={setMobilePhone}
+        initialCountry="cn"
+        onlyCountries={CN_COUNTRIES}
+        allowDropdown={false}
+        showDialCode={false}
+        inputProps={{ className: 'w100', placeholder: _l('请输入手机号') }}
       />
+      {captchaHolder}
     </Modal>
   );
 }

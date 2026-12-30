@@ -100,7 +100,7 @@ export default function SubListSummaryWidget(props) {
                 .filter(_.identity)
                 .map(i => ({ label: i.label, value: i.value }));
               return (
-                <div className="summaryItem">
+                <div key={s.id} className="summaryItem">
                   <div className="summaryControlName overflow_ellipsis">
                     <span className="mLeft12 mRight12">{currentControl.controlName}</span>
                   </div>

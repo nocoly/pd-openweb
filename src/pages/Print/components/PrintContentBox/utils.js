@@ -196,7 +196,7 @@ const formatRelationRows = (res, controls) => {
 };
 
 export const getAllRelationRows = ({ params, relationControls, controlProcessedMap }) => {
-  const { worksheetId, rowIds } = params;
+  const { worksheetId, viewId, rowIds } = params;
 
   const promiseList = relationControls.map(control => {
     const requestRowIds = [];
@@ -234,6 +234,7 @@ export const getAllRelationRows = ({ params, relationControls, controlProcessedM
     return sheetAjax
       .getRowRelationRows({
         worksheetId,
+        viewId: viewId || undefined,
         controlId: control.controlId,
         getRules: true,
         getWorksheet: true,

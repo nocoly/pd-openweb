@@ -4,9 +4,10 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv, SvgIcon, UserHead } from 'ming-ui';
 import { Button, Drawer, Input, Radio, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
 import aiModelAuthAjax from 'src/api/dataLimit.js';
-import dialogSelectApp from 'src/ming-ui/functions/dialogSelectApp';
 import { useSelectAIModelDialog } from 'src/pages/workflow/components/selectAIModelDialog';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const DrawerWrap = styled(({ className, rootClassName, width, height, size, ...props }) => (
   <Drawer
@@ -256,6 +257,7 @@ function getRuleSnapshot(data) {
 }
 
 export default function EditRuleDrawer(props) {
+  const { open: openDialogSelectApp, holder: dialogSelectAppHolder } = useDialogSelectApp();
   const { visible, actionType, actionRecord = {}, projectId, onClose, onSave } = props;
   const isEdit = actionType === 'edit';
   const { open: openSelectAIModelDialog, holder: selectAIModelDialogHolder } = useSelectAIModelDialog();
@@ -335,8 +337,9 @@ export default function EditRuleDrawer(props) {
   };
 
   const handleAddApp = () => {
-    dialogSelectApp({
+    openDialogSelectApp({
       projectId,
+      useProjectDateFormat: true,
       title: _l('添加应用'),
       filterFun: app => !apps.find(a => a.appId === app.appId),
       onOk: selected => {
@@ -392,6 +395,7 @@ export default function EditRuleDrawer(props) {
         </div>
       }
     >
+      {dialogSelectAppHolder}
       {selectAIModelDialogHolder}
       {detailLoading ? (
         <LoadDiv className="mTop40" />
@@ -500,7 +504,7 @@ export default function EditRuleDrawer(props) {
                           </div>
                           <span className="ellipsis">{app.appName}</span>
                         </div>
-                        <div className="colTime">{app.ctime}</div>
+                        <div className="colTime">{formatProjectDate(app.ctime, projectId, { timeFormat: '' })}</div>
                         <div className="colOwner">
                           <UserHead
                             user={{

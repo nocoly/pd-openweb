@@ -11,6 +11,7 @@ const PopupWrapper = ({
   title = '',
   confirmDisable = false,
   confirmText,
+  closeText = _l('取消'),
   clearDisable = false,
   onClose,
   onBack,
@@ -60,11 +61,11 @@ const PopupWrapper = ({
           <div className="popupHeaderBox ">
             {/* 中间：标题 */}
             <div className="popupTitle ellipsis">{title}</div>
-            {/* 左侧：取消按钮 */}
+            {/* 左侧：关闭或返回按钮 */}
             <div>
               {onClose && !onBack && (
                 <span className="btnCancel" onClick={onClose}>
-                  {_l('取消')}
+                  {closeText}
                 </span>
               )}
               {onBack && (
@@ -114,6 +115,7 @@ PopupWrapper.propTypes = {
   // 是否禁用确定按钮
   confirmDisable: PropTypes.bool,
   confirmText: PropTypes.string,
+  closeText: PropTypes.string,
   // 是否禁用清楚按钮
   clearDisable: PropTypes.bool,
   // 取消

@@ -1,6 +1,5 @@
 import React, { Component } from 'react';
 import cx from 'classnames';
-import { Modal } from 'ming-ui/antd-components';
 import process from '../../../api/process';
 
 export default class CopyFlowBtn extends Component {
@@ -10,7 +9,7 @@ export default class CopyFlowBtn extends Component {
   copyFlow = () => {
     const { isConvertSubProcess, isConvertPBP, item, updateList } = this.props;
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: isConvertSubProcess
         ? _l('将“%0”转为子流程', item.name)
         : isConvertPBP
@@ -23,7 +22,7 @@ export default class CopyFlowBtn extends Component {
           : _l('将复制目标工作流的所有节点和配置'),
       okText: isConvertSubProcess || isConvertPBP ? _l('确定') : _l('复制'),
       onOk: () => {
-        process
+        return process
           .copyProcess({
             processId: item.id,
             name: isConvertSubProcess ? _l('-子流程') : isConvertPBP ? _l('-封装业务流程') : _l('-复制'),

@@ -6,9 +6,19 @@ import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
 import filterXSS from 'xss';
 import { LoadDiv } from 'ming-ui';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { useMobileSelectRecord } from 'mobile/components/RecordCardListDialog';
+import { useSelectOrgRole } from 'mobile/components/SelectOrgRole';
+import { useSelectUser } from 'mobile/components/SelectUser';
+import { useMobileRecordInfo } from 'mobile/Record';
+import { useMobileAddRecord } from 'mobile/Record/addRecord';
 import { useExportSheet } from 'worksheet/common/ExportSheet';
 import { useAddRecord } from 'worksheet/common/newRecord/addRecord';
+import { useRecordInfo } from 'worksheet/common/recordInfo';
 import { useImportDataFromExcel } from 'worksheet/common/WorksheetBody/ImportDataFromExcel';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { useSelectRecords } from 'src/components/SelectRecords';
 import { formatQuickFilter } from 'src/utils/domain/worksheet/filter';
 import { emitter } from 'src/utils/platform/browser/dom';
@@ -32,6 +42,7 @@ const CustomWidget = styled.iframe`
   border-right: 1px solid var(--color-border-secondary);
 `;
 const LoadableRecordInfoWrapper = lazy(() => import('worksheet/common/recordInfo/RecordInfoWrapper'));
+
 const noop = () => {};
 
 function getFilters(filters = {}, quickFilter = [], navGroupFilters = []) {
@@ -57,10 +68,20 @@ export default function WidgetContainer(props) {
     onLoadScript = noop,
   } = props;
   const { open: openAddRecord, holder: addRecordHolder } = useAddRecord();
+  const { open: openPreviewAttachments, holder: previewAttachmentsHolder } = usePreviewAttachments();
+  const { open: openRecordInfo, holder: recordInfoHolder } = useRecordInfo();
   const { open: openSelectRecords, holder: selectRecordsHolder } = useSelectRecords();
   const { open: openSelectLocation, holder: selectLocationHolder } = useSelectLocation();
   const { open: openImportDataFromExcel, holder: importDataFromExcelHolder } = useImportDataFromExcel();
   const { open: openExportSheet, holder: exportSheetHolder } = useExportSheet();
+  const { open: openSelectDepartments, holder: selectDepartmentsHolder } = useDialogSelectDept();
+  const { open: openSelectOrgRoles, holder: selectOrgRolesHolder } = useDialogSelectOrgRole();
+  const { open: openSelectUsers, holder: selectUsersHolder } = useDialogSelectUser();
+  const { open: openMobileRecordInfo, holder: mobileRecordInfoHolder } = useMobileRecordInfo();
+  const { open: openMobileAddRecord, holder: mobileAddRecordHolder } = useMobileAddRecord();
+  const { open: openMobileSelectUser, holder: mobileSelectUserHolder } = useSelectUser();
+  const { open: openMobileSelectOrgRole, holder: mobileSelectOrgRoleHolder } = useSelectOrgRole();
+  const { open: openMobileSelectRecord, holder: mobileSelectRecordHolder } = useMobileSelectRecord();
   let scriptUrl = props.scriptUrl;
   // 调试模式：通过 ?bundle= 指定本地/沙箱构建的插件脚本地址进行调试
   let isDebugBundle = false;
@@ -88,12 +109,25 @@ export default function WidgetContainer(props) {
       cache: cache,
       containerId,
       openAddRecord,
+      openPreviewAttachments,
+      openRecordInfo,
       openSelectRecords,
       openSelectLocation,
       openImportDataFromExcel,
       openExportSheet,
+      openSelectDepartments,
+      openSelectOrgRoles,
+      openSelectUsers,
+      openMobileRecordInfo,
+      openMobileAddRecord,
+      openMobileSelectUser,
+      openMobileSelectOrgRole,
+      openMobileSelectRecord,
     }),
   );
+  useEffect(() => {
+    bridge.current.openPreviewAttachments = openPreviewAttachments;
+  }, [openPreviewAttachments]);
   const [reloadFlag, setReloadFlag] = useState(props.flag);
   const [side, setSide] = useState();
   cache.current = {
@@ -179,10 +213,20 @@ export default function WidgetContainer(props) {
   return (
     <Con>
       {addRecordHolder}
+      {previewAttachmentsHolder}
+      {recordInfoHolder}
       {selectRecordsHolder}
       {selectLocationHolder}
       {importDataFromExcelHolder}
       {exportSheetHolder}
+      {selectDepartmentsHolder}
+      {selectOrgRolesHolder}
+      {selectUsersHolder}
+      {mobileRecordInfoHolder}
+      {mobileAddRecordHolder}
+      {mobileSelectUserHolder}
+      {mobileSelectOrgRoleHolder}
+      {mobileSelectRecordHolder}
       <CustomWidget
         className="customWidgetIframe"
         allow="geolocation; microphone; camera; fullscreen; clipboard-read; clipboard-write;"

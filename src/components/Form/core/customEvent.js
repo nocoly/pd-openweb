@@ -1,10 +1,8 @@
 import React from 'react';
 import _ from 'lodash';
 import { v4 as uuidv4 } from 'uuid';
-import { Modal } from 'ming-ui/antd-components';
 import fileAjax from 'src/api/file';
 import sheetAjax from 'src/api/worksheet';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
 import {
   ACTION_VALUE_ENUM,
   ADD_EVENT_ENUM,
@@ -485,7 +483,7 @@ const createRecord = async props => {
 
 // api查询
 const handleSearchApi = async props => {
-  const { advancedSetting = {}, formData, projectId, recordId, actionType } = props;
+  const { openUpgradeVersionDialog, advancedSetting = {}, formData, projectId, recordId, actionType } = props;
   const params = getApiQueryParams(props, {
     formData: formData.concat([{ controlId: 'rowid', value: recordId }]),
     apiEventId: advancedSetting.apiEventId,
@@ -495,7 +493,7 @@ const handleSearchApi = async props => {
   const apiData = await sheetAjax.excuteApiQuery(params);
 
   if (apiData.code === 20008) {
-    upgradeVersionDialog({
+    openUpgradeVersionDialog({
       projectId,
       okText: _l('立即充值'),
       hint: _l('信用点不足，请联系管理员充值'),
@@ -804,24 +802,7 @@ const triggerCustomActions = async props => {
 
         if (advancedSetting.opentype === '2') {
           if (/^https?:\/\/.+$/.test(linkInfo)) {
-            Modal.confirm({
-              width: 640,
-              title: null,
-              footer: null,
-              closable: true,
-              content: (
-                <iframe
-                  width={640}
-                  height={600}
-                  frameborder="0"
-                  allowtransparency="true"
-                  webkitallowfullscreen="true"
-                  mozallowfullscreen="true"
-                  allowfullscreen="true"
-                  src={linkInfo}
-                />
-              ),
-            });
+            props.openFormLink({ link: linkInfo });
           }
         } else {
           window.open(linkInfo);

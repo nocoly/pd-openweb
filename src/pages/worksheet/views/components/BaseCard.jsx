@@ -270,7 +270,7 @@ const BaseCard = props => {
   } = props;
   const { open: openAddRecord, holder: addRecordHolder } = useAddRecord();
   const isMobile = browserIsMobile();
-  let { rowId, coverImage, allowEdit, allowDelete, allowAdd, rawRow } = data;
+  let { rowId, allowEdit, allowDelete, allowAdd, rawRow } = data;
   const row = _.isObject(rawRow) ? rawRow : safeParse(rawRow);
   const isShowWorkflowSys = isOpenPermit(permitList.sysControlSwitch, sheetSwitchPermit);
   const fields = data.fields
@@ -597,7 +597,7 @@ const BaseCard = props => {
           {renderTitleControl()}
           {renderAbstract()}
           {!_.isEmpty(showFields) && (
-            <RecordFieldsWrap hasCover={!!coverImage}>
+            <RecordFieldsWrap>
               {(canHoverShowAll ? showFields.slice(0, fieldShowCount) : showFields).map(item => {
                 return renderCell(item);
               })}

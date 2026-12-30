@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const taskFlowNodeCfg = {
+var taskFlowNodeCfg = {
   /**
    * 获取分类汇总节点配置
    *

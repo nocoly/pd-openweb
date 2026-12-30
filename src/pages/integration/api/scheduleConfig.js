@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const scheduleConfig = {
+var scheduleConfig = {
   /**
    * 根据定时配置id删除--同时删除对应的定时任务
    *

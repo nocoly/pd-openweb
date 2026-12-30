@@ -375,7 +375,7 @@ export default function ExistSourceModal(props) {
                           <p>{item.name}</p>
                           <span>{item.dsTypeInfo.name}</span>
                           <span>{item.address}</span>
-                          <span>{_l('创建于 %0', formatDate(item.createTime))}</span>
+                          <span>{_l('创建于 %0', formatDate(item.createTime, props.currentProjectId))}</span>
                         </div>
                       </div>
                     );

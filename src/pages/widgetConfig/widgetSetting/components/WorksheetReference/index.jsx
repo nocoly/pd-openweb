@@ -349,6 +349,7 @@ function WorksheetReferenceDialog(props) {
               const navCount = getNavCount(item.value);
               return (
                 <div
+                  key={item.value}
                   className={cx('subnavItem', { active: appType === item.value })}
                   onClick={() => {
                     if (appType === item.value) return;
@@ -395,6 +396,7 @@ function WorksheetReferenceDialog(props) {
           const isActive = subModule === item.value;
           return (
             <div
+              key={item.value}
               className={cx('sidebarItem overflow_ellipsis', { active: isActive })}
               onClick={() => handleSideClick(item.value)}
             >

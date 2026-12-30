@@ -1,33 +1,27 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import qs from 'query-string';
 import { Icon, LoadDiv, MdLink, ScrollView, SvgIcon, UserHead } from 'ming-ui';
-import {
-  Dropdown as AntdDropdown,
-  Button,
-  DeleteReconfirm,
-  Modal,
-  Select,
-  Switch,
-  Tooltip,
-} from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { Dropdown as AntdDropdown, Button, Select, Switch, Tooltip, useDeleteReconfirm } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/appManagement';
 import homeAppAjax from 'src/api/homeApp';
 import projectAjax from 'src/api/project';
-import checkIsAppAdmin from 'src/components/checkIsAppAdmin';
-import { purchaseMethodFunc } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useCheckIsAppAdmin } from 'src/components/checkIsAppAdmin';
+import { usePurchaseMethod } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import PaginationWrap from 'src/pages/Admin/components/PaginationWrap';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import SelectDBInstance from 'src/pages/AppHomepage/AppCenter/components/SelectDBInstance';
 import Search from 'src/pages/workflow/components/Search';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import { transferExternalLinkUrl } from 'src/utils/services/appCenter';
+import { openComputePage, openExternalLink } from 'src/utils/services/appCenter';
 import { addBehaviorLog, getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { FEATURE_PERMISSION, hasFeaturePermission } from 'src/utils/services/security/permission';
 import SelectUser from '../../components/SelectUser';
@@ -35,7 +29,7 @@ import { DataDBInstances, terminals } from './constant';
 import ExportApp from './modules/ExportApp';
 import './index.less';
 
-export default class AppManagement extends Component {
+class AppManagement extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -176,7 +170,7 @@ export default class AppManagement extends Component {
       pageIndex,
       pageSize: 50,
       keyword: keyword.trim(),
-      containsLink: true,
+      containsLinks: true,
       dbInstanceId,
       filterDBType: dbInstanceId === 'all' ? 0 : dbInstanceId === '' ? 1 : 2,
       createrIds: userInfo.map(v => v.accountId),
@@ -235,6 +229,8 @@ export default class AppManagement extends Component {
    * 渲染单个列表项
    */
   renderListItem(item) {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId } = this.props;
     const { hiddenIds, hasDataBase, allowDelete } = this.state;
     const featureType = getFeatureStatus(projectId, VersionProductType.appImportExport);
@@ -256,10 +252,12 @@ export default class AppManagement extends Component {
               className={cx('flexRow nameBox colorPrimary', { unable: !item.status })}
               onClick={() => {
                 if (item.createType === 1) {
-                  window.open(transferExternalLinkUrl(item.urlTemplate, projectId, item.appId));
+                  openExternalLink(item.urlTemplate, projectId, item.appId);
                   addBehaviorLog('app', item.appId); // 埋点
+                } else if (item.createType === 2) {
+                  openComputePage({ urlTemplate: item.urlTemplate });
                 } else {
-                  checkIsAppAdmin({
+                  this.props.openCheckIsAppAdmin({
                     appId: item.appId,
                     appName: item.appName,
                   });
@@ -307,7 +305,7 @@ export default class AppManagement extends Component {
             '-'
           )}
         </div>
-        <div className="columnWidth textTertiary">{moment(item.ctime).format('YYYY-MM-DD')}</div>
+        <div className="columnWidth textTertiary">{formatProjectDate(item.ctime, projectId)}</div>
         <div className="columnWidth textSecondary flexRow">
           <UserHead
             size={28}
@@ -348,7 +346,7 @@ export default class AppManagement extends Component {
                 item.isLock ||
                 item.isGoods ||
                 item.createType === 1 ||
-                (item.sourceType === 60 && item.exported === false)
+                (item.sourceType === 60 && !item.exported)
                   ? []
                   : [
                       {
@@ -375,7 +373,7 @@ export default class AppManagement extends Component {
                         label: _l('删除'),
                         danger: true,
                         onClick: () => {
-                          DeleteReconfirm({
+                          this.props.openDeleteReconfirm({
                             title: _l('你确定删除此应用吗？'),
                             description: _l(
                               '应用下所有数据将被删除，请确认所有应用成员都不再需要此应用后，再执行此操作',
@@ -467,7 +465,7 @@ export default class AppManagement extends Component {
 
     // 关闭
     if (status === 0) {
-      Modal.confirm({
+      this.props.openConfirm({
         title: _l('你确定关闭此应用吗？'),
         content: _l('关闭应用后，所有人将无法再继续使用和查看此应用，应用下的工作流将全部关闭。'),
         onOk: editAppStatusFun,
@@ -475,7 +473,7 @@ export default class AppManagement extends Component {
       });
     } else if (status === 1) {
       // 开启
-      Modal.confirm({
+      this.props.openConfirm({
         title: _l('你确定开启此应用吗？'),
         content: _l('重新开启应用后，你需要在应用中手动开启需要运行的工作流'),
         onOk: editAppStatusFun,
@@ -513,7 +511,7 @@ export default class AppManagement extends Component {
 
     this.setState({ transferLoading: true });
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       sourceId: this.props.projectId,
       fromType: 4,
       fromAdmin: true,
@@ -659,7 +657,7 @@ export default class AppManagement extends Component {
                       href="javascript:void(0);"
                       className="colorPrimary hoverColorPrimaryDark mLeft20 NoUnderline"
                       onClick={() => {
-                        purchaseMethodFunc({ projectId: this.props.projectId });
+                        this.props.openPurchaseMethod({ projectId: this.props.projectId });
                       }}
                     >
                       {_l('购买付费版')}
@@ -739,7 +737,7 @@ export default class AppManagement extends Component {
 
           {loading && <LoadDiv className="mTop15" />}
 
-          <div className="flex flexColumn mTop16 overflowHidden">{this.renderList()}</div>
+          <div className="flex flexColumn overflowHidden">{this.renderList()}</div>
           <div className="listContainer"></div>
 
           <PaginationWrap
@@ -764,3 +762,12 @@ export default class AppManagement extends Component {
     );
   }
 }
+
+export default withOpeners(AppManagement, {
+  openDeleteReconfirm: useDeleteReconfirm,
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openConfirm: useAdminConfirm,
+  openDialogSelectUser: useDialogSelectUser,
+  openCheckIsAppAdmin: useCheckIsAppAdmin,
+  openPurchaseMethod: usePurchaseMethod,
+});

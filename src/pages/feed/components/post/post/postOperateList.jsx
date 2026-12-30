@@ -1,12 +1,10 @@
 ﻿import React from 'react';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { Dropdown, Modal, Radio } from 'ming-ui/antd-components';
+import { Dropdown, Radio } from 'ming-ui/antd-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
-import createCalendar from 'src/components/createCalendar/load';
-import addOldTask from 'src/components/createTask/addOldTask';
-import createTask from 'src/components/createTask/load';
+import useAddOldTask from 'src/components/createTask/useAddOldTask';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import postEnum from '../../../constants/postEnum';
 import {
@@ -18,8 +16,10 @@ import {
   removeTop,
 } from '../../../redux/postActions';
 import editShareScope from '../postComponent/editShareScope/editShareScope';
+import { PostCreationContext } from '../PostCreationProvider';
+import usePostConfirm from '../usePostConfirm';
 import { useEditPostDialog } from './EditPostDialog';
-import EditVoteEndTimeDialog from './EditVoteEndTimeDialog';
+import { useEditVoteEndTimeModal } from './EditVoteEndTimeModal';
 import './postOperateList.css';
 
 const { POST_TYPE } = postEnum;
@@ -29,6 +29,8 @@ const POST_OPERATE_MENU_STYLE = { minWidth: 180 };
  * 动态的操作列表
  */
 class PostOperateList extends React.Component {
+  static contextType = PostCreationContext;
+
   static propTypes = {
     dispatch: PropTypes.func,
     postItem: PropTypes.any.isRequired,
@@ -36,6 +38,7 @@ class PostOperateList extends React.Component {
     children: PropTypes.node,
     open: PropTypes.bool,
     onOpenChange: PropTypes.func,
+    openAddOldTask: PropTypes.func,
   };
 
   closeDropdown = () => this.props.onOpenChange?.(false);
@@ -62,7 +65,7 @@ class PostOperateList extends React.Component {
           : _l('移除后，该动态在动态墙中不可见，确认继续？');
     }
 
-    Modal.confirm({
+    this.props.openConfirm({
       width: 420,
       title: header,
       okText: _l('确定'),
@@ -83,7 +86,7 @@ class PostOperateList extends React.Component {
     let hours = '24';
 
     this.closeDropdown();
-    Modal.confirm({
+    this.props.openConfirm({
       width: 450,
       title: _l('请选择置顶时长'),
       content: (
@@ -129,7 +132,7 @@ class PostOperateList extends React.Component {
       noLink: true,
       doNotEscapeHTML: true,
     });
-    createCalendar({
+    this.context.openCreateCalendar({
       MemberArray: _.chain(postItem.rUserList)
         .filter(a => a)
         .map(a => ({ accountId: a.aid, avatar: a.avatar || a.userMiddleHead, fullname: a.name }))
@@ -171,18 +174,17 @@ class PostOperateList extends React.Component {
     });
 
     if (param === 1) {
-      createTask({
+      this.context.openCreateTask({
         MemberArray: _.chain(postItem.rUserList)
           .uniq('aid')
           .map(a => ({ accountId: a.aid, avatar: a.avatar, fullname: a.name }))
           .value(),
         Description: message.replace(/<[^>]+>/g, ''),
         PostID: postItem.postID,
-        isFromPost: true,
         ProjectID: postItem.projectIds && postItem.projectIds.length === 1 ? postItem.projectIds[0] : null,
       });
     } else if (param === 2) {
-      addOldTask({
+      this.props.openAddOldTask({
         MemberArray: _.chain(postItem.rUserList)
           .uniq('aid')
           .map(a => ({ accountId: a.aid, avatar: a.avatar, fullname: a.name }))
@@ -194,11 +196,11 @@ class PostOperateList extends React.Component {
   }
 
   handleEditVoteEndTime = () => {
-    const { dispatch } = this.props;
+    const { dispatch, postItem, openEditVoteEndTimeModal } = this.props;
     this.closeDropdown();
-    const postItem = _.clone(this.props.postItem);
-    EditVoteEndTimeDialog.show(postItem, deadline => {
-      dispatch(editVoteEndTimeSuccess({ postId: postItem.postID, deadline }));
+    openEditVoteEndTimeModal({
+      postItem,
+      callback: deadline => dispatch(editVoteEndTimeSuccess({ postId: postItem.postID, deadline })),
     });
   };
 
@@ -206,9 +208,13 @@ class PostOperateList extends React.Component {
     const { dispatch } = this.props;
     this.closeDropdown();
     const postItem = _.clone(this.props.postItem);
-    editShareScope(postItem, scope => {
-      dispatch(editShareScopeSuccess({ postId: postItem.postID, scope }));
-    });
+    editShareScope(
+      postItem,
+      scope => {
+        dispatch(editShareScopeSuccess({ postId: postItem.postID, scope }));
+      },
+      this.props.openConfirm,
+    );
   }
 
   renderDropdown(items) {
@@ -335,5 +341,8 @@ class PostOperateList extends React.Component {
 }
 
 export default withOpeners(PostOperateList, {
+  openConfirm: usePostConfirm,
   openEditPostDialog: useEditPostDialog,
+  openEditVoteEndTimeModal: useEditVoteEndTimeModal,
+  openAddOldTask: useAddOldTask,
 });

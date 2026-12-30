@@ -6,6 +6,7 @@ import { Button, Tooltip } from 'ming-ui/antd-components';
 import appManagementAjax from 'src/api/appManagement';
 import ExportApp from 'src/pages/Admin/app/appManagement/modules/ExportApp';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import AppSettingHeader from '../AppSettingHeader';
 import EmptyStatus from '../EmptyStatus';
 import './index.less';
@@ -196,7 +197,7 @@ export default class ExportAppCom extends Component {
                     const { operator = {}, createTime, apps = [], downLoadUrl } = item;
                     const appNames = apps.map((v, i) => (i < apps.length - 1 ? v.appName + ';' : v.appName)).join('');
                     return (
-                      <div className="row flexRow">
+                      <div key={item.id} className="row flexRow">
                         <div className="operator flexRow">
                           <UserHead
                             className="circle mRight8"
@@ -215,7 +216,9 @@ export default class ExportAppCom extends Component {
                             }}
                           />
                         </div>
-                        <div className="date">{createTimeSpan(dateConvertToUserZone(createTime))}</div>
+                        <div className="date">
+                          {formatProjectTimeSpan(dateConvertToUserZone(createTime), projectId)}
+                        </div>
                         <div className="exportType flex overflowHidden">
                           {apps.length === 1 ? (
                             _l('单应用')

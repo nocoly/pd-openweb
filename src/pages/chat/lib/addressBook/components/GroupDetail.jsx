@@ -1,11 +1,11 @@
 import React from 'react';
 import { Icon, ScrollView } from 'ming-ui';
-import settingGroup from 'src/pages/Group/settingGroup';
+import { useSettingGroup } from 'src/pages/Group/settingGroup';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { closeGroup, openGroup } from '../api';
 import { config } from '../config';
 
-export default class GroupDetail extends React.Component {
+class GroupDetail extends React.Component {
   constructor(props) {
     super(props);
 
@@ -18,7 +18,7 @@ export default class GroupDetail extends React.Component {
       groupStatus,
       updateGroupModel,
     } = this.props;
-    settingGroup({
+    this.props.openSettingGroup({
       groupID: groupId,
       success: (type, groupInfo) => {
         if (
@@ -196,4 +196,15 @@ export default class GroupDetail extends React.Component {
       </ScrollView>
     );
   }
+}
+
+export default function GroupDetailWithSettingGroup(props) {
+  const { open: openSettingGroup, holder: settingGroupHolder } = useSettingGroup();
+
+  return (
+    <>
+      {settingGroupHolder}
+      <GroupDetail {...props} openSettingGroup={openSettingGroup} />
+    </>
+  );
 }

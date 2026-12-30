@@ -12,7 +12,20 @@ const MENU_STYLE = { minWidth: 180, minHeight: 100, maxHeight: 300, overflowY: '
 let Ajax = null;
 
 export default function (props) {
-  const { children, controlInfo, disabled, onChange, onDelete, currentList = [] } = props;
+  const {
+    children,
+    controlInfo,
+    disabled,
+    onChange,
+    onDelete,
+    currentList = [],
+    scoreItems,
+    getType,
+    parentWorksheetId,
+    relationViewId,
+    pageId,
+    filterGroupId,
+  } = props;
   const addedValuesRef = useRef(new Set());
   const [{ list, pageIndex, keyWords, controls, count, loading, showMenu }, setState] = useSetState({
     list: [],
@@ -37,17 +50,29 @@ export default function (props) {
           count: controlInfo.options.length,
         });
       } else if (isSameType([28], controlInfo)) {
-        const list = Array.from(
-          { length: parseInt(_.get(controlInfo, ['advancedSetting', 'max']) || '1', 10) },
-          (_, index) => JSON.stringify(index + 1),
-        );
-        const newlist = list.filter(o => o.toLowerCase().indexOf(keyWords.toLowerCase()) >= 0);
+        const list = scoreItems
+          ? scoreItems.map(item => item.key)
+          : Array.from({ length: parseInt(_.get(controlInfo, ['advancedSetting', 'max']) || '1', 10) }, (_, index) =>
+              JSON.stringify(index + 1),
+            );
+        const newlist = scoreItems
+          ? scoreItems
+              .filter(item => `${item.key} ${item.text}`.toLowerCase().includes(keyWords.toLowerCase()))
+              .map(item => item.key)
+          : list.filter(o => o.toLowerCase().indexOf(keyWords.toLowerCase()) >= 0);
         setState({
           list: newlist,
           loading: false,
           count: list.length,
         });
       } else if (controlInfo.type === 29) {
+        const useChooseRelationRows = getType && getType !== 1;
+
+        if (!controlInfo.dataSource) {
+          setState({ loading: false });
+          return;
+        }
+
         const worksheetId = controlInfo.dataSource;
         const args = {
           worksheetId,
@@ -58,27 +83,46 @@ export default function (props) {
           status: 1,
           keyWords,
           isGetWorksheet: true,
-          getType: 7,
+          getType: getType || 7,
+          controlId: controlInfo.controlId,
           filterControls: [],
         };
 
-        if (Ajax) {
+        if (parentWorksheetId) {
+          args.relationWorksheetId = parentWorksheetId;
+        }
+
+        if (relationViewId) {
+          args.relationViewId = relationViewId;
+        }
+
+        if (pageId) {
+          args.pageId = pageId;
+        }
+
+        if (filterGroupId) {
+          args.filterGroupId = filterGroupId;
+        }
+
+        if (Ajax?.abort) {
           Ajax.abort();
         }
 
-        Ajax = sheetAjax.getFilterRows(args);
+        const request = useChooseRelationRows ? sheetAjax.chooseRelationRows : sheetAjax.getFilterRows;
+        Ajax = request(args);
         Ajax.then(res => {
+          const data = Array.isArray(res?.data) ? res.data : [];
           setState(prevState => ({
-            list: pageIndex > 1 ? prevState.list.concat(res.data) : res.data,
+            list: pageIndex > 1 ? prevState.list.concat(data) : data,
             pageIndex,
-            controls: res.template ? res.template.controls : [],
-            count: res.count,
+            controls: res?.template?.controls || [],
+            count: res?.count || 0,
             loading: false,
           }));
-        });
+        }).catch(() => setState({ loading: false }));
       }
     },
-    [controlInfo, setState],
+    [controlInfo, scoreItems, setState, getType, parentWorksheetId, relationViewId, pageId, filterGroupId],
   );
 
   const searchRecords = useMemo(
@@ -96,7 +140,8 @@ export default function (props) {
     }
 
     if (isSameType([28], controlInfo)) {
-      return <span className="flex">{_l('%0 级', parseInt(record, 10))}</span>;
+      const score = scoreItems?.find(item => item.key === String(record));
+      return <span className="flex">{score?.text || _l('%0 级', parseInt(record, 10))}</span>;
     }
 
     if (29 === controlInfo.type) {

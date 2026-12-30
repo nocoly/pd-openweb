@@ -13,11 +13,11 @@ const UPGRADE_TYPE_ACTION = {
  * 版本差异对比总览
  *
  * 外层摘要与下钻方向契约：
- * - 沙盒环境按 source/displayName/mdyJson/data → original/originalName/currentJson/originalData 展示；
- *   正式环境统一交换两侧后再生成差异。
+ * - 沙盒发布新版按 source/displayName/mdyJson/data → original/originalName/currentJson/originalData 展示；
+ *   查看指定版本或在正式环境对比时交换两侧，展示当前应用到目标版本的变化。
  * - 当前侧独有判定新增，基线侧独有判定删除；两侧都有时从基线值展示到当前值。
  * - 六个结构列表的新增、更新、删除直接使用服务端 upgradeType，不根据两侧字段存在性重新推断或换向。
- * - isRelease 只用于发布页生成发布说明；下钻方向只按运行环境判断。
+ * - isRelease 只用于发布页生成发布说明；reverseContrast 将本次对比方向传递给全部下钻明细。
  *
  * 一、应用
  * - 已对比：
@@ -44,11 +44,11 @@ const UPGRADE_TYPE_ACTION = {
  *   - 自定义动作 btns（btnType=0）：按 btnId 配对；新增/删除看存在性，已有项比较 updateTime。
  *   - AI 动作 btns（btnType=1）：与自定义动作使用同一数组和对比规则。
  *   - 打印模板 prints：按 id 配对；新增/删除看存在性，已有项比较 updateTime。
- *   - 功能开关 switch：单例配置新增/删除看存在性，两侧都存在时比较 updateTime。
- *   - 公开表单 publicForm：单例配置新增/删除看存在性，两侧都存在时比较 updateTime。
- *   - 公开查询 publicQuery：单例配置新增/删除看存在性，两侧都存在时比较 updateTime。
- *   - 支付 payment：单例配置新增/删除看存在性，两侧都存在时比较 updateTime。
- *   - 开票 invoice：单例配置新增/删除看存在性，两侧都存在时比较 updateTime。
+ *   - 功能开关 switch：单例配置任一侧存在即展示更新，不比较 updateTime。
+ *   - 公开表单 publicForm：单例配置任一侧存在即展示更新，不比较 updateTime。
+ *   - 公开查询 publicQuery：单例配置任一侧存在即展示更新，不比较 updateTime。
+ *   - 支付 payment：单例配置任一侧存在即展示更新，不比较 updateTime。
+ *   - 开票 invoice：单例配置任一侧存在即展示更新，不比较 updateTime。
  * - 对比方式：整体动作由服务端判定；点击工作表后调用 GetWorksheetContrastDetail，解析两侧完整快照。
  *   具体字段白名单与快照规则统一维护在 worksheetContrast.js。
  *
@@ -61,8 +61,9 @@ const UPGRADE_TYPE_ACTION = {
  *   - 页面配置：比较 pages[0] 中配置面板实际维护的 config、adjustScreen、urlParams，变化时标记更新。
  *   - 组件：按 pages[0].components 的 id 配对；新增/删除看存在性；组件本身或通过 componentId 明确关联的
  *     componentLayouts 变化时标记更新。
- * - 对比方式：整体动作由服务端判定；点击自定义页面后调用 GetPageCompare，以 data 为基线、
- *   originalData 解析同结构页面 JSON，并按运行环境确定展示方向。
+ * - 对比方式：整体动作由服务端判定；createType=1 的链接页面直接解析 linkData/originalLinkData，
+ *   URL 单独展示“链接”的前后值，其余配置变化标记“页面配置”更新，不请求 GetPageCompare。
+ *   其他页面调用 GetPageCompare，解析 data/originalData 两侧快照；均遵循本次对比方向。
  * - reports 不单独生成对比项；接口未提供其与组件的明确归属字段，不推测关联规则。
  *
  * 四、工作流
@@ -141,6 +142,7 @@ export const normalizePublishContrast = (result = {}, { isRelease = false, rever
 
   return {
     contrastId: data.id || '',
+    reverseContrast: reverse,
     ...(app.appName ? { app } : {}),
     changes,
     ...(isRelease ? { description: generateReleaseDescription({ changes }) } : {}),

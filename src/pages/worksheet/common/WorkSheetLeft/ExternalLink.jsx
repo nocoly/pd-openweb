@@ -3,13 +3,15 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, TagTextarea } from 'ming-ui';
-import { Checkbox, Dropdown, Modal, Radio, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Dropdown, Flex, Modal, Radio, Tooltip } from 'ming-ui/antd-components';
 import appManagementApi from 'src/api/appManagement';
 import { updateSheetListAppItem } from 'worksheet/redux/actions/sheetList';
 import { LINK_PARA_FIELDS } from 'src/pages/customPage/config';
 import { updatePageInfo } from 'src/pages/customPage/redux/action';
 import { getAppSectionRef } from 'src/pages/PageHeader/AppPkgHeader/LeftAppGroup';
 import store from 'src/redux/configureStore';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
+import ComputePageConfig from './ComputePageConfig';
 
 const ControlTag = styled.div`
   line-height: 24px;
@@ -26,8 +28,16 @@ const ControlTag = styled.div`
 `;
 
 const TagTextareaWrap = styled.div`
+  &.creationLinkEditor .tagInputareaIuput {
+    min-height: 122px;
+  }
+
   .tagInputareaIuput {
     border-radius: 3px 0 3px 3px !important;
+    border-color: var(--color-border-primary);
+    &:not(.active) {
+      border-color: var(--color-border-primary) !important;
+    }
   }
   .CodeMirror-placeholder {
     color: var(--color-text-tertiary) !important;
@@ -37,12 +47,12 @@ const TagTextareaWrap = styled.div`
     height: fit-content;
   }
   .iconWrap {
-    border: 1px solid var(--color-border-tertiary);
+    border: 1px solid var(--color-border-primary);
     padding: 5px;
     border-radius: 0 3px 3px 0;
     width: 28px;
     height: 30px;
-    border-left: none;
+    border-left-width: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -132,14 +142,17 @@ const genControlTag = id => {
 };
 
 const ExternalLink = props => {
-  const { configuration = {}, onChange } = props;
-  const [customPageType, setCustomPageType] = useState(configuration.customPageType || '1');
+  const { projectId, configuration = {}, onChange, allowCompute = false, pageType, disabled = false } = props;
+  const showCompute = allowCompute && !isSandboxEnvironment();
+  const [internalPageType, setCustomPageType] = useState(configuration.customPageType || '1');
+  const customPageType = pageType === undefined ? internalPageType : pageType;
   const [openType, setOpenType] = useState(configuration.openType || '1');
   const [hideHeaderBar, setHideHeaderBar] = useState(configuration.hideHeaderBar || '0');
   const [urlTemplate, setUrlTemplate] = useState(props.urlTemplate || '');
   const [ref, setRef] = useState('');
 
   useEffect(() => {
+    if (customPageType === 'compute') return;
     onChange({
       configuration: {
         customPageType,
@@ -160,7 +173,7 @@ const ExternalLink = props => {
 
   return (
     <Fragment>
-      {!configuration.customPageType && (
+      {pageType === undefined && !configuration.customPageType && (
         <Fragment>
           <div className="mTop24">
             <div className="mBottom10">{_l('类型')}</div>
@@ -168,8 +181,10 @@ const ExternalLink = props => {
               options={[
                 { value: '1', label: _l('画布') },
                 { value: '2', label: _l('外部链接') },
+                ...(showCompute ? [{ value: 'compute', label: _l('Compute') }] : []),
               ]}
               value={customPageType}
+              disabled={disabled}
               onChange={event => setCustomPageType(event.target.value)}
             />
           </div>
@@ -179,11 +194,21 @@ const ExternalLink = props => {
           </div>
         </Fragment>
       )}
+      {showCompute && customPageType === 'compute' && (
+        <Flex vertical style={{ paddingBlockStart: 24 }}>
+          <ComputePageConfig key={projectId} projectId={projectId} onChange={onChange} disabled={disabled} />
+        </Flex>
+      )}
       {customPageType === '2' && (
         <Fragment>
-          <div>
+          <div
+            className={cx({
+              mTop12: pageType === undefined && !configuration.customPageType,
+              mTop24: pageType !== undefined,
+            })}
+          >
             <div className="mBottom10">{_l('链接')}</div>
-            <TagTextareaWrap className="flexRow w100">
+            <TagTextareaWrap className={cx('flexRow w100', { creationLinkEditor: pageType !== undefined })}>
               <TagTextarea
                 className="flex"
                 placeholder={_l('请输入完整链接，以 http:// 或 https:// 开头')}
@@ -226,7 +251,9 @@ const ExternalLink = props => {
             </TagTextareaWrap>
           </div>
           <div className="mTop24 mBottom16">
-            <div className="mBottom10">{_l('打开方式')}</div>
+            <div className="mBottom16 Bold" style={{ lineHeight: '20px' }}>
+              {_l('打开方式')}
+            </div>
             <RadioGroupWrap
               options={[
                 {

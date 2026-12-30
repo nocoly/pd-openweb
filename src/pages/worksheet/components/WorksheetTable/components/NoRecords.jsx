@@ -7,6 +7,7 @@ import CreateByMingoButton from 'src/components/Mingo/ChatBot/CreateByMingoButto
 import { MINGO_TASK_TYPE } from 'src/components/Mingo/ChatBot/enum';
 import { canUseMingoOtherAssistant } from 'src/components/Mingo/permission';
 import emptyPng from 'src/pages/worksheet/assets/record.png';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { emitter } from 'src/utils/platform/browser/dom';
 
 const Con = styled.div`
@@ -57,7 +58,7 @@ export default function NoRecords(props) {
                   ? _l('暂未添加记录，点击创建')
                   : _l('暂未添加记录')}
           </span>
-          {!sheetIsFiltered && showGenDataFromMingo && canUseMingoOtherAssistant() && (
+          {!isSandboxEnvironment() && !sheetIsFiltered && showGenDataFromMingo && canUseMingoOtherAssistant() && (
             <CreateByMingoButton
               onClick={() => {
                 window.mingoPendingStartTask = { type: MINGO_TASK_TYPE.CREATE_WORKSHEET_DATA_ASSIGNMENT };

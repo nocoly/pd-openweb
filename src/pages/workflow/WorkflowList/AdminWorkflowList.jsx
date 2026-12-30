@@ -1,20 +1,21 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import { Icon, LoadDiv, MdLink, ScrollView, UserHead } from 'ming-ui';
-import { Modal, Select, Switch, Tooltip } from 'ming-ui/antd-components';
+import { Flex, Modal, Select, Switch, Tooltip } from 'ming-ui/antd-components';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../api/flowNode';
 import processVersion from '../api/processVersion';
 import appManagement from 'src/api/appManagement';
 import projectSetting from 'src/api/projectSetting';
-import checkIsAppAdmin from 'src/components/checkIsAppAdmin';
+import { useCheckIsAppAdmin } from 'src/components/checkIsAppAdmin';
 import PaginationWrap from 'src/pages/Admin/components/PaginationWrap';
 import PurchaseExpandPack from 'src/pages/Admin/components/PurchaseExpandPack';
 import SelectUser from 'src/pages/Admin/components/SelectUser';
 import Config from 'src/pages/Admin/config';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Search from '../components/Search';
 import MsgTemplate from './components/MsgTemplate';
 import PublishBtn from './components/PublishBtn';
@@ -294,7 +295,7 @@ class AdminWorkflowList extends Component {
           <div
             className={cx('flexColumn nameBox colorPrimary pointer', { unable: !item.enabled })}
             onClick={() =>
-              checkIsAppAdmin({
+              this.props.openCheckIsAppAdmin({
                 appId: item.apkId,
                 title: _l('管理工作流“%0”', item.processName),
                 description: _l('如果你不是工作流所在应用的管理员，需要将自己加为管理员以获得权限'),
@@ -322,7 +323,7 @@ class AdminWorkflowList extends Component {
           />
         </div>
         <div className="columnWidth textSecondary">{startNode.text}</div>
-        <div className="columnWidth textSecondary">{moment(item.createdDate).format('YYYY-MM-DD')}</div>
+        <div className="columnWidth textSecondary">{formatProjectDate(item.createdDate, projectId)}</div>
         <div className="columnWidth textSecondary flexRow">
           <UserHead
             projectId={projectId}
@@ -522,8 +523,9 @@ class AdminWorkflowList extends Component {
                 _l('加载中...')
               )}
               {window.platformENV.isHap && (
-                <div className="workflowAutoOrder">
+                <Flex className="flex nowrap" align="center" justify="end" gap={8}>
                   <Switch
+                    size="small"
                     checked={autoPurchaseWorkflowExtPack}
                     onClick={(checked, event) => {
                       event.stopPropagation();
@@ -538,7 +540,7 @@ class AdminWorkflowList extends Component {
                   >
                     <span className="textSecondary Hand">{_l('自动订购')}</span>
                   </Tooltip>
-                </div>
+                </Flex>
               )}
             </div>
             <div className="manageListSearch flexRow">
@@ -635,7 +637,7 @@ class AdminWorkflowList extends Component {
               <div className="columnWidth">{_l('创建人')}</div>
               <div className="w20 mRight20" />
             </div>
-            <div className="flex flexColumn mTop16 overflowHidden">{this.renderList()}</div>
+            <div className="flex flexColumn overflowHidden">{this.renderList()}</div>
             <PaginationWrap
               total={count}
               pageIndex={pageIndex}
@@ -651,6 +653,7 @@ class AdminWorkflowList extends Component {
 
         {msgVisible && (
           <MsgTemplate
+            projectId={params.projectId}
             companyId={params.projectId}
             api={flowNode.getAllSMSTemplateList}
             deleteSMSTemplate={flowNode.deleteSMSTemplate}
@@ -688,4 +691,6 @@ class AdminWorkflowList extends Component {
   }
 }
 
-export default ErrorBoundary.wrap(AdminWorkflowList);
+const AdminWorkflowListWithErrorBoundary = ErrorBoundary.wrap(AdminWorkflowList);
+
+export default withOpeners(AdminWorkflowListWithErrorBoundary, { openCheckIsAppAdmin: useCheckIsAppAdmin });

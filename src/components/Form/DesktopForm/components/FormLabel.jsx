@@ -12,7 +12,7 @@ import WidgetsDesc from '../../components/WidgetsDesc';
 import { FORM_ERROR_TYPE, FORM_ERROR_TYPE_TEXT, FROM } from '../../core/config';
 import { isSameRenderValue } from '../../core/renderDataUtils';
 import { renderCount } from '../../core/utils';
-import { ControlLabel } from '../style';
+import { ControlLabel } from '../styles/dynamicStyles';
 
 const getCurrentErrorItem = ({ currentErrorItem, errorItems = [], uniqueErrorItems = [], item = {} }) =>
   currentErrorItem ||

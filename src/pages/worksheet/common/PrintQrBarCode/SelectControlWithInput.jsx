@@ -1,27 +1,34 @@
-import React, { useState } from 'react';
-import { useEffect } from 'react';
-import { useRef } from 'react';
-import cx from 'classnames';
+import React, { useEffect, useRef, useState } from 'react';
 import _ from 'lodash';
 import { arrayOf, func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
-import { Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Flex, Input, Modal, Popover, Switch, Tooltip } from 'ming-ui/antd-components';
 import { FlexCenter, VerticalMiddle } from 'worksheet/components/Basics';
 import ControlSelect from 'worksheet/components/ControlSelect';
 
 const Title = styled.div`
   font-size: 13px;
-  color: var(--color-white);
+  color: var(--color-text-primary);
   margin: 14px 0 10px;
-  .compressWidth {
-    float: right;
-    font-size: 18px;
-    color: var(--color-text-tertiary);
-    cursor: pointer;
-    &.on {
-      color: var(--color-primary);
-    }
+`;
+
+const MoreButton = styled.button`
+  border: none;
+  padding: 0;
+  background: transparent;
+  font-size: 18px;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  &:hover,
+  &.hap-popover-open {
+    color: var(--color-primary);
   }
+`;
+
+const FieldOptions = styled(Flex)`
+  min-width: 200px;
+  padding: 6px;
+  color: var(--color-text-primary);
 `;
 
 const Con = styled.div`
@@ -162,6 +169,7 @@ export default function SelectControlWithInput(props) {
     index,
     type = 2,
     forceInLine = false,
+    showControlName = false,
     name,
     value,
     disabled,
@@ -182,6 +190,7 @@ export default function SelectControlWithInput(props) {
           name,
           value,
           forceInLine,
+          showControlName,
         },
         changes,
       ),
@@ -192,16 +201,36 @@ export default function SelectControlWithInput(props) {
     <React.Fragment>
       <Title className="flexRow alignItemsCenter">
         <span className="flex"> {_l('字段%0', index + 1)}</span>
-        <Tooltip title={_l('强制单行')}>
-          <i
-            className={cx('icon-compress_width compressWidth', { on: forceInLine })}
-            onClick={() => {
-              update({
-                forceInLine: !forceInLine,
-              });
-            }}
-          ></i>
-        </Tooltip>
+        <Popover
+          trigger="click"
+          placement="rightTop"
+          content={
+            <FieldOptions vertical gap={16}>
+              <Flex align="center" justify="space-between" gap={32}>
+                <span>{_l('显示字段名称')}</span>
+                <Switch
+                  size="small"
+                  aria-label={_l('显示字段名称')}
+                  checked={showControlName}
+                  disabled={disabled}
+                  onChange={checked => update({ showControlName: checked })}
+                />
+              </Flex>
+              <Flex align="center" justify="space-between" gap={32}>
+                <span>{_l('强制单行')}</span>
+                <Switch
+                  size="small"
+                  aria-label={_l('强制单行')}
+                  checked={forceInLine}
+                  disabled={disabled}
+                  onChange={checked => update({ forceInLine: checked })}
+                />
+              </Flex>
+            </FieldOptions>
+          }
+        >
+          <MoreButton type="button" aria-label={_l('更多')} className="icon-more_horiz" disabled={disabled} />
+        </Popover>
       </Title>
       <ControlSelect
         disabled={disabled}

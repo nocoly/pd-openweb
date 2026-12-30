@@ -1,8 +1,12 @@
 import React from 'react';
+import { flushSync } from 'react-dom';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
 import CustomFields from 'src/components/Form';
+import { handleAPPScanCode } from 'src/pages/Mobile/components/RecordInfo/preScanCode';
+import { ADD_EVENT_ENUM } from 'src/utils/domain/control/formEnum';
+import { controlState } from 'src/utils/domain/control/state';
 import { isRelateRecordTableControl } from 'src/utils/domain/control/type';
 
 export default class RowDetail extends React.Component {
@@ -41,6 +45,8 @@ export default class RowDetail extends React.Component {
   }
 
   componentDidUpdate(prevProps) {
+    if (prevProps.data?.rowid !== this.props.data?.rowid || this.props.disabled) this.stopAutoScan();
+
     if (prevProps !== this.props) {
       if (
         this.props.data &&
@@ -53,6 +59,108 @@ export default class RowDetail extends React.Component {
       }
     }
   }
+
+  componentWillUnmount() {
+    this.stopAutoScan();
+  }
+
+  stopAutoScan = () => {
+    this.autoScan = null;
+    this.cancelAppScan?.();
+    this.cancelAppScan = null;
+  };
+
+  canAutoInput = item => {
+    const { advancedSetting = {}, type } = item;
+    const state = controlState(item, this.props.from === 21 ? 21 : this.props.isWorkflow ? 3 : 2);
+    return (
+      !item.hidden &&
+      !item.disabled &&
+      state.visible &&
+      state.editable &&
+      advancedSetting.getinput === '1' &&
+      ((type === 2 && advancedSetting.scantype) ||
+        (type === 29 &&
+          item.strDefault?.[2] === '1' &&
+          item.enumDefault2 !== 11 &&
+          !isRelateRecordTableControl(item)) ||
+        (type === 14 && advancedSetting.allowupload !== '0'))
+    );
+  };
+
+  startAppScan = dataFormat => {
+    const { data, worksheetId, appId } = this.props;
+    const controls = dataFormat.getDataSource();
+    const scanControls = controls.filter(this.canAutoInput);
+    if (!scanControls.length) return;
+
+    const session = { rowId: data.rowid, dataFormat, initialControls: _.cloneDeep(controls) };
+    this.autoScan = session;
+    const isActive = () => this.autoScan === session && !this.props.disabled && this.props.data.rowid === session.rowId;
+
+    const updateData = change => {
+      if (!isActive()) return;
+      const form = this.customwidget.current;
+      const control = session.dataFormat.getDataSource().find(item => item.controlId === change.controlId);
+      if (!form || !control) return;
+      flushSync(() => {
+        form.handleChange(change.value, change.controlId, control, control.type !== 2);
+        form.triggerCustomEvent({ ...control, ...change, triggerType: ADD_EVENT_ENUM.CHANGE });
+      });
+    };
+
+    this.cancelAppScan = handleAPPScanCode({
+      getFormData: () => session.dataFormat?.getDataSource(),
+      controls: controls.map(control =>
+        scanControls.includes(control)
+          ? control
+          : {
+              ...control,
+              advancedSetting: { ...control.advancedSetting, getinput: '0', getsave: '0', createnext: '0' },
+            },
+      ),
+      worksheetInfo: { worksheetId, appId, template: { controls } },
+      parentWorksheetId: worksheetId,
+      isActive,
+      updateData,
+      handleSubmit: continueNext => {
+        if (!isActive()) return;
+        const savedRow = this.handleSave(continueNext && !this.props.isExceed);
+        if (savedRow && isActive()) this.stopAutoScan();
+      },
+      onCancel: () => {
+        if (!isActive()) return;
+        this.stopAutoScan();
+        this.props.deleteRow?.(session.rowId);
+        this.props.onClose();
+      },
+      handleReStart: () => {
+        if (!isActive()) return;
+        session.initialControls.forEach(updateData);
+        const currentDataFormat = session.dataFormat;
+        this.stopAutoScan();
+        this.startAppScan(currentDataFormat);
+      },
+    });
+    return true;
+  };
+
+  handleFormDataReady = dataFormat => {
+    const { data, scanRowId, disabled } = this.props;
+
+    // 同一行异步回填重新初始化表单时，只更新数据源，不重启原生扫码。
+    if (this.autoScan?.rowId === data.rowid && !disabled) {
+      this.autoScan.dataFormat = dataFormat;
+      return;
+    }
+
+    this.stopAutoScan();
+    if (!window.isMingDaoApp || disabled || !scanRowId || scanRowId !== data.rowid || this.scannedRowId === scanRowId)
+      return;
+    if (!this.startAppScan(dataFormat)) return;
+    this.scannedRowId = scanRowId;
+    this.props.onScanStarted?.(scanRowId);
+  };
 
   formcon = React.createRef();
   customwidget = React.createRef();
@@ -86,6 +194,7 @@ export default class RowDetail extends React.Component {
         onSave({ ...data, ...row, empty: false }, updateControlIds, {
           hasError: hasSubmitError,
           validateAll: true,
+          triggerChangeEvent: !isCopy && !hasSubmitError,
         });
       if (extraParams.ignoreHiddenRequired && hasSubmitError) {
         return false;
@@ -231,6 +340,7 @@ export default class RowDetail extends React.Component {
       >
         <div ref={this.formcon}>
           <CustomFields
+            onFormDataReady={this.handleFormDataReady}
             mobileApprovalRecordInfo={mobileApprovalRecordInfo}
             ignoreLock={ignoreLock}
             worksheetId={worksheetId}

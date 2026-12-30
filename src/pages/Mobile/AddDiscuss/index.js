@@ -1,9 +1,9 @@
 import React, { Component } from 'react';
 import { connect } from 'react-redux';
-import { Popup } from 'antd-mobile';
+import { Popup, TextArea } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Icon, Textarea } from 'ming-ui';
+import { Icon } from 'ming-ui';
 import discussionAjax from 'src/api/discussion';
 import externalPortalAjax from 'src/api/externalPortal';
 import SelectUser from 'mobile/components/SelectUser';
@@ -14,6 +14,8 @@ import './index.less';
 const SHEET_AT_ALL = _l('@工作表全体成员');
 
 const ROW_AT_ALL = _l('@记录全体成员');
+
+const TEXTAREA_AUTO_SIZE = { minRows: 3, maxRows: 8 };
 
 const formatEmpty = value => {
   if (value === 'undefined' || value === 'null') {
@@ -54,6 +56,13 @@ let AddDiscuss = class AddDiscuss extends Component {
   componentWillUnmount() {
     this.actionSheetHandler && this.actionSheetHandler.close();
   }
+
+  setTextareaRef = textarea => {
+    this.textarea = textarea?.nativeElement;
+    if (this.textarea) {
+      this.textarea.spellcheck = false;
+    }
+  };
 
   getPortalConfigSet = () => {
     const { params } = this.props.match;
@@ -210,13 +219,11 @@ let AddDiscuss = class AddDiscuss extends Component {
           )}
           <Icon icon="cancel" className="close Font22 textTertiary" onClick={this.props.onClose} />
         </div>
-        <Textarea
-          manualRef={ele => (this.textarea = ele)}
-          isFocus
+        <TextArea
+          ref={this.setTextareaRef}
+          autoFocus
+          autoSize={TEXTAREA_AUTO_SIZE}
           className="contentInput"
-          minHeight={72}
-          maxHeight={200}
-          spellCheck={false}
           value={value}
           onChange={value => {
             const temp = _.assign(temporaryDiscuss, {

@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from 'ming-ui';
 import { Badge, Button, Menu, Modal } from 'ming-ui/antd-components';
 import LoadDiv from 'ming-ui/components/LoadDiv';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import useColorMix from 'ming-ui/hooks/useColorMix';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import calendarAjax from 'src/api/calendar';
 import TaskDetail from 'src/pages/task/containers/taskDetail/taskDetail';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
@@ -50,7 +51,8 @@ const getValidCategoryIds = (categoryIds, categories) => {
   return categoryIds.filter(categoryId => validCategoryIds.has(String(categoryId)));
 };
 
-export default function CalendarEntrypoint() {
+function CalendarEntrypoint(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const colorMixRef = useColorMix(CALENDAR_COLOR_MIXES);
   const [initialSettings] = useState(() => getInitialSettings());
   const accountId = md.global.Account.accountId;
@@ -179,9 +181,9 @@ export default function CalendarEntrypoint() {
     updateFilter({ categoryIds: nextCategoryIds }, 'categorys', nextCategoryIds.join(','));
   };
 
-  const deleteCategory = catId =>
+  const deleteCategory = (catId, openConfirm) =>
     new Promise(resolve => {
-      Modal.confirm({
+      openConfirm({
         wrapClassName: 'DeleteUserCalCategory',
         width: 408,
         content: <span className="textError Font18 bold">{_l('删除之后该分类下的全部日程归类到工作日程？')}</span>,
@@ -258,13 +260,13 @@ export default function CalendarEntrypoint() {
       categoryEditorModal?.update({ okButtonProps: { disabled: pendingDeleteCount > 0 } });
     };
 
-    const handleDelete = async catId => {
-      const deleted = await deleteCategory(catId);
+    const handleDelete = async (catId, openConfirm) => {
+      const deleted = await deleteCategory(catId, openConfirm);
       if (deleted) deletedCategoryIds.add(String(catId));
       return deleted;
     };
 
-    categoryEditorModal = Modal.confirm({
+    categoryEditorModal = modal.confirm({
       wrapClassName: 'classificationCalendarEdit',
       width: 570,
       title: _l('分类日程编辑'),
@@ -298,7 +300,7 @@ export default function CalendarEntrypoint() {
       .then(source => {
         if (source.code !== 1) throw new Error(source.msg);
         const url = source.data.replace(/^https?:\/\//, 'webcal://');
-        Modal.confirm({
+        modal.confirm({
           wrapClassName: 'calendarInteraction',
           width: 644,
           footer: null,
@@ -349,7 +351,7 @@ export default function CalendarEntrypoint() {
   const openOtherUserSelector = () => {
     const projects = md.global.Account.projects || [];
     const lastProjectId = window.localStorage.getItem('calendarLastPId');
-    dialogSelectUser({
+    props.openDialogSelectUser({
       sourceId: '',
       sourceProjectId: '',
       showMoreInvite: false,
@@ -415,6 +417,7 @@ export default function CalendarEntrypoint() {
 
   return (
     <>
+      {contextHolder}
       <aside className="calendarMenu bgPrimary flexColumn">
         <Menu
           className="calendarMenuTop"
@@ -525,6 +528,7 @@ export default function CalendarEntrypoint() {
                 }
                 onRefuse={(calendarId, recurTime, onClose) =>
                   Comm.inviteCalendar.refuse(calendarId, recurTime, {
+                    openConfirm: modal.confirm,
                     onClose,
                     onSuccess: () => removeInvitedCalendar(calendarId),
                   })
@@ -570,3 +574,5 @@ export default function CalendarEntrypoint() {
     </>
   );
 }
+
+export default withOpeners(CalendarEntrypoint, { openDialogSelectUser: useDialogSelectUser });

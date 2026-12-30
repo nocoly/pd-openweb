@@ -19,7 +19,7 @@ export default function Texts(props) {
   return (
     <MobileTextWrap>
       {!disabled && allowNewRecord && (
-        <div className="customFormControlBox customFormButton mBottom12" onClick={onAdd}>
+        <div className="customFormControlBox customFormButton mobileFormAddButton mBottom12" onClick={onAdd}>
           <i className="icon icon-plus Font16 mRight6" />
           <span>{entityName || _l('记录')}</span>
         </div>

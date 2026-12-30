@@ -68,6 +68,8 @@ export default class UpdateRecordFollowers extends React.Component {
           appList={data.flowNodeList}
           selectNodeId={data.selectNodeId}
           selectNodeObj={data.selectNodeObj}
+          sandboxAppId={data.appId}
+          sandboxAppType={data.appType}
           onChange={SelectNodeObjectChange}
         />
 

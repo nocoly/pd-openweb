@@ -126,6 +126,9 @@ export default class Goto extends Component {
             <div className="workflowName workflowBranchItem">
               <div className="flexRow mBottom4 alignItemsCenter">
                 <NodeOperate {...this.props} />
+                {item.execCount > 0 && (
+                  <span className="workflowGotoExecCount">{_l('已执行%0次', item.execCount)}</span>
+                )}
               </div>
               {isSimple ? (
                 <span className="pLeft8 pRight8 textSecondary">{_l('加载中...')}</span>

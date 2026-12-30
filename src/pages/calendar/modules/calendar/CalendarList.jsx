@@ -2,11 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import moment from 'moment';
 import { Button, Empty, Table } from 'ming-ui/antd-components';
 import calendarAjax from 'src/api/calendar';
-import createCalendar from 'src/components/createCalendar/load';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { getCategoryIds, getEventCategoryColorClass } from './eventData';
 
-export default function CalendarList({ filters, refreshToken, onOpenDetail, onOpenTask, onLoadingChange }) {
+export default function CalendarList({ filters, refreshToken, onCreate, onOpenDetail, onOpenTask, onLoadingChange }) {
   const [calendars, setCalendars] = useState([]);
   const [queryEnd, setQueryEnd] = useState('');
   const [restCount, setRestCount] = useState(0);
@@ -134,17 +133,7 @@ export default function CalendarList({ filters, refreshToken, onOpenDetail, onOp
     return (
       <div className="reactCalendarEmpty">
         <Empty description={_l('未找到今后的日程列表')} />
-        <Button
-          type="primary"
-          onClick={() =>
-            createCalendar({
-              callback: () => {
-                setLoadedRequestKey(null);
-                loadInitialData();
-              },
-            })
-          }
-        >
+        <Button type="primary" onClick={onCreate}>
           {_l('创建新日程')}
         </Button>
       </div>

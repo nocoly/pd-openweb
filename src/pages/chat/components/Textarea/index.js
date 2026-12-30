@@ -1,10 +1,15 @@
 import React, { Component } from 'react';
-import Textarea from 'ming-ui/components/Textarea';
+import { Input } from 'ming-ui/antd-components';
 import { getCaretPosition, setCaretPosition } from 'src/utils/platform/browser/dom';
 import * as utils from '../../utils/';
 import config from '../../utils/config';
 import Constant from '../../utils/constant';
 import './index.less';
+
+const CHAT_TEXTAREA_STYLES = {
+  root: { maxHeight: 110 },
+};
+const CHAT_TEXTAREA_MIN_HEIGHT = 55;
 
 export default class TextareaBox extends Component {
   constructor(props) {
@@ -14,11 +19,18 @@ export default class TextareaBox extends Component {
       propValue: this.props.value,
       isComposing: false,
     };
-    this.lastHeight = 50;
-    this.currentHeight = 50;
+    this.lastHeight = CHAT_TEXTAREA_MIN_HEIGHT;
     this.isComposing = false;
     this.compositionEndTime = 0;
     this.lastReportedValue = this.props.value;
+  }
+
+  componentDidMount() {
+    if (!this.textarea) return;
+
+    const valueLength = (this.state.value || '').length;
+    this.textarea.focus({ preventScroll: true });
+    this.textarea.setSelectionRange(valueLength, valueLength);
   }
 
   static getDerivedStateFromProps(nextProps, prevState) {
@@ -66,6 +78,17 @@ export default class TextareaBox extends Component {
     this.lastReportedValue = value;
     this.props.onChange(value);
   }
+  setTextareaRef = textarea => {
+    this.textarea = textarea?.resizableTextArea?.textArea;
+  };
+  handleResize = ({ height }) => {
+    const currentHeight = Math.max(height, CHAT_TEXTAREA_MIN_HEIGHT);
+
+    if (this.lastHeight === currentHeight) return;
+
+    this.lastHeight = currentHeight;
+    utils.scrollEnd(this.props.session.id);
+  };
   handleKeyDown(event) {
     if (event.which === 13) {
       if (this.isInputComposing(event)) return;
@@ -111,14 +134,7 @@ export default class TextareaBox extends Component {
     this.props.onBlur(textareaValue === undefined ? value : textareaValue);
   }
   handleChange(value, event) {
-    const { session } = this.props;
-    const height = $(this.textareaWrapper).height();
     const nextValue = value === undefined ? $(this.textareaWrapper).find('textarea').val() : value;
-    this.currentHeight = height;
-    if (this.lastHeight !== this.currentHeight) {
-      this.lastHeight = height;
-      utils.scrollEnd(session.id);
-    }
 
     this.setState({ value: nextValue });
 
@@ -174,21 +190,23 @@ export default class TextareaBox extends Component {
         }}
       >
         {referMessage ? this.renderMessageRefer() : undefined}
-        <div>
-          <Textarea
-            chat={true}
+        <div className="textareaInputWrap" style={{ minHeight: CHAT_TEXTAREA_MIN_HEIGHT }}>
+          <Input.TextArea
+            ref={this.setTextareaRef}
+            autoSize
+            className="Textarea"
             disabled={disabled}
-            isFocus
-            value={value}
             placeholder={placeholder}
-            onChange={this.handleChange.bind(this)}
+            styles={CHAT_TEXTAREA_STYLES}
+            value={value}
+            variant="borderless"
+            onChange={event => this.handleChange(event.target.value, event)}
             onCompositionStart={this.handleCompositionStart.bind(this)}
             onCompositionEnd={this.handleCompositionEnd.bind(this)}
             onKeyDown={this.handleKeyDown.bind(this)}
             onKeyUp={this.handleKeyUp.bind(this)}
             onBlur={this.handleBlur.bind(this)}
-            maxHeight={110}
-            minHeight={50}
+            onResize={this.handleResize}
           />
         </div>
       </div>

@@ -9,7 +9,6 @@ import { TreeSelect } from 'src/ming-ui/antd-components/AsyncAntd';
 export default class DepDropDown extends Component {
   static propTypes = {
     popupClassName: PropTypes.string,
-    treePopupAlign: PropTypes.shape({}),
     status: PropTypes.oneOf(['error', 'warning']),
     onChange: PropTypes.func,
     onPopupVisibleChange: PropTypes.func,
@@ -190,14 +189,13 @@ export default class DepDropDown extends Component {
   };
 
   render() {
-    const { popupClassName, treePopupAlign, status } = this.props;
+    const { popupClassName, status } = this.props;
     const { options, searchOptions, keywords, isError, value } = this.state;
     return (
       <TreeSelect
         className="w100 customAntSelect customTreeSelect"
         status={status}
         classNames={{ popup: { root: cx(popupClassName) } }}
-        dropdownPopupAlign={treePopupAlign}
         ref={this.treeSelectComp}
         virtual={false}
         placeholder={_l('请选择')}

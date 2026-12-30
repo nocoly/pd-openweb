@@ -75,17 +75,19 @@ export function getTitleControl(control, controls) {
   return titleControl;
 }
 
-export function getTableConfig(controlsForShow, { titleControl, coverControl } = {}) {
+export function getTableConfig(controlsForShow, { titleControl, coverControl, titleFirst = false } = {}) {
   let fixedColumnCount = 1;
   let visibleControls = controlsForShow;
-
-  if (titleControl) {
-    visibleControls = [titleControl].concat(visibleControls.filter(c => c.controlId !== titleControl.controlId));
-  }
 
   if (coverControl) {
     fixedColumnCount += 1;
     visibleControls = [coverControl].concat(visibleControls.filter(c => c.controlId !== coverControl.controlId));
+  }
+
+  if (titleControl && titleControl.controlId !== coverControl?.controlId) {
+    const titleIndex = coverControl && !titleFirst ? 1 : 0;
+    visibleControls = visibleControls.filter(c => c.controlId !== titleControl.controlId);
+    visibleControls.splice(titleIndex, 0, titleControl);
   }
 
   return {

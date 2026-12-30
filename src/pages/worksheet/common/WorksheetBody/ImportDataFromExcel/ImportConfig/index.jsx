@@ -14,28 +14,36 @@ export default class ImportConfig extends Component {
     nextStep: PropTypes.func,
     fileList: PropTypes.any,
     fileName: PropTypes.string,
+    isTemplateFile: PropTypes.bool,
   };
   constructor(props) {
     super(props);
     let maxColumn = 4;
-    this.props.fileList.forEach(sheetItem => {
-      sheetItem.rows.forEach(item => {
-        if (item.rowNumber < 10 && item.cells.length > maxColumn) {
-          maxColumn = item.cells.length;
-        }
-      });
-      for (let i = 0; i < maxColumn; i++) {
-        sheetItem.rows.forEach(rowItem => {
-          if (!rowItem.cells[i]) {
-            rowItem.cells.push({ columnNumber: i, value: '' });
+    if (!props.isTemplateFile)
+      this.props.fileList.forEach(sheetItem => {
+        sheetItem.rows.forEach(item => {
+          if (item.rowNumber < 10 && item.cells.length > maxColumn) {
+            maxColumn = item.cells.length;
           }
         });
-      }
-    });
+        for (let i = 0; i < maxColumn; i++) {
+          sheetItem.rows.forEach(rowItem => {
+            if (!rowItem.cells[i]) {
+              rowItem.cells.push({ columnNumber: i, value: '' });
+            }
+          });
+        }
+      });
     let maxColumnNumber = 0; // 获取第一个sheet 中实际列数最多的一行(第一列不为空且有值的列数最多)
     let maxValidColumn = 0; // 单行有效列数
     const worksheetExcelImportDataLimitCount = md.global.SysSettings.worksheetExcelImportDataLimitCount || 20000;
-    this.props.fileList[0].rows.forEach(rowItem => {
+    const defaultSelectImportSheetIndex = _.findIndex(
+      this.props.fileList,
+      item => item.state && item.total <= worksheetExcelImportDataLimitCount,
+    );
+    const defaultSheet = this.props.fileList[defaultSelectImportSheetIndex];
+    const defaultRows = props.isTemplateFile ? defaultSheet?.rows || [] : this.props.fileList[0].rows;
+    defaultRows.forEach(rowItem => {
       if (rowItem.rowNumber < 10) {
         let validCells = rowItem.cells;
 
@@ -47,25 +55,28 @@ export default class ImportConfig extends Component {
           );
         }
 
-        if (rowItem.cells[0].value && validCells.length > maxValidColumn) {
-          maxValidColumn = validCells.length;
+        const validColumnCount = props.isTemplateFile
+          ? rowItem.cells.filter(item => item.value).length
+          : validCells.length;
+
+        if ((props.isTemplateFile || rowItem.cells[0].value) && validColumnCount > maxValidColumn) {
+          maxValidColumn = validColumnCount;
           maxColumnNumber = rowItem.rowNumber;
         }
       }
     });
 
-    const defaultSelectImportSheetIndex = _.findIndex(
-      this.props.fileList,
-      item => item.state && item.total <= worksheetExcelImportDataLimitCount,
-    );
     const selectRow = Object.assign(
       {},
       defaultSelectImportSheetIndex !== -1
-        ? this.props.fileList[defaultSelectImportSheetIndex].rows[maxColumnNumber]
+        ? props.isTemplateFile
+          ? defaultSheet.rows.find(row => row.rowNumber === maxColumnNumber)
+          : defaultSheet.rows[maxColumnNumber]
         : {},
     );
 
     if (
+      !props.isTemplateFile &&
       defaultSelectImportSheetIndex !== -1 &&
       _.findIndex(this.props.fileList[defaultSelectImportSheetIndex].rows[maxColumnNumber].cells, item => !item.value) >
         -1
@@ -90,7 +101,7 @@ export default class ImportConfig extends Component {
   }
 
   onChange = value => {
-    const { fileList } = this.props;
+    const { fileList, isTemplateFile } = this.props;
     const selectSheet = _.find(fileList, item => item.sheetNumber === value);
     let maxColumnNumber = 0; // 获取第一个sheet 中实际列数最多的一行
     let maxValidColumn = 0; // 单行有效列数
@@ -108,10 +119,12 @@ export default class ImportConfig extends Component {
           );
         }
 
-        if (rowItem.cells[0].value && validCells.length > maxValidColumn) {
-          maxValidColumn = validCells.length;
+        const validColumnCount = isTemplateFile ? rowItem.cells.filter(item => item.value).length : validCells.length;
+
+        if ((isTemplateFile || rowItem.cells[0].value) && validColumnCount > maxValidColumn) {
+          maxValidColumn = validColumnCount;
           maxColumnNumber = rowItem.rowNumber;
-          maxValidColumnRow = { ...rowItem, cells: validCells };
+          maxValidColumnRow = { ...rowItem, cells: isTemplateFile ? rowItem.cells : validCells };
         }
       }
     });
@@ -125,9 +138,10 @@ export default class ImportConfig extends Component {
   };
 
   selectLine(rowItem, rowIndex) {
+    if (!rowItem) return;
     let selectCells = Object.assign({}, rowItem).cells;
 
-    if (_.findIndex(rowItem.cells, item => !item.value) > -1) {
+    if (!this.props.isTemplateFile && _.findIndex(rowItem.cells, item => !item.value) > -1) {
       selectCells = _.slice(
         rowItem.cells,
         0,
@@ -139,7 +153,7 @@ export default class ImportConfig extends Component {
       ...rowItem,
       cells: selectCells,
     };
-    this.setState({ titleLine: rowIndex + 1, selectRow });
+    this.setState({ titleLine: (this.props.isTemplateFile ? rowItem.rowNumber : rowIndex) + 1, selectRow });
   }
 
   //行数超2w行提示
@@ -164,18 +178,24 @@ export default class ImportConfig extends Component {
   }
 
   render() {
-    const { fileName, fileList, hideImportConfig } = this.props;
+    const { fileName, fileList, hideImportConfig, isTemplateFile } = this.props;
     const { importSheetIndex, titleLine, selectRow, showCancelDialog, hoverIndex } = this.state;
     const selectSheet = _.find(fileList, item => item.sheetNumber === importSheetIndex) || {};
     const worksheetExcelImportDataLimitCount = md.global.SysSettings.worksheetExcelImportDataLimitCount || 20000;
 
-    // 过滤掉空行
-    const emptyRows = (selectSheet.rows || []).filter(item => !(item.cells || []).some(cell => cell.value));
-    const rows = (selectSheet.rows || []).filter(item => (item.cells || []).some(cell => cell.value));
-    selectSheet.rows = rows.concat(emptyRows);
-    selectSheet.rows.map((item, index) => {
-      item.rowNumber = index;
-    });
+    // 普通导入沿用原有空行处理，模板快照保留接口返回的行号和列内容。
+    if (!isTemplateFile) {
+      const emptyRows = (selectSheet.rows || []).filter(item => !(item.cells || []).some(cell => cell.value));
+      const rows = (selectSheet.rows || []).filter(item => (item.cells || []).some(cell => cell.value));
+      selectSheet.rows = rows.concat(emptyRows);
+      selectSheet.rows.forEach((item, index) => {
+        item.rowNumber = index;
+      });
+    }
+
+    const columnCount = isTemplateFile
+      ? Math.max(4, ...(selectSheet.rows || []).map(row => row.cells.length))
+      : selectSheet.rows?.[0]?.cells.length || 0;
     const hasSheetImport = _.findIndex(fileList, item => item.state) > -1;
 
     return (
@@ -186,9 +206,12 @@ export default class ImportConfig extends Component {
           mask={{ closable: false }}
           keyboard
           width={960}
-          title={_l('导入数据 - 选择内容（2/3）')}
+          title={isTemplateFile ? _l('选择模板导入内容') : _l('导入数据 - 选择内容（2/3）')}
           footer={null}
-          styles={{ container: { height: 560, paddingInline: 0 }, header: { paddingInline: 24 } }}
+          styles={{
+            container: { height: 560, paddingInline: 0 },
+            header: { paddingInline: 24 },
+          }}
           onCancel={hideImportConfig}
         >
           <div className="flexColumn h100">
@@ -232,13 +255,20 @@ export default class ImportConfig extends Component {
                       trigger={['click']}
                       placement="bottom"
                       menu={{
-                        items: TITLE_LINE_ITEMS,
+                        items: isTemplateFile
+                          ? selectSheet.rows
+                              .filter(row => row.rowNumber < 10)
+                              .map(row => ({ key: String(row.rowNumber), label: row.rowNumber + 1 }))
+                          : TITLE_LINE_ITEMS,
                         selectable: true,
                         selectedKeys: [String(titleLine - 1)],
                         style: { minWidth: 50 },
                         onClick: ({ key }) => {
                           const rowIndex = Number(key);
-                          this.selectLine(selectSheet.rows[rowIndex], rowIndex);
+                          this.selectLine(
+                            selectSheet.rows.find(row => row.rowNumber === rowIndex),
+                            rowIndex,
+                          );
                         },
                       }}
                     >
@@ -249,9 +279,13 @@ export default class ImportConfig extends Component {
                       {_l('共%0列有效', _.isEmpty(selectRow) ? 0 : selectRow.cells.length)}
                     </span>
                     <Tooltip
-                      title={_l(
-                        '只有表头下方的数据才会被导入;表头字段不得为空，否则将导致空值字段之后的字段无法被导入。',
-                      )}
+                      title={
+                        isTemplateFile
+                          ? _l('将按所选表头的列名和顺序校验导入文件。')
+                          : _l(
+                              '只有表头下方的数据才会被导入;表头字段不得为空，否则将导致空值字段之后的字段无法被导入。',
+                            )
+                      }
                       placement="bottom"
                     >
                       <span className="label">
@@ -265,29 +299,38 @@ export default class ImportConfig extends Component {
                         cellSpacing="0"
                         cellPadding="0"
                         style={{
-                          width: selectSheet.rows[0].cells.length * 150 + 60,
+                          width: columnCount * 150 + 60,
                         }}
                       >
                         <tbody>
                           {selectSheet.rows
                             .filter(item => item.rowNumber < 10)
-                            .map((rowItem, rowIndex) => (
+                            .map(rowItem => (
                               <tr
-                                key={'tr-' + rowIndex}
-                                onClick={() => this.selectLine(rowItem, rowIndex)}
-                                onMouseEnter={() => this.setState({ hoverIndex: rowIndex + 1 })}
+                                key={'tr-' + rowItem.rowNumber}
+                                onClick={() => this.selectLine(rowItem, rowItem.rowNumber)}
+                                onMouseEnter={() => this.setState({ hoverIndex: rowItem.rowNumber + 1 })}
                                 onMouseLeave={() => this.setState({ hoverIndex: titleLine })}
                               >
                                 <td className="index pointer">
-                                  {titleLine === rowIndex + 1 && <span className="excelTitleImg">{_l('表头')}</span>}
-                                  {titleLine !== rowIndex + 1 && hoverIndex === rowIndex + 1 && (
+                                  {titleLine === rowItem.rowNumber + 1 && (
+                                    <span className="excelTitleImg">{_l('表头')}</span>
+                                  )}
+                                  {titleLine !== rowItem.rowNumber + 1 && hoverIndex === rowItem.rowNumber + 1 && (
                                     <span className="excelTitleHoverImg">{_l('表头')}</span>
                                   )}
-                                  {titleLine !== rowIndex + 1 && hoverIndex !== rowIndex + 1 && (
-                                    <span>{rowIndex + 1}</span>
+                                  {titleLine !== rowItem.rowNumber + 1 && hoverIndex !== rowItem.rowNumber + 1 && (
+                                    <span>{rowItem.rowNumber + 1}</span>
                                   )}
                                 </td>
-                                {rowItem.cells.map((item, columnIndex) => (
+                                {(isTemplateFile
+                                  ? Array.from(
+                                      { length: columnCount },
+                                      (_, columnIndex) =>
+                                        rowItem.cells.find(cell => cell.columnNumber === columnIndex) || { value: '' },
+                                    )
+                                  : rowItem.cells
+                                ).map((item, columnIndex) => (
                                   <td key={'td-' + columnIndex} title={item.value}>
                                     <span className="InlineBlock ellipsis">{item.value}</span>
                                   </td>
@@ -314,9 +357,12 @@ export default class ImportConfig extends Component {
               </Button>
               <Button
                 type="primary"
-                disabled={!(hasSheetImport && importSheetIndex >= 0)}
+                disabled={
+                  !(hasSheetImport && importSheetIndex >= 0) ||
+                  (isTemplateFile && !selectRow.cells?.some(item => item.value))
+                }
                 onClick={() => {
-                  if (selectSheet.rows[titleLine - 1].cells[0].value) {
+                  if (isTemplateFile || selectSheet.rows[titleLine - 1].cells[0].value) {
                     this.props.nextStep(selectRow, selectSheet);
                   } else {
                     alert(_l('表头第一列不得为空'), 3);

@@ -1,6 +1,8 @@
 import _ from 'lodash';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
-import { AI_TYPES, CHANNEL_TYPES, CREDIT_TYPES, PURCHASE_TYPES } from '../config';
+import { getCurrentProject } from 'src/utils/services/project';
+import { orderRecordStatusDropdownData } from '../../billCenter/billInfo/config';
+import { CHANNEL_TYPES, CREDIT_TYPES, getAITypes, PURCHASE_TYPES } from '../config';
 
 const RECHARGE_PRODUCT_CODE = 10201;
 
@@ -27,8 +29,9 @@ export const formatOrderAmount = (value, productCode) => {
 
 export const DETAIL_TABS = [
   // { key: 'purchase', label: _l('充值与购买') },
+  { key: 'paid', label: _l('支付记录') },
   { key: 'credit', label: _l('自动扣费') },
-  { key: 'aiBenefit', label: _l('AI 福利点消费') },
+  { key: 'aiBenefit', label: _l('AI 福利点') },
   { key: 'refund', label: _l('扣费退回') },
 ];
 
@@ -44,19 +47,45 @@ export const FILTER_OPTIONS = {
   orderStatus: ORDER_STATUS_OPTIONS,
   invoiceStatus: [_l('无需开票'), _l('未申请'), _l('已开票')].map(value => ({ value, label: value })),
   creditType: CREDIT_TYPES,
-  aiType: AI_TYPES,
+  get aiType() {
+    return getAITypes();
+  },
   channel: CHANNEL_TYPES,
 };
 
-const createTimeSearchItem = label => ({
+const createTimeSearchItem = (label, projectId) => ({
+  dateFormat: getCurrentProject(projectId).dateFormat,
   key: 'time',
   type: 'selectTime',
   label,
   placeholder: _l('选择日期范围'),
 });
 
-export function getSearchList(tab, searchValues = {}) {
+export function getSearchList(tab, searchValues = {}, projectId) {
   const searchLists = {
+    paid: [
+      {
+        key: 'recordType',
+        type: 'select',
+        label: _l('产品类型'),
+        placeholder: _l('全部'),
+        allowClear: true,
+        value: searchValues.recordType,
+        options: PURCHASE_TYPES,
+      },
+      createTimeSearchItem(_l('时间'), projectId),
+      {
+        key: 'status',
+        type: 'select',
+        label: _l('订单状态'),
+        placeholder: _l('全部'),
+        allowClear: true,
+        value: searchValues.status,
+        options: orderRecordStatusDropdownData
+          .filter(item => item.value !== 0)
+          .map(item => ({ value: item.value, label: item.text })),
+      },
+    ],
     purchase: [
       {
         key: 'content',
@@ -97,7 +126,7 @@ export function getSearchList(tab, searchValues = {}) {
         value: searchValues.type,
         options: FILTER_OPTIONS.creditType,
       },
-      createTimeSearchItem(_l('时间')),
+      createTimeSearchItem(_l('时间'), projectId),
       {
         key: 'app',
         type: 'selectApp',
@@ -126,7 +155,7 @@ export function getSearchList(tab, searchValues = {}) {
         value: searchValues.type,
         options: FILTER_OPTIONS.aiType,
       },
-      createTimeSearchItem(_l('时间')),
+      createTimeSearchItem(_l('时间'), projectId),
     ],
     refund: [
       {
@@ -138,7 +167,7 @@ export function getSearchList(tab, searchValues = {}) {
         value: searchValues.type,
         options: FILTER_OPTIONS.creditType,
       },
-      createTimeSearchItem(_l('退款时间')),
+      createTimeSearchItem(_l('退款时间'), projectId),
     ],
   };
 

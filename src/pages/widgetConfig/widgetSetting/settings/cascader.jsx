@@ -4,6 +4,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Radio } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
+import DeletedSourceMessage from 'src/components/AppSandbox/environment/DeletedSourceMessage';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { SettingItem } from '../../styled';
@@ -31,6 +33,49 @@ const DISPLAY_OPTIONS = [
     value: 2,
   },
 ];
+
+export function CascaderDisplaySettings({ data, onChange, capabilities }) {
+  const { enumDefault } = data;
+  const { showtype = '3' } = getAdvanceSetting(data);
+  const has = capability => !capabilities || capabilities.includes(capability);
+
+  return (
+    <Fragment>
+      {has('cascaderSelectType') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('选择方式')}</div>
+          <Radio.Group
+            className="singleLineRadio"
+            size="middle"
+            options={(DISPLAY_OPTIONS || []).map(({ text, ...option }) => ({ ...option, label: text }))}
+            value={enumDefault}
+            onChange={event => onChange({ enumDefault: event.target.value }, 'cascaderSelectType')}
+          />
+        </SettingItem>
+      )}
+      {has('cascaderMenuStyle') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('下拉菜单样式')}</div>
+          <Radio.Group
+            className="singleLineRadio"
+            size="middle"
+            options={(MENU_STYLE || []).map(({ text, ...option }) => ({ ...option, label: text }))}
+            value={showtype}
+            onChange={event =>
+              onChange(
+                handleAdvancedSettingChange(data, {
+                  showtype: event.target.value,
+                }),
+                'cascaderMenuStyle',
+              )
+            }
+          />
+        </SettingItem>
+      )}
+    </Fragment>
+  );
+}
+
 const DataSourceWrap = styled.div`
   .info {
     line-height: 32px;
@@ -75,11 +120,10 @@ const DataSourceWrap = styled.div`
   }
 `;
 
-export default function Cascader(props) {
+function Cascader(props) {
   const { data, globalSheetInfo, onChange, deleteWidget } = props;
   const { appId: currentAppId, groupId } = globalSheetInfo;
-  const { appId = currentAppId, controlId, dataSource, viewId, enumDefault } = data;
-  const { showtype = '3' } = getAdvanceSetting(data);
+  const { appId = currentAppId, controlId, dataSource, viewId } = data;
   const [{ sheetInfo, viewInfo, hasError }, setInfo] = useSetState({
     sheetInfo: {},
     viewInfo: {},
@@ -132,6 +176,14 @@ export default function Cascader(props) {
     }
 
     if (hasError) {
+      if (isSandboxEnvironment()) {
+        return (
+          <div className="info">
+            <DeletedSourceMessage worksheetId={dataSource} />
+          </div>
+        );
+      }
+
       return (
         <div className="info error" onClick={() => setEdit({ editVisible: true, editType: 3 })}>
           <span>{_l('数据源异常')}</span>
@@ -183,36 +235,7 @@ export default function Cascader(props) {
         <div className="settingItemTitle">{_l('数据源')}</div>
         <DataSourceWrap>{renderDataSourceInfo()}</DataSourceWrap>
       </SettingItem>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('选择方式')}</div>
-        <Radio.Group
-          className="singleLineRadio"
-          size="middle"
-          options={(DISPLAY_OPTIONS || []).map(({ text, ...option }) => ({ ...option, label: text }))}
-          value={enumDefault}
-          onChange={event =>
-            onChange({
-              enumDefault: event.target.value,
-            })
-          }
-        />
-      </SettingItem>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('下拉菜单样式')}</div>
-        <Radio.Group
-          className="singleLineRadio"
-          size="middle"
-          options={(MENU_STYLE || []).map(({ text, ...option }) => ({ ...option, label: text }))}
-          value={showtype}
-          onChange={event =>
-            onChange(
-              handleAdvancedSettingChange(data, {
-                showtype: event.target.value,
-              }),
-            )
-          }
-        />
-      </SettingItem>
+      <CascaderDisplaySettings data={data} onChange={onChange} />
       {editVisible && (
         <SelectDataSource
           editType={editType}
@@ -230,4 +253,12 @@ export default function Cascader(props) {
       )}
     </Fragment>
   );
+}
+
+export default function CascaderSetting(props) {
+  if (props.capabilities) {
+    return <CascaderDisplaySettings {...props} />;
+  }
+
+  return <Cascader {...props} />;
 }

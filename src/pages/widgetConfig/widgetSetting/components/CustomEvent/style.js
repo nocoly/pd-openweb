@@ -245,6 +245,10 @@ export const ActionWrap = styled.div`
   .Max215 {
     max-width: 215px;
   }
+  .promptMessageContent .dynamicText {
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
   .iconBox {
     display: none;
   }

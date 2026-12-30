@@ -65,8 +65,8 @@ const CardTop = styled.div`
 `;
 
 const WfName = styled.div`
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--color-text-primary);
   line-height: 24px;
   min-width: 0;
@@ -83,15 +83,16 @@ const TriggerBadge = styled.span`
   border-radius: 11px;
   border: 1px solid ${p => p.$border || 'var(--color-border-secondary)'};
   background: ${p => p.$bg || 'var(--color-background-card)'};
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
   color: ${p => p.$color || 'var(--color-text-tertiary)'};
   white-space: nowrap;
   flex-shrink: 0;
 `;
 
 const Description = styled.div`
-  font-size: 13px;
-  color: var(--color-text-title);
+  font-size: 12px;
+  color: var(--color-text-secondary);
   line-height: 20px;
   margin-top: 8px;
 `;

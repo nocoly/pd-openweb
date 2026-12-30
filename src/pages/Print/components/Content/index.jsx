@@ -10,6 +10,7 @@ import RegExpValidator from 'src/utils/domain/validation/expression';
 import { getAppTimeZone } from 'src/utils/platform/runtime/config';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { getTranslateInfo } from 'src/utils/services/app';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import {
   BASE_PRINT_CONTENT_WIDTH,
   DEFAULT_FONT_SIZE,
@@ -252,6 +253,7 @@ export default class Con extends React.Component {
 
             return tableData[0][0].checked ? (
               <p
+                key={tableData[0][0].controlId}
                 style={{
                   lineHeight: 1.5,
                   verticalAlign: top,
@@ -269,6 +271,7 @@ export default class Con extends React.Component {
 
           return (
             <table
+              key={tableData[0][0].controlId}
               style={{
                 ...STYLE_PRINT.table,
                 fontSize: printData.font || DEFAULT_FONT_SIZE,
@@ -282,7 +285,7 @@ export default class Con extends React.Component {
                 .fill(6)
                 .map((l, i) => {
                   return (
-                    <React.Fragment>
+                    <React.Fragment key={i}>
                       <col key={2 * i} width={(2 * i) % 3 === 0 || (2 * i) % 4 === 0 ? nameWidth : valueWidth} />
                       <col
                         key={2 * i + 1}
@@ -352,7 +355,7 @@ export default class Con extends React.Component {
                     (item[0].type === 2 && item[0].enumDefault === 3 && item.length === 1 && hideTitle)
                   ) {
                     return (
-                      <Fragment>
+                      <Fragment key={item[0].controlId}>
                         {!hideTitle && (
                           <tr style={STYLE_PRINT.controlDiv} className="trFlex trFlex01">
                             <td
@@ -395,6 +398,7 @@ export default class Con extends React.Component {
 
                   return item[0].type !== 10010 ? (
                     <tr
+                      key={item[0].controlId}
                       style={STYLE_PRINT.controlDiv}
                       className={`trFlex trFlex03 ${item[0].type === 45 ? 'printEmbedRow' : ''}`}
                     >
@@ -445,7 +449,7 @@ export default class Con extends React.Component {
 
                   if (data.length > 0) {
                     return (
-                      <React.Fragment>
+                      <React.Fragment key={item[0].controlId}>
                         <tr
                           style={STYLE_PRINT.controlDiv}
                           className={`trFlex trFlex04 ${hasEmbedControl ? 'printEmbedRow' : ''}`}
@@ -454,7 +458,7 @@ export default class Con extends React.Component {
                             let span = 12 * (it.size / allCountSize);
                             const hideTitle = _.get(it, 'advancedSetting.hidetitle') === '1';
                             return (
-                              <React.Fragment>
+                              <React.Fragment key={it.controlId}>
                                 <td
                                   width={nameWidth}
                                   style={{
@@ -619,7 +623,7 @@ export default class Con extends React.Component {
     const hideTitle = _.get(tableList, 'advancedSetting.hidetitle') === '1';
 
     return (
-      <React.Fragment>
+      <React.Fragment key={tableList.controlId}>
         <p
           style={{
             ..._.assign(STYLE_PRINT.relationsTitle, sign ? STYLE_PRINT.pRelations : {}),
@@ -640,6 +644,7 @@ export default class Con extends React.Component {
                 const isActive = relationStyleNum.type ? l.value === relationStyleNum.type : i === 0;
                 return (
                   <li
+                    key={l.value}
                     className={`typeItem ${isActive ? 'active' : ''}`}
                     style={{
                       ...STYLE_PRINT.relations_Ul_Li,
@@ -711,7 +716,7 @@ export default class Con extends React.Component {
                 });
 
                 return (
-                  <React.Fragment>
+                  <React.Fragment key={o.rowid}>
                     {orderNumberCheck && (
                       <h5
                         style={{
@@ -771,7 +776,7 @@ export default class Con extends React.Component {
                                 };
 
                           return (
-                            <tr className="trFlex trFlex05">
+                            <tr key={it.controlId} className="trFlex trFlex05">
                               <td
                                 style={{
                                   ...STYLE_PRINT.controlDiv_span_title,
@@ -827,6 +832,7 @@ export default class Con extends React.Component {
         >
           {images.map(l => (
             <img
+              key={l.fileID || l.fileId || l.previewUrl}
               onLoad={e => {
                 let width = e.target.width;
                 let height = e.target.height;
@@ -965,7 +971,7 @@ export default class Con extends React.Component {
                               }}
                             >
                               <span style={{ verticalAlign: 'middle' }} className="controlName">
-                                {workItem.operationTime}
+                                {formatProjectDate(workItem.operationTime, params.projectId, 'HH:mm:ss')}
                               </span>
                             </td>
                             <td
@@ -981,8 +987,8 @@ export default class Con extends React.Component {
                                   </span>
                                   {workItemLog &&
                                     workItemLog.fields &&
-                                    workItemLog.fields.map(({ name, toValue }) => (
-                                      <span>
+                                    workItemLog.fields.map(({ name, toValue }, fieldIndex) => (
+                                      <span key={fieldIndex}>
                                         {name}：{toValue}
                                       </span>
                                     ))}
@@ -1029,6 +1035,7 @@ export default class Con extends React.Component {
                       <tr key={`approvalSignature-${name}-tr-${index}`}>
                         {[0, 1, 2, 3, 4].map(tdItem => (
                           <td
+                            key={tdItem}
                             width={160}
                             style={{
                               width: 160,
@@ -1086,7 +1093,7 @@ export default class Con extends React.Component {
           <React.Fragment>
             {visibleItem.map(item => {
               return (
-                <div className="approval">
+                <div key={item.processId} className="approval">
                   {item.child.map(l => {
                     let _workList = l.processInfo.works.map(m => {
                       return {
@@ -1096,7 +1103,7 @@ export default class Con extends React.Component {
                     });
 
                     return (
-                      <React.Fragment>
+                      <React.Fragment key={l.id}>
                         {this.renderWorks(_workList, l.processInfo.processName, l.processInfo.parentId)}
                       </React.Fragment>
                     );
@@ -1173,7 +1180,7 @@ export default class Con extends React.Component {
           const isSysFormatTime = _.endsWith(it, 'Time');
 
           return (
-            <span>
+            <span key={it}>
               {SYST_PRINT_TXT[it]}
               {isSysFormatTime && formatText ? getDateToEn(formatText, printData[it]) : printData[it]}
             </span>
@@ -1280,6 +1287,7 @@ export default class Con extends React.Component {
                 <tr key={`signature-tr-${index}`} style={{ verticalAlign: 'top' }}>
                   {[0, 1, 2, 3].map(tdIndex => (
                     <td
+                      key={tdIndex}
                       width={168}
                       style={{
                         width: 168,

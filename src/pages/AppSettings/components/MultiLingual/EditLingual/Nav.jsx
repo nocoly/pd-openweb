@@ -159,7 +159,7 @@ const getTreeData = (appId, { sections, collections, workflows, searchValue, isE
       return appItem.workSheetName.toLocaleLowerCase().includes(searchValue) ? res : [];
     }
 
-    if (appItem.type === 1 && !appItem.urlTemplate) {
+    if (appItem.type === 1 && appItem.createType !== 2 && !appItem.urlTemplate) {
       const res = customPageConfig.map(item => {
         return {
           ...item,

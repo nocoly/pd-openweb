@@ -13,7 +13,10 @@ import sheetAjax from 'src/api/worksheet';
 import AiActionChatBot from 'src/components/Mingo/modules/AiActionChatBot';
 import WorkflowChatBot from 'src/components/Mingo/modules/WorkflowChatBot';
 import { useSelectRecords } from 'src/components/SelectRecords';
+import { useWorkflowConfirm } from 'src/pages/workflow/components/useWorkflowConfirm';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import PublishErrorDialog from '../../components/PublishErrorDialog';
 import Switch from '../../components/Switch';
 import { clearTestRunning, updatePublishState, updateTestRunning } from '../../redux/actions';
@@ -272,7 +275,7 @@ class Header extends Component {
     }
 
     if (noSelectWorksheet) {
-      Modal.confirm({
+      this.props.openConfirm({
         title: _l('是否放弃保存工作流？'),
         content: _l('未设置触发方式的工作流将不会被保存'),
         okText: _l('放弃保存'),
@@ -378,7 +381,7 @@ class Header extends Component {
     const { isPlugin } = this.props;
 
     if (!localStorage.getItem('closeWorkflowTestPrompt') && !isPlugin) {
-      Modal.confirm({
+      this.props.openConfirm({
         width: 560,
         title: _l('测试编辑中流程'),
         content: (
@@ -400,7 +403,7 @@ class Header extends Component {
         onOk: () => {
           // 本地记忆测试流程弹层提示
           if (this.closeTestDialog) {
-            localStorage.setItem('closeWorkflowTestPrompt', true);
+            safeLocalStorageSetItem('closeWorkflowTestPrompt', true);
           }
 
           this.onExecuteFlow();
@@ -510,7 +513,7 @@ class Header extends Component {
           : this.sendRealityFlow({ sourceId: selectedRecords[0].rowid });
       });
     } else if (flowInfo.startAppType === APP_TYPE.LOOP) {
-      Modal.confirm({
+      this.props.openConfirm({
         width: 560,
         title: _l('执行定时触发流程'),
         content: _l('点击确定后，将会立即开始执行此流程'),
@@ -632,7 +635,7 @@ class Header extends Component {
       let sendModeDialog;
       let isTestSelfPending = false;
 
-      sendModeDialog = Modal.confirm({
+      sendModeDialog = this.props.openConfirm({
         width: 560,
         title: _l('待办、通知发送方式'),
         content: (
@@ -912,6 +915,7 @@ class Header extends Component {
       item => (flowInfo.startAppType !== APP_TYPE.APPROVAL_START && !isPlugin) || item.tabIndex !== 3,
     );
     const formatString = _l('YYYY年M月D日 HH:mm');
+    const { dateFormat } = getCurrentProject(flowInfo.companyId);
     const processInfo =
       START_APP_TYPE[flowInfo.child ? 'subprocess' : isAIActions ? 'ai_actions' : flowInfo.startAppType] || {};
 
@@ -950,7 +954,12 @@ class Header extends Component {
               (flowInfo.parentId ? (
                 <div className="Font12 ellipsis">
                   <span className="textSecondary mRight5">
-                    {_l('版本：%0', moment(flowInfo.lastPublishDate).format('YYYY-MM-DD HH:mm'))}
+                    {_l(
+                      '版本：%0',
+                      dateFormat
+                        ? formatProjectDate(flowInfo.lastPublishDate, flowInfo.companyId, 'HH:mm')
+                        : moment(flowInfo.lastPublishDate).format('YYYY-MM-DD HH:mm'),
+                    )}
                   </span>
                   <Tooltip title={_l('恢复到此版本')}>
                     <span>
@@ -958,13 +967,16 @@ class Header extends Component {
                         className="Font14 pointer"
                         icon="restore2"
                         onClick={() =>
-                          restoreVision({
-                            ...flowInfo,
-                            date: flowInfo.lastPublishDate,
-                            currentFlowId: flowInfo.parentId,
-                            isIntegration,
-                            isPlugin,
-                          })
+                          restoreVision(
+                            {
+                              ...flowInfo,
+                              date: flowInfo.lastPublishDate,
+                              currentFlowId: flowInfo.parentId,
+                              isIntegration,
+                              isPlugin,
+                            },
+                            this.props.openConfirm,
+                          )
                         }
                       />
                     </span>
@@ -973,7 +985,12 @@ class Header extends Component {
               ) : (
                 <div className="Font12 ellipsis">
                   <span className="textSecondary mRight5">
-                    {_l('上次发布：%0', moment(flowInfo.lastPublishDate).format('YYYY-MM-DD HH:mm'))}
+                    {_l(
+                      '上次发布：%0',
+                      dateFormat
+                        ? formatProjectDate(flowInfo.lastPublishDate, flowInfo.companyId, 'HH:mm')
+                        : moment(flowInfo.lastPublishDate).format('YYYY-MM-DD HH:mm'),
+                    )}
                   </span>
                   <HistoryVersion {...this.props} />
                 </div>
@@ -1002,7 +1019,12 @@ class Header extends Component {
         <div className="flex flexRow" style={{ justifyContent: 'flex-end', minWidth: 'fit-content' }}>
           {flowInfo.parentId ? (
             <div className="Font12 workflowReleaseBox">
-              {_l('发布时间：%0', moment(flowInfo.lastPublishDate).format(formatString))}
+              {_l(
+                '发布时间：%0',
+                dateFormat
+                  ? formatProjectDate(moment(flowInfo.lastPublishDate), flowInfo.companyId, 'HH:mm')
+                  : moment(flowInfo.lastPublishDate).format(formatString),
+              )}
             </div>
           ) : (
             <Fragment>
@@ -1073,6 +1095,7 @@ class Header extends Component {
 }
 
 export default withOpeners(connect(state => state.workflow)(Header), {
+  openConfirm: useWorkflowConfirm,
   openSelectRecords: useSelectRecords,
   openWorkflowLogDialog: useWorkflowLogDialog,
 });

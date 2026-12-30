@@ -64,7 +64,8 @@ class RelationList extends Component {
       };
     }
 
-    props.updateBase(newParams);
+    // base 按合并更新：清掉同一记录内关联表格页签写入的主记录参数，子表列表不带
+    props.updateBase({ ...newParams, relationMaster: undefined });
     props.loadRow({ ...control, formData }, from);
   };
   handleSelect = (record, selected) => {

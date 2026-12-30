@@ -1,17 +1,11 @@
-import React from 'react';
-import { createRoot } from 'react-dom/client';
 import moment from 'moment';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
-import createCalendar from 'src/components/createCalendar/load';
-import createTask from 'src/components/createTask/load';
-import RelationControl from 'src/components/relationControl/relationControl';
-import createFeed from 'src/pages/feed/components/createFeed/load';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import Constant from './constant';
 
 const _initPost = function (acceptor, options, callback) {
-  createFeed({
+  options.openCreateFeed({
+    openCreateShare: options.openCreateShare,
     defaultPostType: options.defaultType,
     showType: options.showType,
     createShare: options.showSuccessTip || false,
@@ -45,58 +39,10 @@ const _initPost = function (acceptor, options, callback) {
 };
 
 /**
- * 创建任务
- * @param {*} acceptor
- * @param {*} options
- */
-export const newTask = (acceptor, options = {}) => {
-  return new Promise((resolve, reject) => {
-    let members = {};
-
-    if (acceptor.type === Constant.SESSIONTYPE_USER && acceptor.id !== Constant.FILE_TRANSFER.id) {
-      members = [
-        {
-          accountId: acceptor.id,
-          fullname: acceptor.name,
-          avatar: acceptor.avatar,
-        },
-      ];
-    }
-
-    createTask({
-      MemberArray: members,
-      ProjectID: acceptor.isGroup ? acceptor.projectId : '',
-      Description: options.description || '',
-      createShare: options.showSuccessTip,
-      callback(res) {
-        if (res.status !== true) {
-          reject(res);
-          return false;
-        }
-
-        const task = res.data;
-        const message = {
-          type: Constant.MSGTYPE_CARD,
-          card: {
-            md: 'task',
-            entityid: task.taskID,
-            url: pathCompletion('/apps/task/task_' + task.taskID),
-            title: task.taskName,
-            text: '',
-          },
-        };
-        resolve(message);
-      },
-    }).catch(reject);
-  });
-};
-
-/**
  * 选择任务
- * @param {*} acceptor
- * @param {*} options
+ * @param {Function} openRelationControl 当前聊天工具栏持有的关联选择弹窗
  */
-export const selectTask = () => {
+export const selectTask = openRelationControl => {
   return new Promise(resolve => {
     const onSubmit = task => {
       const { sid, name } = task;
@@ -113,61 +59,15 @@ export const selectTask = () => {
       resolve(message);
     };
 
-    const root = createRoot(document.createElement('div'));
-
-    root.render(
-      <AntdConfigProvider>
-        <RelationControl types={[1]} onSubmit={onSubmit} />
-      </AntdConfigProvider>,
-    );
-  });
-};
-
-/**
- * 创建日程
- * @param {*} acceptor
- * @param {*} options
- */
-export const newSchedule = (acceptor, options = {}) => {
-  return new Promise((resolve, reject) => {
-    let members = [];
-
-    if (acceptor.type === Constant.SESSIONTYPE_USER && acceptor.id !== Constant.FILE_TRANSFER.id) {
-      members = [
-        {
-          accountId: acceptor.id,
-          fullname: acceptor.name,
-          avatar: acceptor.avatar,
-        },
-      ];
-    }
-
-    createCalendar({
-      MemberArray: members,
-      createShare: options.showSuccessTip,
-      Message: options.description || '',
-      callback(calendar) {
-        const message = {
-          type: Constant.MSGTYPE_CARD,
-          card: {
-            md: 'calendar',
-            entityid: calendar.calendarID,
-            url: pathCompletion('/apps/calendar/detail_' + calendar.calendarID),
-            title: calendar.name,
-            text: '',
-          },
-        };
-        resolve(message);
-      },
-    }).catch(reject);
+    openRelationControl({ types: [1], onSubmit, onCancel: () => resolve(null) });
   });
 };
 
 /**
  * 选择日程
- * @param {*} acceptor
+ * @param {Function} openRelationControl 当前聊天工具栏持有的关联选择弹窗
  */
-export const selectSchedule = () => {
+export const selectSchedule = openRelationControl => {
   return new Promise(resolve => {
     const onSubmit = item => {
       const { sid, name, sidext } = item;
@@ -190,13 +90,7 @@ export const selectSchedule = () => {
       resolve(message);
     };
 
-    const root = createRoot(document.createElement('div'));
-
-    root.render(
-      <AntdConfigProvider>
-        <RelationControl types={[3]} onSubmit={onSubmit} />
-      </AntdConfigProvider>,
-    );
+    openRelationControl({ types: [3], onSubmit, onCancel: () => resolve(null) });
   });
 };
 
@@ -210,6 +104,8 @@ export const newVote = (acceptor, options) => {
     _initPost(
       acceptor,
       {
+        openCreateFeed: options.openCreateFeed,
+        openCreateShare: options.openCreateShare,
         defaultType: 7,
         isPost: acceptor.isPost,
         showSuccessTip: options.showSuccessTip,
@@ -232,6 +128,8 @@ export const newFeed = (acceptor, options) => {
     _initPost(
       acceptor,
       {
+        openCreateFeed: options.openCreateFeed,
+        openCreateShare: options.openCreateShare,
         defaultType: 0,
         isPost: acceptor.isPost,
         postMsg: options.postMsg || '',

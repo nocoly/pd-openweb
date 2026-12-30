@@ -10,7 +10,7 @@ const DATE_TIME_FORMAT = 'YYYY-MM-DD HH:mm';
 const DATE_TIME_PICKER_CONFIG = { format: 'HH:mm' };
 
 const DateRange = props => {
-  const { type, disabled, value: originValue, onChange, compProps = {}, isFormDetail } = props;
+  const { type, disabled, value: originValue, onChange, compProps = {} } = props;
   const { className: compClassName, ...restCompProps } = compProps;
 
   const handleChange = value => {
@@ -66,7 +66,7 @@ const DateRange = props => {
   return (
     <DatePicker.RangePicker
       allowClear={!disabled}
-      className={cx('w100 dateRangeFormPicker classtabfocus', compClassName, { controlDisabled: disabled })}
+      className={cx('w100 classtabfocus', compClassName, { controlDisabled: disabled })}
       disabled={disabled}
       format={formatText}
       inputReadOnly
@@ -75,7 +75,7 @@ const DateRange = props => {
       separator="~"
       showNow={false}
       showTime={type === 18 ? DATE_TIME_PICKER_CONFIG : false}
-      variant={isFormDetail ? 'filled' : 'outlined'}
+      variant="outlined"
       suffixIcon={
         durationText || !disabled ? (
           <React.Fragment>
@@ -98,7 +98,6 @@ DateRange.propTypes = {
   value: PropTypes.string,
   onChange: PropTypes.func,
   compProps: PropTypes.object,
-  isFormDetail: PropTypes.bool,
 };
 
 export default DateRange;

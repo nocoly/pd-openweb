@@ -7,6 +7,13 @@ const AreaCon = styled.div`
   position: relative;
   display: flex;
   flex-wrap: wrap;
+  gap: 10px 8px;
+  padding-right: ${props => (props.$isMultiple ? '0' : '24px')};
+  .singleAreaPicker {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
   .addBtn {
     display: inline-block;
     width: 26px;
@@ -27,13 +34,15 @@ const AreaCon = styled.div`
   }
 `;
 const AreaItem = styled.span`
-  max-width: ${props => (props.$isMultiple ? '100%' : 'calc(100% - 20px)')};
-  display: inline-block;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  box-sizing: border-box;
   height: 28px;
   background: var(--color-background-secondary);
   border-radius: 14px;
-  margin: 0 8px 10px 0;
-  padding-right: 12px;
+  padding: 0 12px 0 8px;
   line-height: 28px;
   overflow: hidden;
   .userAvatar {
@@ -42,13 +51,14 @@ const AreaItem = styled.span`
     border-radius: 50%;
   }
   .userName {
-    display: inline-block;
-    width: calc(100% - 42px);
+    min-width: 0;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
-    margin: 0 18px 0 8px;
-    vertical-align: middle;
+  }
+  > .icon {
+    flex-shrink: 0;
+    line-height: 1;
   }
 `;
 
@@ -64,15 +74,16 @@ export default function Areas(props) {
   return (
     <div className="controlWrapper">
       <div className="Font14 bold mBottom15 controlName">{control.controlName}</div>
-      <AreaCon>
+      <AreaCon $isMultiple={isMultiple}>
         {values.map(item => (
-          <AreaItem key={item.id} $isMultiple={isMultiple}>
+          <AreaItem key={item.id}>
             <span className="userName 12">{item.name}</span>
             <Icon icon="close" onClick={() => deleteCurrentArea(item)} />
           </AreaItem>
         ))}
         {((!isMultiple && _.isEmpty(values)) || isMultiple) && (
           <CityPicker
+            showTitle={false}
             level={control.enumDefault2}
             chooserange={chooserange}
             commcountries={commcountries}
@@ -103,6 +114,8 @@ export default function Areas(props) {
         )}
         {!isMultiple && !_.isEmpty(values) && (
           <CityPicker
+            showTitle={false}
+            className="singleAreaPicker"
             level={control.enumDefault2}
             chooserange={chooserange}
             commcountries={commcountries}

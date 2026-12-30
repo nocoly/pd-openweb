@@ -3,8 +3,10 @@ import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import { EditingBar, LoadDiv, SvgIcon } from 'ming-ui';
-import { Modal, Tooltip } from 'ming-ui/antd-components';
+import { Tooltip } from 'ming-ui/antd-components';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useWorkflowConfirm } from 'src/pages/workflow/components/useWorkflowConfirm';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import {
   addFlowNode,
@@ -18,6 +20,7 @@ import Detail from '../Detail';
 import { ACTION_ID, APP_TYPE, NODE_TYPE } from '../enum';
 import { getSameLevelIds } from '../utils';
 import { CreateNodeDialog, NodeWrap, Thumbnail, WhiteNode } from './components';
+import { useNodeDescriptionDialog } from './components/useNodeDescriptionDialog';
 import End from './End';
 import nodeModules from './nodeModules';
 import './index.less';
@@ -143,15 +146,6 @@ class EditFlow extends Component {
   selectAddNodeId = (nodeId, selectProcessId) => {
     this.props.changeFlowInfo(false);
 
-    // if (
-    //   nodeId &&
-    //   !selectProcessId &&
-    //   Object.keys(flowNodeMap).filter(o => !_.includes([1, 2, 100], flowNodeMap[o].typeId)).length >= 201
-    // ) {
-    //   ExceedDialog();
-    //   return;
-    // }
-
     if (nodeId && this.change && this.state.selectNodeId) {
       this.detailUpdateConfirm(() => {
         this.closeDetail();
@@ -210,15 +204,6 @@ class EditFlow extends Component {
       alert(_l('请选择以下高亮节点进行复制'), 2);
       return;
     }
-
-    // if (
-    //   nodeId &&
-    //   selectProcessId === workflowDetail.id &&
-    //   Object.keys(flowNodeMap).filter(o => !_.includes([1, 2, 100], flowNodeMap[o].typeId)).length + copyNodeSize > 201
-    // ) {
-    //   ExceedDialog();
-    //   return;
-    // }
 
     this.props.dispatch(
       addFlowNode(
@@ -315,7 +300,6 @@ class EditFlow extends Component {
     let pluginInputNodeProps;
     const nodeList = getSameLevelIds(data, firstId, excludeFirstId).map(id => {
       const props = {
-        key: id,
         companyId: flowInfo.companyId,
         processId,
         data,
@@ -345,6 +329,8 @@ class EditFlow extends Component {
         selectCopyNode: this.selectCopyNode,
         addFlowNode: this.addFlowNode,
         deleteNode: this.deleteNode,
+        openConfirm: this.props.openConfirm,
+        openNodeDescription: this.props.openNodeDescription,
         openDetail: this.openDetail,
         updateNodeName: this.updateNodeName,
         updateNodeDesc: this.updateNodeDesc,
@@ -360,7 +346,7 @@ class EditFlow extends Component {
 
       // 工作流插件输入节点
       if (isPlugin && data[id].typeId === NODE_TYPE.FIRST) {
-        pluginInputNode = <NodeComponent {...props} />;
+        pluginInputNode = <NodeComponent key={id} {...props} />;
         pluginInputNodeProps = props;
 
         return null;
@@ -368,12 +354,12 @@ class EditFlow extends Component {
 
       // 工作流插件输出节点
       if (isPlugin && data[id].typeId === NODE_TYPE.PBC) {
-        pluginOutputNode = <NodeComponent {...props} />;
+        pluginOutputNode = <NodeComponent key={id} {...props} />;
 
         return null;
       }
 
-      return <NodeComponent {...props} />;
+      return <NodeComponent key={id} {...props} />;
     });
 
     // 插件
@@ -442,7 +428,7 @@ class EditFlow extends Component {
    * 详情有更新弹层
    */
   detailUpdateConfirm(onDiscard = () => {}) {
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('要保存对节点的修改吗？'),
       content: _l('当前节点中有尚未保存的修改，你在继续操作前是否需要保存这些修改？'),
       okText: _l('是，前往保存'),
@@ -722,4 +708,7 @@ class EditFlow extends Component {
   }
 }
 
-export default connect(state => state.workflow)(ErrorBoundary.wrap(EditFlow));
+export default withOpeners(connect(state => state.workflow)(ErrorBoundary.wrap(EditFlow)), {
+  openConfirm: useWorkflowConfirm,
+  openNodeDescription: useNodeDescriptionDialog,
+});

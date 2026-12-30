@@ -2,12 +2,12 @@ import React, { Component } from 'react';
 import { withRouter } from 'react-router-dom';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Button, Checkbox } from 'ming-ui/antd-components';
 import orderController from 'src/api/order';
 import projectController from 'src/api/project';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Config from '../../../config';
 import './style.less';
 
@@ -227,7 +227,9 @@ let UpgradeService = class UpgradeService extends Component {
                   <div className="mTop8 mBottom8">
                     <div className="oneStepLeft">{_l('到期时间：')}</div>
                     <span className="color_b">
-                      {moment(versionData.currentLicenseEndDate).format(_l('YYYY年MM月DD日'))}
+                      {formatProjectDate(versionData.currentLicenseEndDate, Config.projectId, {
+                        fallbackFormat: _l('YYYY年MM月DD日'),
+                      })}
                     </span>
                   </div>
                   <div>
@@ -254,14 +256,21 @@ let UpgradeService = class UpgradeService extends Component {
                   <div className="infoShowRow">
                     <div className="infoShowLabel">{_l('到期时间:')}</div>
                     <div className="infoShowResult">
-                      {moment(versionData.currentLicenseEndDate).format(_l('YYYY年MM月DD日'))}
+                      {formatProjectDate(versionData.currentLicenseEndDate, Config.projectId, {
+                        fallbackFormat: _l('YYYY年MM月DD日'),
+                      })}
                     </div>
                   </div>
                   <div className="infoShowRow">
                     <span className="infoShowLabel">{_l('总计金额：')}</span>
                     <span className="infoShowResult Font20">￥{totalPrice}</span>
                   </div>
-                  <Button color="primary" variant="link" className="mTop24" onClick={() => this.setStep(1)}>
+                  <Button
+                    color="primary"
+                    variant="link"
+                    className="adminLinkBtn mTop24"
+                    onClick={() => this.setStep(1)}
+                  >
                     {_l('修改')}
                   </Button>
                 </div>

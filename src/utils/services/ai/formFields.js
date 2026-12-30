@@ -1,12 +1,40 @@
 import { get, includes, isArray, isEmpty } from 'lodash';
+import { controlState } from 'src/utils/domain/control/state';
 import { ALL_SYS } from 'src/utils/domain/control/widget';
 import { getWidgetTypeName } from 'src/utils/services/app';
+
+function canFill(control) {
+  const { visible, editable } = controlState(control, 2);
+  return visible && editable && !control.hidden;
+}
+
+export function getRecordFillIds(renderData) {
+  const controls = filterControlsByFormFieldPermissions(renderData, { from: 'generate-record' });
+  return new Set(controls.map(c => c.controlId));
+}
+
+function getRecordFillControls(controls) {
+  return filterControlsByFormFieldPermissions(controls, { from: 'generate-record' }).map(control =>
+    control.type === 34 ? { ...control, relationControls: getRecordFillControls(control.relationControls) } : control,
+  );
+}
+
+// 请求与回填使用同一份字段，子表也需过滤响应中额外返回的隐藏列。
+export function getRecordFillConfig(worksheetInfo, ids) {
+  const controls = getRecordFillControls(worksheetInfo?.template?.controls).filter(c => ids?.has(c.controlId));
+  return { controls, formFields: controls.map(c => buildFormFieldControlObject(c, { from: 'generate-record' })) };
+}
 
 /**
  * 按 AI 使用场景、字段权限及附件/人员开关筛选可用控件。
  */
 function filterControlsByFormFieldPermissions(controls, { from, includeUsers = false, includeFiles = false }) {
   if (!isArray(controls)) return [];
+
+  const hiddenTabs =
+    from === 'generate-record'
+      ? new Set(controls.filter(c => c.type === 52 && !canFill(c)).map(c => c.controlId))
+      : null;
 
   return controls.filter(control => {
     if (includes(ALL_SYS, control.controlId)) return false;
@@ -15,9 +43,7 @@ function filterControlsByFormFieldPermissions(controls, { from, includeUsers = f
     }
 
     if (from === 'generate-record') {
-      const hasFieldPermission = !control.fieldPermission || control.fieldPermission.endsWith('11');
-      const hasControlPermission = !control.controlPermissions || control.controlPermissions.endsWith('1');
-      return hasFieldPermission && hasControlPermission;
+      return canFill(control) && !hiddenTabs.has(control.sectionId);
     }
 
     if (from === 'generate-example-data') {

@@ -99,6 +99,8 @@ export default class Write extends Component {
 
         if (sId) {
           result = Object.assign({}, data, {
+            appId: result.appId,
+            appType: result.appType,
             selectNodeId: result.selectNodeId,
             appList: result.appList,
             selectNodeObj: result.selectNodeObj,
@@ -297,6 +299,8 @@ export default class Write extends Component {
                 appList={data.appList}
                 selectNodeId={data.selectNodeId}
                 selectNodeObj={data.selectNodeObj}
+                sandboxAppId={data.appId}
+                sandboxAppType={data.appType}
                 onChange={this.onChange}
               />
 
@@ -469,6 +473,7 @@ export default class Write extends Component {
                       addNotAllowView={data.addNotAllowView}
                       updateSource={this.updateSource}
                       showCard={true}
+                      selectNodeType={this.props.selectNodeType}
                     />
                   )}
                 </Fragment>

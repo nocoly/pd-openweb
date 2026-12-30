@@ -2,11 +2,12 @@ import React from 'react';
 import _ from 'lodash';
 import { Button } from 'ming-ui/antd-components';
 import LoadDiv from 'ming-ui/components/LoadDiv';
-import { addFriendConfirm } from 'ming-ui/functions';
+import { useAddFriendConfirm } from 'ming-ui/functions/addFriendConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import API, { editIgnoreRecommends } from '../api';
 
-export default class RecommendsList extends React.Component {
+class RecommendsList extends React.Component {
   constructor() {
     super();
     this.state = {
@@ -82,7 +83,7 @@ export default class RecommendsList extends React.Component {
   }
 
   add(accountId) {
-    addFriendConfirm({
+    this.props.openAddFriendConfirm({
       accountId,
     });
   }
@@ -212,3 +213,5 @@ export default class RecommendsList extends React.Component {
     );
   }
 }
+
+export default withOpeners(RecommendsList, { openAddFriendConfirm: useAddFriendConfirm });

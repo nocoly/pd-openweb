@@ -4,8 +4,9 @@ import { find, includes } from 'lodash';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { UserHead } from 'ming-ui';
-import CustomScore from 'src/ming-ui/components/CustomScore';
+import { Icon, UserHead } from 'ming-ui';
+import { Rate } from 'ming-ui/antd-mobile-components';
+import { getScoreDisplayConfig } from 'src/utils/domain/control/score';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 
 const Con = styled.div`
@@ -26,9 +27,6 @@ const Con = styled.div`
       border-radius: 50%;
       margin-right: 10px;
     }
-    .avatarBox {
-      display: flex !important;
-    }
   }
   .count {
     color: var(--color-text-tertiary);
@@ -43,11 +41,14 @@ const Con = styled.div`
   .cellOptions .cellOption {
     margin: 0;
   }
-  .Score-wrapper.customScoreWrap .text {
+  .scoreRate {
+    --star-size: 18px;
+    flex-shrink: 0;
+  }
+  .scoreText {
     color: var(--color-text-title);
-    /* font-size: 15px; */
     font-weight: bold;
-    margin-left: 5px !important;
+    margin-left: 5px;
   }
   .hoverShow {
     display: none;
@@ -99,9 +100,21 @@ function ControlContent(props) {
       </div>
     );
   } else if (control.type === WIDGETS_TO_API_TYPE_ENUM.SCORE) {
+    const score = Number(name) || 0;
+    const scoreConfig = getScoreDisplayConfig(control, score, { fallbackText: name });
+
     return (
       <div className="controlContent">
-        <CustomScore hideTip backgroundColor="var(--color-border-primary)" score={name} data={control} disabled />
+        <Rate
+          className="scoreRate"
+          count={scoreConfig.count}
+          value={score}
+          character={<Icon icon={scoreConfig.icon} />}
+          foregroundColor={scoreConfig.foregroundColor}
+          backgroundColor="var(--color-border-primary)"
+          readOnly
+        />
+        {scoreConfig.showText && <div className="scoreText ellipsis">{scoreConfig.text}</div>}
       </div>
     );
   } else if (control.type === WIDGETS_TO_API_TYPE_ENUM.USER_PICKER) {

@@ -127,6 +127,39 @@ export const normalizeSortModuleIds = sortItems => {
   return _.includes(moduleIds, MODULE_TYPES.APP) ? moduleIds : moduleIds.concat(MODULE_TYPES.APP);
 };
 
+export const MERGED_MODULE_TYPES = [MODULE_TYPES.APP_COLLECTION, MODULE_TYPES.RECENT, MODULE_TYPES.ROW_COLLECTION];
+
+// 合并仅改变 PC 渲染顺序，保留服务端的原始排序及移动端使用的标准化逻辑。
+export const getDashboardModuleIds = (sortItems, data, mergeDisplay) => {
+  const moduleIds = normalizeSortModuleIds(sortItems);
+  const firstMergedType = moduleIds.find(type => MERGED_MODULE_TYPES.includes(type));
+  const mergedVisible = mergeDisplay && getMergedModuleTabs(sortItems, data).length > 0;
+
+  return moduleIds.filter(type =>
+    mergeDisplay && MERGED_MODULE_TYPES.includes(type)
+      ? mergedVisible && type === firstMergedType
+      : getModuleVisible(type, data),
+  );
+};
+
+// 应用收藏沿用数据显隐，最近使用和记录收藏按开关显隐，空数据仍展示标签。
+export const getMergedModuleTabs = (sortItems, { markedApps = [], displayCommonApp, rowCollect }) => {
+  const tabs = [
+    { key: String(MODULE_TYPES.APP_COLLECTION), label: _l('应用收藏') },
+    { key: String(MODULE_TYPES.RECENT), label: _l('最近使用') },
+    { key: String(MODULE_TYPES.ROW_COLLECTION), label: _l('记录收藏') },
+  ];
+
+  return normalizeSortModuleIds(sortItems)
+    .filter(
+      type =>
+        (type === MODULE_TYPES.APP_COLLECTION && markedApps.length) ||
+        (type === MODULE_TYPES.RECENT && displayCommonApp) ||
+        (type === MODULE_TYPES.ROW_COLLECTION && rowCollect),
+    )
+    .map(type => tabs.find(tab => tab.key === String(type)));
+};
+
 export const getModuleVisible = (moduleType, data = {}) => {
   const {
     markedApps = [],

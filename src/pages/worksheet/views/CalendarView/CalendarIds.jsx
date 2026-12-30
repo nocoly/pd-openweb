@@ -98,6 +98,7 @@ export default function (props) {
         {calendarInfo.map(o => {
           return (
             <div
+              key={o.begin}
               className="setLi Hand WordBreak overflow_ellipsis"
               onClick={() => {
                 setState({ popupVisible: '' });

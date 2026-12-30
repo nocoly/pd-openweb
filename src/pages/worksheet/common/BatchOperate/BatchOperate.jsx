@@ -3,7 +3,7 @@ import cx from 'classnames';
 import _, { get, includes } from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { DeleteReconfirm as DeleteConfirm, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Tooltip } from 'ming-ui/antd-components';
 import { mdNotification } from 'ming-ui/functions';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
@@ -14,10 +14,11 @@ import { useRefreshRecord } from 'worksheet/common/RefreshRecordDialog';
 import DropMotion from 'worksheet/components/Animations/DropMotion';
 import IconText from 'worksheet/components/IconText';
 import { copyRow } from 'worksheet/controllers/record';
+import { useWorksheetConfirm } from 'worksheet/hooks/useWorksheetConfirm';
 import Buttons from 'src/pages/worksheet/common/recordInfo/RecordForm/CustomButtons/CustomButtonsAutoWidth';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { checkCellIsEmpty } from 'src/utils/domain/control/value';
-import { canEditApp, canEditData, isHaveCharge } from 'src/utils/domain/permission/app';
+import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { CUSTOM_BUTTOM_CLICK_TYPE } from 'src/utils/domain/worksheet/constants';
 import { formatQuickFilter } from 'src/utils/domain/worksheet/filter';
@@ -30,18 +31,10 @@ import { handleRecordError } from 'src/utils/services/worksheet/record';
 import ExportList from './ExportList';
 import PrintList from './PrintList';
 import SubButton from './SubButton';
+import { useBatchDeleteConfirm } from './useBatchDeleteConfirm';
 import './BatchOperate.less';
 
-const CancelTextContent = styled.div`
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  .icon {
-    margin-right: 8px;
-    font-size: 16px;
-    color: var(--color-error);
-  }
-`;
+const DEFAULT_BATCH_OPERATE_LIMIT = 1000;
 
 const ButtonsCon = styled.div`
   position: relative;
@@ -76,6 +69,7 @@ class BatchOperate extends React.Component {
     updateViewPermission: PropTypes.func,
     refreshWorksheetControls: PropTypes.func,
     openBatchEditRecord: PropTypes.func,
+    openBatchDeleteConfirm: PropTypes.func,
     openPrintQrBarCode: PropTypes.func,
     openRefreshRecord: PropTypes.func,
   };
@@ -254,7 +248,7 @@ class BatchOperate extends React.Component {
       this.triggerCustomBtn(btn, allWorksheetIsSelected);
     } else if (btn.clickType === CUSTOM_BUTTOM_CLICK_TYPE.CONFIRM) {
       // 二次确认
-      Modal.confirm({
+      this.props.openConfirm({
         className: 'customButtonConfirm',
         title: btn.confirmMsg,
         okText: btn.sureName,
@@ -281,6 +275,7 @@ class BatchOperate extends React.Component {
       updateRows,
       getWorksheetSheetViewSummary,
       refreshWorksheetControls,
+      relationMaster,
     } = this.props;
     const rowIds = selectedRows.map(row => row.rowid);
     const isEditSingle = rowIds.length === 1 && !allWorksheetIsSelected;
@@ -294,6 +289,7 @@ class BatchOperate extends React.Component {
       worksheetId,
       rowIds,
       controls,
+      ...relationMaster,
     };
 
     if (isEditSingle) {
@@ -371,11 +367,6 @@ class BatchOperate extends React.Component {
     const { projectId, worksheetId, name } = worksheetInfo;
     const disablePrint = !window.isChrome && !window.isFirefox && !window.isSafari;
 
-    if (window.isMDClient) {
-      alert(_l('客户端不支持此功能，请使用Chrome、Firefox或其他国产浏览器'), 3);
-      return;
-    }
-
     if (disablePrint) {
       alert(_l('当前浏览器不支持此功能，请使用Chrome、Firefox或其他国产浏览器'), 3);
       return;
@@ -447,8 +438,7 @@ class BatchOperate extends React.Component {
     const { projectId, entityName, roleType } = worksheetInfo;
     const { loading, select1000, customButtonLoading } = this.state;
     let { customButtons } = this.state;
-    const batchOperateLimit = md.global.SysSettings.worktableBatchOperateDataLimitCount || 1000;
-    const worksheetRowRecycleDays = md.global.SysSettings.worksheetRowRecycleDays || 60;
+    const batchOperateLimit = md.global.SysSettings.worktableBatchOperateDataLimitCount || DEFAULT_BATCH_OPERATE_LIMIT;
     customButtons = customButtons.filter(b => !b.disabled);
     const selectedRow = selectedRows.length === 1 && selectedRows[0];
     const showExport = isOpenPermit(permitList.export, sheetSwitchPermit, viewId);
@@ -463,8 +453,9 @@ class BatchOperate extends React.Component {
       !_.isEmpty(permission) && permission.canEdit && isOpenPermit(permitList.batchEdit, sheetSwitchPermit, viewId);
     const canCopy =
       !_.isEmpty(permission) && permission.canEdit && isOpenPermit(permitList.copy, sheetSwitchPermit, viewId);
-    const showSystemPrint = isOpenPermit(permitList.recordPrintSwitch, sheetSwitchPermit, viewId);
-    const showCodePrint = showSystemPrint && isOpenPermit(permitList.QrCodeSwitch, sheetSwitchPermit, viewId);
+    const showSystemPrint = isOpenPermit(permitList.QrCodeSwitch, sheetSwitchPermit, viewId);
+    const showCodePrint = showSystemPrint;
+    const showTemplatePrint = isOpenPermit(permitList.batchPrintTemplate, sheetSwitchPermit, viewId);
     const customButtonComp = (
       <ButtonsCon className="flex" style={buttonsConStyle}>
         <Buttons
@@ -479,6 +470,8 @@ class BatchOperate extends React.Component {
           recordId={selectedRows.length === 1 && selectedRows[0].rowid}
           projectId={projectId}
           worksheetId={worksheetId}
+          relationMaster={this.props.relationMaster}
+          worksheetInfo={worksheetInfo}
           selectedRows={selectedRows}
           isAll={allWorksheetIsSelected}
           handleTriggerCustomBtn={this.handleTriggerCustomBtn}
@@ -616,7 +609,7 @@ class BatchOperate extends React.Component {
                   };
 
                   if (selectedLength > batchOperateLimit || selectedLength === -1) {
-                    Modal.confirm({
+                    this.props.openConfirm({
                       title: (
                         <span
                           style={{
@@ -655,7 +648,7 @@ class BatchOperate extends React.Component {
                     return;
                   }
 
-                  Modal.confirm({
+                  this.props.openConfirm({
                     title: _l('您确认复制这%0条记录吗？', selectedRows.length),
                     onOk: () => {
                       const rowIds = selectedRows.map(r => r.rowid);
@@ -686,6 +679,7 @@ class BatchOperate extends React.Component {
                 isCharge,
                 showCodePrint,
                 showSystemPrint,
+                showTemplatePrint,
                 appId,
                 worksheetId,
                 projectId,
@@ -694,8 +688,12 @@ class BatchOperate extends React.Component {
                 selectedRows: selectedRows.length ? selectedRows : rows,
                 selectedRowIds: selectedRows.map(r => r.rowid),
                 count: count,
+                pageSize,
                 allowLoadMore: allWorksheetIsSelected,
                 selectedLength,
+                downLoadUrl: worksheetInfo.downLoadUrl,
+                searchType: filters?.searchType,
+                keyWords: filters?.keyWords,
               }}
               {...this.getFilterArgs()}
             />
@@ -740,7 +738,7 @@ class BatchOperate extends React.Component {
                         args.rowIds = hasAuthRowIds;
                       }
 
-                      worksheetAjax
+                      return worksheetAjax
                         .deleteWorksheetRows(getFilledRequestParams(args, _.get(filters, 'requestParams')))
                         .then(res => {
                           if (res.isSuccess) {
@@ -773,74 +771,12 @@ class BatchOperate extends React.Component {
                     }
                   }
 
-                  const configOptions = {
-                    width: 480,
-                    title: <span className="textError">{_l('批量删除%0', entityName)}</span>,
-                    okButtonProps: { danger: true },
-                    content:
-                      selectedLength <= batchOperateLimit && selectedLength !== -1
-                        ? _l(
-                            '%0天内可在 回收站 找回已删除%1。未锁定且有删除权限的%1才可被删除。',
-                            worksheetRowRecycleDays,
-                            entityName,
-                          )
-                        : _l(
-                            '批量操作单次最大支持%0行记录。点击“确认”将删除前%0行未锁定且有删除权限的记录，删除后%1天内可在 回收站 找回。',
-                            batchOperateLimit,
-                            worksheetRowRecycleDays,
-                          ),
-                    onOk: handleDelete,
-                  };
-
-                  if (isHaveCharge(permissionType) && selectedLength >= batchOperateLimit) {
-                    configOptions.cancelButtonProps = { danger: true };
-                    configOptions.onCancel = () => {
-                      DeleteConfirm({
-                        footer: isCharge ? undefined : null,
-                        style: { width: 560 },
-                        bodyStyle: { marginLeft: 36 },
-                        title: (
-                          <div className="flexRow alignItemsCenter">
-                            <i className="icon-error error" style={{ fontSize: '28px', marginRight: '8px' }} />
-                            {_l('彻底删除所有%0行记录', selectedLength)}
-                          </div>
-                        ),
-                        description: (
-                          <div style={{ marginLeft: 36 }}>
-                            <span style={{ color: 'var(--color-text-title)', fontWeight: 'bold' }}>
-                              {_l('此操作将彻底删除所有数据，不可从回收站中恢复！')}
-                            </span>
-                            {_l(
-                              '当前所选记录数量超过%0行，数据不会进入回收站而直接进行彻底删除。此操作只有应用管理员可以执行。',
-                              batchOperateLimit,
-                            )}
-                            <div className="Bold textPrimary mTop18">{_l('注意:')}</div>
-                            <ul className="mTop10 9 mLeft4 Font14">
-                              <li style={{ listStyle: 'inside' }}>{_l('将直接物理删除，永远无法恢复')}</li>
-                              <li style={{ listStyle: 'inside' }}>{_l('所选记录中锁定或无删除权限的记录将被跳过')}</li>
-                              <li style={{ listStyle: 'inside' }}>
-                                {_l('其他表与已删除记录的关联关系不会被清除，记录将显示为“已删除”')}
-                              </li>
-                              <li style={{ listStyle: 'inside' }}>{_l('彻底删除不触发工作流、同步任务')}</li>
-                            </ul>
-                            {!isCharge && <div className="textPrimary mTop20">{_l('你没有权限进行此操作！')}</div>}
-                          </div>
-                        ),
-                        data: isCharge ? [{ text: _l('我已了解注意事项，并确认彻底删除数据'), value: 1 }] : [],
-                        onOk: () => handleDelete(true),
-                      });
-                      return;
-                    };
-
-                    configOptions.cancelText = (
-                      <CancelTextContent>
-                        <i className="icon icon-error" />
-                        {_l('彻底删除所有%0', entityName)}
-                      </CancelTextContent>
-                    );
-                  }
-
-                  Modal.confirm(configOptions);
+                  this.props.openBatchDeleteConfirm({
+                    selectedLength,
+                    entityName,
+                    permissionType,
+                    onDelete: handleDelete,
+                  });
                 }}
               />
             )}
@@ -901,7 +837,7 @@ class BatchOperate extends React.Component {
                               return;
                             }
 
-                            Modal.confirm({
+                            this.props.openConfirm({
                               title: _l('批量锁定%0', entityName),
                               content: _l('已选中%0条记录。一次最多处理%1条记录。', selectedLength, batchOperateLimit),
                               onOk: () => handleLock(true),
@@ -917,7 +853,7 @@ class BatchOperate extends React.Component {
                               return;
                             }
 
-                            Modal.confirm({
+                            this.props.openConfirm({
                               title: _l('批量解锁%0', entityName),
                               content: _l('已选中%0条记录。一次最多处理%1条记录。', selectedLength, batchOperateLimit),
                               onOk: () => handleLock(false),
@@ -939,7 +875,9 @@ class BatchOperate extends React.Component {
 }
 
 export default withOpeners(BatchOperate, {
+  openConfirm: useWorksheetConfirm,
   openBatchEditRecord: useBatchEditRecord,
+  openBatchDeleteConfirm: useBatchDeleteConfirm,
   openPrintQrBarCode: usePrintQrBarCode,
   openRefreshRecord: useRefreshRecord,
 });

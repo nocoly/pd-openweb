@@ -39,6 +39,7 @@ const Wrap = styled.div`
 `;
 
 function Apply(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     appRole = {},
     appId,
@@ -184,25 +185,27 @@ function Apply(props) {
   };
 
   const dialogRefuse = ({ appId, ids }) => {
-    Modal.confirm({
+    let remark = '';
+    modal.confirm({
       title: _l('拒绝'),
       closable: false,
       content: (
         <Input.TextArea
           autoSize
-          id="applyRoleRefuse"
+          onChange={event => {
+            remark = event.target.value;
+          }}
           style={REFUSE_TEXTAREA_STYLE}
           placeholder={_l('请填写拒绝原因')}
         />
       ),
       onOk: () => {
-        const remark = document.getElementById('applyRoleRefuse').value.trim();
         appManagementAjax
           .editAppApplyStatus({
             appId,
             ids: ids,
             status: 3,
-            remark,
+            remark: remark.trim(),
           })
           .then(() => {
             setSelectedIds([]);
@@ -219,6 +222,7 @@ function Apply(props) {
 
   return (
     <Wrap className={cx('flex flexColumn overflowHidden')}>
+      {contextHolder}
       <div className="bar flexRow alignItemsCenter barActionCon">
         <div className="title flex">
           <span className="Font17 Bold">{props.title}</span>{' '}

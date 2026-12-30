@@ -16,6 +16,8 @@ import {
 import { formatVersion } from 'src/components/AppSandbox/version/versionNumber';
 import TableEmpty from 'src/pages/Admin/common/TableEmpty';
 import { SANDBOX_LIST_ORDER } from 'src/utils/domain/app/sandbox';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import SandboxList, {
   AppInfo,
   SANDBOX_LIST_ACTION_COLUMN_WIDTH,
@@ -42,9 +44,19 @@ const Applicant = styled.div`
 
 const Actions = styled.div`
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 8px 10px;
+  padding-block: 8px;
+
+  > button {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 `;
 
 const Description = styled.div`
@@ -59,6 +71,7 @@ const REVIEW_LIST_COLUMNS = `${SANDBOX_LIST_CHECKBOX_COLUMN_WIDTH} minmax(220px,
 const EMPTY_DETAIL = { icon: 'icon-worksheet_public', desc: _l('暂无数据') };
 
 export default function VersionList({
+  projectId,
   items,
   total,
   loading,
@@ -129,7 +142,11 @@ export default function VersionList({
               <VersionStatus status={item.status} remark={item.remark} />
               <div>{item.versionNo ? formatVersion(item.versionNo) : '—'}</div>
               <Description title={item.description || ''}>{item.description || '—'}</Description>
-              <div>{item.createTime || '—'}</div>
+              <div>
+                {(getCurrentProject(projectId).dateFormat
+                  ? formatProjectDate(item.createTime, projectId, 'HH:mm:ss')
+                  : item.createTime) || '—'}
+              </div>
               <Applicant>
                 {creator.accountId ? (
                   <>
@@ -164,6 +181,7 @@ export default function VersionList({
 }
 
 VersionList.propTypes = {
+  projectId: PropTypes.string,
   items: PropTypes.arrayOf(PropTypes.object).isRequired,
   total: PropTypes.number.isRequired,
   loading: PropTypes.bool.isRequired,

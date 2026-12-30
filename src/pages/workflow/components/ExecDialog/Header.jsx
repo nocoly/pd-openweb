@@ -3,9 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import { arrayOf, bool, func, number, object, shape, string } from 'prop-types';
-import { Icon, SvgIcon, VerifyPasswordConfirm } from 'ming-ui';
+import { Icon, SvgIcon } from 'ming-ui';
 import { Button, Dropdown, Tooltip } from 'ming-ui/antd-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import instance from '../../api/instance';
 import { FLOW_NODE_TYPE_STATUS } from 'src/pages/workflow/MyProcess/config';
 import { permitList } from 'src/utils/domain/control/formEnum';
@@ -33,7 +35,7 @@ const ACTION_BUTTON_PROPS = {
 };
 const DEFAULT_ACTION_BUTTON_PROPS = { type: 'primary' };
 
-export default class Header extends Component {
+class Header extends Component {
   static propTypes = {
     projectId: string,
     data: shape({
@@ -130,7 +132,8 @@ export default class Header extends Component {
 
   handleClick = id => {
     const { onSubmit, data } = this.props;
-    const { ignoreRequired, encrypt, auth } = (data || {}).flowNode || {};
+    const { ignoreRequired, encrypt, auth, allowUploadAttachment, requiredUploadAttachment } =
+      (data || {}).flowNode || {};
     const translateInfo = getTranslateInfo(_.get(data, 'app.id'), _.get(data, 'parentId'), _.get(data, 'flowNode.id'));
     const btnDescMap = data.btnDescMap || {};
     const actionBtnDescMap = {
@@ -199,6 +202,7 @@ export default class Header extends Component {
       // 通过、否决、退回 不配置 意见、签名、安全直接提交
       if (_.includes(['pass', 'overrule', 'return'], id)) {
         if (
+          !(allowUploadAttachment && requiredUploadAttachment) &&
           canDirectSubmitApproveAction({
             action: id,
             auth,
@@ -234,7 +238,17 @@ export default class Header extends Component {
     }
   };
 
-  handleAction = ({ action, content = '', userId, backNodeId, signature, files, countersignType, nextUserRange }) => {
+  handleAction = ({
+    action,
+    content = '',
+    userId,
+    backNodeId,
+    signature,
+    files,
+    countersignType,
+    nextUserRange,
+    revokeAndEnd,
+  }) => {
     const { ignoreRequired } = (this.props.data || {}).flowNode || {};
 
     content = content.trim();
@@ -266,7 +280,16 @@ export default class Header extends Component {
 
       this.request(
         ACTION_TO_METHOD[action],
-        { opinion: content, backNodeId, signature, files, nextUserRange },
+        {
+          opinion: content,
+          backNodeId,
+          signature,
+          files,
+          nextUserRange,
+          ...(action === 'revoke' && this.props.data.allowRestart === true
+            ? { revokeAndEnd: revokeAndEnd === true }
+            : {}),
+        },
         (_.includes(['overrule', 'return'], action) && ignoreRequired) || action === 'revoke',
       );
     }
@@ -360,7 +383,7 @@ export default class Header extends Component {
   safeAuthentication(success = () => {}) {
     const { projectId } = this.props;
 
-    verifyPassword({
+    this.props.openVerifyPassword({
       projectId,
       checkNeedAuth: true,
       success,
@@ -376,7 +399,7 @@ export default class Header extends Component {
   verifyPasswordDialog(removeNoneVerification, callback = () => {}) {
     const { projectId } = this.props;
 
-    VerifyPasswordConfirm.confirm({
+    this.props.openVerifyPasswordConfirm({
       title: _l('安全认证'),
       projectId,
       isRequired: true,
@@ -549,3 +572,8 @@ export default class Header extends Component {
     return null;
   }
 }
+
+export default withOpeners(Header, {
+  openVerifyPassword: useVerifyPassword,
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
+});

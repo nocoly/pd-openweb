@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getEmptyImage } from 'react-dnd-html5-backend-latest';
 import { useDrag, useDrop } from 'react-dnd-latest';
 import cx from 'classnames';
 import update from 'immutability-helper';
@@ -28,6 +29,7 @@ import { DRAG_ACCEPT, DRAG_DISTANCE, DRAG_ITEMS, DRAG_MODE } from '../config/Dra
 import { useCreateTemplateDialog } from '../util/createTemplate';
 import { batchRemoveItems, insertNewLine, insertToCol, insertToRowEnd, isFullLineDragItem } from '../util/drag';
 import WidgetOperation from './components/WidgetOperation';
+import { createControlDragPreview } from './controlDragPreview';
 import WidgetDisplay from './widgetDisplay';
 
 const DisplayItemWrap = styled.div`
@@ -58,7 +60,7 @@ const DisplayItemWrap = styled.div`
     box-shadow: 0 0 0 2px rgba(33, 150, 243, 1);
   }
   &.isBatchActive {
-    box-shadow: 0 0 0 2px var(--batch-active-border) !important;
+    box-shadow: 0 0 0 2px var(--color-primary) !important;
   }
   &.isDragging {
     opacity: 0.4;
@@ -127,6 +129,11 @@ function DisplayItem(props) {
   const isTab = displayItemType === 'tab';
 
   const $ref = useRef(null);
+  const dragPreviewCleanup = useRef(null);
+  useEffect(() => {
+    if (window.isSafari) getEmptyImage();
+    return () => dragPreviewCleanup.current?.();
+  }, []);
   const [location, setLocation] = useState('');
 
   const onChange = obj => {
@@ -153,7 +160,7 @@ function DisplayItem(props) {
     return true;
   };
 
-  const [dragCollectProps, drag] = useDrag({
+  const [dragCollectProps, drag, preview] = useDrag({
     item: {
       type: isTab ? (data.type === 52 ? DRAG_ITEMS.DISPLAY_TAB : DRAG_ITEMS.DISPLAY_LIST_TAB) : DRAG_ITEMS.DISPLAY_ITEM,
       id: controlId,
@@ -162,6 +169,7 @@ function DisplayItem(props) {
       widgetType: data.type,
     },
     end(item, monitor) {
+      dragPreviewCleanup.current?.();
       if (!monitor.didDrop()) return;
       const dropResult = monitor.getDropResult();
       if (!dropResult) return;
@@ -204,6 +212,8 @@ function DisplayItem(props) {
             filterBatchWidgets,
             { activePath },
             {
+              globalSheetInfo,
+              openBuriedUpgradeVersionDialog: props.openBuriedUpgradeVersionDialog,
               widgets: filterOldWidgets,
               activeWidget: newActiveWidget,
               allControls: flatten(filterOldWidgets),
@@ -386,11 +396,8 @@ function DisplayItem(props) {
   };
 
   const handleOperate = (mode, option = {}) => {
-    const deleteWidgetById = ({ widgets, controlId }) => {
-      // 普通字段与标签页字段分区显示，显示位置不一定对应原始数组位置。
-      const targetPath = getPathById(widgets, controlId);
-      if (targetPath.length !== 2) return widgets;
-      const [row, col] = targetPath;
+    const deleteWidgetById = ({ widgets, controlId, path }) => {
+      const [row, col] = path;
 
       if (activeWidget.controlId === controlId) {
         let nextActiveWidget = {};
@@ -460,7 +467,7 @@ function DisplayItem(props) {
 
       // 如果是关联本表 则要删除对应的控件
       if (type === 29 && dataSource === globalSheetId) {
-        const nextWidgets = deleteWidgetById({ widgets, controlId });
+        const nextWidgets = deleteWidgetById({ widgets, controlId, path });
         const currentRelatePath = getPathById(nextWidgets, sourceControlId);
 
         // 如果父子关联控件找不到 则直接删除当前控件
@@ -473,6 +480,7 @@ function DisplayItem(props) {
           deleteWidgetById({
             widgets: nextWidgets,
             controlId: sourceControlId,
+            path: currentRelatePath,
           }),
         );
         return;
@@ -483,7 +491,7 @@ function DisplayItem(props) {
         return;
       }
 
-      setWidgets(deleteWidgetById({ widgets, controlId }));
+      setWidgets(deleteWidgetById({ widgets, controlId, path }));
       return;
     }
 
@@ -527,6 +535,22 @@ function DisplayItem(props) {
       $row={row}
       $col={col}
       $isTab={isTab}
+      onDragStartCapture={event => {
+        const source = event.currentTarget;
+        if (!window.isSafari || event.target !== source) return;
+        dragPreviewCleanup.current?.();
+        if (!Array.from(source.querySelectorAll('.tableWrap')).some(table => table.scrollWidth > table.clientWidth))
+          return;
+
+        const { cleanup } = createControlDragPreview(source, event);
+        preview(getEmptyImage(), { offsetX: 0, offsetY: 0 });
+
+        dragPreviewCleanup.current = () => {
+          cleanup();
+          preview(source);
+          dragPreviewCleanup.current = null;
+        };
+      }}
       className={cx({
         isActive,
         isDragging: isDragging || isBatchDrag,

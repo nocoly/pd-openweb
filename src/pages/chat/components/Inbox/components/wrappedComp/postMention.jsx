@@ -164,7 +164,7 @@ export default class PostMention extends React.Component {
         const { linkTitle, linkUrl, linkThumb, linkDesc } = post;
         return (
           <div>
-            <a target="_blank" href={linkUrl} class="WordBreak">
+            <a target="_blank" href={linkUrl} className="WordBreak">
               {linkTitle}
             </a>
             {linkThumb ? <img className="lazy" src={linkThumb} /> : null}
@@ -186,8 +186,8 @@ export default class PostMention extends React.Component {
             <div className="textContainer">
               {post.message.substring(0, 25) + (post.message.length > 25 ? '...' : '')}
             </div>
-            <div class="viewDetail">
-              <a target="_blank" href={pathCompletion(fromLink)} class="detailBtn boderRadAll_3">
+            <div className="viewDetail">
+              <a target="_blank" href={pathCompletion(fromLink)} className="detailBtn boderRadAll_3">
                 {_l('查看详情')}
               </a>
             </div>

@@ -6,7 +6,7 @@ import { RELATION_TYPE_NAME } from 'src/utils/domain/worksheet/relation';
 import { domFilterHtmlScript } from 'src/utils/platform/browser/dom';
 import { getAppTimeZone } from 'src/utils/platform/runtime/config';
 import { dateConvertToUserZone, dateServerZoneToAppZone } from 'src/utils/platform/runtime/timeZone';
-import { getDateToEn, getShowFormat, formatFormulaDate, getTimeZoneText } from './date';
+import { getDateToEn, getShowFormat, formatFormulaDate, getTimeZoneText, SYSTEM_DATE_CONTROL_IDS } from './date';
 import { dealMaskValue } from './mask';
 import { formatNumberThousand, formatStrZero, toFixed } from './number';
 import { getSelectedOptions } from './optionSelection';
@@ -260,8 +260,9 @@ export function renderText(cell, options = {}) {
           value = '';
         }
 
-        const showFormat = _.includes(['ctime', 'utime', 'dtime'], cell.controlId)
-          ? 'YYYY-MM-DD HH:mm:ss'
+        const isSystemDate = SYSTEM_DATE_CONTROL_IDS.includes(cell.controlId);
+        const showFormat = isSystemDate
+          ? `${(options.dateFormat || 'YYYY-MM-DD').replace(/#EN#$/g, '')} HH:mm:ss`
           : getShowFormat(cell);
 
         let dateTime = cell.value;
@@ -275,7 +276,7 @@ export function renderText(cell, options = {}) {
 
         value = ['partal_regtime', 'dtime'].includes(cell.controlId)
           ? createTimeSpan(dateTime)
-          : getDateToEn(showFormat, dateTime, advancedSetting.showformat);
+          : getDateToEn(showFormat, dateTime, isSystemDate ? options.dateFormat || '' : advancedSetting.showformat);
 
         value = advancedSetting.showtimezone === '1' ? value + ' ' + getTimeZoneText(cell, options.appId) : value;
         break;
@@ -295,10 +296,24 @@ export function renderText(cell, options = {}) {
 
         if (cell.enumDefault === 2) {
           const showFormat = getShowFormat({ advancedSetting: { ...advancedSetting, showtype: cell.unit || '1' } });
-          const convertedTime = includes(showFormat, ':')
-            ? dateConvertToUserZone(moment(cell.value, value.indexOf('-') > -1 ? undefined : showFormat))
-            : moment(cell.value, value.indexOf('-') > -1 ? undefined : showFormat);
-          value = getDateToEn(showFormat, convertedTime, advancedSetting.showformat);
+          const appTimeZone = getAppTimeZone(options.appId);
+
+          if (
+            cell.unit === '1' &&
+            advancedSetting.timezonetype === '1' &&
+            !options.doNotHandleTimeZone &&
+            !_.isUndefined(appTimeZone)
+          ) {
+            const convertedTime = dateServerZoneToAppZone(cell.value, appTimeZone);
+            value = getDateToEn(showFormat, convertedTime, advancedSetting.showformat);
+            const timeZoneText = advancedSetting.showtimezone === '1' ? getTimeZoneText(cell, options.appId) : '';
+            if (timeZoneText) value += ` ${timeZoneText}`;
+          } else {
+            const convertedTime = includes(showFormat, ':')
+              ? dateConvertToUserZone(moment(cell.value, value.indexOf('-') > -1 ? undefined : showFormat))
+              : moment(cell.value, value.indexOf('-') > -1 ? undefined : showFormat);
+            value = getDateToEn(showFormat, convertedTime, advancedSetting.showformat);
+          }
         } else {
           if (cell.advancedSetting.autocarry === '1') {
             value = (prefix ? `${prefix} ` : '') + formatFormulaDate({ value: cell.value, unit, dot: cell.dot });

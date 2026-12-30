@@ -6,6 +6,7 @@ import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const Wrap = styled.div`
   padding: 24px;
@@ -70,7 +71,7 @@ export default function Cite(props) {
     );
     Ajax.then(data => {
       setState({
-        data,
+        data: data.map(item => ({ ...item, renderKey: _.uniqueId('api-citation-') })),
         loading: false,
       });
     });
@@ -102,7 +103,14 @@ export default function Cite(props) {
           <div className="title Bold Font15">{_l('API 库')}</div>
           <div className="info mTop12 mBottom32">
             <div className="Green_fr">
-              {_l('上架时间：%0', props.connectInfo.lastModifiedDate || props.connectInfo.createdDate)}
+              {_l(
+                '上架时间：%0',
+                formatProjectDate(
+                  props.connectInfo.lastModifiedDate || props.connectInfo.createdDate,
+                  props.connectInfo.companyId,
+                  { timeFormat: 'HH:mm:ss' },
+                ),
+              )}
             </div>
             <div className="">
               <span className="textSecondary flex">
@@ -132,7 +140,7 @@ export default function Cite(props) {
               .filter(o => o.type === 2)
               .map((o, i) => {
                 return (
-                  <div className={cx('li flexRow Hand', { borTop: i !== 0 })}>
+                  <div key={o.renderKey} className={cx('li flexRow Hand', { borTop: i !== 0 })}>
                     <div className="flex Bold name Font14">
                       <a target="_blank" className="" href={pathCompletion(`/workflowedit/${o.primaryId}`)}>
                         {o.primaryName}
@@ -154,7 +162,7 @@ export default function Cite(props) {
               .filter(o => o.type === 1)
               .map((o, i) => {
                 return (
-                  <div className={cx('li flexRow Hand', { borTop: i !== 0 })}>
+                  <div key={o.renderKey} className={cx('li flexRow Hand', { borTop: i !== 0 })}>
                     <div className="flex Bold name Font14">
                       <a target="_blank" className="" href={pathCompletion(`/worksheet/${o.primaryId}`)}>
                         {o.primaryName}

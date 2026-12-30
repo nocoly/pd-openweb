@@ -250,6 +250,9 @@ const getComponentTokens = themeVars => {
   const menuPopupBg = themeVars.backgroundCard;
 
   return {
+    Alert: {
+      borderRadius: 6,
+    },
     Button: compactObject({
       ...common,
       ...BUTTON_SHADOW_TOKENS,
@@ -404,7 +407,6 @@ const getComponentTokens = themeVars => {
     }),
     Notification: compactObject({
       ...common,
-      zIndexPopup: GLOBAL_FEEDBACK_Z_INDEX,
       borderRadiusLG: 8,
       colorText: themeVars.textTitle || themeVars.textPrimary,
       fontSize: 13,

@@ -26,7 +26,13 @@ export default function FilterText({ data, allControls }) {
         const { controlId } = item;
         const { controlName } = getControlByControlId(allControls, controlId);
         return (
-          <div className="filterItem">
+          <div
+            key={JSON.stringify([
+              item,
+              filters.slice(0, index).filter(previous => JSON.stringify(previous) === JSON.stringify(item)).length,
+            ])}
+            className="filterItem"
+          >
             {index > 0 && <div className="filterMode">{filters[index - 1].spliceType === 1 ? _l('且') : _l('或')}</div>}
             <div className="controlName">{controlName}</div>
             <div className="filterType"></div>

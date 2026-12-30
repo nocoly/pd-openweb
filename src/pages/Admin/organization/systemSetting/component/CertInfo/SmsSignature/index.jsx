@@ -1,7 +1,8 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import cx from 'classnames';
-import { Icon, LoadDiv, VerifyPasswordConfirm } from 'ming-ui';
+import { Icon, LoadDiv } from 'ming-ui';
 import { Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import certificationApi from 'src/api/certification';
 import ListContainer from '../components/ListContainer';
 import { useAddOrEditSignDialog } from './AddOrEditSign';
@@ -22,12 +23,14 @@ const MENU_LIST = [
 ];
 
 export default function SmsSignature(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { authType, projectId } = props;
   const [signList, setSignList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [popupVisibleId, setPopupVisibleId] = useState('');
   const { open: openAddOrEditSignDialog, holder: addOrEditSignDialogHolder } = useAddOrEditSignDialog();
   const { open: openTestSmsDialog, holder: testSmsDialogHolder } = useTestSmsDialog();
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
 
   useEffect(() => {
     getSignList();
@@ -74,7 +77,7 @@ export default function SmsSignature(props) {
         openAddOrEditSignDialog({ signInfo: item, projectId, onSuccess: getSignList });
         break;
       case 'delete':
-        Modal.confirm({
+        confirmModal.confirm({
           title: <span className="Red textError">{_l('您确定删除签名？')}</span>,
           width: 560,
           okButtonProps: {
@@ -85,7 +88,7 @@ export default function SmsSignature(props) {
             '删除后，有使用此签名的外部门户/公开表单/工作流短信发送还是用此签名，需要联系应用管理员修改签名。',
           ),
           onOk: () => {
-            VerifyPasswordConfirm.confirm({
+            openVerifyPasswordConfirm({
               onOk: () => {
                 certificationApi
                   .removeSmsSignature({
@@ -184,8 +187,10 @@ export default function SmsSignature(props) {
 
   return (
     <Fragment>
+      {modalContextHolder}
       {addOrEditSignDialogHolder}
       {testSmsDialogHolder}
+      {verifyPasswordConfirmHolder}
       <div className="flexRow alignItemsCenter mBottom10">
         <div className="bold flex">{_l('短信签名')}</div>
         <div className="addBtn" onClick={() => openAddOrEditSignDialog({ projectId, onSuccess: getSignList })}>

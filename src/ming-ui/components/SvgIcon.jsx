@@ -35,7 +35,7 @@ export default ({ url = '', size = 24, fill = '#1677ff', className, addClassName
 
         if (el) {
           try {
-            svg.removeChild(el);
+            el.parentNode.removeChild(el);
           } catch (error) {
             console.error(error);
           }

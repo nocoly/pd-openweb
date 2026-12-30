@@ -1,10 +1,11 @@
 import React, { Fragment, useCallback, useRef, useState } from 'react';
 import _ from 'lodash';
-import { VerifyPasswordConfirm } from 'ming-ui';
 import { Input, Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import merchantInvoiceApi from 'src/api/merchantInvoice';
 import paymentAjax from 'src/api/payment';
+import { useCurrencyAmount } from '../../currencyAmount';
 
 function WithdrawReimburseDialog(props) {
   const {
@@ -26,9 +27,11 @@ function WithdrawReimburseDialog(props) {
     updateStatus = () => {},
   } = props;
   const { merchantNo, orderId, merchantOrderId, taxAmount, description } = orderInfo;
+  const formatAmount = useCurrencyAmount(orderInfo.currency);
   const [amount, setAmount] = useState();
   const [isFocus, setIsFocus] = useState(false);
   const inputRef = useRef();
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
 
   const onRefund = () => {
     // 退款
@@ -108,7 +111,7 @@ function WithdrawReimburseDialog(props) {
         }
 
         if (type === 'reimburse' && Number(amount) <= 0) {
-          alert(_l('至少退款0.01元'), 2);
+          alert(_l('至少退款%0', formatAmount(0.01)), 2);
           return;
         }
 
@@ -122,32 +125,36 @@ function WithdrawReimburseDialog(props) {
           return;
         }
 
-        onCancel();
-
         if (cancelPasswordVerify) {
+          onCancel();
           onOk();
           return;
         }
 
-        VerifyPasswordConfirm.confirm({
+        openVerifyPasswordConfirm({
           allowNoVerify: false,
           isRequired: true,
           closeImageValidation: false,
-          onOk,
+          onOk: () => {
+            // 安全验证挂载在金额弹层内，验证通过后再关闭金额弹层。
+            onCancel();
+            onOk();
+          },
         });
       }}
     >
+      {verifyPasswordConfirmHolder}
       <div className="Font14 textSecondary mBottom10">{label}</div>
       <Input
         ref={inputRef}
         className="w100"
-        value={!isFocus && (amount || amount === 0) ? _l('%0元', amount) : amount}
+        value={!isFocus && (amount || amount === 0) ? formatAmount(amount) : amount}
         placeholder={
           isFocus
             ? undefined
             : type === 'reimburse'
-              ? _l('最多可退款%0元', max)
-              : _l('最多可提现%0元', max > 0 ? max : 0)
+              ? _l('最多可退款%0', formatAmount(max))
+              : _l('最多可提现%0', formatAmount(max > 0 ? max : 0))
         }
         suffix={
           <div className="Hand colorPrimary Hover_51" onClick={() => setAmount(max > 0 ? max : 0)}>

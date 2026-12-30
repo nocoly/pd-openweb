@@ -3,7 +3,7 @@ import cx from 'classnames';
 import update from 'immutability-helper';
 import _ from 'lodash';
 import { Select, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectDept } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { DYNAMIC_FROM_MODE } from 'src/utils/domain/control/dynamicValueConfig';
 import { SettingItem } from '../../../../styled';
@@ -20,11 +20,12 @@ const DEPARTMENT_RANGE = [
 
 export default function DepartmentConfig(props) {
   const { globalSheetInfo = {}, data, onChange } = props;
+  const { open: openDialogSelectDept, holder: dialogSelectDeptHolder } = useDialogSelectDept();
   const chooseRange = getAdvanceSetting(data, 'chooserange') || [];
   const { departrangetype = '0' } = getAdvanceSetting(data);
 
   const handleClick = () => {
-    dialogSelectDept({
+    openDialogSelectDept({
       projectId: globalSheetInfo.projectId,
       isIncludeRoot: false,
       unique: false,
@@ -83,7 +84,7 @@ export default function DepartmentConfig(props) {
   const getUserDisplay = item => {
     const departmentName = _.get(safeParse(item.staticValue || '{}'), 'departmentName');
     return (
-      <FieldInfo $hideIcon={true}>
+      <FieldInfo key={_.get(safeParse(item.staticValue || '{}'), 'departmentId')} $hideIcon={true}>
         <div className="name">{departmentName || _l('已删除')}</div>
         <div
           className="remove"
@@ -100,6 +101,7 @@ export default function DepartmentConfig(props) {
 
   return (
     <SettingItem>
+      {dialogSelectDeptHolder}
       <div className="settingItemTitle">
         {_l('选择范围')}
         <Tooltip placement="bottom" title={_l('使用成员字段设置选择范围时，成员所在的所有部门可选。')}>
@@ -125,6 +127,7 @@ export default function DepartmentConfig(props) {
                   if (item.type === 4) {
                     return (
                       <OtherField
+                        key={JSON.stringify([item.rcid, item.cid])}
                         {...props}
                         from={DYNAMIC_FROM_MODE.DEPART_CONFIG}
                         dynamicValue={chooseRange}

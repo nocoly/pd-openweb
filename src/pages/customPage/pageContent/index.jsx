@@ -8,6 +8,7 @@ import { pick } from 'lodash';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
+import { Button, Flex } from 'ming-ui/antd-components';
 import customApi from 'statistics/api/custom.js';
 import { defaultConfig } from 'src/pages/customPage/components/ConfigSideWrap/defaultConfig';
 import {
@@ -21,6 +22,7 @@ import WebLayout from 'src/pages/customPage/webLayout';
 import { getAppSectionData } from 'src/pages/PageHeader/AppPkgHeader/LeftAppGroup';
 import { copyCustomPage } from 'src/pages/worksheet/redux/actions/sheetList';
 import { deleteSheet, updateSheetList, updateSheetListAppItem } from 'src/pages/worksheet/redux/actions/sheetList';
+import { normalizeComputeWebsiteUrl } from 'src/utils/domain/compute/websiteUrl';
 import { transferValue } from 'src/utils/domain/control/value';
 import { enumWidgetType } from 'src/utils/domain/customPage/model';
 import { findSheet } from 'src/utils/domain/worksheet/helpers';
@@ -127,6 +129,7 @@ function CustomPageContent(props) {
   const {
     appPkg,
     loading,
+    loadError,
     visible,
     adjustScreen,
     config,
@@ -136,6 +139,7 @@ function CustomPageContent(props) {
     updateLoading,
     apk,
     id,
+    pageId: storedPageId,
     groupId,
     className,
     pageTitle,
@@ -163,18 +167,36 @@ function CustomPageContent(props) {
   const isFullscreen = useFullscreen(ref, show, { onClose: closeFullscreen });
   const isMobile = browserIsMobile();
   const sheetList = [1, 3].includes(appPkg.currentPcNaviStyle) ? getAppSectionData(groupId) : props.sheetList;
-  const currentSheet = findSheet(id, sheetList) || props.currentSheet || {};
+  const sourceSheet = { ...props.currentSheet, ...findSheet(id, sheetList) };
+  const isComputePage = sourceSheet.createType === 2;
+  let computeUrl = '';
+
+  if (isComputePage) {
+    try {
+      computeUrl = normalizeComputeWebsiteUrl(sourceSheet.urlTemplate);
+    } catch {
+      // 非法地址与暂未发布的页面一样，不创建 iframe。
+    }
+  }
+
+  const currentSheet = isComputePage ? { ...sourceSheet, urlTemplate: computeUrl } : sourceSheet;
   const pageName = getTranslateInfo(appPkg.id, null, pageId).name || props.pageName || currentSheet.workSheetName || '';
   const { urlTemplate } = currentSheet;
+  const isLinkPage = isComputePage || !!urlTemplate;
 
   useEffect(() => {
     configRef.current = config;
   }, [config]);
 
   const getPage = useCallback(() => {
-    if (_.isFunction(_.get(pageRequestRef, 'current.abort'))) {
-      pageRequestRef.current.abort();
+    pageRequestRef.current?.abort?.();
+    if (isLinkPage) {
+      updatePageInfo({ pageId, config: { fullScreenVisible: true }, loading: false, loadError: false });
+      return;
     }
+
+    updatePageInfo({ pageId, loading: true, loadError: false, loadFilterComponentCount: 0 });
+    if (!pageId) return;
 
     const request = customApi.getPage({
       appId: pageId,
@@ -212,12 +234,15 @@ function CustomPageContent(props) {
           }
         },
       )
+      .catch(() => {
+        if (pageRequestRef.current === request) updatePageInfo({ loadError: true });
+      })
       .finally(() => {
         if (pageRequestRef.current !== request) return;
         pageRequestRef.current = null;
         updateLoading(false);
       });
-  }, [className, isMobile, pageId, updateLoading, updatePageInfo]);
+  }, [className, isLinkPage, isMobile, pageId, updateLoading, updatePageInfo]);
 
   useEffect(() => {
     const handler = value => {
@@ -243,37 +268,26 @@ function CustomPageContent(props) {
   }, [closeFullscreen, id, isFullscreen]);
 
   useEffect(() => {
-    if (urlTemplate) {
-      updatePageInfo({
-        config: {
-          fullScreenVisible: true,
-        },
-      });
-      updateLoading(false);
-    } else {
-      updateLoading(true);
-      pageId && getPage();
-    }
+    getPage();
 
     return () => {
-      if (_.isFunction(_.get(pageRequestRef, 'current.abort'))) {
-        pageRequestRef.current.abort();
-        pageRequestRef.current = null;
-      }
-
+      pageRequestRef.current?.abort?.();
+      pageRequestRef.current = null;
       updateLoading(true);
     };
-  }, [getPage, pageId, updateLoading, updatePageInfo, urlTemplate]);
-
-  const resetPage = () => {
-    updatePageInfo({ loadFilterComponentCount: 0 });
-    updateLoading(true);
-    getPage();
-  };
+  }, [getPage, updateLoading]);
 
   const renderContent = () => {
+    if (isComputePage && !urlTemplate) {
+      return (
+        <div className="TxtCenter textSecondary" style={{ paddingBlock: 60 }}>
+          {_l('无法获取网站应用地址')}
+        </div>
+      );
+    }
+
     if (urlTemplate) {
-      const dataSource = transferValue(urlTemplate);
+      const dataSource = isComputePage ? [{ staticValue: urlTemplate }] : transferValue(urlTemplate);
       const urlList = [];
       dataSource.map(o => {
         if (o.staticValue) {
@@ -305,6 +319,15 @@ function CustomPageContent(props) {
       );
     }
 
+    if (loadError) {
+      return (
+        <Flex vertical align="center" justify="center" gap={12} className="h100">
+          <span className="textSecondary">{_l('加载失败，请重试')}</span>
+          <Button onClick={getPage}>{_l('重新加载')}</Button>
+        </Flex>
+      );
+    }
+
     if (visible) return null;
     if (loading) return <LoadDiv style={{ marginTop: '60px' }} />;
 
@@ -333,18 +356,20 @@ function CustomPageContent(props) {
     );
   };
 
+  if (storedPageId !== pageId) return <LoadDiv style={{ marginTop: '60px' }} />;
+
   return (
     <Fragment>
       <CustomPageContentWrap className={cx('CustomPageContentWrap flexColumn', className)}>
         {(appName || pageName) && (
           <DocumentTitle title={pageTitle || `${pageName}${pageName && appName ? ' - ' : ''}${appName}`} />
         )}
-        {!loading && (
-          <CustomPageHeader {...props} currentSheet={currentSheet} toggle={showFullscreen} resetPage={resetPage} />
+        {!loading && !loadError && (
+          <CustomPageHeader {...props} currentSheet={currentSheet} toggle={showFullscreen} resetPage={getPage} />
         )}
         <div className="content">{renderContent()}</div>
       </CustomPageContentWrap>
-      {visible && !urlTemplate && (
+      {visible && !isLinkPage && !loadError && (
         <Suspense fallback={<LoadDiv style={{ marginTop: '60px' }} />}>
           <CustomPageEditor name={pageName} ids={ids} currentSheet={currentSheet} />
         </Suspense>
@@ -357,6 +382,8 @@ export default connect(
   ({ appPkg, customPage, sheet: { isCharge, base }, sheetList: { data } }) => ({
     ...pick(customPage, [
       'loading',
+      'loadError',
+      'pageId',
       'visible',
       'desc',
       'remark',

@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import { Icon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import Result from 'ming-ui/functions/dialogSelectUser/GeneralSelect/Result';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import InviteController from 'src/api/invitation';
@@ -25,7 +25,7 @@ class AddressBookInvite extends Component {
     const _this = this;
     const selectedAccountIds = selectUsers.map(i => i.accountId);
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromType: _this.props.fromType,
       SelectUserSettings: {
         filterAccountIds: [md.global.Account.accountId],
@@ -48,15 +48,14 @@ class AddressBookInvite extends Component {
     if (loading) return;
 
     this.setState({ loading: true });
-    InviteController.inviteUser({
+    return InviteController.inviteUser({
       sourceId: projectId,
       accountIds: selectUsers.map(i => i.accountId),
       fromType,
     })
       .then(result => {
-        this.props.openInviteFailedDialog({ inviteTotal: selectUsers.length, projectId, result });
-        onCancel();
         this.setState({ loading: false });
+        this.props.openInviteFailedDialog({ inviteTotal: selectUsers.length, projectId, result, onSuccess: onCancel });
       })
       .catch(_requestError => {
         alertIfNotUnauthorized(_requestError, _l('邀请失败'), 2);
@@ -125,5 +124,6 @@ class AddressBookInvite extends Component {
 }
 
 export default withOpeners(AddressBookInvite, {
+  openDialogSelectUser: useDialogSelectUser,
   openInviteFailedDialog: useInviteFailedDialog,
 });

@@ -9,8 +9,11 @@ import knowledgeCollectionAjax from '../../../../api/knowledgeCollection';
 import knowledgeVectorAjax from '../../../../api/knowledgeVector';
 import homeAppAjax from 'src/api/homeApp';
 import worksheetAjax from 'src/api/worksheet';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { formatValuesOfOriginConditions } from 'src/utils/domain/worksheet/filterValue';
 import { getTranslateInfo } from 'src/utils/services/app';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import {
   COLLECTION_ACTION_VISIBLE_STATUS,
   FIELD_RULE_TIP_URL,
@@ -64,6 +67,8 @@ const deleteKeyFromMap = (mapSetter, key) => {
 };
 
 const KnowledgeWorksheet = props => {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { appId, projectId, knowledgeId, backToList, openChunkPreview } = props;
   const { overLimit, remainingCount, attachmentEnhancedTip } = useKnowledgeUsage(projectId);
   const showAttachmentParseEnhanced = !!attachmentEnhancedTip;
@@ -146,7 +151,7 @@ const KnowledgeWorksheet = props => {
 
   // 打开开始向量化对话框
   const openKnowledgeVector = () => {
-    if (!canStartVectorize || isDisabledKnowledge(projectId)) {
+    if (!canStartVectorize || isDisabledKnowledge(projectId, false, undefined, buriedUpgradeVersionDialog)) {
       return;
     }
 
@@ -200,7 +205,7 @@ const KnowledgeWorksheet = props => {
   const openUpdateCollectionScope = async e => {
     e.stopPropagation();
 
-    if (isDisabledKnowledge(projectId, false, () => setActiveId(null))) return;
+    if (isDisabledKnowledge(projectId, false, () => setActiveId(null), buriedUpgradeVersionDialog)) return;
 
     const { filterId, worksheet, controls, parseEnhanced, discussionEnabled, attachmentParseEnhanced } =
       currentCollection;
@@ -509,7 +514,11 @@ const KnowledgeWorksheet = props => {
                 )}
                 <div className="updateInfo">
                   <span>{updater?.fullname || ''}</span>
-                  <span>{moment(updateTime).format(FORMAT_TIME)}</span>
+                  <span>
+                    {getCurrentProject(projectId).dateFormat
+                      ? formatProjectDate(updateTime, projectId, 'HH:mm:ss')
+                      : moment(updateTime).format(FORMAT_TIME)}
+                  </span>
                 </div>
                 <div className="status">
                   <BasicStatus
@@ -581,10 +590,17 @@ const KnowledgeWorksheet = props => {
     onCancel: openCancelVectorizeDialog,
   });
 
-  if (loading) return <LoadDiv />;
+  if (loading)
+    return (
+      <>
+        {buriedUpgradeVersionHolder}
+        <LoadDiv />
+      </>
+    );
 
   return (
     <div className="KnowledgeDetailContainer">
+      {buriedUpgradeVersionHolder}
       <div className="KnowledgeDetailHeader">
         <div className="left">
           <div className="knowledgeInfo">
@@ -594,7 +610,7 @@ const KnowledgeWorksheet = props => {
               title={
                 <div className="knowledgeInfoTooltip">
                   <div>{`${_l('使用模型')}：${knowledgeDetail.modelConfig?.embeddingModel}`}</div>
-                  <div>{`${_l('创建时间')}：${knowledgeDetail.creator?.fullname} ${moment(knowledgeDetail.createTime).format('YYYY-MM-DD HH:mm:ss')}`}</div>
+                  <div>{`${_l('创建时间')}：${knowledgeDetail.creator?.fullname} ${formatProjectDate(knowledgeDetail.createTime, projectId, 'HH:mm:ss')}`}</div>
                   {knowledgeDetail.description && <div>{`${_l('说明')}：${knowledgeDetail.description}`}</div>}
                 </div>
               }
@@ -615,7 +631,7 @@ const KnowledgeWorksheet = props => {
                 shape="round"
                 icon={<Icon icon="a-knowledge_search" />}
                 onClick={() => {
-                  if (isDisabledKnowledge(projectId)) return;
+                  if (isDisabledKnowledge(projectId, false, undefined, buriedUpgradeVersionDialog)) return;
                   setShowKnowledgeSearch(true);
                 }}
               >

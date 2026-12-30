@@ -1,27 +1,28 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import copy from 'copy-to-clipboard';
-import moment from 'moment';
-import { Icon, LoadDiv, Support } from 'ming-ui';
+import { Icon, LoadDiv } from 'ming-ui';
 import { Button, Dropdown, Modal, Select, Tooltip } from 'ming-ui/antd-components';
 import openAuthorAjax from 'src/api/openAuthor';
+import { getCurrentProjectId } from 'src/pages/globalSearch/utils';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import PersonalAccessTokenDrawer from './PersonalAccessTokenDrawer';
 import './index.less';
 
-const STATUS_FILTERS = [
+const getStatusFilters = () => [
   { text: _l('全部状态'), value: 0 },
   { text: _l('生效中'), value: 1 },
   { text: _l('已过期'), value: 2 },
   { text: _l('已失效'), value: 3 },
 ];
 
-const STATUS = {
+const getStatus = () => ({
   1: { text: _l('生效中'), className: 'active' },
   2: { text: _l('已过期'), className: 'expired' },
   3: { text: _l('已失效'), className: 'invalid' },
-};
+});
 
-const formatTime = time => (time ? moment(time).format('YYYY-MM-DD HH:mm:ss') : '');
+const formatTime = time => formatProjectDate(time, getCurrentProjectId(), 'HH:mm:ss');
 
 const formatMaskedToken = rawToken => {
   return rawToken.length > 10 ? `${rawToken.slice(0, 7)}${'*'.repeat(10)}${rawToken.slice(-3)}` : rawToken;
@@ -53,6 +54,7 @@ const TokenActionMenu = props => {
 
 const TokenCard = props => {
   const { actionMenus, record, setVisibleTokenIds, visibleTokenIds } = props;
+  const status = getStatus()[record.status];
   const visible = visibleTokenIds.includes(record.id);
   const rawToken = record.rawToken || '';
   const tokenText = visible ? rawToken : formatMaskedToken(rawToken);
@@ -63,7 +65,7 @@ const TokenCard = props => {
       <div className="tokenCardHeader">
         <div className="tokenName ellipsis">{record.name}</div>
         <div className="status">
-          <span className={`statusBadge ${STATUS[record.status]?.className}`}>{STATUS[record.status]?.text}</span>
+          <span className={`statusBadge ${status?.className}`}>{status?.text}</span>
           {record.status === 3 && (
             <Tooltip title={_l('组织管理员不允许使用个人访问令牌')}>
               <Icon icon="error1" className="statusWarn" />
@@ -108,6 +110,7 @@ const TokenCard = props => {
 };
 
 export default function PersonalAccessToken() {
+  const [modal, contextHolder] = Modal.useModal();
   const ajaxRef = useRef(null);
   const [tokens, setTokens] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -117,7 +120,6 @@ export default function PersonalAccessToken() {
   const [successToken, setSuccessToken] = useState('');
   const [successTokenTitle, setSuccessTokenTitle] = useState(_l('创建个人访问令牌'));
   const [visibleTokenIds, setVisibleTokenIds] = useState([]);
-  const lang = window.getCurrentLang();
 
   const getDataSource = useCallback(() => {
     if (ajaxRef.current && ajaxRef.current.abort) {
@@ -144,7 +146,7 @@ export default function PersonalAccessToken() {
   };
 
   const openDeleteDialog = token => {
-    Modal.confirm({
+    modal.confirm({
       centered: true,
       title: <span className="textError">{_l('删除 %0 令牌', token.name)}</span>,
       content: _l('删除后，使用此凭证发出的请求将被拒绝，请确认此操作'),
@@ -168,7 +170,7 @@ export default function PersonalAccessToken() {
   };
 
   const openResetDialog = token => {
-    Modal.confirm({
+    modal.confirm({
       centered: true,
       title: _l('重置 %0 令牌', token.name),
       content: _l(
@@ -199,7 +201,7 @@ export default function PersonalAccessToken() {
   };
 
   const openExpireDialog = token => {
-    Modal.confirm({
+    modal.confirm({
       centered: true,
       title: _l('将 %0 令牌立即过期', token.name),
       content: _l('操作后，该令牌立即过期，使用此令牌发出的请求将被拒绝，请确认此操作。'),
@@ -246,6 +248,7 @@ export default function PersonalAccessToken() {
 
   return (
     <div className="personalAccessTokenPage">
+      {contextHolder}
       <div className="tipBar">
         <Icon icon="info" className="mRight10 tipIcon Font16" />
         <span>
@@ -253,19 +256,21 @@ export default function PersonalAccessToken() {
             '个人访问令牌代表您的身份，用于 HAP 数据的操作访问。您可自定义权限范围和数据访问权限。️安全提示：令牌具有账户权限，请勿分享给他人。',
           )}
         </span>
-        <Support
-          className="mLeft4"
-          type={3}
-          href={`${md.global.Config.OpenApiDocUrl}/application_v3/pat/${lang === 'zh-Hans' ? 'zh-Hans' : 'en'}/`}
-          text={_l('API 文档')}
-        />
+        <a
+          className="InlineBlock mLeft4 Font13 colorPrimary hoverColorPrimaryDark"
+          href={`${md.global.Config.OpenApiDocUrl.replace(/\/+$/, '')}/docs?version=v3&auth=pat&lang=${encodeURIComponent(window.getCurrentLang())}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {_l('API 文档')}
+        </a>
       </div>
 
       <div className="toolbar">
         <Select
           className="tokenStatusDropdown"
           value={statusFilter}
-          options={STATUS_FILTERS.map(item => ({ label: item.text, value: item.value }))}
+          options={getStatusFilters().map(item => ({ label: item.text, value: item.value }))}
           onChange={setStatusFilter}
         />
         <Button type="primary" icon={<Icon icon="plus" />} onClick={() => openFormDialog()}>

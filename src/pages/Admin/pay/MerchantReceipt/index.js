@@ -6,6 +6,7 @@ import styled from 'styled-components';
 import paymentAjax from 'src/api/payment';
 import preall from 'src/common/entries/preall';
 import { getRequest } from 'src/utils/platform/browser/device';
+import { formatCurrencyAmount } from '../currencyAmount';
 
 const Wrap = styled.div`
   padding-top: 20px;
@@ -84,7 +85,7 @@ export default function MerchantReceipt() {
         </div>
         <div className="flexRow mBottom30">
           <div className="flex textSecondary">{_l('支付总额')}</div>
-          <div className="value">¥ {data.amount}</div>
+          <div className="value">{formatCurrencyAmount(data.amount)}</div>
         </div>
 
         {/* 在微信内创建订单并支付&非公开表单支付时显示返回商家 */}

@@ -3,10 +3,9 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { AILoading, Icon } from 'ming-ui';
-import { Dropdown, Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
-import flowNode from '../../../api/flowNode';
 import { NODE_TYPE } from '../../enum';
 import { useWorkflowLogDialog } from '../../History/components/logDialog';
 import CopyNode from './CopyNode';
@@ -153,79 +152,7 @@ class NodeOperate extends Component {
   addNodeDescribe = () => {
     const { processId, item, updateNodeDesc } = this.props;
 
-    Modal.confirm({
-      className: 'processNodeBox',
-      title: _l('节点别名和说明'),
-      width: 540,
-      content: (
-        <Fragment>
-          <div className="textPrimary">{_l('别名')}</div>
-          <div className="mTop5 textSecondary Font12">
-            {_l(
-              '用于在邮件节点中插入动态值时指代当前节点，比使用节点ID更有辨识度。节点别名仅允许使用字母（不区分大小写）、数字和下划线组合，且必须以字母开头，不可重复。',
-            )}
-          </div>
-          <div className="relative">
-            <div className="processNodeErrorMessage Hidden">
-              {_l('非法字符')}
-              <i className="processNodeErrorArrow" />
-            </div>
-            <Input
-              id="processNodeAlias"
-              className="mTop10"
-              placeholder={_l('请输入别名')}
-              defaultValue={item.alias}
-              maxLength={64}
-              onChange={e => {
-                const alias = e.target.value.trim();
-                $('.processNodeBox .processNodeErrorMessage').toggleClass(
-                  'Hidden',
-                  !(alias && !/^[a-zA-Z]{1}\w*$/.test(alias)),
-                );
-              }}
-            />
-          </div>
-
-          <div className="textPrimary mTop15">{_l('说明')}</div>
-          <textarea
-            id="workflowNodeNotes"
-            className="boderRadAll_4 pAll10 textPrimary mTop10"
-            placeholder={_l('请输入节点说明')}
-            defaultValue={item.desc}
-          />
-        </Fragment>
-      ),
-      okText: _l('保存'),
-      onOk: () => {
-        return new Promise((resolve, reject) => {
-          const alias = document.getElementById('processNodeAlias').value.trim();
-          const desc = document.getElementById('workflowNodeNotes').value.trim();
-
-          if (alias && !/^[a-zA-Z]{1}\w*$/.test(alias)) {
-            alert(_l('请输入正确的别名'), 2);
-            reject(true);
-          } else {
-            flowNode
-              .nodeDesc({
-                processId,
-                nodeId: item.id,
-                alias,
-                desc,
-              })
-              .then(result => {
-                if (result) {
-                  updateNodeDesc(processId, item.id, alias, desc);
-                  resolve();
-                } else {
-                  document.getElementById('processNodeAlias').value = '';
-                  alert(_l('该别名已存在'), 2);
-                  reject(true);
-                }
-              });
-          }
-        });
-      },
-    });
+    this.props.openNodeDescription({ processId, item, updateNodeDesc });
   };
 
   /**

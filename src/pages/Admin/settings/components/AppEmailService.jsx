@@ -3,7 +3,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
-import { dialogSelectApp } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import emailAjax from 'src/api/email';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import AuthAppList from 'src/pages/Admin/components/AuthAppList';
@@ -82,7 +83,7 @@ const mergeExpandedState = (nextServices = [], prevServices = []) => {
   }));
 };
 
-export default function AppEmailService(props) {
+function AppEmailService(props) {
   const { projectId } = props;
   const [loading, setLoading] = useState(true);
   const [filterSceneEntityIds, setFilterSceneEntityIds] = useState([]);
@@ -154,8 +155,9 @@ export default function AppEmailService(props) {
 
     if (serviceLoading[service.id]) return;
 
-    dialogSelectApp({
+    props.openDialogSelectApp({
       projectId,
+      useProjectDateFormat: true,
       title: _l('添加应用'),
       filterFun: l => !allAppIds.includes(l.appId),
       onOk: selectedApps => {
@@ -258,7 +260,8 @@ export default function AppEmailService(props) {
             <AuthAppList
               customDateTitle={_l('添加时间')}
               customAccountTitle={_l('添加人')}
-              dateFormat="YYYY-MM-DD HH:mm:ss"
+              projectId={projectId}
+              timeFormat="HH:mm:ss"
               className="appEmailAuthList"
               authApps={getAuthApp(service.bindings)}
               onRemove={id => removeApp(service.id, id)}
@@ -304,3 +307,5 @@ export default function AppEmailService(props) {
     </PageWrap>
   );
 }
+
+export default withOpeners(AppEmailService, { openDialogSelectApp: useDialogSelectApp });

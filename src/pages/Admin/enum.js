@@ -62,7 +62,7 @@ export const ROUTE_CONFIG = {
   [PERMISSION_ENUM.USER_ACTION_LOG]: ['applog'],
   [PERMISSION_ENUM.LOGIN_LOG]: ['loginlog'],
   [PERMISSION_ENUM.PROJECT_MANAGE_LOG]: ['orglog'],
-  [PERMISSION_ENUM.THIRD_APP]: ['thirdapp'], //第三方应用
+  [PERMISSION_ENUM.OAUTH_APP]: ['oauth', 'thirdapp'], // thirdapp 仅用于历史路由权限兼容
 };
 
 export const PRODUCT_TYPE_ENUM = {

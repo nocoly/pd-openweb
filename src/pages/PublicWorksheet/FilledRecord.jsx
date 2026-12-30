@@ -12,7 +12,7 @@ import ApplyInvoiceBtn from 'src/pages/invoice/ApplyInvoiceBtn';
 import { getTitleTextFromControls } from 'src/utils/domain/control/display';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getRgbaByColor } from 'src/utils/platform/theme/color';
-import { handlePrePayOrder } from '../Admin/pay/PrePayorder';
+import { usePrePayOrder } from '../Admin/pay/PrePayorder';
 import { canSubmitByLimitFrequency } from './utils';
 
 const RecordDetail = lazy(() => import('./RecordDetail'));
@@ -67,7 +67,18 @@ const MyWriteButton = styled.div(
 `,
 );
 
+function FilledRecordList({ children }) {
+  const [modal, contextHolder] = Modal.useModal();
+  return (
+    <>
+      {contextHolder}
+      {children(modal.confirm)}
+    </>
+  );
+}
+
 export default function FilledRecord(props) {
+  const { open: openPrePayOrder, holder: prePayOrderHolder } = usePrePayOrder();
   const { isFillPage, publicWorksheetInfo, formData } = props;
   const {
     appId,
@@ -177,14 +188,14 @@ export default function FilledRecord(props) {
       });
   };
 
-  const onDeleteRecord = rowId => {
+  const onDeleteRecord = (rowId, openConfirm) => {
     isMobile
       ? MobileDialog.confirm({
           content: _l('确认删除该填写记录吗?'),
           confirmText: <span className="Red">{_l('删除')}</span>,
           onConfirm: () => onDeleteRow(rowId),
         })
-      : Modal.confirm({
+      : openConfirm({
           title: <span className="textError">{_l('删除记录')}</span>,
           okButtonProps: {
             danger: true,
@@ -233,13 +244,14 @@ export default function FilledRecord(props) {
     }
   };
 
-  const renderRecordList = () => {
+  const renderRecordList = openConfirm => {
     return (
       <React.Fragment>
         <ScrollView className="flex" onScrollEnd={onScrollEnd}>
           {filledRecord.list.map(item => {
             return (
               <div
+                key={item.rowid}
                 className="recordItem"
                 onClick={() =>
                   setRecordDetail({
@@ -294,7 +306,7 @@ export default function FilledRecord(props) {
                           e.stopPropagation();
                           item.orderId && isMobile
                             ? (location.href = `${md.global.Config.WebUrl}orderpay/${item.orderId}`)
-                            : handlePrePayOrder({
+                            : openPrePayOrder({
                                 worksheetId,
                                 rowId: item.rowid,
                                 paymentModule: 1,
@@ -338,7 +350,7 @@ export default function FilledRecord(props) {
                         className="delete operateBtn"
                         onClick={e => {
                           e.stopPropagation();
-                          onDeleteRecord(item.rowid);
+                          onDeleteRecord(item.rowid, openConfirm);
                         }}
                       >
                         {_l('删除')}
@@ -358,6 +370,7 @@ export default function FilledRecord(props) {
   const canSubmitByLimit = canSubmitByLimitFrequency(shareId, limitWriteFrequencySetting);
   return _.get(abilityExpand, 'allowViewChange.isAllowViewChange') ? (
     <React.Fragment>
+      {prePayOrderHolder}
       {isFillPage && !!filledRecord.count && (
         <MyWriteButton
           $isMobile={isMobile}
@@ -431,7 +444,7 @@ export default function FilledRecord(props) {
           }}
           onCancel={() => setListDialogVisible(false)}
         >
-          {renderRecordList()}
+          <FilledRecordList>{renderRecordList}</FilledRecordList>
         </Modal>
       )}
 

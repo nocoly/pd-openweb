@@ -1,6038 +1,6059 @@
 @font-face {
-  font-family: "MD_Icon"; /* Project id 2032949 */
-  src: url('iconfont.woff2?t=1790146376255') format('woff2'),
-       url('iconfont.woff?t=1790146376255') format('woff'),
-       url('iconfont.ttf?t=1790146376255') format('truetype');
+  font-family: 'MD_Icon'; /* Project id 2032949 */
+  src:
+    url('iconfont.woff2?t=1793933973856') format('woff2'),
+    url('iconfont.woff?t=1793933973856') format('woff'),
+    url('iconfont.ttf?t=1793933973856') format('truetype');
 }
 
 .MD_Icon {
-  font-family: "MD_Icon" !important;
+  font-family: 'MD_Icon' !important;
   font-size: 16px;
   font-style: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-.icon-qwenwork:before {
-  content: "\ed34";
+.icon-collaps:before {
+  content: '\ed37';
 }
 
-.icon-a-JobQueue:before {
-  content: "\ed33";
+.icon-window-restore:before {
+  content: '\ed35';
 }
 
-.icon-waterfall:before {
-  content: "\ed32";
+.icon-stripe-purple-24x24:before {
+  content: '\e604';
 }
 
-.icon-treemap:before {
-  content: "\ed2f";
+.icon-Compute:before {
+  content: '\ed38';
+}
+
+.icon-web_24dp_E3E3E3:before {
+  content: '\ed36';
+}
+
+.icon-route_24dp_E3E3E3:before {
+  content: '\ed33';
 }
 
 .icon-sankey:before {
-  content: "\ed30";
+  content: '\ed30';
+}
+
+.icon-treemap:before {
+  content: '\ed31';
 }
 
 .icon-rose:before {
-  content: "\ed31";
+  content: '\ed2f';
+}
+
+.icon-qwenwork:before {
+  content: '\ed34';
+}
+
+.icon-waterfall:before {
+  content: '\ed32';
 }
 
 .icon-branch-exclusive:before {
-  content: "\ed2d";
+  content: '\ed2d';
 }
 
 .icon-branch-parallel:before {
-  content: "\ed2e";
+  content: '\ed2e';
 }
 
 .icon-lakala:before {
-  content: "\e603";
+  content: '\e603';
 }
 
 .icon-organization_in:before {
-  content: "\ed2b";
+  content: '\ed2b';
 }
 
 .icon-platform_govern1:before {
-  content: "\ed2c";
+  content: '\ed2c';
 }
 
 .icon-zcode:before {
-  content: "\ed2a";
+  content: '\ed2a';
 }
 
 .icon-goto:before {
-  content: "\ed29";
+  content: '\ed29';
 }
 
 .icon-counting:before {
-  content: "\e6ab";
+  content: '\e6ab';
 }
 
 .icon-chat-message:before {
-  content: "\ed28";
+  content: '\ed28';
 }
 
 .icon-workbuddy:before {
-  content: "\ed27";
+  content: '\ed27';
 }
 
 .icon-live_help:before {
-  content: "\ed26";
+  content: '\ed26';
 }
 
 .icon-Thinking:before {
-  content: "\ed25";
+  content: '\ed25';
 }
 
 .icon-finish_delegate:before {
-  content: "\ed22";
+  content: '\ed22';
 }
 
 .icon-borg:before {
-  content: "\e6d7";
+  content: '\e6d7';
 }
 
 .icon-mcp:before {
-  content: "\ed24";
+  content: '\ed24';
 }
 
 .icon-skill:before {
-  content: "\ed23";
+  content: '\ed23';
 }
 
 .icon-claudecode:before {
-  content: "\ed21";
+  content: '\ed21';
 }
 
 .icon-codex:before {
-  content: "\ed1d";
+  content: '\ed1d';
 }
 
 .icon-cursor:before {
-  content: "\ed20";
+  content: '\ed20';
 }
 
 .icon-windsurf:before {
-  content: "\ed1f";
+  content: '\ed1f';
 }
 
 .icon-trae-color:before {
-  content: "\ed1e";
+  content: '\ed1e';
 }
 
 .icon-vertical1:before {
-  content: "\e6a9";
+  content: '\e6a9';
 }
 
 .icon-horizontal2:before {
-  content: "\e6aa";
+  content: '\e6aa';
 }
 
 .icon-account:before {
-  content: "\ed1c";
+  content: '\ed1c';
 }
 
 .icon-worksheet_export:before {
-  content: "\ed1b";
+  content: '\ed1b';
 }
 
 .icon-worksheet_import:before {
-  content: "\ed1a";
+  content: '\ed1a';
 }
 
 .icon-filePRO:before {
-  content: "\ed19";
+  content: '\ed19';
 }
 
 .icon-group_swipe:before {
-  content: "\e6a4";
+  content: '\e6a4';
 }
 
 .icon-group_navigation:before {
-  content: "\e6a5";
+  content: '\e6a5';
 }
 
 .icon-grouping_columns:before {
-  content: "\e6a6";
+  content: '\e6a6';
 }
 
 .icon-cancel_line:before {
-  content: "\ed18";
+  content: '\ed18';
 }
 
 .icon-cloud_printing:before {
-  content: "\e6a3";
+  content: '\e6a3';
 }
 
 .icon-a-knowledge_search:before {
-  content: "\ed17";
+  content: '\ed17';
 }
 
 .icon-ai_app_data:before {
-  content: "\ed16";
+  content: '\ed16';
 }
 
 .icon-oauth:before {
-  content: "\ed15";
+  content: '\ed15';
 }
 
 .icon-web_tree:before {
-  content: "\ed13";
+  content: '\ed13';
 }
 
 .icon-web_classic:before {
-  content: "\ed14";
+  content: '\ed14';
 }
 
 .icon-web_card:before {
-  content: "\ed11";
+  content: '\ed11';
 }
 
 .icon-web_group:before {
-  content: "\ed12";
+  content: '\ed12';
 }
 
 .icon-Horizontal:before {
-  content: "\e69f";
+  content: '\e69f';
 }
 
 .icon-App_Card1:before {
-  content: "\e68e";
+  content: '\e68e';
 }
 
 .icon-Tree_shaped:before {
-  content: "\e68f";
+  content: '\e68f';
 }
 
 .icon-App_Card3:before {
-  content: "\e690";
+  content: '\e690';
 }
 
 .icon-App_Card2:before {
-  content: "\e691";
+  content: '\e691';
 }
 
 .icon-Mixed:before {
-  content: "\e693";
+  content: '\e693';
 }
 
 .icon-Vertical:before {
-  content: "\e695";
+  content: '\e695';
 }
 
 .icon-Application_List:before {
-  content: "\e696";
+  content: '\e696';
 }
 
 .icon-Application_Bottom:before {
-  content: "\e698";
+  content: '\e698';
 }
 
 .icon-Application_Grid:before {
-  content: "\e699";
+  content: '\e699';
 }
 
 .icon-platform_admin:before {
-  content: "\ed10";
+  content: '\ed10';
 }
 
 .icon-linkage_filter:before {
-  content: "\ec2d";
+  content: '\ec2d';
 }
 
 .icon-table_convert:before {
-  content: "\e6cd";
+  content: '\e6cd';
 }
 
 .icon-Subtable_Collapse:before {
-  content: "\e68c";
+  content: '\e68c';
 }
 
 .icon-Subtable_Expand:before {
-  content: "\e68d";
+  content: '\e68d';
 }
 
 .icon-dark-mode:before {
-  content: "\ed05";
+  content: '\ed05';
 }
 
 .icon-table_chart:before {
-  content: "\e6cc";
+  content: '\e6cc';
 }
 
 .icon-table_chart_horizontal:before {
-  content: "\e6cb";
+  content: '\e6cb';
 }
 
 .icon-settings_input_composite:before {
-  content: "\ed0f";
+  content: '\ed0f';
 }
 
 .icon-table_eye:before {
-  content: "\e6ca";
+  content: '\e6ca';
 }
 
 .icon-refund:before {
-  content: "\ed0e";
+  content: '\ed0e';
 }
 
 .icon-hdp:before {
-  content: "\ed0d";
+  content: '\ed0d';
 }
 
 .icon-card_style:before {
-  content: "\ed0c";
+  content: '\ed0c';
 }
 
 .icon-design-services:before {
-  content: "\ed0b";
+  content: '\ed0b';
 }
 
 .icon-image:before {
-  content: "\ed0a";
+  content: '\ed0a';
 }
 
 .icon-get_help:before {
-  content: "\ed09";
+  content: '\ed09';
 }
 
 .icon-agent_loading:before {
-  content: "\ed08";
+  content: '\ed08';
 }
 
 .icon-new_chat:before {
-  content: "\ed07";
+  content: '\ed07';
 }
 
 .icon-auto_one_star:before {
-  content: "\ed06";
+  content: '\ed06';
 }
 
 .icon-article:before {
-  content: "\e694";
+  content: '\e694';
 }
 
 .icon-jifen:before {
-  content: "\e602";
+  content: '\e602';
 }
 
 .icon-expand_all:before {
-  content: "\e6c9";
+  content: '\e6c9';
 }
 
 .icon-AI_Agent:before {
-  content: "\ed01";
+  content: '\ed01';
 }
 
 .icon-Invoice:before {
-  content: "\e68b";
+  content: '\e68b';
 }
 
 .icon-month:before {
-  content: "\e689";
+  content: '\e689';
 }
 
 .icon-week:before {
-  content: "\e68a";
+  content: '\e68a';
 }
 
 .icon-notification_turn_off:before {
-  content: "\e686";
+  content: '\e686';
 }
 
 .icon-notification_turn_on:before {
-  content: "\e687";
+  content: '\e687';
 }
 
 .icon-Silent:before {
-  content: "\e688";
+  content: '\e688';
 }
 
 .icon-Qwen:before {
-  content: "\ed04";
+  content: '\ed04';
 }
 
 .icon-chatgpt:before {
-  content: "\ed03";
+  content: '\ed03';
 }
 
 .icon-deepseek:before {
-  content: "\ed02";
+  content: '\ed02';
 }
 
 .icon-add_reaction:before {
-  content: "\eb0f";
+  content: '\eb0f';
 }
 
 .icon-rectangle_2:before {
-  content: "\e6c8";
+  content: '\e6c8';
 }
 
 .icon-user_female:before {
-  content: "\e684";
+  content: '\e684';
 }
 
 .icon-user_male:before {
-  content: "\e685";
+  content: '\e685';
 }
 
 .icon-hap:before {
-  content: "\ed00";
+  content: '\ed00';
 }
 
 .icon-sidebar:before {
-  content: "\ecff";
+  content: '\ecff';
 }
 
 .icon-bofang:before {
-  content: "\ecfe";
+  content: '\ecfe';
 }
 
 .icon-newchat:before {
-  content: "\ecfd";
+  content: '\ecfd';
 }
 
 .icon-system:before {
-  content: "\ecfc";
+  content: '\ecfc';
 }
 
 .icon-remove:before {
-  content: "\ecfb";
+  content: '\ecfb';
 }
 
 .icon-turn-right:before {
-  content: "\ecfa";
+  content: '\ecfa';
 }
 
 .icon-Circle-replace:before {
-  content: "\ecf9";
+  content: '\ecf9';
 }
 
 .icon-ai_creare_icon1:before {
-  content: "\ecf6";
+  content: '\ecf6';
 }
 
 .icon-ai_create_date1:before {
-  content: "\ecf7";
+  content: '\ecf7';
 }
 
 .icon-ai_padding_data1:before {
-  content: "\ecf8";
+  content: '\ecf8';
 }
 
 .icon-worksheet_column_chart_c:before {
-  content: "\e6c5";
+  content: '\e6c5';
 }
 
 .icon-workflow_c:before {
-  content: "\e6c6";
+  content: '\e6c6';
 }
 
 .icon-table_c:before {
-  content: "\e6c7";
+  content: '\e6c7';
 }
 
 .icon-main-department:before {
-  content: "\ecf5";
+  content: '\ecf5';
 }
 
 .icon-group_segment:before {
-  content: "\e6c4";
+  content: '\e6c4';
 }
 
 .icon-H1:before {
-  content: "\e683";
+  content: '\e683';
 }
 
 .icon-case:before {
-  content: "\e66e";
+  content: '\e66e';
 }
 
 .icon-chat-full:before {
-  content: "\ecd1";
+  content: '\ecd1';
 }
 
 .icon-fav-full:before {
-  content: "\ecee";
+  content: '\ecee';
 }
 
 .icon-fav-line:before {
-  content: "\ecef";
+  content: '\ecef';
 }
 
 .icon-chat-line:before {
-  content: "\ecf0";
+  content: '\ecf0';
 }
 
 .icon-microphone:before {
-  content: "\ecf1";
+  content: '\ecf1';
 }
 
 .icon-contacts-book:before {
-  content: "\ecf2";
+  content: '\ecf2';
 }
 
 .icon-book:before {
-  content: "\ecf3";
+  content: '\ecf3';
 }
 
 .icon-clean:before {
-  content: "\ecf4";
+  content: '\ecf4';
 }
 
 .icon-clean_all:before {
-  content: "\e87c";
+  content: '\e87c';
 }
 
 .icon-Collection:before {
-  content: "\e681";
+  content: '\e681';
 }
 
 .icon-zoom_out2:before {
-  content: "\e67e";
+  content: '\e67e';
 }
 
 .icon-row_height:before {
-  content: "\e67f";
+  content: '\e67f';
 }
 
 .icon-enlarge1:before {
-  content: "\e680";
+  content: '\e680';
 }
 
 .icon-align_vertical_top1:before {
-  content: "\e6c2";
+  content: '\e6c2';
 }
 
 .icon-align_vertical_center:before {
-  content: "\e6c3";
+  content: '\e6c3';
 }
 
 .icon-offline:before {
-  content: "\e67c";
+  content: '\e67c';
 }
 
 .icon-settings_copy-01:before {
-  content: "\e6c0";
+  content: '\e6c0';
 }
 
 .icon-settings_b:before {
-  content: "\e6c1";
+  content: '\e6c1';
 }
 
 .icon-file-list:before {
-  content: "\e678";
+  content: '\e678';
 }
 
 .icon-tile:before {
-  content: "\e67b";
+  content: '\e67b';
 }
 
 .icon-align_horizontal_right:before {
-  content: "\e664";
+  content: '\e664';
 }
 
 .icon-align_horizontal_left:before {
-  content: "\e665";
+  content: '\e665';
 }
 
 .icon-align_horizontal_center1:before {
-  content: "\e667";
+  content: '\e667';
 }
 
 .icon-exchange:before {
-  content: "\e662";
+  content: '\e662';
 }
 
 .icon-align_setting:before {
-  content: "\e6bc";
+  content: '\e6bc';
 }
 
 .icon-format_paint:before {
-  content: "\e6b6";
+  content: '\e6b6';
 }
 
 .icon-tab_page:before {
-  content: "\ecec";
+  content: '\ecec';
 }
 
 .icon-page_card:before {
-  content: "\eced";
+  content: '\eced';
 }
 
 .icon-sheets_rtl:before {
-  content: "\e6b5";
+  content: '\e6b5';
 }
 
 .icon-Single_Line:before {
-  content: "\ece7";
+  content: '\ece7';
 }
 
 .icon-Markdown:before {
-  content: "\ece8";
+  content: '\ece8';
 }
 
 .icon-Multiple_Lines:before {
-  content: "\eceb";
+  content: '\eceb';
 }
 
 .icon-move_in:before {
-  content: "\ece9";
+  content: '\ece9';
 }
 
 .icon-move_out:before {
-  content: "\ecea";
+  content: '\ecea';
 }
 
 .icon-horizontal-fieldvalue:before {
-  content: "\ece5";
+  content: '\ece5';
 }
 
 .icon-highlight-fieldvalue:before {
-  content: "\ece6";
+  content: '\ece6';
 }
 
 .icon-divider:before {
-  content: "\e6ac";
+  content: '\e6ac';
 }
 
 .icon-a-latlng:before {
-  content: "\e660";
+  content: '\e660';
 }
 
 .icon-individual_department:before {
-  content: "\ece3";
+  content: '\ece3';
 }
 
 .icon-multiple_user:before {
-  content: "\ece4";
+  content: '\ece4';
 }
 
 .icon-star_off:before {
-  content: "\eab3";
+  content: '\eab3';
 }
 
 .icon-ai-l:before {
-  content: "\e6b0";
+  content: '\e6b0';
 }
 
 .icon-at-all:before {
-  content: "\e65f";
+  content: '\e65f';
 }
 
 .icon-remarks:before {
-  content: "\e6ad";
+  content: '\e6ad';
 }
 
 .icon-subheader:before {
-  content: "\e6ae";
+  content: '\e6ae';
 }
 
 .icon-custom-01:before {
-  content: "\e6a8";
+  content: '\e6a8';
 }
 
 .icon-architecture:before {
-  content: "\e6a7";
+  content: '\e6a7';
 }
 
 .icon-logout:before {
-  content: "\ece2";
+  content: '\ece2';
 }
 
 .icon-organization_add:before {
-  content: "\ece1";
+  content: '\ece1';
 }
 
 .icon-light_mode:before {
-  content: "\ecdf";
+  content: '\ecdf';
 }
 
 .icon-dark_mode:before {
-  content: "\ece0";
+  content: '\ece0';
 }
 
 .icon-support_agent:before {
-  content: "\ecdc";
+  content: '\ecdc';
 }
 
 .icon-gift:before {
-  content: "\ecdd";
+  content: '\ecdd';
 }
 
 .icon-partner:before {
-  content: "\ecde";
+  content: '\ecde';
 }
 
 .icon-Reposition-01:before {
-  content: "\e65b";
+  content: '\e65b';
 }
 
 .icon-data_merging:before {
-  content: "\ecda";
+  content: '\ecda';
 }
 
 .icon-a-multiple_table_links:before {
-  content: "\ecdb";
+  content: '\ecdb';
 }
 
 .icon-trash-loop:before {
-  content: "\e697";
+  content: '\e697';
 }
 
 .icon-vertical:before {
-  content: "\ecd4";
+  content: '\ecd4';
 }
 
 .icon-top:before {
-  content: "\ecd5";
+  content: '\ecd5';
 }
 
 .icon-horizontal1:before {
-  content: "\ecd6";
+  content: '\ecd6';
 }
 
 .icon-left1:before {
-  content: "\ecd7";
+  content: '\ecd7';
 }
 
 .icon-bottom1:before {
-  content: "\ecd8";
+  content: '\ecd8';
 }
 
 .icon-align-right:before {
-  content: "\ecd9";
+  content: '\ecd9';
 }
 
 .icon-floating-layer:before {
-  content: "\e64f";
+  content: '\e64f';
 }
 
 .icon-file-thumb:before {
-  content: "\ecd0";
+  content: '\ecd0';
 }
 
 .icon-file-post:before {
-  content: "\ecd2";
+  content: '\ecd2';
 }
 
 .icon-file-card:before {
-  content: "\ecd3";
+  content: '\ecd3';
 }
 
 .icon-looks_six:before {
-  content: "\eccb";
+  content: '\eccb';
 }
 
 .icon-looks_five:before {
-  content: "\eccf";
+  content: '\eccf';
 }
 
 .icon-test_workflow:before {
-  content: "\ecce";
+  content: '\ecce';
 }
 
 .icon-data_mirroring:before {
-  content: "\eccd";
+  content: '\eccd';
 }
 
 .icon-ID:before {
-  content: "\e682";
+  content: '\e682';
 }
 
 .icon-event_available:before {
-  content: "\eccc";
+  content: '\eccc';
 }
 
 .icon-google:before {
-  content: "\e60f";
+  content: '\e60f';
 }
 
 .icon-merchant:before {
-  content: "\ecca";
+  content: '\ecca';
 }
 
 .icon-ads_click:before {
-  content: "\ecc9";
+  content: '\ecc9';
 }
 
 .icon-tab_move:before {
-  content: "\eca0";
+  content: '\eca0';
 }
 
 .icon-arrow-up-border1:before {
-  content: "\eb41";
+  content: '\eb41';
 }
 
 .icon-arrow-up-border:before {
-  content: "\e82d";
+  content: '\e82d';
 }
 
 .icon-wait:before {
-  content: "\e64e";
+  content: '\e64e';
 }
 
 .icon-menu_book:before {
-  content: "\eb33";
+  content: '\eb33';
 }
 
 .icon-network_disconnection:before {
-  content: "\e64d";
+  content: '\e64d';
 }
 
 .icon-preview_unsuccessful:before {
-  content: "\ebae";
+  content: '\ebae';
 }
 
 .icon-pause:before {
-  content: "\ec9d";
+  content: '\ec9d';
 }
 
 .icon-AI_image:before {
-  content: "\ec8a";
+  content: '\ec8a';
 }
 
 .icon-zhifubao:before {
-  content: "\e64b";
+  content: '\e64b';
 }
 
 .icon-arrow_loop:before {
-  content: "\eb16";
+  content: '\eb16';
 }
 
 .icon-text_ai:before {
-  content: "\eb32";
+  content: '\eb32';
 }
 
 .icon-database:before {
-  content: "\e9ba";
+  content: '\e9ba';
 }
 
 .icon-drill_down:before {
-  content: "\ec3f";
+  content: '\ec3f';
 }
 
 .icon-circle_three:before {
-  content: "\e67d";
+  content: '\e67d';
 }
 
 .icon-layers_clear:before {
-  content: "\eaff";
+  content: '\eaff';
 }
 
 .icon-file_save:before {
-  content: "\eb01";
+  content: '\eb01';
 }
 
 .icon-file_up:before {
-  content: "\eb06";
+  content: '\eb06';
 }
 
 .icon-antenna:before {
-  content: "\eb0d";
+  content: '\eb0d';
 }
 
 .icon-aggregate_table:before {
-  content: "\ec36";
+  content: '\ec36';
 }
 
 .icon-filter_criteria:before {
-  content: "\ec3d";
+  content: '\ec3d';
 }
 
 .icon-person_new:before {
-  content: "\eaea";
+  content: '\eaea';
 }
 
 .icon-person_three:before {
-  content: "\e67a";
+  content: '\e67a';
 }
 
 .icon-location_map:before {
-  content: "\e679";
+  content: '\e679';
 }
 
 .icon-import_contacts:before {
-  content: "\eada";
+  content: '\eada';
 }
 
 .icon-contact_support:before {
-  content: "\eadb";
+  content: '\eadb';
 }
 
 .icon-smart_button:before {
-  content: "\e677";
+  content: '\e677';
 }
 
 .icon-arrows_square:before {
-  content: "\e676";
+  content: '\e676';
 }
 
 .icon-earth:before {
-  content: "\e675";
+  content: '\e675';
 }
 
 .icon-Finish:before {
-  content: "\ea63";
+  content: '\ea63';
 }
 
 .icon-adds:before {
-  content: "\ea67";
+  content: '\ea67';
 }
 
 .icon-sending:before {
-  content: "\ea69";
+  content: '\ea69';
 }
 
 .icon-fill:before {
-  content: "\ea6c";
+  content: '\ea6c';
 }
 
 .icon-stamp:before {
-  content: "\ea77";
+  content: '\ea77';
 }
 
 .icon-adds_shallow:before {
-  content: "\eab1";
+  content: '\eab1';
 }
 
 .icon-stamp_shallow:before {
-  content: "\eacf";
+  content: '\eacf';
 }
 
 .icon-fill_shallow:before {
-  content: "\ead7";
+  content: '\ead7';
 }
 
 .icon-home_set:before {
-  content: "\eaae";
+  content: '\eaae';
 }
 
 .icon-unfold_more:before {
-  content: "\eaa3";
+  content: '\eaa3';
 }
 
 .icon-unfold_less:before {
-  content: "\eaab";
+  content: '\eaab';
 }
 
 .icon-translate_language:before {
-  content: "\ea16";
+  content: '\ea16';
 }
 
 .icon-extension_black1:before {
-  content: "\ea62";
+  content: '\ea62';
 }
 
 .icon-react:before {
-  content: "\e674";
+  content: '\e674';
 }
 
 .icon-JS:before {
-  content: "\e673";
+  content: '\e673';
 }
 
 .icon-TS:before {
-  content: "\e672";
+  content: '\e672';
 }
 
 .icon-puzzle:before {
-  content: "\e671";
+  content: '\e671';
 }
 
 .icon-account_box:before {
-  content: "\e9c7";
+  content: '\e9c7';
 }
 
 .icon-unarchive:before {
-  content: "\e9a2";
+  content: '\e9a2';
 }
 
 .icon-T2:before {
-  content: "\e66f";
+  content: '\e66f';
 }
 
 .icon-T4:before {
-  content: "\e670";
+  content: '\e670';
 }
 
 .icon-T1:before {
-  content: "\e66d";
+  content: '\e66d';
 }
 
 .icon-T3:before {
-  content: "\e66c";
+  content: '\e66c';
 }
 
 .icon-format_bold:before {
-  content: "\e668";
+  content: '\e668';
 }
 
 .icon-format_italic:before {
-  content: "\e669";
+  content: '\e669';
 }
 
 .icon-format_underlined:before {
-  content: "\e66a";
+  content: '\e66a';
 }
 
 .icon-strikethrough_s:before {
-  content: "\e66b";
+  content: '\e66b';
 }
 
 .icon-watermark:before {
-  content: "\ec2c";
+  content: '\ec2c';
 }
 
 .icon-new:before {
-  content: "\e666";
+  content: '\e666';
 }
 
 .icon-reader:before {
-  content: "\e663";
+  content: '\e663';
 }
 
 .icon-copy_all:before {
-  content: "\e661";
+  content: '\e661';
 }
 
 .icon-global_variable:before {
-  content: "\e99a";
+  content: '\e99a';
 }
 
 .icon-history_edu:before {
-  content: "\e98d";
+  content: '\e98d';
 }
 
 .icon-thumb_up_alt:before {
-  content: "\e992";
+  content: '\e992';
 }
 
 .icon-cloud_sync:before {
-  content: "\e943";
+  content: '\e943';
 }
 
 .icon-ai1:before {
-  content: "\e92d";
+  content: '\e92d';
 }
 
 .icon-history_toggle_off:before {
-  content: "\e98c";
+  content: '\e98c';
 }
 
 .icon-all_run2:before {
-  content: "\ec20";
+  content: '\ec20';
 }
 
 .icon-add-member3:before {
-  content: "\ec01";
+  content: '\ec01';
 }
 
 .icon-a-search_off_black_24dp1:before {
-  content: "\e98a";
+  content: '\e98a';
 }
 
 .icon-back:before {
-  content: "\e641";
+  content: '\e641';
 }
 
 .icon-home:before {
-  content: "\e642";
+  content: '\e642';
 }
 
 .icon-wechat_pay:before {
-  content: "\e984";
+  content: '\e984';
 }
 
 .icon-cleaning_services:before {
-  content: "\e97c";
+  content: '\e97c';
 }
 
 .icon-up:before {
-  content: "\e973";
+  content: '\e973';
 }
 
 .icon-notifications_off:before {
-  content: "\eaa0";
+  content: '\eaa0';
 }
 
 .icon-unpin:before {
-  content: "\eaa1";
+  content: '\eaa1';
 }
 
 .icon-a-Data_integration1:before {
-  content: "\e939";
+  content: '\e939';
 }
 
 .icon-horizontal:before {
-  content: "\e63e";
+  content: '\e63e';
 }
 
 .icon-mix:before {
-  content: "\e63f";
+  content: '\e63f';
 }
 
 .icon-vertically:before {
-  content: "\e640";
+  content: '\e640';
 }
 
 .icon-add_link:before {
-  content: "\ebf6";
+  content: '\ebf6';
 }
 
 .icon-folder_special_black_24dp:before {
-  content: "\e93a";
+  content: '\e93a';
 }
 
 .icon-view_agenda:before {
-  content: "\e935";
+  content: '\e935';
 }
 
 .icon-wysiwyg:before {
-  content: "\e932";
+  content: '\e932';
 }
 
 .icon-add:before {
-  content: "\e923";
+  content: '\e923';
 }
 
 .icon-trending:before {
-  content: "\ea98";
+  content: '\ea98';
 }
 
 .icon-sync1:before {
-  content: "\ea99";
+  content: '\ea99';
 }
 
 .icon-Worksheet_query:before {
-  content: "\ea9d";
+  content: '\ea9d';
 }
 
 .icon-leftmost:before {
-  content: "\ebd2";
+  content: '\ebd2';
 }
 
 .icon-rightmost:before {
-  content: "\ebe3";
+  content: '\ebe3';
 }
 
 .icon-left:before {
-  content: "\ebed";
+  content: '\ebed';
 }
 
 .icon-right:before {
-  content: "\ebf3";
+  content: '\ebf3';
 }
 
 .icon-background_color:before {
-  content: "\eb9c";
+  content: '\eb9c';
 }
 
 .icon-data_bar:before {
-  content: "\ebcd";
+  content: '\ebcd';
 }
 
 .icon-switch_access_shortcut_black_24dp:before {
-  content: "\e931";
+  content: '\e931';
 }
 
 .icon-add1:before {
-  content: "\e7fe";
+  content: '\e7fe';
 }
 
 .icon-stats_bar_chart1:before {
-  content: "\ebba";
+  content: '\ebba';
 }
 
 .icon-stats_symmetric_graph_chart:before {
-  content: "\ebc0";
+  content: '\ebc0';
 }
 
 .icon-stats_word_cloud_chart:before {
-  content: "\eba7";
+  content: '\eba7';
 }
 
 .icon-stats_progress_bar_chart:before {
-  content: "\ebaf";
+  content: '\ebaf';
 }
 
 .icon-stats_instrument_panel_chart:before {
-  content: "\eb99";
+  content: '\eb99';
 }
 
 .icon-stats_ranking_list_chart:before {
-  content: "\eba1";
+  content: '\eba1';
 }
 
 .icon-custom_navigation:before {
-  content: "\ea96";
+  content: '\ea96';
 }
 
 .icon-settings_overscan:before {
-  content: "\ea95";
+  content: '\ea95';
 }
 
 .icon-ai:before {
-  content: "\e918";
+  content: '\e918';
 }
 
 .icon-format_color:before {
-  content: "\e65e";
+  content: '\e65e';
 }
 
 .icon-gourup_default:before {
-  content: "\e6a2";
+  content: '\e6a2';
 }
 
 .icon-save_as_black_24dp:before {
-  content: "\e6a1";
+  content: '\e6a1';
 }
 
 .icon-group_inactive:before {
-  content: "\e6a0";
+  content: '\e6a0';
 }
 
 .icon-card:before {
-  content: "\e63a";
+  content: '\e63a';
 }
 
 .icon-list1:before {
-  content: "\e63b";
+  content: '\e63b';
 }
 
 .icon-tiling:before {
-  content: "\e63c";
+  content: '\e63c';
 }
 
 .icon-thumbnail:before {
-  content: "\e63d";
+  content: '\e63d';
 }
 
 .icon-equal_division:before {
-  content: "\eb9a";
+  content: '\eb9a';
 }
 
 .icon-arrow_down:before {
-  content: "\e8bd";
+  content: '\e8bd';
 }
 
 .icon-not_checked:before {
-  content: "\e639";
+  content: '\e639';
 }
 
 .icon-merge:before {
-  content: "\eb98";
+  content: '\eb98';
 }
 
 .icon-join_left:before {
-  content: "\eb8c";
+  content: '\eb8c';
 }
 
 .icon-join_full:before {
-  content: "\eb8d";
+  content: '\eb8d';
 }
 
 .icon-join_right:before {
-  content: "\eb8e";
+  content: '\eb8e';
 }
 
 .icon-join_inner:before {
-  content: "\eb97";
+  content: '\eb97';
 }
 
 .icon-classify:before {
-  content: "\eb77";
+  content: '\eb77';
 }
 
 .icon-storage:before {
-  content: "\e88a";
+  content: '\e88a';
 }
 
 .icon-synchronization:before {
-  content: "\e8a0";
+  content: '\e8a0';
 }
 
 .icon-gpp_good:before {
-  content: "\e884";
+  content: '\e884';
 }
 
 .icon-lift:before {
-  content: "\e869";
+  content: '\e869';
 }
 
 .icon-align_vertical_top:before {
-  content: "\eb5f";
+  content: '\eb5f';
 }
 
 .icon-align_horizontal_center:before {
-  content: "\eb67";
+  content: '\eb67';
 }
 
 .icon-eye_off:before {
-  content: "\e65d";
+  content: '\e65d';
 }
 
 .icon-format_align_left:before {
-  content: "\eb4e";
+  content: '\eb4e';
 }
 
 .icon-format_align_center:before {
-  content: "\eb50";
+  content: '\eb50';
 }
 
 .icon-format_align_right:before {
-  content: "\eb57";
+  content: '\eb57';
 }
 
 .icon-interface_push:before {
-  content: "\ea91";
+  content: '\ea91';
 }
 
 .icon-doc:before {
-  content: "\ea24";
+  content: '\ea24';
 }
 
 .icon-put_away:before {
-  content: "\e633";
+  content: '\e633';
 }
 
 .icon-get_bigger:before {
-  content: "\e634";
+  content: '\e634';
 }
 
 .icon-rename_input:before {
-  content: "\ea8f";
+  content: '\ea8f';
 }
 
 .icon-title:before {
-  content: "\ea89";
+  content: '\ea89';
 }
 
 .icon-compress_width:before {
-  content: "\ea8c";
+  content: '\ea8c';
 }
 
 .icon-airplane:before {
-  content: "\e860";
+  content: '\e860';
 }
 
 .icon-tune_new:before {
-  content: "\e69e";
+  content: '\e69e';
 }
 
 .icon-upload_file:before {
-  content: "\e69c";
+  content: '\e69c';
 }
 
 .icon-file_upload_off:before {
-  content: "\e69d";
+  content: '\e69d';
 }
 
 .icon-construction:before {
-  content: "\e69a";
+  content: '\e69a';
 }
 
 .icon-manage_accounts:before {
-  content: "\e69b";
+  content: '\e69b';
 }
 
 .icon-approval:before {
-  content: "\eb4d";
+  content: '\eb4d';
 }
 
 .icon-desktop_off:before {
-  content: "\e659";
+  content: '\e659';
 }
 
 .icon-mobile_off:before {
-  content: "\e65a";
+  content: '\e65a';
 }
 
 .icon-slideshow:before {
-  content: "\eb49";
+  content: '\eb49';
 }
 
 .icon-flow:before {
-  content: "\e658";
+  content: '\e658';
 }
 
 .icon-person_off_a:before {
-  content: "\e85d";
+  content: '\e85d';
 }
 
 .icon-brand:before {
-  content: "\e692";
+  content: '\e692';
 }
 
 .icon-upload1:before {
-  content: "\e847";
+  content: '\e847';
 }
 
 .icon-switch_camera:before {
-  content: "\e62f";
+  content: '\e62f';
 }
 
 .icon-arrow:before {
-  content: "\eaa7";
+  content: '\eaa7';
 }
 
 .icon-configure:before {
-  content: "\e8ed";
+  content: '\e8ed';
 }
 
 .icon-api:before {
-  content: "\e9d6";
+  content: '\e9d6';
 }
 
 .icon-connect:before {
-  content: "\e9df";
+  content: '\e9df';
 }
 
 .icon-inquire:before {
-  content: "\eaa6";
+  content: '\eaa6';
 }
 
 .icon-dashboard:before {
-  content: "\e655";
+  content: '\e655';
 }
 
 .icon-external_users_01:before {
-  content: "\e656";
+  content: '\e656';
 }
 
 .icon-role:before {
-  content: "\e657";
+  content: '\e657';
 }
 
 .icon-view_eye:before {
-  content: "\e654";
+  content: '\e654';
 }
 
 .icon-recycle:before {
-  content: "\ecc4";
+  content: '\ecc4';
 }
 
 .icon-auto_awesome:before {
-  content: "\ecc3";
+  content: '\ecc3';
 }
 
 .icon-menu_right:before {
-  content: "\ecc6";
+  content: '\ecc6';
 }
 
 .icon-menu_left:before {
-  content: "\ecc7";
+  content: '\ecc7';
 }
 
 .icon-grid_view:before {
-  content: "\ecc5";
+  content: '\ecc5';
 }
 
 .icon-user_group:before {
-  content: "\ecc2";
+  content: '\ecc2';
 }
 
 .icon-a-barcode:before {
-  content: "\e653";
+  content: '\e653';
 }
 
 .icon-invited_users:before {
-  content: "\ecc0";
+  content: '\ecc0';
 }
 
 .icon-update_information:before {
-  content: "\ecc1";
+  content: '\ecc1';
 }
 
 .icon-drive_file_move:before {
-  content: "\e9aa";
+  content: '\e9aa';
 }
 
 .icon-class:before {
-  content: "\ecb8";
+  content: '\ecb8';
 }
 
 .icon-cooperation:before {
-  content: "\ecb9";
+  content: '\ecb9';
 }
 
 .icon-hub:before {
-  content: "\ecba";
+  content: '\ecba';
 }
 
 .icon-rss_feed:before {
-  content: "\ecbb";
+  content: '\ecbb';
 }
 
 .icon-table_rows:before {
-  content: "\ecbc";
+  content: '\ecbc';
 }
 
 .icon-task_alt:before {
-  content: "\ecbd";
+  content: '\ecbd';
 }
 
 .icon-folder_off:before {
-  content: "\ecbe";
+  content: '\ecbe';
 }
 
 .icon-tab:before {
-  content: "\ecbf";
+  content: '\ecbf';
 }
 
 .icon-rectangle:before {
-  content: "\e650";
+  content: '\e650';
 }
 
 .icon-clear_bold:before {
-  content: "\e643";
+  content: '\e643';
 }
 
 .icon-input:before {
-  content: "\ecb7";
+  content: '\ecb7';
 }
 
 .icon-db_index:before {
-  content: "\e606";
+  content: '\e606';
 }
 
 .icon-run_a:before {
-  content: "\ecb3";
+  content: '\ecb3';
 }
 
 .icon-milestone1:before {
-  content: "\ecb4";
+  content: '\ecb4';
 }
 
 .icon-all_run:before {
-  content: "\ecb5";
+  content: '\ecb5';
 }
 
 .icon-fold:before {
-  content: "\ecb6";
+  content: '\ecb6';
 }
 
 .icon-looks_four:before {
-  content: "\ecb1";
+  content: '\ecb1';
 }
 
 .icon-looks_three:before {
-  content: "\ecb2";
+  content: '\ecb2';
 }
 
 .icon-output:before {
-  content: "\ecb0";
+  content: '\ecb0';
 }
 
 .icon-snow:before {
-  content: "\e62e";
+  content: '\e62e';
 }
 
 .icon-wb_sunny:before {
-  content: "\e62d";
+  content: '\e62d';
 }
 
 .icon-shield:before {
-  content: "\e62c";
+  content: '\e62c';
 }
 
 .icon-rocket_launch:before {
-  content: "\e62b";
+  content: '\e62b';
 }
 
 .icon-dotted_line:before {
-  content: "\ecaf";
+  content: '\ecaf';
 }
 
 .icon-rounded_square:before {
-  content: "\ecae";
+  content: '\ecae';
 }
 
 .icon-left_right:before {
-  content: "\ecaa";
+  content: '\ecaa';
 }
 
 .icon-up_down:before {
-  content: "\ecad";
+  content: '\ecad';
 }
 
 .icon-pbc:before {
-  content: "\ecac";
+  content: '\ecac';
 }
 
 .icon-person_off:before {
-  content: "\e629";
+  content: '\e629';
 }
 
 .icon-hourglass:before {
-  content: "\ecab";
+  content: '\ecab';
 }
 
 .icon-flower:before {
-  content: "\e628";
+  content: '\e628';
 }
 
 .icon-lightbulb1:before {
-  content: "\e627";
+  content: '\e627';
 }
 
 .icon-emergency:before {
-  content: "\e626";
+  content: '\e626';
 }
 
 .icon-fire:before {
-  content: "\e624";
+  content: '\e624';
 }
 
 .icon-home_dashboard:before {
-  content: "\ea1f";
+  content: '\ea1f';
 }
 
 .icon-access_time_filled:before {
-  content: "\eca9";
+  content: '\eca9';
 }
 
 .icon-external_users:before {
-  content: "\ebf7";
+  content: '\ebf7';
 }
 
 .icon-milestone:before {
-  content: "\e620";
+  content: '\e620';
 }
 
 .icon-gantt:before {
-  content: "\e61f";
+  content: '\e61f';
 }
 
 .icon-a-arrowback:before {
-  content: "\e61e";
+  content: '\e61e';
 }
 
 .icon-stats_pie_chart:before {
-  content: "\ebeb";
+  content: '\ebeb';
 }
 
 .icon-qian:before {
-  content: "\eca7";
+  content: '\eca7';
 }
 
 .icon-verified_black:before {
-  content: "\eca8";
+  content: '\eca8';
 }
 
 .icon-apartment_black:before {
-  content: "\eca6";
+  content: '\eca6';
 }
 
 .icon-smart_button_black_24dp:before {
-  content: "\e61b";
+  content: '\e61b';
 }
 
 .icon-ocr_id_card:before {
-  content: "\eca3";
+  content: '\eca3';
 }
 
 .icon-ocr_invoice:before {
-  content: "\eca4";
+  content: '\eca4';
 }
 
 .icon-ocr:before {
-  content: "\eca5";
+  content: '\eca5';
 }
 
 .icon-feishu:before {
-  content: "\eca2";
+  content: '\eca2';
 }
 
 .icon-calculate:before {
-  content: "\e618";
+  content: '\e618';
 }
 
 .icon-fact_check_black:before {
-  content: "\e8d5";
+  content: '\e8d5';
 }
 
 .icon-local_activity_black:before {
-  content: "\e9c3";
+  content: '\e9c3';
 }
 
 .icon-parameter:before {
-  content: "\eca1";
+  content: '\eca1';
 }
 
 .icon-person_search:before {
-  content: "\ec9f";
+  content: '\ec9f';
 }
 
 .icon-gallery_view:before {
-  content: "\e613";
+  content: '\e613';
 }
 
 .icon-link_Dismiss:before {
-  content: "\e60a";
+  content: '\e60a';
 }
 
 .icon-edit:before {
-  content: "\eb20";
+  content: '\eb20';
 }
 
 .icon-trash:before {
-  content: "\ea5d";
+  content: '\ea5d';
 }
 
 .icon-zero:before {
-  content: "\e8b4";
+  content: '\e8b4';
 }
 
 .icon-dropdown:before {
-  content: "\eaaf";
+  content: '\eaaf';
 }
 
 .icon-beta1:before {
-  content: "\e610";
+  content: '\e610';
 }
 
 .icon-mdy:before {
-  content: "\e60d";
+  content: '\e60d';
 }
 
 .icon-sidebar_close:before {
-  content: "\e607";
+  content: '\e607';
 }
 
 .icon-sidebar_open:before {
-  content: "\e608";
+  content: '\e608';
 }
 
 .icon-military_tech:before {
-  content: "\e8d6";
+  content: '\e8d6';
 }
 
 .icon-lookup:before {
-  content: "\e87e";
+  content: '\e87e';
 }
 
 .icon-call_to_action_off:before {
-  content: "\e60b";
+  content: '\e60b';
 }
 
 .icon-call_to_action_on:before {
-  content: "\e60c";
+  content: '\e60c';
 }
 
 .icon-qr_code:before {
-  content: "\e8da";
+  content: '\e8da';
 }
 
 .icon-welink:before {
-  content: "\e990";
+  content: '\e990';
 }
 
 .icon-wechat_work:before {
-  content: "\ec9c";
+  content: '\ec9c';
 }
 
 .icon-dingtalk:before {
-  content: "\ec9e";
+  content: '\ec9e';
 }
 
 .icon-task-new-locked:before {
-  content: "\ec8d";
+  content: '\ec8d';
 }
 
 .icon-person1:before {
-  content: "\ec8e";
+  content: '\ec8e';
 }
 
 .icon-account_balance_wallet:before {
-  content: "\ec8f";
+  content: '\ec8f';
 }
 
 .icon-build1:before {
-  content: "\ec90";
+  content: '\ec90';
 }
 
 .icon-account_tree:before {
-  content: "\ec91";
+  content: '\ec91';
 }
 
 .icon-admin_panel_settings:before {
-  content: "\ec92";
+  content: '\ec92';
 }
 
 .icon-home1:before {
-  content: "\ec93";
+  content: '\ec93';
 }
 
 .icon-how_to_reg:before {
-  content: "\ec94";
+  content: '\ec94';
 }
 
 .icon-department1:before {
-  content: "\ec95";
+  content: '\ec95';
 }
 
 .icon-portrait:before {
-  content: "\ec96";
+  content: '\ec96';
 }
 
 .icon-supervisor_account:before {
-  content: "\ec97";
+  content: '\ec97';
 }
 
 .icon-textsms1:before {
-  content: "\ec98";
+  content: '\ec98';
 }
 
 .icon-now_widgets:before {
-  content: "\ec99";
+  content: '\ec99';
 }
 
 .icon-integration_instructions:before {
-  content: "\ec9a";
+  content: '\ec9a';
 }
 
 .icon-business1:before {
-  content: "\ec9b";
+  content: '\ec9b';
 }
 
 .icon-cascade_selection:before {
-  content: "\ec61";
+  content: '\ec61';
 }
 
 .icon-qq:before {
-  content: "\e7f9";
+  content: '\e7f9';
 }
 
 .icon-wechat:before {
-  content: "\ec8c";
+  content: '\ec8c';
 }
 
 .icon-style:before {
-  content: "\e7f4";
+  content: '\e7f4';
 }
 
 .icon-one_column:before {
-  content: "\e7f5";
+  content: '\e7f5';
 }
 
 .icon-three_column:before {
-  content: "\e7f6";
+  content: '\e7f6';
 }
 
 .icon-two_column:before {
-  content: "\e7f7";
+  content: '\e7f7';
 }
 
 .icon-four_column:before {
-  content: "\e7f8";
+  content: '\e7f8';
 }
 
 .icon-amount_capital:before {
-  content: "\e7f3";
+  content: '\e7f3';
 }
 
 .icon-volume_up:before {
-  content: "\ec82";
+  content: '\ec82';
 }
 
 .icon-zoom_out1:before {
-  content: "\ec83";
+  content: '\ec83';
 }
 
 .icon-zoom_in:before {
-  content: "\ec84";
+  content: '\ec84';
 }
 
 .icon-public:before {
-  content: "\ec85";
+  content: '\ec85';
 }
 
 .icon-visibility:before {
-  content: "\ec86";
+  content: '\ec86';
 }
 
 .icon-event:before {
-  content: "\ec87";
+  content: '\ec87';
 }
 
 .icon-close_fullscreen:before {
-  content: "\ec88";
+  content: '\ec88';
 }
 
 .icon-open_in_full:before {
-  content: "\ec89";
+  content: '\ec89';
 }
 
 .icon-view_quilt:before {
-  content: "\ec8b";
+  content: '\ec8b';
 }
 
 .icon-amount_rmb:before {
-  content: "\e7e0";
+  content: '\e7e0';
 }
 
 .icon-department:before {
-  content: "\e7e2";
+  content: '\e7e2';
 }
 
 .icon-auto_number:before {
-  content: "\e7e3";
+  content: '\e7e3';
 }
 
 .icon-rich_text:before {
-  content: "\e7e5";
+  content: '\e7e5';
 }
 
 .icon-formula:before {
-  content: "\e7e7";
+  content: '\e7e7';
 }
 
 .icon-letter_a:before {
-  content: "\e7e8";
+  content: '\e7e8';
 }
 
 .icon-id_number:before {
-  content: "\e7e9";
+  content: '\e7e9';
 }
 
 .icon-table:before {
-  content: "\e7ea";
+  content: '\e7ea';
 }
 
 .icon-menu:before {
-  content: "\e7eb";
+  content: '\e7eb';
 }
 
 .icon-gesture:before {
-  content: "\e7ec";
+  content: '\e7ec';
 }
 
 .icon-number_6:before {
-  content: "\e7ed";
+  content: '\e7ed';
 }
 
 .icon-device_hub:before {
-  content: "\e7ef";
+  content: '\e7ef';
 }
 
 .icon-sigma:before {
-  content: "\e7f1";
+  content: '\e7f1';
 }
 
 .icon-link_record:before {
-  content: "\e7ee";
+  content: '\e7ee';
 }
 
 .icon-multi_select:before {
-  content: "\e7f2";
+  content: '\e7f2';
 }
 
 .icon-access_alarm:before {
-  content: "\ebf1";
+  content: '\ebf1';
 }
 
 .icon-add_circle:before {
-  content: "\ebf2";
+  content: '\ebf2';
 }
 
 .icon-account_circle:before {
-  content: "\ebf4";
+  content: '\ebf4';
 }
 
 .icon-alternate_email:before {
-  content: "\ebf5";
+  content: '\ebf5';
 }
 
 .icon-add_circle_outline:before {
-  content: "\ebf8";
+  content: '\ebf8';
 }
 
 .icon-access_time:before {
-  content: "\ebf9";
+  content: '\ebf9';
 }
 
 .icon-arrow_drop_down_circle:before {
-  content: "\ebfa";
+  content: '\ebfa';
 }
 
 .icon-archive:before {
-  content: "\ebfb";
+  content: '\ebfb';
 }
 
 .icon-attach_file:before {
-  content: "\ebfc";
+  content: '\ebfc';
 }
 
 .icon-assignment:before {
-  content: "\ebfd";
+  content: '\ebfd';
 }
 
 .icon-arrow_forward:before {
-  content: "\ebfe";
+  content: '\ebfe';
 }
 
 .icon-backspace:before {
-  content: "\ebff";
+  content: '\ebff';
 }
 
 .icon-bookmark1:before {
-  content: "\ec00";
+  content: '\ec00';
 }
 
 .icon-bookmark_outline:before {
-  content: "\ec02";
+  content: '\ec02';
 }
 
 .icon-block:before {
-  content: "\ec03";
+  content: '\ec03';
 }
 
 .icon-camera_alt:before {
-  content: "\ec04";
+  content: '\ec04';
 }
 
 .icon-attachment1:before {
-  content: "\ec05";
+  content: '\ec05';
 }
 
 .icon-call:before {
-  content: "\ec06";
+  content: '\ec06';
 }
 
 .icon-business:before {
-  content: "\ec07";
+  content: '\ec07';
 }
 
 .icon-category:before {
-  content: "\ec08";
+  content: '\ec08';
 }
 
 .icon-check_box_outline_blank:before {
-  content: "\ec09";
+  content: '\ec09';
 }
 
 .icon-chat1:before {
-  content: "\ec0a";
+  content: '\ec0a';
 }
 
 .icon-cancel1:before {
-  content: "\ec0b";
+  content: '\ec0b';
 }
 
 .icon-clear_all:before {
-  content: "\ec0c";
+  content: '\ec0c';
 }
 
 .icon-cloud_done:before {
-  content: "\ec0d";
+  content: '\ec0d';
 }
 
 .icon-check_circle1:before {
-  content: "\ec0e";
+  content: '\ec0e';
 }
 
 .icon-check_box1:before {
-  content: "\ec0f";
+  content: '\ec0f';
 }
 
 .icon-cloud_upload:before {
-  content: "\ec10";
+  content: '\ec10';
 }
 
 .icon-code:before {
-  content: "\ec11";
+  content: '\ec11';
 }
 
 .icon-cloud_download:before {
-  content: "\ec12";
+  content: '\ec12';
 }
 
 .icon-create:before {
-  content: "\ec13";
+  content: '\ec13';
 }
 
 .icon-computer:before {
-  content: "\ec14";
+  content: '\ec14';
 }
 
 .icon-clear:before {
-  content: "\ec15";
+  content: '\ec15';
 }
 
 .icon-cloud:before {
-  content: "\ec16";
+  content: '\ec16';
 }
 
 .icon-copy:before {
-  content: "\ec17";
+  content: '\ec17';
 }
 
 .icon-done:before {
-  content: "\ec18";
+  content: '\ec18';
 }
 
 .icon-color_lens:before {
-  content: "\ec19";
+  content: '\ec19';
 }
 
 .icon-done_all1:before {
-  content: "\ec1a";
+  content: '\ec1a';
 }
 
 .icon-delete1:before {
-  content: "\ec1b";
+  content: '\ec1b';
 }
 
 .icon-desktop:before {
-  content: "\ec1c";
+  content: '\ec1c';
 }
 
 .icon-error_outline:before {
-  content: "\ec1d";
+  content: '\ec1d';
 }
 
 .icon-email:before {
-  content: "\ec1e";
+  content: '\ec1e';
 }
 
 .icon-drag:before {
-  content: "\ec1f";
+  content: '\ec1f';
 }
 
 .icon-error1:before {
-  content: "\ec21";
+  content: '\ec21';
 }
 
 .icon-exit_to_app:before {
-  content: "\ec22";
+  content: '\ec22';
 }
 
 .icon-favorite:before {
-  content: "\ec23";
+  content: '\ec23';
 }
 
 .icon-filter_list:before {
-  content: "\ec24";
+  content: '\ec24';
 }
 
 .icon-flag:before {
-  content: "\ec25";
+  content: '\ec25';
 }
 
 .icon-file_upload:before {
-  content: "\ec26";
+  content: '\ec26';
 }
 
 .icon-file_download:before {
-  content: "\ec27";
+  content: '\ec27';
 }
 
 .icon-favorite_outline:before {
-  content: "\ec28";
+  content: '\ec28';
 }
 
 .icon-extension:before {
-  content: "\ec29";
+  content: '\ec29';
 }
 
 .icon-filter:before {
-  content: "\ec2a";
+  content: '\ec2a';
 }
 
 .icon-folder_open:before {
-  content: "\ec2b";
+  content: '\ec2b';
 }
 
 .icon-fullscreen_exit:before {
-  content: "\ec2e";
+  content: '\ec2e';
 }
 
 .icon-forward1:before {
-  content: "\ec2f";
+  content: '\ec2f';
 }
 
 .icon-fullscreen:before {
-  content: "\ec30";
+  content: '\ec30';
 }
 
 .icon-forum:before {
-  content: "\ec31";
+  content: '\ec31';
 }
 
 .icon-grocery_store:before {
-  content: "\ec32";
+  content: '\ec32';
 }
 
 .icon-group_add1:before {
-  content: "\ec33";
+  content: '\ec33';
 }
 
 .icon-novice-circle:before {
-  content: "\ec34";
+  content: '\ec34';
 }
 
 .icon-import_export:before {
-  content: "\ec35";
+  content: '\ec35';
 }
 
 .icon-info1:before {
-  content: "\ec37";
+  content: '\ec37';
 }
 
 .icon-indeterminate_check_box:before {
-  content: "\ec38";
+  content: '\ec38';
 }
 
 .icon-gps_fixed:before {
-  content: "\ec39";
+  content: '\ec39';
 }
 
 .icon-info_outline:before {
-  content: "\ec3a";
+  content: '\ec3a';
 }
 
 .icon-dashboard_customize:before {
-  content: "\ec3b";
+  content: '\ec3b';
 }
 
 .icon-layers:before {
-  content: "\ec3c";
+  content: '\ec3c';
 }
 
 .icon-launch:before {
-  content: "\ec3e";
+  content: '\ec3e';
 }
 
 .icon-keyboard:before {
-  content: "\ec40";
+  content: '\ec40';
 }
 
 .icon-key1:before {
-  content: "\ec41";
+  content: '\ec41';
 }
 
 .icon-language:before {
-  content: "\ec42";
+  content: '\ec42';
 }
 
 .icon-map:before {
-  content: "\ec43";
+  content: '\ec43';
 }
 
 .icon-location_on:before {
-  content: "\ec44";
+  content: '\ec44';
 }
 
 .icon-link1:before {
-  content: "\ec45";
+  content: '\ec45';
 }
 
 .icon-list:before {
-  content: "\ec46";
+  content: '\ec46';
 }
 
 .icon-more_vert:before {
-  content: "\ec47";
+  content: '\ec47';
 }
 
 .icon-loop:before {
-  content: "\ec48";
+  content: '\ec48';
 }
 
 .icon-navigation:before {
-  content: "\ec49";
+  content: '\ec49';
 }
 
 .icon-build:before {
-  content: "\ec4a";
+  content: '\ec4a';
 }
 
 .icon-more_horiz:before {
-  content: "\ec4b";
+  content: '\ec4b';
 }
 
 .icon-widgets:before {
-  content: "\ec4c";
+  content: '\ec4c';
 }
 
 .icon-notifications:before {
-  content: "\ec4d";
+  content: '\ec4d';
 }
 
 .icon-notifications_none:before {
-  content: "\ec4e";
+  content: '\ec4e';
 }
 
 .icon-play_arrow:before {
-  content: "\ec4f";
+  content: '\ec4f';
 }
 
 .icon-play_circle_filled:before {
-  content: "\ec50";
+  content: '\ec50';
 }
 
 .icon-person_add:before {
-  content: "\ec51";
+  content: '\ec51';
 }
 
 .icon-phone:before {
-  content: "\ec52";
+  content: '\ec52';
 }
 
 .icon-notes:before {
-  content: "\ec53";
+  content: '\ec53';
 }
 
 .icon-location_off:before {
-  content: "\ec54";
+  content: '\ec54';
 }
 
 .icon-person:before {
-  content: "\ec55";
+  content: '\ec55';
 }
 
 .icon-playlist_add_check:before {
-  content: "\ec56";
+  content: '\ec56';
 }
 
 .icon-publish:before {
-  content: "\ec57";
+  content: '\ec57';
 }
 
 .icon-priority_high:before {
-  content: "\ec58";
+  content: '\ec58';
 }
 
 .icon-remove_circle_outline1:before {
-  content: "\ec59";
+  content: '\ec59';
 }
 
 .icon-play_circle_outline:before {
-  content: "\ec5a";
+  content: '\ec5a';
 }
 
 .icon-remove_circle:before {
-  content: "\ec5b";
+  content: '\ec5b';
 }
 
 .icon-playlist_add:before {
-  content: "\ec5c";
+  content: '\ec5c';
 }
 
 .icon-replay:before {
-  content: "\ec5d";
+  content: '\ec5d';
 }
 
 .icon-refresh1:before {
-  content: "\ec5e";
+  content: '\ec5e';
 }
 
 .icon-save1:before {
-  content: "\ec5f";
+  content: '\ec5f';
 }
 
 .icon-reply1:before {
-  content: "\ec60";
+  content: '\ec60';
 }
 
 .icon-reply_all:before {
-  content: "\ec62";
+  content: '\ec62';
 }
 
 .icon-report:before {
-  content: "\ec63";
+  content: '\ec63';
 }
 
 .icon-schedule_send:before {
-  content: "\ec64";
+  content: '\ec64';
 }
 
 .icon-save_alt:before {
-  content: "\ec65";
+  content: '\ec65';
 }
 
 .icon-school:before {
-  content: "\ec66";
+  content: '\ec66';
 }
 
 .icon-sort:before {
-  content: "\ec67";
+  content: '\ec67';
 }
 
 .icon-send:before {
-  content: "\ec68";
+  content: '\ec68';
 }
 
 .icon-security:before {
-  content: "\ec69";
+  content: '\ec69';
 }
 
 .icon-sentiment_very_satisfied:before {
-  content: "\ec6a";
+  content: '\ec6a';
 }
 
 .icon-share1:before {
-  content: "\ec6b";
+  content: '\ec6b';
 }
 
 .icon-search1:before {
-  content: "\ec6c";
+  content: '\ec6c';
 }
 
 .icon-settings1:before {
-  content: "\ec6d";
+  content: '\ec6d';
 }
 
 .icon-group:before {
-  content: "\ec6e";
+  content: '\ec6e';
 }
 
 .icon-label:before {
-  content: "\ec6f";
+  content: '\ec6f';
 }
 
 .icon-swap_vert:before {
-  content: "\ec70";
+  content: '\ec70';
 }
 
 .icon-star_half:before {
-  content: "\ec71";
+  content: '\ec71';
 }
 
 .icon-star_outline:before {
-  content: "\ec72";
+  content: '\ec72';
 }
 
 .icon-stars:before {
-  content: "\ec73";
+  content: '\ec73';
 }
 
 .icon-supervised_user_circle:before {
-  content: "\ec74";
+  content: '\ec74';
 }
 
 .icon-star:before {
-  content: "\ec75";
+  content: '\ec75';
 }
 
 .icon-swap_horiz:before {
-  content: "\ec76";
+  content: '\ec76';
 }
 
 .icon-textsms:before {
-  content: "\ec77";
+  content: '\ec77';
 }
 
 .icon-thumb_down:before {
-  content: "\ec78";
+  content: '\ec78';
 }
 
 .icon-toys:before {
-  content: "\ec79";
+  content: '\ec79';
 }
 
 .icon-verified_user:before {
-  content: "\ec7a";
+  content: '\ec7a';
 }
 
 .icon-toggle_off:before {
-  content: "\ec7b";
+  content: '\ec7b';
 }
 
 .icon-thumb_up:before {
-  content: "\ec7c";
+  content: '\ec7c';
 }
 
 .icon-view_module:before {
-  content: "\ec7d";
+  content: '\ec7d';
 }
 
 .icon-toggle_on:before {
-  content: "\ec7e";
+  content: '\ec7e';
 }
 
 .icon-tune:before {
-  content: "\ec7f";
+  content: '\ec7f';
 }
 
 .icon-update:before {
-  content: "\ec80";
+  content: '\ec80';
 }
 
 .icon-warning:before {
-  content: "\ec81";
+  content: '\ec81';
 }
 
 .icon-stats_bar_chart:before {
-  content: "\ebe8";
+  content: '\ebe8';
 }
 
 .icon-stats_line_chart:before {
-  content: "\ebe9";
+  content: '\ebe9';
 }
 
 .icon-stats_bubble_chart:before {
-  content: "\ebea";
+  content: '\ebea';
 }
 
 .icon-stats_numerical_chart:before {
-  content: "\ebec";
+  content: '\ebec';
 }
 
 .icon-stats_biaxial_chart:before {
-  content: "\ebee";
+  content: '\ebee';
 }
 
 .icon-stats_funnel_chart:before {
-  content: "\ebef";
+  content: '\ebef';
 }
 
 .icon-stats_radar_chart:before {
-  content: "\ebf0";
+  content: '\ebf0';
 }
 
 .icon-crop_original:before {
-  content: "\e8a8";
+  content: '\e8a8';
 }
 
 .icon-lightbulb_outline:before {
-  content: "\e9a8";
+  content: '\e9a8';
 }
 
 .icon-systemMessagee:before {
-  content: "\eaa8";
+  content: '\eaa8';
 }
 
 .icon-workflow_webhook:before {
-  content: "\eba8";
+  content: '\eba8';
 }
 
 .icon-cloudy_18:before {
-  content: "\e8a9";
+  content: '\e8a9';
 }
 
 .icon-limit-manager:before {
-  content: "\e9a9";
+  content: '\e9a9';
 }
 
 .icon-score-flash:before {
-  content: "\eaa9";
+  content: '\eaa9';
 }
 
 .icon-workflow_one:before {
-  content: "\eba9";
+  content: '\eba9';
 }
 
 .icon-check_box:before {
-  content: "\e8aa";
+  content: '\e8aa';
 }
 
 .icon-task-a-to-z:before {
-  content: "\eaaa";
+  content: '\eaaa';
 }
 
 .icon-screen_3:before {
-  content: "\ebaa";
+  content: '\ebaa';
 }
 
 .icon-data-source:before {
-  content: "\e8ab";
+  content: '\e8ab';
 }
 
 .icon-mobile:before {
-  content: "\e9ab";
+  content: '\e9ab';
 }
 
 .icon-workflow_write:before {
-  content: "\ebab";
+  content: '\ebab';
 }
 
 .icon-custom-description:before {
-  content: "\e8ac";
+  content: '\e8ac';
 }
 
 .icon-like:before {
-  content: "\e9ac";
+  content: '\e9ac';
 }
 
 .icon-task-apply:before {
-  content: "\eaac";
+  content: '\eaac';
 }
 
 .icon-tokc:before {
-  content: "\ebac";
+  content: '\ebac';
 }
 
 .icon-custom_work:before {
-  content: "\e8ad";
+  content: '\e8ad';
 }
 
 .icon-mmap:before {
-  content: "\e9ad";
+  content: '\e9ad';
 }
 
 .icon-task-star:before {
-  content: "\eaad";
+  content: '\eaad';
 }
 
 .icon-transport:before {
-  content: "\ebad";
+  content: '\ebad';
 }
 
 .icon-custom_folder_2:before {
-  content: "\e8ae";
+  content: '\e8ae';
 }
 
 .icon-navigate_before:before {
-  content: "\e9ae";
+  content: '\e9ae';
 }
 
 .icon-circle:before {
-  content: "\e8af";
+  content: '\e8af';
 }
 
 .icon-navigate_next:before {
-  content: "\e9af";
+  content: '\e9af';
 }
 
 .icon-delete:before {
-  content: "\e8b0";
+  content: '\e8b0';
 }
 
 .icon-low-priority:before {
-  content: "\e9b0";
+  content: '\e9b0';
 }
 
 .icon-task-state-pie:before {
-  content: "\eab0";
+  content: '\eab0';
 }
 
 .icon-tool-setting:before {
-  content: "\ebb0";
+  content: '\ebb0';
 }
 
 .icon-delete_12:before {
-  content: "\e8b1";
+  content: '\e8b1';
 }
 
 .icon-mytasktoday:before {
-  content: "\e9b1";
+  content: '\e9b1';
 }
 
 .icon-screen_4:before {
-  content: "\ebb1";
+  content: '\ebb1';
 }
 
 .icon-delete_out:before {
-  content: "\e8b2";
+  content: '\e8b2';
 }
 
 .icon-navigation_key:before {
-  content: "\e9b2";
+  content: '\e9b2';
 }
 
 .icon-task-card:before {
-  content: "\eab2";
+  content: '\eab2';
 }
 
 .icon-set_administrator:before {
-  content: "\ebb2";
+  content: '\ebb2';
 }
 
 .icon-comparison:before {
-  content: "\e8b3";
+  content: '\e8b3';
 }
 
 .icon-location:before {
-  content: "\e9b3";
+  content: '\e9b3';
 }
 
 .icon-workflow_other:before {
-  content: "\ebb3";
+  content: '\ebb3';
 }
 
 .icon-Narrow:before {
-  content: "\e9b4";
+  content: '\e9b4';
 }
 
 .icon-task-add-member-circle:before {
-  content: "\eab4";
+  content: '\eab4';
 }
 
 .icon-workflow_contacts:before {
-  content: "\ebb4";
+  content: '\ebb4';
 }
 
 .icon-custom_label:before {
-  content: "\e8b5";
+  content: '\e8b5';
 }
 
 .icon-looks_two:before {
-  content: "\e9b5";
+  content: '\e9b5';
 }
 
 .icon-task-complete:before {
-  content: "\eab5";
+  content: '\eab5';
 }
 
 .icon-workflow_cycle:before {
-  content: "\ebb5";
+  content: '\ebb5';
 }
 
 .icon-discussion:before {
-  content: "\e8b6";
+  content: '\e8b6';
 }
 
 .icon-mail_9:before {
-  content: "\e9b6";
+  content: '\e9b6';
 }
 
 .icon-task-category-double:before {
-  content: "\eab6";
+  content: '\eab6';
 }
 
 .icon-workflow_delayed:before {
-  content: "\ebb6";
+  content: '\ebb6';
 }
 
 .icon-custom_business_center:before {
-  content: "\e8b7";
+  content: '\e8b7';
 }
 
 .icon-more_03:before {
-  content: "\e9b7";
+  content: '\e9b7';
 }
 
 .icon-task-status-doing:before {
-  content: "\eab7";
+  content: '\eab7';
 }
 
 .icon-worksheet_narrow:before {
-  content: "\ebb7";
+  content: '\ebb7';
 }
 
 .icon-dns1:before {
-  content: "\e8b8";
+  content: '\e8b8';
 }
 
 .icon-locate:before {
-  content: "\e9b8";
+  content: '\e9b8';
 }
 
 .icon-task-filter:before {
-  content: "\eab8";
+  content: '\eab8';
 }
 
 .icon-screen_5:before {
-  content: "\ebb8";
+  content: '\ebb8';
 }
 
 .icon-dictionary:before {
-  content: "\e8b9";
+  content: '\e8b9';
 }
 
 .icon-myUpload:before {
-  content: "\e9b9";
+  content: '\e9b9';
 }
 
 .icon-richtext:before {
-  content: "\eab9";
+  content: '\eab9';
 }
 
 .icon-workflow:before {
-  content: "\ebb9";
+  content: '\ebb9';
 }
 
 .icon-custom_package:before {
-  content: "\e8ba";
+  content: '\e8ba';
 }
 
 .icon-rotate:before {
-  content: "\eaba";
+  content: '\eaba';
 }
 
 .icon-done_2:before {
-  content: "\e8bb";
+  content: '\e8bb';
 }
 
 .icon-maximizing_b:before {
-  content: "\e9bb";
+  content: '\e9bb';
 }
 
 .icon-pc-mac-circle:before {
-  content: "\eabb";
+  content: '\eabb';
 }
 
 .icon-top-priority:before {
-  content: "\ebbb";
+  content: '\ebbb';
 }
 
 .icon-dingding:before {
-  content: "\e8bc";
+  content: '\e8bc';
 }
 
 .icon-more-actions:before {
-  content: "\e9bc";
+  content: '\e9bc';
 }
 
 .icon-save:before {
-  content: "\eabc";
+  content: '\eabc';
 }
 
 .icon-zendeskHelp-qrcode:before {
-  content: "\ebbc";
+  content: '\ebbc';
 }
 
 .icon-maximizing:before {
-  content: "\e9bd";
+  content: '\e9bd';
 }
 
 .icon-role-approval2:before {
-  content: "\eabd";
+  content: '\eabd';
 }
 
 .icon-settings:before {
-  content: "\ebbd";
+  content: '\ebbd';
 }
 
 .icon-descending-order2:before {
-  content: "\e8be";
+  content: '\e8be';
 }
 
 .icon-mingdao:before {
-  content: "\e9be";
+  content: '\e9be';
 }
 
 .icon-people:before {
-  content: "\eabe";
+  content: '\eabe';
 }
 
 .icon-widget_dynamic_empty:before {
-  content: "\ebbe";
+  content: '\ebbe';
 }
 
 .icon-descending-order:before {
-  content: "\e8bf";
+  content: '\e8bf';
 }
 
 .icon-menu-02:before {
-  content: "\e9bf";
+  content: '\e9bf';
 }
 
 .icon-people_alt_6:before {
-  content: "\eabf";
+  content: '\eabf';
 }
 
 .icon-topic_conversation:before {
-  content: "\ebbf";
+  content: '\ebbf';
 }
 
 .icon-download_client:before {
-  content: "\e8c0";
+  content: '\e8c0';
 }
 
 .icon-message:before {
-  content: "\e9c0";
+  content: '\e9c0';
 }
 
 .icon-task-status-extended:before {
-  content: "\eac0";
+  content: '\eac0';
 }
 
 .icon-download:before {
-  content: "\e8c1";
+  content: '\e8c1';
 }
 
 .icon-minus-square:before {
-  content: "\e9c1";
+  content: '\e9c1';
 }
 
 .icon-task-status-no:before {
-  content: "\eac1";
+  content: '\eac1';
 }
 
 .icon-workflow_two:before {
-  content: "\ebc1";
+  content: '\ebc1';
 }
 
 .icon-defaultFile:before {
-  content: "\e8c2";
+  content: '\e8c2';
 }
 
 .icon-migrate-circle:before {
-  content: "\e9c2";
+  content: '\e9c2';
 }
 
 .icon-task-folder-charge:before {
-  content: "\eac2";
+  content: '\eac2';
 }
 
 .icon-topbar-addressList:before {
-  content: "\ebc2";
+  content: '\ebc2';
 }
 
 .icon-double-loop:before {
-  content: "\e8c3";
+  content: '\e8c3';
 }
 
 .icon-peaper:before {
-  content: "\eac3";
+  content: '\eac3';
 }
 
 .icon-project_research_development:before {
-  content: "\ebc3";
+  content: '\ebc3';
 }
 
 .icon-drafts_approval:before {
-  content: "\e8c4";
+  content: '\e8c4';
 }
 
 .icon-new_powerpoint:before {
-  content: "\e9c4";
+  content: '\e9c4';
 }
 
 .icon-task-filter2:before {
-  content: "\eac4";
+  content: '\eac4';
 }
 
 .icon-project_other:before {
-  content: "\ebc4";
+  content: '\ebc4';
 }
 
 .icon-disposed:before {
-  content: "\e8c5";
+  content: '\e8c5';
 }
 
 .icon-new_word:before {
-  content: "\e9c5";
+  content: '\e9c5';
 }
 
 .icon-personnel:before {
-  content: "\eac5";
+  content: '\eac5';
 }
 
 .icon-zip:before {
-  content: "\ebc5";
+  content: '\ebc5';
 }
 
 .icon-custom_work_line:before {
-  content: "\e8c6";
+  content: '\e8c6';
 }
 
 .icon-more-invitation:before {
-  content: "\e9c6";
+  content: '\e9c6';
 }
 
 .icon-pdf1:before {
-  content: "\eac6";
+  content: '\eac6';
 }
 
 .icon-zendeskHelp-money:before {
-  content: "\ebc6";
+  content: '\ebc6';
 }
 
 .icon-drag_content_config2:before {
-  content: "\e8c7";
+  content: '\e8c7';
 }
 
 .icon-personalDataCommunication:before {
-  content: "\eac7";
+  content: '\eac7';
 }
 
 .icon-zendeskHelp-code:before {
-  content: "\ebc7";
+  content: '\ebc7';
 }
 
 .icon-drag_content_config:before {
-  content: "\e8c8";
+  content: '\e8c8';
 }
 
 .icon-move:before {
-  content: "\e9c8";
+  content: '\e9c8';
 }
 
 .icon-search:before {
-  content: "\eac8";
+  content: '\eac8';
 }
 
 .icon-zendeskHelp-suggest:before {
-  content: "\ebc8";
+  content: '\ebc8';
 }
 
 .icon-done_all:before {
-  content: "\e8c9";
+  content: '\e8c9';
 }
 
 .icon-more:before {
-  content: "\e9c9";
+  content: '\e9c9';
 }
 
 .icon-screen_7:before {
-  content: "\eac9";
+  content: '\eac9';
 }
 
 .icon-z:before {
-  content: "\ebc9";
+  content: '\ebc9';
 }
 
 .icon-delete2:before {
-  content: "\e8ca";
+  content: '\e8ca';
 }
 
 .icon-moreop:before {
-  content: "\e9ca";
+  content: '\e9ca';
 }
 
 .icon-screen_6:before {
-  content: "\eaca";
+  content: '\eaca';
 }
 
 .icon-worksheet_pie_chart:before {
-  content: "\ebca";
+  content: '\ebca';
 }
 
 .icon-drag-horizontal:before {
-  content: "\e8cb";
+  content: '\e8cb';
 }
 
 .icon-myaccount:before {
-  content: "\e9cb";
+  content: '\e9cb';
 }
 
 .icon-picture:before {
-  content: "\eacb";
+  content: '\eacb';
 }
 
 .icon-setting:before {
-  content: "\ebcb";
+  content: '\ebcb';
 }
 
 .icon-drag_indicator:before {
-  content: "\e8cc";
+  content: '\e8cc';
 }
 
 .icon-mytasklongafter:before {
-  content: "\e9cc";
+  content: '\e9cc';
 }
 
 .icon-play:before {
-  content: "\eacc";
+  content: '\eacc';
 }
 
 .icon-zendeskHelp-bug:before {
-  content: "\ebcc";
+  content: '\ebcc';
 }
 
 .icon-drag-cursor:before {
-  content: "\e8cd";
+  content: '\e8cd';
 }
 
 .icon-multi_level:before {
-  content: "\e9cd";
+  content: '\e9cd';
 }
 
 .icon-people_5:before {
-  content: "\eacd";
+  content: '\eacd';
 }
 
 .icon-drop_down_menu:before {
-  content: "\e8ce";
+  content: '\e8ce';
 }
 
 .icon-mytasksoon:before {
-  content: "\e9ce";
+  content: '\e9ce';
 }
 
 .icon-play-circle:before {
-  content: "\eace";
+  content: '\eace';
 }
 
 .icon-workbench:before {
-  content: "\ebce";
+  content: '\ebce';
 }
 
 .icon-dynamic2:before {
-  content: "\e8cf";
+  content: '\e8cf';
 }
 
 .icon-Objects:before {
-  content: "\e9cf";
+  content: '\e9cf';
 }
 
 .icon-worksheet_polyline:before {
-  content: "\ebcf";
+  content: '\ebcf';
 }
 
 .icon-developer:before {
-  content: "\e8d0";
+  content: '\e8d0';
 }
 
 .icon-official-group:before {
-  content: "\e9d0";
+  content: '\e9d0';
 }
 
 .icon-task-zoom:before {
-  content: "\ead0";
+  content: '\ead0';
 }
 
 .icon-worksheet_API:before {
-  content: "\ebd0";
+  content: '\ebd0';
 }
 
 .icon-dynamicDisplay:before {
-  content: "\e8d1";
+  content: '\e8d1';
 }
 
 .icon-ok:before {
-  content: "\e9d1";
+  content: '\e9d1';
 }
 
 .icon-task-trust:before {
-  content: "\ead1";
+  content: '\ead1';
 }
 
 .icon-workflow_add:before {
-  content: "\ebd1";
+  content: '\ebd1';
 }
 
 .icon-dynamic:before {
-  content: "\e8d2";
+  content: '\e8d2';
 }
 
 .icon-new_excel:before {
-  content: "\e9d2";
+  content: '\e9d2';
 }
 
 .icon-plus-interest:before {
-  content: "\ead2";
+  content: '\ead2';
 }
 
 .icon-draft-box:before {
-  content: "\e8d3";
+  content: '\e8d3';
 }
 
 .icon-localUpload:before {
-  content: "\e9d3";
+  content: '\e9d3';
 }
 
 .icon-task-switching:before {
-  content: "\ead3";
+  content: '\ead3';
 }
 
 .icon-set_up:before {
-  content: "\ebd3";
+  content: '\ebd3';
 }
 
 .icon-earnings:before {
-  content: "\e8d4";
+  content: '\e8d4';
 }
 
 .icon-order-alipay:before {
-  content: "\e9d4";
+  content: '\e9d4';
 }
 
 .icon-task-worksheet:before {
-  content: "\ead4";
+  content: '\ead4';
 }
 
 .icon-worksheet_enlarge:before {
-  content: "\ebd4";
+  content: '\ebd4';
 }
 
 .icon-limit-principal:before {
-  content: "\e9d5";
+  content: '\e9d5';
 }
 
 .icon-pic:before {
-  content: "\ead5";
+  content: '\ead5';
 }
 
 .icon-translate:before {
-  content: "\ebd5";
+  content: '\ebd5';
 }
 
 .icon-text_map:before {
-  content: "\ead6";
+  content: '\ead6';
 }
 
 .icon-worksheet_rise:before {
-  content: "\ebd6";
+  content: '\ebd6';
 }
 
 .icon-edit_17:before {
-  content: "\e8d7";
+  content: '\e8d7';
 }
 
 .icon-network-circle:before {
-  content: "\e9d7";
+  content: '\e9d7';
 }
 
 .icon-worksheet_transverse:before {
-  content: "\ebd7";
+  content: '\ebd7';
 }
 
 .icon-emailCon:before {
-  content: "\e8d8";
+  content: '\e8d8';
 }
 
 .icon-open-border:before {
-  content: "\e9d8";
+  content: '\e9d8';
 }
 
 .icon-text_bold2:before {
-  content: "\ead8";
+  content: '\ead8';
 }
 
 .icon-worksheet_statistics:before {
-  content: "\ebd8";
+  content: '\ebd8';
 }
 
 .icon-emoji_emotions_25:before {
-  content: "\e8d9";
+  content: '\e8d9';
 }
 
 .icon-overdue_network:before {
-  content: "\e9d9";
+  content: '\e9d9';
 }
 
 .icon-text:before {
-  content: "\ead9";
+  content: '\ead9';
 }
 
 .icon-sp_local_shipping2_white:before {
-  content: "\ebd9";
+  content: '\ebd9';
 }
 
 .icon-padding:before {
-  content: "\e9da";
+  content: '\e9da';
 }
 
 .icon-project_hr:before {
-  content: "\ebda";
+  content: '\ebda';
 }
 
 .icon-e-signature:before {
-  content: "\e8db";
+  content: '\e8db';
 }
 
 .icon-outil_capture:before {
-  content: "\e9db";
+  content: '\e9db';
 }
 
 .icon-sp_local_gas_station_white:before {
-  content: "\ebdb";
+  content: '\ebdb';
 }
 
 .icon-emoji_objects_26:before {
-  content: "\e8dc";
+  content: '\e8dc';
 }
 
 .icon-payment3:before {
-  content: "\e9dc";
+  content: '\e9dc';
 }
 
 .icon-thumb_up_14:before {
-  content: "\eadc";
+  content: '\eadc';
 }
 
 .icon-progress-circle:before {
-  content: "\ebdc";
+  content: '\ebdc';
 }
 
 .icon-Empty_nokey:before {
-  content: "\e8dd";
+  content: '\e8dd';
 }
 
 .icon-redo:before {
-  content: "\e9dd";
+  content: '\e9dd';
 }
 
 .icon-tel:before {
-  content: "\eadd";
+  content: '\eadd';
 }
 
 .icon-set_top:before {
-  content: "\ebdd";
+  content: '\ebdd';
 }
 
 .icon-dynamic-empty:before {
-  content: "\e8de";
+  content: '\e8de';
 }
 
 .icon-refresh:before {
-  content: "\e9de";
+  content: '\e9de';
 }
 
 .icon-to-feed-circle:before {
-  content: "\eade";
+  content: '\eade';
 }
 
 .icon-worksheet_column_chart:before {
-  content: "\ebde";
+  content: '\ebde';
 }
 
 .icon-Empty:before {
-  content: "\e8df";
+  content: '\e8df';
 }
 
 .icon-to-chat-circle:before {
-  content: "\eadf";
+  content: '\eadf';
 }
 
 .icon-zoom_in2:before {
-  content: "\ebdf";
+  content: '\ebdf';
 }
 
 .icon-empty_link:before {
-  content: "\e8e0";
+  content: '\e8e0';
 }
 
 .icon-out:before {
-  content: "\e9e0";
+  content: '\e9e0';
 }
 
 .icon-the-bottom:before {
-  content: "\eae0";
+  content: '\eae0';
 }
 
 .icon-worksheet_public:before {
-  content: "\ebe0";
+  content: '\ebe0';
 }
 
 .icon-Empty_data:before {
-  content: "\e8e1";
+  content: '\e8e1';
 }
 
 .icon-package:before {
-  content: "\e9e1";
+  content: '\e9e1';
 }
 
 .icon-to-kc-circle:before {
-  content: "\eae1";
+  content: '\eae1';
 }
 
 .icon-zoom_out:before {
-  content: "\ebe1";
+  content: '\ebe1';
 }
 
 .icon-enter:before {
-  content: "\e8e2";
+  content: '\e8e2';
 }
 
 .icon-password:before {
-  content: "\e9e2";
+  content: '\e9e2';
 }
 
 .icon-task_custom_room:before {
-  content: "\eae2";
+  content: '\eae2';
 }
 
 .icon-workflow_three:before {
-  content: "\ebe2";
+  content: '\ebe2';
 }
 
 .icon-Empty_Noposition:before {
-  content: "\e8e3";
+  content: '\e8e3';
 }
 
 .icon-recently_viewed:before {
-  content: "\e9e3";
+  content: '\e9e3';
 }
 
 .icon-task_custom_polymer:before {
-  content: "\eae3";
+  content: '\eae3';
 }
 
 .icon-empty_member:before {
-  content: "\e8e4";
+  content: '\e8e4';
 }
 
 .icon-resend:before {
-  content: "\e9e4";
+  content: '\e9e4';
 }
 
 .icon-task_custom_settings_phone1:before {
-  content: "\eae4";
+  content: '\eae4';
 }
 
 .icon-project_online_retailers:before {
-  content: "\ebe4";
+  content: '\ebe4';
 }
 
 .icon-enlarge:before {
-  content: "\e8e5";
+  content: '\e8e5';
 }
 
 .icon-resize_width:before {
-  content: "\e9e5";
+  content: '\e9e5';
 }
 
 .icon-task_custom_settings_phone:before {
-  content: "\eae5";
+  content: '\eae5';
 }
 
 .icon-worksheet_numerical:before {
-  content: "\ebe5";
+  content: '\ebe5';
 }
 
 .icon-editor-font:before {
-  content: "\e8e6";
+  content: '\e8e6';
 }
 
 .icon-restart:before {
-  content: "\e9e6";
+  content: '\e9e6';
 }
 
 .icon-task_custom_salary:before {
-  content: "\eae6";
+  content: '\eae6';
 }
 
 .icon-sp_location_city_white:before {
-  content: "\ebe6";
+  content: '\ebe6';
 }
 
 .icon-enterprise_network:before {
-  content: "\e8e7";
+  content: '\e8e7';
 }
 
 .icon-Rectangle:before {
-  content: "\e9e7";
+  content: '\e9e7';
 }
 
 .icon-position:before {
-  content: "\eae7";
+  content: '\eae7';
 }
 
 .icon-worksheet:before {
-  content: "\ebe7";
+  content: '\ebe7';
 }
 
 .icon-event_note2:before {
-  content: "\e8e8";
+  content: '\e8e8';
 }
 
 .icon-phone2:before {
-  content: "\e9e8";
+  content: '\e9e8';
 }
 
 .icon-task-have-in:before {
-  content: "\eae8";
+  content: '\eae8';
 }
 
 .icon-enterprise_tool:before {
-  content: "\e8e9";
+  content: '\e8e9';
 }
 
 .icon-report-circle:before {
-  content: "\e9e9";
+  content: '\e9e9';
 }
 
 .icon-task_custom_starred-gray:before {
-  content: "\eae9";
+  content: '\eae9';
 }
 
 .icon-exit_to_app2:before {
-  content: "\e8ea";
+  content: '\e8ea';
 }
 
 .icon-phonelink:before {
-  content: "\e9ea";
+  content: '\e9ea';
 }
 
 .icon-error:before {
-  content: "\e8eb";
+  content: '\e8eb';
 }
 
 .icon-restore2:before {
-  content: "\e9eb";
+  content: '\e9eb';
 }
 
 .icon-task_custom_ic_task_internet1:before {
-  content: "\eaeb";
+  content: '\eaeb';
 }
 
 .icon-enterprise_network1:before {
-  content: "\e8ec";
+  content: '\e8ec';
 }
 
 .icon-refresh2:before {
-  content: "\e9ec";
+  content: '\e9ec';
 }
 
 .icon-task_custom_looks_6:before {
-  content: "\eaec";
+  content: '\eaec';
 }
 
 .icon-newwaytowork:before {
-  content: "\e9ed";
+  content: '\e9ed';
 }
 
 .icon-task_custom_iso:before {
-  content: "\eaed";
+  content: '\eaed';
 }
 
 .icon-enterprise_wechat:before {
-  content: "\e8ee";
+  content: '\e8ee';
 }
 
 .icon-phone22:before {
-  content: "\e9ee";
+  content: '\e9ee';
 }
 
 .icon-task_custom_ic_task_internet:before {
-  content: "\eaee";
+  content: '\eaee';
 }
 
 .icon-enterprise_Welink:before {
-  content: "\e8ef";
+  content: '\e8ef';
 }
 
 .icon-local_file:before {
-  content: "\e9ef";
+  content: '\e9ef';
 }
 
 .icon-task_custom_hash:before {
-  content: "\eaef";
+  content: '\eaef';
 }
 
 .icon-examination_approval_color:before {
-  content: "\e8f0";
+  content: '\e8f0';
 }
 
 .icon-print:before {
-  content: "\e9f0";
+  content: '\e9f0';
 }
 
 .icon-task-model-three:before {
-  content: "\eaf0";
+  content: '\eaf0';
 }
 
 .icon-expand_more:before {
-  content: "\e8f1";
+  content: '\e8f1';
 }
 
 .icon-process_template:before {
-  content: "\e9f1";
+  content: '\e9f1';
 }
 
 .icon-quote-left:before {
-  content: "\eaf1";
+  content: '\eaf1';
 }
 
 .icon-expand_less:before {
-  content: "\e8f2";
+  content: '\e8f2';
 }
 
 .icon-photo:before {
-  content: "\e9f2";
+  content: '\e9f2';
 }
 
 .icon-task-msg-reply:before {
-  content: "\eaf2";
+  content: '\eaf2';
 }
 
 .icon-exit:before {
-  content: "\e8f3";
+  content: '\e8f3';
 }
 
 .icon-private-letter:before {
-  content: "\e9f3";
+  content: '\e9f3';
 }
 
 .icon-user:before {
-  content: "\eaf3";
+  content: '\eaf3';
 }
 
 .icon-expense-reimbursement:before {
-  content: "\e8f4";
+  content: '\e8f4';
 }
 
 .icon-private-group:before {
-  content: "\e9f4";
+  content: '\e9f4';
 }
 
 .icon-newwindow:before {
-  content: "\eaf4";
+  content: '\eaf4';
 }
 
 .icon-Export_user:before {
-  content: "\e8f5";
+  content: '\e8f5';
 }
 
 .icon-ppt:before {
-  content: "\e9f5";
+  content: '\e9f5';
 }
 
 .icon-nextpage:before {
-  content: "\eaf5";
+  content: '\eaf5';
 }
 
 .icon-expand:before {
-  content: "\e8f6";
+  content: '\e8f6';
 }
 
 .icon-photo_camera_20:before {
-  content: "\e9f6";
+  content: '\e9f6';
 }
 
 .icon-radio:before {
-  content: "\eaf6";
+  content: '\eaf6';
 }
 
 .icon-export:before {
-  content: "\e8f7";
+  content: '\e8f7';
 }
 
 .icon-procurement:before {
-  content: "\e9f7";
+  content: '\e9f7';
 }
 
 .icon-quote-right:before {
-  content: "\eaf7";
+  content: '\eaf7';
 }
 
 .icon-external_collaboration:before {
-  content: "\e8f8";
+  content: '\e8f8';
 }
 
 .icon-shared_folder:before {
-  content: "\e9f8";
+  content: '\e9f8';
 }
 
 .icon-sp_devices_other_white:before {
-  content: "\eaf8";
+  content: '\eaf8';
 }
 
 .icon-extra-work:before {
-  content: "\e8f9";
+  content: '\e8f9';
 }
 
 .icon-mailBox-1:before {
-  content: "\e9f9";
+  content: '\e9f9';
 }
 
 .icon-not-download:before {
-  content: "\eaf9";
+  content: '\eaf9';
 }
 
 .icon-abstract:before {
-  content: "\e7fa";
+  content: '\e7fa';
 }
 
 .icon-file:before {
-  content: "\e8fa";
+  content: '\e8fa';
 }
 
 .icon-procurement2:before {
-  content: "\e9fa";
+  content: '\e9fa';
 }
 
 .icon-sync-schedule-circle:before {
-  content: "\eafa";
+  content: '\eafa';
 }
 
 .icon-a_z:before {
-  content: "\e7fb";
+  content: '\e7fb';
 }
 
 .icon-flip_to_back:before {
-  content: "\e8fb";
+  content: '\e8fb';
 }
 
 .icon-mailbox:before {
-  content: "\e9fb";
+  content: '\e9fb';
 }
 
 .icon-verify:before {
-  content: "\eafb";
+  content: '\eafb';
 }
 
 .icon-Adaptive:before {
-  content: "\e7fc";
+  content: '\e7fc';
 }
 
 .icon-flash_on1:before {
-  content: "\e8fc";
+  content: '\e8fc';
 }
 
 .icon-manage:before {
-  content: "\e9fc";
+  content: '\e9fc';
 }
 
 .icon-sp_directions_car_white:before {
-  content: "\eafc";
+  content: '\eafc';
 }
 
 .icon-add_software:before {
-  content: "\e7fd";
+  content: '\e7fd';
 }
 
 .icon-file-empty:before {
-  content: "\e8fd";
+  content: '\e8fd';
 }
 
 .icon-looks_one:before {
-  content: "\e9fd";
+  content: '\e9fd';
 }
 
 .icon-next-02:before {
-  content: "\eafd";
+  content: '\eafd';
 }
 
 .icon-feed:before {
-  content: "\e8fe";
+  content: '\e8fe';
 }
 
 .icon-share-folder-circle:before {
-  content: "\e9fe";
+  content: '\e9fe';
 }
 
 .icon-task-folder-solid:before {
-  content: "\eafe";
+  content: '\eafe';
 }
 
 .icon-0_Sideslip:before {
-  content: "\e7ff";
+  content: '\e7ff';
 }
 
 .icon-favorite2:before {
-  content: "\e8ff";
+  content: '\e8ff';
 }
 
 .icon-share-circle:before {
-  content: "\e9ff";
+  content: '\e9ff';
 }
 
 .icon-add-files:before {
-  content: "\e800";
+  content: '\e800';
 }
 
 .icon-flag_10:before {
-  content: "\e900";
+  content: '\e900';
 }
 
 .icon-problem_feedback:before {
-  content: "\ea00";
+  content: '\ea00';
 }
 
 .icon-task-folder-slide-sort:before {
-  content: "\eb00";
+  content: '\eb00';
 }
 
 .icon-addapplication:before {
-  content: "\e801";
+  content: '\e801';
 }
 
 .icon-filter-none:before {
-  content: "\e901";
+  content: '\e901';
 }
 
 .icon-profile:before {
-  content: "\ea01";
+  content: '\ea01';
 }
 
 .icon-add-member22:before {
-  content: "\e802";
+  content: '\e802';
 }
 
 .icon-folder_shared:before {
-  content: "\e902";
+  content: '\e902';
 }
 
 .icon-process:before {
-  content: "\ea02";
+  content: '\ea02';
 }
 
 .icon-visiting-card:before {
-  content: "\eb02";
+  content: '\eb02';
 }
 
 .icon-add-contact-circle:before {
-  content: "\e803";
+  content: '\e803';
 }
 
 .icon-flight_takeoff:before {
-  content: "\e903";
+  content: '\e903';
 }
 
 .icon-price_flagship:before {
-  content: "\ea03";
+  content: '\ea03';
 }
 
 .icon-widgets2:before {
-  content: "\eb03";
+  content: '\eb03';
 }
 
 .icon-addapplication2:before {
-  content: "\e804";
+  content: '\e804';
 }
 
 .icon-eye:before {
-  content: "\e904";
+  content: '\e904';
 }
 
 .icon-share:before {
-  content: "\ea04";
+  content: '\ea04';
 }
 
 .icon-votenobg:before {
-  content: "\eb04";
+  content: '\eb04';
 }
 
 .icon-add-member2:before {
-  content: "\e805";
+  content: '\e805';
 }
 
 .icon-forward2:before {
-  content: "\e905";
+  content: '\e905';
 }
 
 .icon-sidebar_blog:before {
-  content: "\ea05";
+  content: '\ea05';
 }
 
 .icon-personalDataCommunication2:before {
-  content: "\eb05";
+  content: '\eb05';
 }
 
 .icon-follow:before {
-  content: "\e906";
+  content: '\e906';
 }
 
 .icon-sp_headset_mic_white:before {
-  content: "\ea06";
+  content: '\ea06';
 }
 
 .icon-addmamagehandle:before {
-  content: "\e807";
+  content: '\e807';
 }
 
 .icon-folder-sort:before {
-  content: "\e907";
+  content: '\e907';
 }
 
 .icon-sp_hydropower_coal_white:before {
-  content: "\ea07";
+  content: '\ea07';
 }
 
 .icon-watch_later:before {
-  content: "\eb07";
+  content: '\eb07';
 }
 
 .icon-adddoc:before {
-  content: "\e808";
+  content: '\e808';
 }
 
 .icon-folder-public:before {
-  content: "\e908";
+  content: '\e908';
 }
 
 .icon-sp_flight_takeoff2_white:before {
-  content: "\ea08";
+  content: '\ea08';
 }
 
 .icon-watch_latersvg_22:before {
-  content: "\eb08";
+  content: '\eb08';
 }
 
 .icon-food:before {
-  content: "\e909";
+  content: '\e909';
 }
 
 .icon-shortMessage:before {
-  content: "\ea09";
+  content: '\ea09';
 }
 
 .icon-screen_8:before {
-  content: "\eb09";
+  content: '\eb09';
 }
 
 .icon-folder-private:before {
-  content: "\e90a";
+  content: '\e90a';
 }
 
 .icon-shareLink:before {
-  content: "\ea0a";
+  content: '\ea0a';
 }
 
 .icon-wc-outgroup:before {
-  content: "\eb0a";
+  content: '\eb0a';
 }
 
 .icon-addresslist-newfriend:before {
-  content: "\e80b";
+  content: '\e80b';
 }
 
 .icon-folder-open:before {
-  content: "\e90b";
+  content: '\e90b';
 }
 
 .icon-sp_hospital_white:before {
-  content: "\ea0b";
+  content: '\ea0b';
 }
 
 .icon-task-tag:before {
-  content: "\eb0b";
+  content: '\eb0b';
 }
 
 .icon-folder:before {
-  content: "\e90c";
+  content: '\e90c';
 }
 
 .icon-sp_filter_none_white:before {
-  content: "\ea0c";
+  content: '\ea0c';
 }
 
 .icon-task-today:before {
-  content: "\eb0c";
+  content: '\eb0c';
 }
 
 .icon-addressbook:before {
-  content: "\e80d";
+  content: '\e80d';
 }
 
 .icon-form-templates:before {
-  content: "\e90d";
+  content: '\e90d';
 }
 
 .icon-project-add:before {
-  content: "\ea0d";
+  content: '\ea0d';
 }
 
 .icon-admin-flag:before {
-  content: "\e80e";
+  content: '\e80e';
 }
 
 .icon-forward:before {
-  content: "\e90e";
+  content: '\e90e';
 }
 
 .icon-project-open:before {
-  content: "\ea0e";
+  content: '\ea0e';
 }
 
 .icon-task-status-today:before {
-  content: "\eb0e";
+  content: '\eb0e';
 }
 
 .icon-admin-main:before {
-  content: "\e80f";
+  content: '\e80f';
 }
 
 .icon-folder-top:before {
-  content: "\e90f";
+  content: '\e90f';
 }
 
 .icon-project_trending_up:before {
-  content: "\ea0f";
+  content: '\ea0f';
 }
 
 .icon-all-network:before {
-  content: "\e810";
+  content: '\e810';
 }
 
 .icon-global:before {
-  content: "\e910";
+  content: '\e910';
 }
 
 .icon-project-new:before {
-  content: "\ea10";
+  content: '\ea10';
 }
 
 .icon-vsd:before {
-  content: "\eb10";
+  content: '\eb10';
 }
 
 .icon-advance:before {
-  content: "\e811";
+  content: '\e811';
 }
 
 .icon-goprev:before {
-  content: "\e911";
+  content: '\e911';
 }
 
 .icon-shopping_7:before {
-  content: "\ea11";
+  content: '\ea11';
 }
 
 .icon-task-member-status:before {
-  content: "\eb11";
+  content: '\eb11';
 }
 
 .icon-admin-apps:before {
-  content: "\e812";
+  content: '\e812';
 }
 
 .icon-full_screen:before {
-  content: "\e912";
+  content: '\e912';
 }
 
 .icon-notebook:before {
-  content: "\ea12";
+  content: '\ea12';
 }
 
 .icon-task-listnew:before {
-  content: "\eb12";
+  content: '\eb12';
 }
 
 .icon-all_reply:before {
-  content: "\e813";
+  content: '\e813';
 }
 
 .icon-free-model:before {
-  content: "\e913";
+  content: '\e913';
 }
 
 .icon-project_template:before {
-  content: "\ea13";
+  content: '\ea13';
 }
 
 .icon-task-list-new:before {
-  content: "\eb13";
+  content: '\eb13';
 }
 
 .icon-admin:before {
-  content: "\e814";
+  content: '\e814';
 }
 
 .icon-forword:before {
-  content: "\e914";
+  content: '\e914';
 }
 
 .icon-notShareLink:before {
-  content: "\ea14";
+  content: '\ea14';
 }
 
 .icon-task-list:before {
-  content: "\eb14";
+  content: '\eb14';
 }
 
 .icon-allow-download:before {
-  content: "\e815";
+  content: '\e815';
 }
 
 .icon-go_out:before {
-  content: "\e915";
+  content: '\e915';
 }
 
 .icon-sidebar_application_library:before {
-  content: "\ea15";
+  content: '\ea15';
 }
 
 .icon-sp_store_mall_directory_white:before {
-  content: "\eb15";
+  content: '\eb15';
 }
 
 .icon-addmamagehandle2:before {
-  content: "\e816";
+  content: '\e816';
 }
 
 .icon-gonext:before {
-  content: "\e916";
+  content: '\e916';
 }
 
 .icon-admin-tool:before {
-  content: "\e817";
+  content: '\e817';
 }
 
 .icon-free_breakfast_23:before {
-  content: "\e917";
+  content: '\e917';
 }
 
 .icon-reply:before {
-  content: "\ea17";
+  content: '\ea17';
 }
 
 .icon-sp_style_white:before {
-  content: "\eb17";
+  content: '\eb17';
 }
 
 .icon-addto-folder:before {
-  content: "\e818";
+  content: '\e818';
 }
 
 .icon-project-management:before {
-  content: "\ea18";
+  content: '\ea18';
 }
 
 .icon-sidebar_connection_application:before {
-  content: "\eb18";
+  content: '\eb18';
 }
 
 .icon-app_grouping:before {
-  content: "\e819";
+  content: '\e819';
 }
 
 .icon-gantt_chart:before {
-  content: "\e919";
+  content: '\e919';
 }
 
 .icon-noun_427236_cc:before {
-  content: "\ea19";
+  content: '\ea19';
 }
 
 .icon-sp_watch_later_white:before {
-  content: "\eb19";
+  content: '\eb19';
 }
 
 .icon-application_custom:before {
-  content: "\e81a";
+  content: '\e81a';
 }
 
 .icon-framework:before {
-  content: "\e91a";
+  content: '\e91a';
 }
 
 .icon-repeal-o:before {
-  content: "\ea1a";
+  content: '\ea1a';
 }
 
 .icon-sidebar_calendar:before {
-  content: "\eb1a";
+  content: '\eb1a';
 }
 
 .icon-group-members:before {
-  content: "\e91b";
+  content: '\e91b';
 }
 
 .icon-replyto:before {
-  content: "\ea1b";
+  content: '\ea1b';
 }
 
 .icon-sidebar_help:before {
-  content: "\eb1b";
+  content: '\eb1b';
 }
 
 .icon-Apple:before {
-  content: "\e81c";
+  content: '\e81c';
 }
 
 .icon-groupExit:before {
-  content: "\e91c";
+  content: '\e91c';
 }
 
 .icon-register:before {
-  content: "\ea1c";
+  content: '\ea1c';
 }
 
 .icon-sp_newspaper_white:before {
-  content: "\eb1c";
+  content: '\eb1c';
 }
 
 .icon-group-announcement:before {
-  content: "\e91d";
+  content: '\e91d';
 }
 
 .icon-link-worksheet:before {
-  content: "\ea1d";
+  content: '\ea1d';
 }
 
 .icon-sidebar_dynamic:before {
-  content: "\eb1d";
+  content: '\eb1d';
 }
 
 .icon-address_list_color:before {
-  content: "\e81e";
+  content: '\e81e';
 }
 
 .icon-group_add:before {
-  content: "\e91e";
+  content: '\e91e';
 }
 
 .icon-sp_floret_white:before {
-  content: "\ea1e";
+  content: '\ea1e';
 }
 
 .icon-task_custom_markunread:before {
-  content: "\eb1e";
+  content: '\eb1e';
 }
 
 .icon-arrow-back:before {
-  content: "\e81f";
+  content: '\e81f';
 }
 
 .icon-grain:before {
-  content: "\e91f";
+  content: '\e91f';
 }
 
 .icon-sp_week_white:before {
-  content: "\eb1f";
+  content: '\eb1f';
 }
 
 .icon-approval_leaving2:before {
-  content: "\e820";
+  content: '\e820';
 }
 
 .icon-h5_external:before {
-  content: "\e920";
+  content: '\e920';
 }
 
 .icon-relate-circle:before {
-  content: "\ea20";
+  content: '\ea20';
 }
 
 .icon-apps:before {
-  content: "\e821";
+  content: '\e821';
 }
 
 .icon-h5_sort:before {
-  content: "\e921";
+  content: '\e921';
 }
 
 .icon-link:before {
-  content: "\ea21";
+  content: '\ea21';
 }
 
 .icon-task_custom_mode_edit:before {
-  content: "\eb21";
+  content: '\eb21';
 }
 
 .icon-h5_reply:before {
-  content: "\e922";
+  content: '\e922';
 }
 
 .icon-relate:before {
-  content: "\ea22";
+  content: '\ea22';
 }
 
 .icon-star_3:before {
-  content: "\eb22";
+  content: '\eb22';
 }
 
 .icon-arrow-left-border:before {
-  content: "\e823";
+  content: '\e823';
 }
 
 .icon-limit-visitors:before {
-  content: "\ea23";
+  content: '\ea23';
 }
 
 .icon-sp_work_white:before {
-  content: "\eb23";
+  content: '\eb23';
 }
 
 .icon-application:before {
-  content: "\e824";
+  content: '\e824';
 }
 
 .icon-h5_search:before {
-  content: "\e924";
+  content: '\e924';
 }
 
 .icon-task_custom_phone_android1:before {
-  content: "\eb24";
+  content: '\eb24';
 }
 
 .icon-arrow-down:before {
-  content: "\e825";
+  content: '\e825';
 }
 
 .icon-h5_star:before {
-  content: "\e925";
+  content: '\e925';
 }
 
 .icon-sp_assignment_white:before {
-  content: "\ea25";
+  content: '\ea25';
 }
 
 .icon-task_custom_pin_drop:before {
-  content: "\eb25";
+  content: '\eb25';
 }
 
 .icon-arrow-right-border-tip:before {
-  content: "\e826";
+  content: '\e826';
 }
 
 .icon-heartbreak:before {
-  content: "\e926";
+  content: '\e926';
 }
 
 .icon-sp_account_balance_wallet_white:before {
-  content: "\ea26";
+  content: '\ea26';
 }
 
 .icon-smile:before {
-  content: "\eb26";
+  content: '\eb26';
 }
 
 .icon-arrow_drop_down_circle1:before {
-  content: "\e827";
+  content: '\e827';
 }
 
 .icon-heart_4:before {
-  content: "\e927";
+  content: '\e927';
 }
 
 .icon-remove_circle_outline:before {
-  content: "\ea27";
+  content: '\ea27';
 }
 
 .icon-unauthorized:before {
-  content: "\eb27";
+  content: '\eb27';
 }
 
 .icon-arrow-left-tip:before {
-  content: "\e828";
+  content: '\e828';
 }
 
 .icon-help_outline:before {
-  content: "\e928";
+  content: '\e928';
 }
 
 .icon-sp_date_range_white:before {
-  content: "\ea28";
+  content: '\ea28';
 }
 
 .icon-task_custom_personnel:before {
-  content: "\eb28";
+  content: '\eb28';
 }
 
 .icon-arrow-left-border-tip:before {
-  content: "\e829";
+  content: '\e829';
 }
 
 .icon-help:before {
-  content: "\e929";
+  content: '\e929';
 }
 
 .icon-sp_phone_white:before {
-  content: "\ea29";
+  content: '\ea29';
 }
 
 .icon-task_custom_phone_android:before {
-  content: "\eb29";
+  content: '\eb29';
 }
 
 .icon-arrow-up:before {
-  content: "\e82a";
+  content: '\e82a';
 }
 
 .icon-hierarchy:before {
-  content: "\e92a";
+  content: '\e92a';
 }
 
 .icon-sp_day_white:before {
-  content: "\ea2a";
+  content: '\ea2a';
 }
 
 .icon-task_custom_date_range3:before {
-  content: "\eb2a";
+  content: '\eb2a';
 }
 
 .icon-arrow-right-tip:before {
-  content: "\e82b";
+  content: '\e82b';
 }
 
 .icon-h5_time:before {
-  content: "\e92b";
+  content: '\e92b';
 }
 
 .icon-sp_payment_white:before {
-  content: "\ea2b";
+  content: '\ea2b';
 }
 
 .icon-txt:before {
-  content: "\eb2b";
+  content: '\eb2b';
 }
 
 .icon-sidebar-more:before {
-  content: "\e82c";
+  content: '\e82c';
 }
 
 .icon-help_center:before {
-  content: "\e92c";
+  content: '\e92c';
 }
 
 .icon-sp_beach_access_white:before {
-  content: "\ea2c";
+  content: '\ea2c';
 }
 
 .icon-task_custom_phone:before {
-  content: "\eb2c";
+  content: '\eb2c';
 }
 
 .icon-sp_class_white:before {
-  content: "\ea2d";
+  content: '\ea2d';
 }
 
 .icon-task_custom_department:before {
-  content: "\eb2d";
+  content: '\eb2d';
 }
 
 .icon-arrow-vertical:before {
-  content: "\e82e";
+  content: '\e82e';
 }
 
 .icon-help2:before {
-  content: "\e92e";
+  content: '\e92e';
 }
 
 .icon-sp_description_white:before {
-  content: "\ea2e";
+  content: '\ea2e';
 }
 
 .icon-task_custom_flag:before {
-  content: "\eb2e";
+  content: '\eb2e';
 }
 
 .icon-ascending-order:before {
-  content: "\e82f";
+  content: '\e82f';
 }
 
 .icon-help_top:before {
-  content: "\e92f";
+  content: '\e92f';
 }
 
 .icon-sp_check_white:before {
-  content: "\ea2f";
+  content: '\ea2f';
 }
 
 .icon-task_custom_event_note:before {
-  content: "\eb2f";
+  content: '\eb2f';
 }
 
 .icon-assignment_returned:before {
-  content: "\e830";
+  content: '\e830';
 }
 
 .icon-home-navigation:before {
-  content: "\e930";
+  content: '\e930';
 }
 
 .icon-notifications_11:before {
-  content: "\ea30";
+  content: '\ea30';
 }
 
 .icon-task_custom_excel_01:before {
-  content: "\eb30";
+  content: '\eb30';
 }
 
 .icon-appDownload:before {
-  content: "\e831";
+  content: '\e831';
 }
 
 .icon-sp_compact2_white:before {
-  content: "\ea31";
+  content: '\ea31';
 }
 
 .icon-task_custom_form:before {
-  content: "\eb31";
+  content: '\eb31';
 }
 
 .icon-sp_pin_drop_white:before {
-  content: "\ea32";
+  content: '\ea32';
 }
 
 .icon-back-02:before {
-  content: "\e833";
+  content: '\e833';
 }
 
 .icon-home-knowledge:before {
-  content: "\e933";
+  content: '\e933';
 }
 
 .icon-smilingFace:before {
-  content: "\ea33";
+  content: '\ea33';
 }
 
 .icon-arrow-down-border:before {
-  content: "\e834";
+  content: '\e834';
 }
 
 .icon-home-calender:before {
-  content: "\e934";
+  content: '\e934';
 }
 
 .icon-some-praise:before {
-  content: "\ea34";
+  content: '\ea34';
 }
 
 .icon-widget_examine_empty:before {
-  content: "\eb34";
+  content: '\eb34';
 }
 
 .icon-sp_pregnant_woman_white:before {
-  content: "\ea35";
+  content: '\ea35';
 }
 
 .icon-task-msgnew:before {
-  content: "\eb35";
+  content: '\eb35';
 }
 
 .icon-baseline_menu:before {
-  content: "\e836";
+  content: '\e836';
 }
 
 .icon-home-task:before {
-  content: "\e936";
+  content: '\e936';
 }
 
 .icon-sp_shopping_basket2_white:before {
-  content: "\ea36";
+  content: '\ea36';
 }
 
 .icon-uni7052:before {
-  content: "\eb36";
+  content: '\eb36';
 }
 
 .icon-attachment:before {
-  content: "\e837";
+  content: '\e837';
 }
 
 .icon-home-contacts:before {
-  content: "\e937";
+  content: '\e937';
 }
 
 .icon-sp_post_exchange_white:before {
-  content: "\ea37";
+  content: '\ea37';
 }
 
 .icon-task-new-delete:before {
-  content: "\eb37";
+  content: '\eb37';
 }
 
 .icon-batchCollection:before {
-  content: "\e838";
+  content: '\e838';
 }
 
 .icon-home_page:before {
-  content: "\e938";
+  content: '\e938';
 }
 
 .icon-sp_card_giftcard_white:before {
-  content: "\ea38";
+  content: '\ea38';
 }
 
 .icon-uniE9B5:before {
-  content: "\eb38";
+  content: '\eb38';
 }
 
 .icon-ascending-order2:before {
-  content: "\e839";
+  content: '\e839';
 }
 
 .icon-sp_restaurant_menu_white:before {
-  content: "\ea39";
+  content: '\ea39';
 }
 
 .icon-uniEC54:before {
-  content: "\eb39";
+  content: '\eb39';
 }
 
 .icon-advanced:before {
-  content: "\e83a";
+  content: '\e83a';
 }
 
 .icon-sp_shopping_cart_white:before {
-  content: "\ea3a";
+  content: '\ea3a';
 }
 
 .icon-task-new-print:before {
-  content: "\eb3a";
+  content: '\eb3a';
 }
 
 .icon-account-setting:before {
-  content: "\e83b";
+  content: '\e83b';
 }
 
 .icon-hr_education:before {
-  content: "\e93b";
+  content: '\e93b';
 }
 
 .icon-sp_reimbursement_white:before {
-  content: "\ea3b";
+  content: '\ea3b';
 }
 
 .icon-upload:before {
-  content: "\eb3b";
+  content: '\eb3b';
 }
 
 .icon-badge:before {
-  content: "\e83c";
+  content: '\e83c';
 }
 
 .icon-hr_arrow:before {
-  content: "\e93c";
+  content: '\e93c';
 }
 
 .icon-sp_salary2_white:before {
-  content: "\ea3c";
+  content: '\ea3c';
 }
 
 .icon-task-point-more:before {
-  content: "\eb3c";
+  content: '\eb3c';
 }
 
 .icon-bar_addressbook:before {
-  content: "\e83d";
+  content: '\e83d';
 }
 
 .icon-hr_delete:before {
-  content: "\e93d";
+  content: '\e93d';
 }
 
 .icon-sp_poll2_white:before {
-  content: "\ea3d";
+  content: '\ea3d';
 }
 
 .icon-uploaddoc:before {
-  content: "\eb3d";
+  content: '\eb3d';
 }
 
 .icon-bellSchedule:before {
-  content: "\e83e";
+  content: '\e83e';
 }
 
 .icon-hr_batch_add:before {
-  content: "\e93e";
+  content: '\e93e';
 }
 
 .icon-task_custom_checkbox:before {
-  content: "\ea3e";
+  content: '\ea3e';
 }
 
 .icon-task-pigeonhole:before {
-  content: "\eb3e";
+  content: '\eb3e';
 }
 
 .icon-bimfish:before {
-  content: "\e83f";
+  content: '\e83f';
 }
 
 .icon-hr_edit:before {
-  content: "\e93f";
+  content: '\e93f';
 }
 
 .icon-task_composite_text:before {
-  content: "\ea3f";
+  content: '\ea3f';
 }
 
 .icon-url:before {
-  content: "\eb3f";
+  content: '\eb3f';
 }
 
 .icon-bottom:before {
-  content: "\e840";
+  content: '\e840';
 }
 
 .icon-hr_check_work_attendance:before {
-  content: "\e940";
+  content: '\e940';
 }
 
 .icon-sp_assignment_turned_in_white:before {
-  content: "\ea40";
+  content: '\ea40';
 }
 
 .icon-task-reply-msg:before {
-  content: "\eb40";
+  content: '\eb40';
 }
 
 .icon-arrow-right:before {
-  content: "\e841";
+  content: '\e841';
 }
 
 .icon-hr_custom:before {
-  content: "\e941";
+  content: '\e941';
 }
 
 .icon-task_custom_amount_money:before {
-  content: "\ea41";
+  content: '\ea41';
 }
 
 .icon-bear:before {
-  content: "\e842";
+  content: '\e842';
 }
 
 .icon-hr_allocation:before {
-  content: "\e942";
+  content: '\e942';
 }
 
 .icon-task_custom_attachment:before {
-  content: "\ea42";
+  content: '\ea42';
 }
 
 .icon-user_activation:before {
-  content: "\eb42";
+  content: '\eb42';
 }
 
 .icon-task_custom_amount_money_capital:before {
-  content: "\ea43";
+  content: '\ea43';
 }
 
 .icon-task-new-parent:before {
-  content: "\eb43";
+  content: '\eb43';
 }
 
 .icon-android:before {
-  content: "\e844";
+  content: '\e844';
 }
 
 .icon-hr_configure:before {
-  content: "\e944";
+  content: '\e944';
 }
 
 .icon-task_custom_date_range2:before {
-  content: "\ea44";
+  content: '\ea44';
 }
 
 .icon-uploadFlat:before {
-  content: "\eb44";
+  content: '\eb44';
 }
 
 .icon-new_mail:before {
-  content: "\ecc8";
+  content: '\ecc8';
 }
 
 .icon-bookmark:before {
-  content: "\e845";
+  content: '\e845';
 }
 
 .icon-hr_ok:before {
-  content: "\e945";
+  content: '\e945';
 }
 
 .icon-loading_button:before {
-  content: "\ea45";
+  content: '\ea45';
 }
 
 .icon-rank:before {
-  content: "\eb45";
+  content: '\eb45';
 }
 
 .icon-arrow-vertical2:before {
-  content: "\e846";
+  content: '\e846';
 }
 
 .icon-hr_holiday:before {
-  content: "\e946";
+  content: '\e946';
 }
 
 .icon-sp_developer_board_white:before {
-  content: "\ea46";
+  content: '\ea46';
 }
 
 .icon-widget_knowledge_empty:before {
-  content: "\eb46";
+  content: '\eb46';
 }
 
 .icon-hr_message_reminder:before {
-  content: "\e947";
+  content: '\e947';
 }
 
 .icon-task_custom_assignment_ind:before {
-  content: "\ea47";
+  content: '\ea47';
 }
 
 .icon-score-thumb-up:before {
-  content: "\eb47";
+  content: '\eb47';
 }
 
 .icon-btn_cooperate:before {
-  content: "\e848";
+  content: '\e848';
 }
 
 .icon-hr_phone:before {
-  content: "\e948";
+  content: '\e948';
 }
 
 .icon-sp_accoun_balance_white:before {
-  content: "\ea48";
+  content: '\ea48';
 }
 
 .icon-vacation_empty:before {
-  content: "\eb48";
+  content: '\eb48';
 }
 
 .icon-admin-members:before {
-  content: "\e849";
+  content: '\e849';
 }
 
 .icon-hr_position2:before {
-  content: "\e949";
+  content: '\e949';
 }
 
 .icon-task_custom_btn_unfold:before {
-  content: "\ea49";
+  content: '\ea49';
 }
 
 .icon-bug:before {
-  content: "\e84a";
+  content: '\e84a';
 }
 
 .icon-hr_home:before {
-  content: "\e94a";
+  content: '\e94a';
 }
 
 .icon-task_custom_starred:before {
-  content: "\ea4a";
+  content: '\ea4a';
 }
 
 .icon-task-circle:before {
-  content: "\eb4a";
+  content: '\eb4a';
 }
 
 .icon-build_16:before {
-  content: "\e84b";
+  content: '\e84b';
 }
 
 .icon-hr_person_add:before {
-  content: "\e94b";
+  content: '\e94b';
 }
 
 .icon-sp_role_approval_white:before {
-  content: "\ea4b";
+  content: '\ea4b';
 }
 
 .icon-task_summary:before {
-  content: "\eb4b";
+  content: '\eb4b';
 }
 
 .icon-bim:before {
-  content: "\e84c";
+  content: '\e84c';
 }
 
 .icon-hr_export:before {
-  content: "\e94c";
+  content: '\e94c';
 }
 
 .icon-sp_percentage_white:before {
-  content: "\ea4c";
+  content: '\ea4c';
 }
 
 .icon-video2:before {
-  content: "\eb4c";
+  content: '\eb4c';
 }
 
 .icon-calander:before {
-  content: "\e84d";
+  content: '\e84d';
 }
 
 .icon-hr_essential_information:before {
-  content: "\e94d";
+  content: '\e94d';
 }
 
 .icon-task_custom_today:before {
-  content: "\ea4d";
+  content: '\ea4d';
 }
 
 .icon-calendar-check:before {
-  content: "\e84e";
+  content: '\e84e';
 }
 
 .icon-hr_examination_approval:before {
-  content: "\e94e";
+  content: '\e94e';
 }
 
 .icon-task_custom_date_range:before {
-  content: "\ea4e";
+  content: '\ea4e';
 }
 
 .icon-cake:before {
-  content: "\e84f";
+  content: '\e84f';
 }
 
 .icon-hr_surplus:before {
-  content: "\e94f";
+  content: '\e94f';
 }
 
 .icon-task_custom_subsection:before {
-  content: "\ea4f";
+  content: '\ea4f';
 }
 
 .icon-rar:before {
-  content: "\eb4f";
+  content: '\eb4f';
 }
 
 .icon-arrow_back:before {
-  content: "\e850";
+  content: '\e850';
 }
 
 .icon-hr_webpage:before {
-  content: "\e950";
+  content: '\e950';
 }
 
 .icon-task_set_administrator:before {
-  content: "\ea50";
+  content: '\ea50';
 }
 
 .icon-calendar-nocheck:before {
-  content: "\e851";
+  content: '\e851';
 }
 
 .icon-hr_statistics:before {
-  content: "\e951";
+  content: '\e951';
 }
 
 .icon-task_functions:before {
-  content: "\ea51";
+  content: '\ea51';
 }
 
 .icon-visibility_off1:before {
-  content: "\eb51";
+  content: '\eb51';
 }
 
 .icon-attach_money_15:before {
-  content: "\e852";
+  content: '\e852';
 }
 
 .icon-hr_staff_update:before {
-  content: "\e952";
+  content: '\e952';
 }
 
 .icon-link2:before {
-  content: "\ea52";
+  content: '\ea52';
 }
 
 .icon-task-today2:before {
-  content: "\eb52";
+  content: '\eb52';
 }
 
 .icon-calendar-confirmed:before {
-  content: "\e853";
+  content: '\e853';
 }
 
 .icon-hr_time:before {
-  content: "\e953";
+  content: '\e953';
 }
 
 .icon-task_sort:before {
-  content: "\ea53";
+  content: '\ea53';
 }
 
 .icon-widget_project_empty:before {
-  content: "\eb53";
+  content: '\eb53';
 }
 
 .icon-application_library:before {
-  content: "\e854";
+  content: '\e854';
 }
 
 .icon-hr_position3:before {
-  content: "\e954";
+  content: '\e954';
 }
 
 .icon-task_basic_application:before {
-  content: "\ea54";
+  content: '\ea54';
 }
 
 .icon-word:before {
-  content: "\eb54";
+  content: '\eb54';
 }
 
 .icon-calendar-synchro:before {
-  content: "\e855";
+  content: '\e855';
 }
 
 .icon-hr_wages:before {
-  content: "\e955";
+  content: '\e955';
 }
 
 .icon-succeed-circle:before {
-  content: "\ea55";
+  content: '\ea55';
 }
 
 .icon-work:before {
-  content: "\eb55";
+  content: '\eb55';
 }
 
 .icon-calendar-circle:before {
-  content: "\e856";
+  content: '\e856';
 }
 
 .icon-hr_work_experience:before {
-  content: "\e956";
+  content: '\e956';
 }
 
 .icon-star-hollow3:before {
-  content: "\ea56";
+  content: '\ea56';
 }
 
 .icon-tast_custom_btn_unfold:before {
-  content: "\eb56";
+  content: '\eb56';
 }
 
 .icon-calendartask:before {
-  content: "\e857";
+  content: '\e857';
 }
 
 .icon-hr_staff:before {
-  content: "\e957";
+  content: '\e957';
 }
 
 .icon-sp_edit_white:before {
-  content: "\ea57";
+  content: '\ea57';
 }
 
 .icon-calendar:before {
-  content: "\e858";
+  content: '\e858';
 }
 
 .icon-hr_structure:before {
-  content: "\e958";
+  content: '\e958';
 }
 
 .icon-stimulate:before {
-  content: "\ea58";
+  content: '\ea58';
 }
 
 .icon-wc-stop:before {
-  content: "\eb58";
+  content: '\eb58';
 }
 
 .icon-approval_leaving:before {
-  content: "\e859";
+  content: '\e859';
 }
 
 .icon-hr_workbench:before {
-  content: "\e959";
+  content: '\e959';
 }
 
 .icon-sp_featured_play_list_white:before {
-  content: "\ea59";
+  content: '\ea59';
 }
 
 .icon-sidebar_home_page:before {
-  content: "\eb59";
+  content: '\eb59';
 }
 
 .icon-capsule:before {
-  content: "\e85a";
+  content: '\e85a';
 }
 
 .icon-hr_work_location:before {
-  content: "\e95a";
+  content: '\e95a';
 }
 
 .icon-sp_question_answer_white:before {
-  content: "\ea5a";
+  content: '\ea5a';
 }
 
 .icon-task-update1:before {
-  content: "\eb5a";
+  content: '\eb5a';
 }
 
 .icon-calendar2:before {
-  content: "\e85b";
+  content: '\e85b';
 }
 
 .icon-ic_attachment_black:before {
-  content: "\e95b";
+  content: '\e95b';
 }
 
 .icon-sp_library_books_white:before {
-  content: "\ea5b";
+  content: '\ea5b';
 }
 
 .icon-visibility_off:before {
-  content: "\eb5b";
+  content: '\eb5b';
 }
 
 .icon-calendar-synchronous:before {
-  content: "\e85c";
+  content: '\e85c';
 }
 
 .icon-ic_indeterminate_check_box:before {
-  content: "\e95c";
+  content: '\e95c';
 }
 
 .icon-subprocess:before {
-  content: "\ea5c";
+  content: '\ea5c';
 }
 
 .icon-pdf:before {
-  content: "\eb5c";
+  content: '\eb5c';
 }
 
 .icon-ic_textsms_black:before {
-  content: "\e95d";
+  content: '\e95d';
 }
 
 .icon-screen_1:before {
-  content: "\eb5d";
+  content: '\eb5d';
 }
 
 .icon-batch_import:before {
-  content: "\e85e";
+  content: '\e85e';
 }
 
 .icon-ic_title:before {
-  content: "\e95e";
+  content: '\e95e';
 }
 
 .icon-sp_import_contacts_white:before {
-  content: "\ea5e";
+  content: '\ea5e';
 }
 
 .icon-view-upload:before {
-  content: "\eb5e";
+  content: '\eb5e';
 }
 
 .icon-charger:before {
-  content: "\e85f";
+  content: '\e85f';
 }
 
 .icon-ic_toggle_on:before {
-  content: "\e95f";
+  content: '\e95f';
 }
 
 .icon-start_time:before {
-  content: "\ea5f";
+  content: '\ea5f';
 }
 
 .icon-ic_refresh_black:before {
-  content: "\e960";
+  content: '\e960';
 }
 
 .icon-sp_statistics_white:before {
-  content: "\ea60";
+  content: '\ea60';
 }
 
 .icon-workflow_failure:before {
-  content: "\eb60";
+  content: '\eb60';
 }
 
 .icon-category-tags:before {
-  content: "\e861";
+  content: '\e861';
 }
 
 .icon-ic-adjust-department:before {
-  content: "\e961";
+  content: '\e961';
 }
 
 .icon-subtable:before {
-  content: "\ea61";
+  content: '\ea61';
 }
 
 .icon-workflow_error:before {
-  content: "\eb61";
+  content: '\eb61';
 }
 
 .icon-chat_open:before {
-  content: "\e862";
+  content: '\e862';
 }
 
 .icon-hr_wechat:before {
-  content: "\e962";
+  content: '\e962';
 }
 
 .icon-task_custom_form1:before {
-  content: "\eb62";
+  content: '\eb62';
 }
 
 .icon-chat-bell-nopush:before {
-  content: "\e863";
+  content: '\e863';
 }
 
 .icon-ic-head:before {
-  content: "\e963";
+  content: '\e963';
 }
 
 .icon-workflow_new:before {
-  content: "\eb63";
+  content: '\eb63';
 }
 
 .icon-chat-at:before {
-  content: "\e864";
+  content: '\e864';
 }
 
 .icon-ic-bottom:before {
-  content: "\e964";
+  content: '\e964';
 }
 
 .icon-succeed-one-o:before {
-  content: "\ea64";
+  content: '\ea64';
 }
 
 .icon-workflow_failure1:before {
-  content: "\eb64";
+  content: '\eb64';
 }
 
 .icon-box_trial:before {
-  content: "\e865";
+  content: '\e865';
 }
 
 .icon-ic_toggle_off:before {
-  content: "\e965";
+  content: '\e965';
 }
 
 .icon-task_custom_watch_later:before {
-  content: "\ea65";
+  content: '\ea65';
 }
 
 .icon-project_sale:before {
-  content: "\eb65";
+  content: '\eb65';
 }
 
 .icon-chat-inputer-post:before {
-  content: "\e866";
+  content: '\e866';
 }
 
 .icon-hr_merge:before {
-  content: "\e966";
+  content: '\e966';
 }
 
 .icon-task-docs-solid:before {
-  content: "\ea66";
+  content: '\ea66';
 }
 
 .icon-workflow_info:before {
-  content: "\eb66";
+  content: '\eb66';
 }
 
 .icon-change-member:before {
-  content: "\e867";
+  content: '\e867';
 }
 
 .icon-Import-failure:before {
-  content: "\e967";
+  content: '\e967';
 }
 
 .icon-calendar-abstract:before {
-  content: "\e868";
+  content: '\e868';
 }
 
 .icon-import:before {
-  content: "\e968";
+  content: '\e968';
 }
 
 .icon-screen_normal:before {
-  content: "\ea68";
+  content: '\ea68';
 }
 
 .icon-workflow_empty:before {
-  content: "\eb68";
+  content: '\eb68';
 }
 
 .icon-in:before {
-  content: "\e969";
+  content: '\e969';
 }
 
 .icon-workflow_ea:before {
-  content: "\eb69";
+  content: '\eb69';
 }
 
 .icon-chat-unline:before {
-  content: "\e86a";
+  content: '\e86a';
 }
 
 .icon-ic-line:before {
-  content: "\e96a";
+  content: '\e96a';
 }
 
 .icon-task-copy:before {
-  content: "\ea6a";
+  content: '\ea6a';
 }
 
 .icon-workflow_email:before {
-  content: "\eb6a";
+  content: '\eb6a';
 }
 
 .icon-chatnetwork-type4:before {
-  content: "\e86b";
+  content: '\e86b';
 }
 
 .icon-ic-top:before {
-  content: "\e96b";
+  content: '\e96b';
 }
 
 .icon-star-hollow2:before {
-  content: "\ea6b";
+  content: '\ea6b';
 }
 
 .icon-user_Review:before {
-  content: "\eb6b";
+  content: '\eb6b';
 }
 
 .icon-chat:before {
-  content: "\e86c";
+  content: '\e86c';
 }
 
 .icon-ic-statistics:before {
-  content: "\e96c";
+  content: '\e96c';
 }
 
 .icon-task-star2:before {
-  content: "\eb6c";
+  content: '\eb6c';
 }
 
 .icon-chatnetwork-type2:before {
-  content: "\e86d";
+  content: '\e86d';
 }
 
 .icon-Import-success:before {
-  content: "\e96d";
+  content: '\e96d';
 }
 
 .icon-task-extension:before {
-  content: "\ea6d";
+  content: '\ea6d';
 }
 
 .icon-widgetdownload:before {
-  content: "\eb6d";
+  content: '\eb6d';
 }
 
 .icon-chatGroupRightExtension:before {
-  content: "\e86e";
+  content: '\e86e';
 }
 
 .icon-ic-worksheet-tag:before {
-  content: "\e96e";
+  content: '\e96e';
 }
 
 .icon-screen_active:before {
-  content: "\ea6e";
+  content: '\ea6e';
 }
 
 .icon-saveToKnowledge:before {
-  content: "\eb6e";
+  content: '\eb6e';
 }
 
 .icon-chatnetwork-type6:before {
-  content: "\e86f";
+  content: '\e86f';
 }
 
 .icon-inbox:before {
-  content: "\e96f";
+  content: '\e96f';
 }
 
 .icon-search-minus:before {
-  content: "\ea6f";
+  content: '\ea6f';
 }
 
 .icon-score-up:before {
-  content: "\eb6f";
+  content: '\eb6f';
 }
 
 .icon-chatnetwork-type5:before {
-  content: "\e870";
+  content: '\e870';
 }
 
 .icon-install_client:before {
-  content: "\e970";
+  content: '\e970';
 }
 
 .icon-plus:before {
-  content: "\ea70";
+  content: '\ea70';
 }
 
 .icon-workflow_ok:before {
-  content: "\eb70";
+  content: '\eb70';
 }
 
 .icon-chat-shake:before {
-  content: "\e871";
+  content: '\e871';
 }
 
 .icon-inbox2:before {
-  content: "\e971";
+  content: '\e971';
 }
 
 .icon-poll:before {
-  content: "\ea71";
+  content: '\ea71';
 }
 
 .icon-score-up2:before {
-  content: "\eb71";
+  content: '\eb71';
 }
 
 .icon-check_circle:before {
-  content: "\e872";
+  content: '\e872';
 }
 
 .icon-info:before {
-  content: "\e972";
+  content: '\e972';
 }
 
 .icon-sendingl_box:before {
-  content: "\ea72";
+  content: '\ea72';
 }
 
 .icon-task-color:before {
-  content: "\eb72";
+  content: '\eb72';
 }
 
 .icon-calendar-task:before {
-  content: "\e873";
+  content: '\e873';
 }
 
 .icon-send_8:before {
-  content: "\ea73";
+  content: '\ea73';
 }
 
 .icon-weibo:before {
-  content: "\eb73";
+  content: '\eb73';
 }
 
 .icon-checkbox_01:before {
-  content: "\e874";
+  content: '\e874';
 }
 
 .icon-ic-colwidth:before {
-  content: "\e974";
+  content: '\e974';
 }
 
 .icon-screen_9:before {
-  content: "\ea74";
+  content: '\ea74';
 }
 
 .icon-score:before {
-  content: "\eb74";
+  content: '\eb74';
 }
 
 .icon-blogs:before {
-  content: "\e875";
+  content: '\e875';
 }
 
 .icon-initiate_chat:before {
-  content: "\e975";
+  content: '\e975';
 }
 
 .icon-send-mobilemessage:before {
-  content: "\ea75";
+  content: '\ea75';
 }
 
 .icon-task:before {
-  content: "\eb75";
+  content: '\eb75';
 }
 
 .icon-circulated:before {
-  content: "\e876";
+  content: '\e876';
 }
 
 .icon-insert_photo_21:before {
-  content: "\e976";
+  content: '\e976';
 }
 
 .icon-task-empty:before {
-  content: "\ea76";
+  content: '\ea76';
 }
 
 .icon-screen_2:before {
-  content: "\eb76";
+  content: '\eb76';
 }
 
 .icon-close:before {
-  content: "\e877";
+  content: '\e877';
 }
 
 .icon-inbox-sysmessage:before {
-  content: "\e977";
+  content: '\e977';
 }
 
 .icon-clear_1:before {
-  content: "\e878";
+  content: '\e878';
 }
 
 .icon-inbox-calander:before {
-  content: "\e978";
+  content: '\e978';
 }
 
 .icon-self:before {
-  content: "\ea78";
+  content: '\ea78';
 }
 
 .icon-wc-sysmsg:before {
-  content: "\eb78";
+  content: '\eb78';
 }
 
 .icon-button-edit:before {
-  content: "\e879";
+  content: '\e879';
 }
 
 .icon-insect_24:before {
-  content: "\e979";
+  content: '\e979';
 }
 
 .icon-sidebar_hr:before {
-  content: "\ea79";
+  content: '\ea79';
 }
 
 .icon-weixin:before {
-  content: "\eb79";
+  content: '\eb79';
 }
 
 .icon-close-border:before {
-  content: "\e87a";
+  content: '\e87a';
 }
 
 .icon-invite-email-circle:before {
-  content: "\e97a";
+  content: '\e97a';
 }
 
 .icon-task_custom_position:before {
-  content: "\ea7a";
+  content: '\ea7a';
 }
 
 .icon-to-task-circle:before {
-  content: "\eb7a";
+  content: '\eb7a';
 }
 
 .icon-check_work_attendance_color:before {
-  content: "\e87b";
+  content: '\e87b';
 }
 
 .icon-interrupt_button:before {
-  content: "\e97b";
+  content: '\e97b';
 }
 
 .icon-sidebar_video_tutorial:before {
-  content: "\ea7b";
+  content: '\ea7b';
 }
 
 .icon-to-wechat-circle:before {
-  content: "\eb7b";
+  content: '\eb7b';
 }
 
 .icon-post-circle-o:before {
-  content: "\ea7c";
+  content: '\ea7c';
 }
 
 .icon-workflow_role:before {
-  content: "\eb7c";
+  content: '\eb7c';
 }
 
 .icon-closeelement-bg-circle:before {
-  content: "\e87d";
+  content: '\e87d';
 }
 
 .icon-install:before {
-  content: "\e97d";
+  content: '\e97d';
 }
 
 .icon-sidebar_knowledge:before {
-  content: "\ea7d";
+  content: '\ea7d';
 }
 
 .icon-uniD015:before {
-  content: "\eb7d";
+  content: '\eb7d';
 }
 
 .icon-invite_members:before {
-  content: "\e97e";
+  content: '\e97e';
 }
 
 .icon-arrow-right-border:before {
-  content: "\ea7e";
+  content: '\ea7e';
 }
 
 .icon-workflow_batch:before {
-  content: "\eb7e";
+  content: '\eb7e';
 }
 
 .icon-company:before {
-  content: "\e87f";
+  content: '\e87f';
 }
 
 .icon-invite_others:before {
-  content: "\e97f";
+  content: '\e97f';
 }
 
 .icon-sidebar_map:before {
-  content: "\ea7f";
+  content: '\ea7f';
 }
 
 .icon-workflow_search:before {
-  content: "\eb7f";
+  content: '\eb7f';
 }
 
 .icon-compact:before {
-  content: "\e880";
+  content: '\e880';
 }
 
 .icon-invite-email:before {
-  content: "\e980";
+  content: '\e980';
 }
 
 .icon-task-new-fullscreen:before {
-  content: "\ea80";
+  content: '\ea80';
 }
 
 .icon-workflow_task:before {
-  content: "\eb80";
+  content: '\eb80';
 }
 
 .icon-completion_time:before {
-  content: "\e881";
+  content: '\e881';
 }
 
 .icon-invite-ding:before {
-  content: "\e981";
+  content: '\e981';
 }
 
 .icon-sideslip_right:before {
-  content: "\ea81";
+  content: '\ea81';
 }
 
 .icon-workflow_sms:before {
-  content: "\eb81";
+  content: '\eb81';
 }
 
 .icon-content_paste2:before {
-  content: "\e882";
+  content: '\e882';
 }
 
 .icon-install_mobile-_terminal:before {
-  content: "\e982";
+  content: '\e982';
 }
 
 .icon-sidebar-start:before {
-  content: "\ea82";
+  content: '\ea82';
 }
 
 .icon-to-tocalendar:before {
-  content: "\eb82";
+  content: '\eb82';
 }
 
 .icon-content_copy:before {
-  content: "\e883";
+  content: '\e883';
 }
 
 .icon-invite-phone:before {
-  content: "\e983";
+  content: '\e983';
 }
 
 .icon-task-new-detail:before {
-  content: "\ea83";
+  content: '\ea83';
 }
 
 .icon-workflow_suspend:before {
-  content: "\eb83";
+  content: '\eb83';
 }
 
 .icon-post-circle:before {
-  content: "\ea84";
+  content: '\ea84';
 }
 
 .icon-workflow_help:before {
-  content: "\eb84";
+  content: '\eb84';
 }
 
 .icon-control_point:before {
-  content: "\e885";
+  content: '\e885';
 }
 
 .icon-invite-phone-circle:before {
-  content: "\e985";
+  content: '\e985';
 }
 
 .icon-sideslip_left:before {
-  content: "\ea85";
+  content: '\ea85';
 }
 
 .icon-workflow_field:before {
-  content: "\eb85";
+  content: '\eb85';
 }
 
 .icon-countersign:before {
-  content: "\e886";
+  content: '\e886';
 }
 
 .icon-invite-link-circle:before {
-  content: "\e986";
+  content: '\e986';
 }
 
 .icon-task-new-project:before {
-  content: "\ea86";
+  content: '\ea86';
 }
 
 .icon-upload_pictures:before {
-  content: "\eb86";
+  content: '\eb86';
 }
 
 .icon-chatnetwork-type3:before {
-  content: "\e887";
+  content: '\e887';
 }
 
 .icon-invite-link:before {
-  content: "\e987";
+  content: '\e987';
 }
 
 .icon-lock:before {
-  content: "\ea87";
+  content: '\ea87';
 }
 
 .icon-task-leave:before {
-  content: "\eb87";
+  content: '\eb87';
 }
 
 .icon-copy_custom:before {
-  content: "\e888";
+  content: '\e888';
 }
 
 .icon-invite-qq:before {
-  content: "\e988";
+  content: '\e988';
 }
 
 .icon-task-participate:before {
-  content: "\ea88";
+  content: '\ea88';
 }
 
 .icon-task-later:before {
-  content: "\eb88";
+  content: '\eb88';
 }
 
 .icon-create-network:before {
-  content: "\e889";
+  content: '\e889';
 }
 
 .icon-invite-qrcode:before {
-  content: "\e989";
+  content: '\e989';
 }
 
 .icon-worksheet_fall:before {
-  content: "\eb89";
+  content: '\eb89';
 }
 
 .icon-task-new-exit:before {
-  content: "\ea8a";
+  content: '\ea8a';
 }
 
 .icon-task-new-no-locked:before {
-  content: "\eb8a";
+  content: '\eb8a';
 }
 
 .icon-createFolder:before {
-  content: "\e88b";
+  content: '\e88b';
 }
 
 .icon-kc-download:before {
-  content: "\e98b";
+  content: '\e98b';
 }
 
 .icon-task-quick-stage:before {
-  content: "\ea8b";
+  content: '\ea8b';
 }
 
 .icon-workflow_find:before {
-  content: "\eb8b";
+  content: '\eb8b';
 }
 
 .icon-chat-session:before {
-  content: "\e88c";
+  content: '\e88c';
 }
 
 .icon-chat_retract:before {
-  content: "\e88d";
+  content: '\e88d';
 }
 
 .icon-task-responsible:before {
-  content: "\ea8d";
+  content: '\ea8d';
 }
 
 .icon-credit-card:before {
-  content: "\e88e";
+  content: '\e88e';
 }
 
 .icon-invite:before {
-  content: "\e98e";
+  content: '\e98e';
 }
 
 .icon-task-replace:before {
-  content: "\ea8e";
+  content: '\ea8e';
 }
 
 .icon-custom_-page_delete:before {
-  content: "\e88f";
+  content: '\e88f';
 }
 
 .icon-kc-view:before {
-  content: "\e98f";
+  content: '\e98f';
 }
 
 .icon-worksheet_filter:before {
-  content: "\eb8f";
+  content: '\eb8f';
 }
 
 .icon-custom_actions:before {
-  content: "\e890";
+  content: '\e890';
 }
 
 .icon-task_custom_text-box:before {
-  content: "\ea90";
+  content: '\ea90';
 }
 
 .icon-workflow_branch:before {
-  content: "\eb90";
+  content: '\eb90';
 }
 
 .icon-crown:before {
-  content: "\e891";
+  content: '\e891';
 }
 
 .icon-kc-disable-download:before {
-  content: "\e991";
+  content: '\e991';
 }
 
 .icon-task-label:before {
-  content: "\eb91";
+  content: '\eb91';
 }
 
 .icon-calendar-annex:before {
-  content: "\e892";
+  content: '\e892';
 }
 
 .icon-task-select-other:before {
-  content: "\ea92";
+  content: '\ea92';
 }
 
 .icon-task-all:before {
-  content: "\eb92";
+  content: '\eb92';
 }
 
 .icon-custom_book:before {
-  content: "\e893";
+  content: '\e893';
 }
 
 .icon-kanban:before {
-  content: "\e993";
+  content: '\e993';
 }
 
 .icon-task-setting_promet:before {
-  content: "\ea93";
+  content: '\ea93';
 }
 
 .icon-workflow_cancel:before {
-  content: "\eb93";
+  content: '\eb93';
 }
 
 .icon-custom_assignment:before {
-  content: "\e894";
+  content: '\e894';
 }
 
 .icon-knowledge-message:before {
-  content: "\e994";
+  content: '\e994';
 }
 
 .icon-task-show-tree:before {
-  content: "\ea94";
+  content: '\ea94';
 }
 
 .icon-workflow_function:before {
-  content: "\eb94";
+  content: '\eb94';
 }
 
 .icon-custom_assessment:before {
-  content: "\e895";
+  content: '\e895';
 }
 
 .icon-invite-wechat:before {
-  content: "\e995";
+  content: '\e995';
 }
 
 .icon-task-soon:before {
-  content: "\eb95";
+  content: '\eb95';
 }
 
 .icon-custom_dashboard:before {
-  content: "\e896";
+  content: '\e896';
 }
 
 .icon-knowledge-log:before {
-  content: "\e996";
+  content: '\e996';
 }
 
 .icon-workflow_under_review:before {
-  content: "\eb96";
+  content: '\eb96';
 }
 
 .icon-content-copy:before {
-  content: "\e897";
+  content: '\e897';
 }
 
 .icon-knowledge-cloud:before {
-  content: "\e997";
+  content: '\e997';
 }
 
 .icon-task-signal:before {
-  content: "\ea97";
+  content: '\ea97';
 }
 
 .icon-custom_add_circle:before {
-  content: "\e898";
+  content: '\e898';
 }
 
 .icon-knowledge-upload:before {
-  content: "\e998";
+  content: '\e998';
 }
 
 .icon-chat-vip:before {
-  content: "\e899";
+  content: '\e899';
 }
 
 .icon-knowledge-return:before {
-  content: "\e999";
+  content: '\e999';
 }
 
 .icon-custom_featured_play_list:before {
-  content: "\e89a";
+  content: '\e89a';
 }
 
 .icon-maximizing_a2:before {
-  content: "\ea9a";
+  content: '\ea9a';
 }
 
 .icon-custom_chrome_reader_mode:before {
-  content: "\e89b";
+  content: '\e89b';
 }
 
 .icon-knowledge_file:before {
-  content: "\e99b";
+  content: '\e99b';
 }
 
 .icon-star-hollow:before {
-  content: "\ea9b";
+  content: '\ea9b';
 }
 
 .icon-turnLeft:before {
-  content: "\eb9b";
+  content: '\eb9b';
 }
 
 .icon-custom_folder:before {
-  content: "\e89c";
+  content: '\e89c';
 }
 
 .icon-knowledgeMessage:before {
-  content: "\e99c";
+  content: '\e99c';
 }
 
 .icon-sp_month_white:before {
-  content: "\ea9c";
+  content: '\ea9c';
 }
 
 .icon-custom_grid_on:before {
-  content: "\e89d";
+  content: '\e89d';
 }
 
 .icon-knowledge-open:before {
-  content: "\e99d";
+  content: '\e99d';
 }
 
 .icon-task-new-copy:before {
-  content: "\eb9d";
+  content: '\eb9d';
 }
 
 .icon-custom_insert_photo:before {
-  content: "\e89e";
+  content: '\e89e';
 }
 
 .icon-knowledge-more-folder:before {
-  content: "\e99e";
+  content: '\e99e';
 }
 
 .icon-maximizing_a:before {
-  content: "\ea9e";
+  content: '\ea9e';
 }
 
 .icon-workflow_hide:before {
-  content: "\eb9e";
+  content: '\eb9e';
 }
 
 .icon-custom_layers:before {
-  content: "\e89f";
+  content: '\e89f';
 }
 
 .icon-kc-hover-download:before {
-  content: "\e99f";
+  content: '\e99f';
 }
 
 .icon-public-folder-hidden:before {
-  content: "\ea9f";
+  content: '\ea9f';
 }
 
 .icon-view:before {
-  content: "\eb9f";
+  content: '\eb9f';
 }
 
 .icon-knowledge1:before {
-  content: "\e9a0";
+  content: '\e9a0';
 }
 
 .icon-workflow_notice:before {
-  content: "\eba0";
+  content: '\eba0';
 }
 
 .icon-custom_local_offer:before {
-  content: "\e8a1";
+  content: '\e8a1';
 }
 
 .icon-knowledge-recycle:before {
-  content: "\e9a1";
+  content: '\e9a1';
 }
 
 .icon-cancel:before {
-  content: "\e8a2";
+  content: '\e8a2';
 }
 
 .icon-qr_code_19:before {
-  content: "\eaa2";
+  content: '\eaa2';
 }
 
 .icon-task-stage:before {
-  content: "\eba2";
+  content: '\eba2';
 }
 
 .icon-clock:before {
-  content: "\e8a3";
+  content: '\e8a3';
 }
 
 .icon-limit-othermember:before {
-  content: "\e9a3";
+  content: '\e9a3';
 }
 
 .icon-workflow_update:before {
-  content: "\eba3";
+  content: '\eba3';
 }
 
 .icon-custom_local_mall:before {
-  content: "\e8a4";
+  content: '\e8a4';
 }
 
 .icon-laptop_mac:before {
-  content: "\e9a4";
+  content: '\e9a4';
 }
 
 .icon-score-down:before {
-  content: "\eaa4";
+  content: '\eaa4';
 }
 
 .icon-task-folder-slide-choose:before {
-  content: "\eba4";
+  content: '\eba4';
 }
 
 .icon-custom_store:before {
-  content: "\e8a5";
+  content: '\e8a5';
 }
 
 .icon-lightning_13:before {
-  content: "\e9a5";
+  content: '\e9a5';
 }
 
 .icon-sync:before {
-  content: "\eaa5";
+  content: '\eaa5';
 }
 
 .icon-task-folder-message:before {
-  content: "\eba5";
+  content: '\eba5';
 }
 
 .icon-custom_widgets:before {
-  content: "\e8a6";
+  content: '\e8a6';
 }
 
 .icon-mobile_phone:before {
-  content: "\e9a6";
+  content: '\e9a6';
 }
 
 .icon-task_add-02:before {
-  content: "\eba6";
+  content: '\eba6';
 }
 
 .icon-custom_style:before {
-  content: "\e8a7";
+  content: '\e8a7';
 }
 
 .icon-minus:before {
-  content: "\e9a7";
+  content: '\e9a7';
 }

@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const scheduleJobLog = {
+var scheduleJobLog = {
   /**
    * 获得定时任务日志
    *

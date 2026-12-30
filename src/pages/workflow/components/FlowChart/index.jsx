@@ -1,34 +1,35 @@
-import React, { Component, Fragment, memo } from 'react';
+import React, { Component, createRef, Fragment, memo } from 'react';
 import { Popup } from 'antd-mobile';
 import cx from 'classnames';
+import domtoimage from 'dom-to-image';
+import { saveAs } from 'file-saver';
 import _ from 'lodash';
-import { string } from 'prop-types';
+import moment from 'moment';
+import { arrayOf, object, string } from 'prop-types';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Modal, Tooltip } from 'ming-ui/antd-components';
 import flowNode from '../../api/flowNode';
+import iconFontUrl from 'src/common/mdcss/iconfont/iconfont.woff2';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getTranslateInfo } from 'src/utils/services/app';
 import nodeModules from '../../WorkflowSettings/EditFlow/nodeModules';
 import { NODE_TYPE } from '../../WorkflowSettings/enum';
 import { getSameLevelIds } from '../../WorkflowSettings/utils';
+import {
+  END_ID,
+  getExecutionStatus,
+  getFlowLines,
+  getReturnRoutes,
+  GOTO_LINE_GAP,
+  measureFlowChart,
+  normalizeFlowExecution,
+} from './executionPaths';
 import '../../WorkflowSettings/EditFlow/index.less';
 import './index.less';
 
 const Start = styled.div`
   padding: 0 0 32px 0 !important;
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    margin: auto;
-    width: 1px;
-    height: 100%;
-    background-color: var(--color-text-placeholder);
-  }
   .flexRow {
     height: 40px;
     background: var(--color-background-primary);
@@ -71,12 +72,30 @@ const Legend = styled.div`
   }
 `;
 
+async function getIconFontDataUrl() {
+  if (iconFontUrl.startsWith('data:')) return iconFontUrl;
+
+  const response = await fetch(iconFontUrl);
+  if (!response.ok) throw new Error('Unable to load the flow chart icon font');
+  const font = await response.blob();
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(font);
+  });
+}
+
 export class FlowChart extends Component {
   static propTypes = {
     appId: string.isRequired,
     processId: string.isRequired,
     instanceId: string.isRequired,
     selectNodeId: string,
+    currentNodeIds: arrayOf(string),
+    works: arrayOf(object),
+    processName: string,
   };
 
   state = {
@@ -86,7 +105,53 @@ export class FlowChart extends Component {
     flowNodeMap: {},
     execIds: [],
     execPendingIds: [],
+    predictedGotoIds: new Set(),
+    lines: [],
+    canvasWidth: 0,
+    canvasHeight: 0,
     execLineComplete: false,
+    downloading: false,
+  };
+
+  chartRef = createRef();
+  viewportRef = createRef();
+
+  downloadChart = async () => {
+    const content = this.chartRef.current;
+    if (!content || !this.state.execLineComplete || this.state.downloading) return;
+
+    const filename = `${this.props.processName || _l('流转图')}_${moment().format('YYYYMMDDHHmm')}.png`;
+    this.setState({ downloading: true });
+    let fontStyle;
+
+    try {
+      const fontDataUrl = await getIconFontDataUrl();
+      if (this.chartRef.current !== content) return;
+
+      // CDN 样式表无法通过 CSSOM 读取，将图标字体随流转图一起克隆到导出图片。
+      fontStyle = content.ownerDocument.createElement('style');
+      fontStyle.textContent = `@font-face { font-family: MD_Icon; src: url("${fontDataUrl}") format("woff2"); }`;
+      content.appendChild(fontStyle);
+      // 仅停用页面上的临时样式表，克隆会保留其字体定义。
+      if (fontStyle.sheet) fontStyle.sheet.disabled = true;
+
+      const paddingTop = 24;
+      const blob = await domtoimage.toBlob(content, {
+        width: Math.max(content.offsetWidth, content.scrollWidth),
+        height: Math.max(content.offsetHeight, content.scrollHeight) + paddingTop,
+        bgcolor: getComputedStyle(content).getPropertyValue('--color-background-secondary').trim(),
+        filter: node => !node.classList?.contains('flowChartLineMotion'),
+        // 克隆时 SVG 的计算位置已固定，整体平移留白，避免 padding 只推移卡片。
+        style: { transform: `translateY(${paddingTop}px)`, margin: '0', boxSizing: 'border-box' },
+      });
+      if (!blob) throw new Error('Empty flow chart image');
+      saveAs(blob, filename);
+    } catch {
+      alert(_l('下载失败，请稍后重试'), 2);
+    } finally {
+      fontStyle?.remove();
+      if (this.chartRef.current) this.setState({ downloading: false });
+    }
   };
 
   componentDidMount() {
@@ -97,186 +162,72 @@ export class FlowChart extends Component {
         parentId: result.parentId,
         startEventId: result.startEventId,
         flowNodeMap: result.flowNodeMap,
-        execIds: result.execIds,
-        execPendingIds: result.execPendingIds,
+        ...normalizeFlowExecution(result),
       });
     });
   }
 
-  componentDidUpdate() {
-    const { execIds, execPendingIds } = this.state;
+  componentDidUpdate(prevProps, prevState) {
+    const content = this.chartRef.current;
+    if (!content) return;
 
-    if (!this.state.execLineComplete) {
-      this.changeScreenWidth();
-      this.setViewCenter();
-      this.renderLine(execIds);
-      this.renderLine(execPendingIds, true);
+    if (!prevState.execLineComplete && this.state.execLineComplete) {
+      const viewport = this.viewportRef.current;
+      viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+    }
+
+    if (prevState.flowNodeMap !== this.state.flowNodeMap) {
+      this.updateExecutionLines();
       this.fullDisplay();
-      this.setState({ execLineComplete: true });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        this.lineObserver?.disconnect();
+        this.lineObserver = new ResizeObserver(this.updateExecutionLines);
+        this.lineObserver.observe(content);
+      }
+    } else if (
+      prevProps.selectNodeId !== this.props.selectNodeId ||
+      prevProps.currentNodeIds !== this.props.currentNodeIds ||
+      prevProps.works !== this.props.works ||
+      prevState.scale !== this.state.scale
+    ) {
+      this.updateExecutionLines();
     }
   }
 
-  changeScreenWidth() {
-    const $box = $('.flowChartModal .workflowEdit');
-    const $content = $box.find('.workflowEditContent');
-    let maxWidth = $box.width();
-
-    $content.find('> .flexColumn > .workflowBranch').map((i, item) => {
-      if (maxWidth < $(item).innerWidth()) {
-        maxWidth = $(item).innerWidth();
-      }
-    });
-
-    $content.width(maxWidth);
+  componentWillUnmount() {
+    this.lineObserver?.disconnect();
   }
 
-  setViewCenter() {
-    const box = $('.flowChartModal .workflowEdit')[0] || {};
-    const scrollWidth = box.scrollWidth;
-    const width = box.clientWidth;
+  updateExecutionLines = () => {
+    const content = this.chartRef.current;
+    if (!content) return;
 
-    if (scrollWidth > width) {
-      $('.flowChartModal .workflowEdit').scrollLeft((scrollWidth - width) / 2);
+    const { startEventId, flowNodeMap, execIds, execPendingIds, predictedGotoIds } = this.state;
+    const status = getExecutionStatus(execIds, execPendingIds, this.props.currentNodeIds);
+    const bounds = measureFlowChart(content, status, this.props.selectNodeId);
+    if (!bounds) return;
+
+    const lines = getFlowLines({
+      nodes: flowNodeMap,
+      startId: startEventId,
+      status,
+      predictedGotoIds,
+      workNodeIds: this.props.works?.map(work => work?.flowNode?.id),
+      ...bounds,
+    });
+    const canvasWidth = Math.max(content.offsetWidth, content.scrollWidth);
+    const canvasHeight = Math.max(content.offsetHeight, content.scrollHeight);
+
+    if (
+      !this.state.execLineComplete ||
+      this.state.canvasWidth !== canvasWidth ||
+      this.state.canvasHeight !== canvasHeight ||
+      !_.isEqual(this.state.lines, lines)
+    ) {
+      this.setState({ lines, canvasWidth, canvasHeight, execLineComplete: true });
     }
-  }
-
-  /**
-   * 渲染线
-   */
-  renderLine(ids, isPending = false) {
-    const { selectNodeId } = this.props;
-    const { flowNodeMap, execIds, execPendingIds } = this.state;
-
-    ids.forEach((id, index) => {
-      const $el = $(`.flowChartModal .workflowBox[data-id=${id}]`);
-
-      if (isPending) {
-        $(`.flowChartModal .workflowBox[data-id=${id}],.workflowBranch[data-id=${id}]`).addClass('workflowBoxPending');
-      } else {
-        $el.parent().addClass('executed');
-      }
-
-      // 已执行的高亮
-      if (!isPending || id === selectNodeId) {
-        $el.find('> .workflowItem').removeClass('workflowItemDisabled');
-      }
-
-      if (flowNodeMap[id].typeId === NODE_TYPE.BRANCH) {
-        const { flowIds, gatewayType } = flowNodeMap[id];
-        const $branchEl = $(`.flowChartModal .workflowBranch[data-id=${id}]`).toggleClass(
-          'workflowInclusionBranch',
-          gatewayType === 1,
-        );
-        const branchWidth = $branchEl.innerWidth();
-        const branchRect = $branchEl[0].getBoundingClientRect();
-        // 弹窗动画和画布缩放都会影响屏幕坐标，连线样式需还原为布局尺寸。
-        const renderedScale = branchRect.width / branchWidth;
-        const branchCenter = branchRect.left + branchRect.width / 2;
-
-        if (index === ids.length - 1) {
-          $branchEl
-            .siblings('.workflowLineBtn')
-            .toggleClass('workflowBoxPending', isPending)
-            .append('<div class="workflowExecLine" />');
-
-          return;
-        }
-
-        // 包含分支最后一个经过节点id
-        let lastId;
-
-        if (gatewayType === 1) {
-          flowIds.forEach(o => {
-            if (_.includes(ids, o)) {
-              lastId = o;
-            }
-          });
-        }
-
-        const $nextEl = $(`.flowChartModal .workflowBox[data-id=${ids[index + 1]}]`);
-        const nextRect = $nextEl[0].getBoundingClientRect();
-        const diffWidth = (branchCenter - (nextRect.left + nextRect.width / 2)) / renderedScale;
-        let moreBranchWidth = 0;
-
-        // 经过分支多个补充宽度
-        if (lastId && lastId !== ids[index + 1]) {
-          const $lastEl = $(`.flowChartModal .workflowBox[data-id=${lastId}]`);
-          const lastRect = $lastEl[0].getBoundingClientRect();
-          const lastDiffWidth = (branchCenter - (lastRect.left + lastRect.width / 2)) / renderedScale;
-
-          if (diffWidth > 0 && lastDiffWidth < 0) {
-            moreBranchWidth = Math.abs(lastDiffWidth);
-          } else if (diffWidth < 0 && lastDiffWidth < 0) {
-            moreBranchWidth = Math.abs(lastDiffWidth) - Math.abs(diffWidth);
-          }
-        }
-
-        const lineStyle = `width: ${Math.abs(diffWidth) + 2 + moreBranchWidth}px;margin-left:${
-          diffWidth > 0 ? `${Math.ceil(branchWidth / 2 - diffWidth) - 1}px;` : `${Math.floor(branchWidth / 2) - 1}px;`
-        }`;
-
-        $branchEl.prepend(`<div class="workflowExecTopLine" style="${lineStyle}" />`);
-      } else {
-        $el.prepend('<div class="workflowExecLine" />');
-      }
-
-      // 分支下线
-      if (flowNodeMap[id].typeId !== NODE_TYPE.BRANCH && !flowNodeMap[id].nextId) {
-        ids
-          .slice(0, index)
-          .concat(isPending ? execIds : [])
-          .reverse()
-          .forEach(key => {
-            if (
-              flowNodeMap[key].typeId === NODE_TYPE.BRANCH &&
-              (_.includes(['', '99'], flowNodeMap[key].nextId) ||
-                (!isPending && (!execPendingIds.length || _.includes(execPendingIds, flowNodeMap[key].nextId))) ||
-                isPending)
-            ) {
-              const $branchEl = $(`.flowChartModal .workflowBranch[data-id=${key}]`);
-              const $btn = $branchEl.siblings('.workflowLineBtn');
-              let nextIsPadding = false;
-
-              if (
-                (flowNodeMap[key].nextId === '99' && !!execPendingIds.length) ||
-                _.includes(execPendingIds, flowNodeMap[key].nextId)
-              ) {
-                nextIsPadding = true;
-              }
-
-              if (!$branchEl.find('> .workflowExecBottomLine').length) {
-                $branchEl.toggleClass(
-                  'workflowBoxBranchPending',
-                  _.includes(execIds, flowNodeMap[key].nextId) ? false : isPending || nextIsPadding,
-                );
-                $branchEl.append(
-                  `<div class="workflowExecBottomLine" style="${$branchEl
-                    .find('> .workflowExecTopLine')
-                    .attr('style')}"/>`,
-                );
-              }
-
-              if (!$btn.find('> .workflowExecLine').length) {
-                $btn
-                  .toggleClass(
-                    'workflowBoxPending',
-                    _.includes(execIds, flowNodeMap[key].nextId) ? false : isPending || nextIsPadding,
-                  )
-                  .append('<div class="workflowExecLine" />');
-              }
-
-              $branchEl.find('.workflowExecLine').eq(0).closest('.flexColumn').addClass('workflowExecBeforeLine');
-            }
-          });
-      }
-    });
-
-    $('.workflowExecLine').each((item, el) => {
-      const $el = $(el);
-
-      $el.height(_.max([$el.closest('.executed').innerHeight(), $el.closest('.workflowBoxPending').innerHeight()]));
-    });
-  }
+  };
 
   /**
    * 渲染节点卡片
@@ -287,11 +238,13 @@ export class FlowChart extends Component {
     return getSameLevelIds(data, firstId, excludeFirstId).map(id => {
       const item = data[id];
 
-      if (!item || !_.includes([NODE_TYPE.BRANCH, NODE_TYPE.APPROVAL, NODE_TYPE.WRITE, NODE_TYPE.CC], item.typeId))
+      if (
+        !item ||
+        !_.includes([NODE_TYPE.BRANCH, NODE_TYPE.APPROVAL, NODE_TYPE.WRITE, NODE_TYPE.CC, NODE_TYPE.GOTO], item.typeId)
+      )
         return null;
 
       const props = {
-        key: id,
         processId,
         data,
         item: {
@@ -304,7 +257,7 @@ export class FlowChart extends Component {
 
       const NodeComponent = nodeModules[item.typeId];
 
-      return <NodeComponent {...props} />;
+      return <NodeComponent key={id} {...props} />;
     });
   };
 
@@ -312,54 +265,101 @@ export class FlowChart extends Component {
    * 完整显示
    */
   fullDisplay = () => {
-    const $content = $('.flowChartModal .workflowEdit')[0];
+    const content = this.chartRef.current;
+    const viewport = this.viewportRef.current;
+    if (!content || !viewport?.clientHeight) return;
 
-    if ($content.clientHeight < $content.scrollHeight) {
-      let scale = Math.floor((($content.clientHeight / $content.scrollHeight) * this.state.scale) / 10) * 10;
-
-      if (scale <= 50) scale = 50;
-      if (scale >= 100) scale = 100;
-
-      this.setState({ scale });
-    }
+    const top = parseFloat(getComputedStyle(content.parentElement).marginTop) || 0;
+    const height = Math.max(content.offsetHeight, content.scrollHeight);
+    const scale = _.clamp(Math.floor(((viewport.clientHeight - top) / height) * 10) * 10, 50, 100);
+    if (scale !== this.state.scale) this.setState({ scale });
   };
 
   render() {
-    const { processId } = this.props;
-    const { scale, startEventId, flowNodeMap, execPendingIds } = this.state;
+    const { processId, currentNodeIds = [] } = this.props;
+    const {
+      scale,
+      startEventId,
+      flowNodeMap,
+      execIds,
+      execPendingIds,
+      lines,
+      canvasWidth,
+      canvasHeight,
+      execLineComplete,
+      downloading,
+    } = this.state;
+    const zoom = scale / 100;
     const isMobile = browserIsMobile();
+    const returnRoutes = getReturnRoutes(flowNodeMap, getExecutionStatus(execIds, execPendingIds, currentNodeIds));
+    const returnPadding = returnRoutes.length
+      ? 100 + Math.max(...returnRoutes.map(route => route.lane)) * GOTO_LINE_GAP
+      : 0;
 
     return (
-      <div className="workflowEdit flexRow workflowEditRelease flex">
+      <div ref={this.viewportRef} className="workflowEdit flexRow workflowEditRelease flex flowChartViewport">
         {!startEventId ? (
           <LoadDiv />
         ) : (
           <div
-            className="workflowEditContent"
+            className="flowChartStage"
             style={{
-              marginLeft: 'auto',
-              marginRight: 'auto',
-              transform: `scale(${scale / 100})`,
-              transformOrigin: 'center top',
+              width: canvasWidth ? Math.ceil(canvasWidth * zoom) : undefined,
+              height: canvasHeight ? Math.ceil(canvasHeight * zoom) : undefined,
             }}
           >
-            <div className="flexColumn">
-              <Start className="workflowBox" data-id={startEventId}>
-                <div className="flexRow alignItemsCenter Font14 bold textPrimary">
-                  <span>
-                    <Icon type="approval" />
-                  </span>
-                  {_l('流程开始')}
-                </div>
-              </Start>
-            </div>
-            {this.renderNode({ processId, data: flowNodeMap, firstId: startEventId, excludeFirstId: true })}
-            <div className="flexColumn">
-              <div className="workflowBox pTop0 mBottom20" data-id="99">
-                <End className={cx('Font14 bold', execPendingIds.length ? 'textDisabled' : 'textSecondary')}>
-                  <div>{_l('结束')}</div>
-                </End>
+            <div
+              ref={this.chartRef}
+              className="workflowEditContent"
+              style={{ transform: `scale(${zoom})`, paddingInline: returnPadding || undefined }}
+            >
+              <div className="flexColumn">
+                <Start className="workflowBox" data-id={startEventId}>
+                  <div className="flexRow alignItemsCenter Font14 bold textPrimary">
+                    <span>
+                      <Icon type="approval" />
+                    </span>
+                    {_l('流程开始')}
+                  </div>
+                </Start>
               </div>
+              {this.renderNode({ processId, data: flowNodeMap, firstId: startEventId, excludeFirstId: true })}
+              <div className="flexColumn">
+                <div className="workflowBox pTop0 mBottom20" data-id={END_ID}>
+                  <End
+                    className={cx(
+                      'Font14 bold',
+                      execPendingIds.length || currentNodeIds.length ? 'textDisabled' : 'textSecondary',
+                    )}
+                  >
+                    <div>{_l('结束')}</div>
+                  </End>
+                </div>
+              </div>
+              <svg className="flowChartLines" aria-hidden="true">
+                {lines.map(({ status, path, arrow, length }, index) => {
+                  const cycleLength = Math.ceil(length) + 56;
+
+                  return (
+                    <g key={index} data-line-status={status}>
+                      <path d={path} />
+                      {status === 'executed' && length > 0 && (
+                        <path
+                          className="flowChartLineMotion"
+                          d={path}
+                          style={{
+                            '--flow-chart-motion-cycle': `${cycleLength}px`,
+                            '--flow-chart-motion-gap': `${cycleLength - 17}px`,
+                            animationDuration: `${cycleLength / 72}s`,
+                            animationDelay: `${(index % 6) * 0.18}s`,
+                          }}
+                        />
+                      )}
+                      {arrow && <path d={arrow} />}
+                    </g>
+                  );
+                })}
+              </svg>
             </div>
           </div>
         )}
@@ -396,6 +396,16 @@ export class FlowChart extends Component {
 
           {!isMobile && (
             <Fragment>
+              <Tooltip title={_l('下载')}>
+                <span>
+                  <i
+                    className={cx('icon-download hoverColorPrimary', {
+                      disabled: !startEventId || !execLineComplete || downloading,
+                    })}
+                    onClick={this.downloadChart}
+                  />
+                </span>
+              </Tooltip>
               <span className="workflowEditBtnLine" />
 
               <Legend className="flexRow alignItemsCenter">
@@ -403,7 +413,7 @@ export class FlowChart extends Component {
                 <div>{_l('已执行')}</div>
               </Legend>
               <Legend className="flexRow alignItemsCenter mLeft20">
-                <div className="legendLine" style={{ background: 'var(--color-border-tertiary)' }} />
+                <div className="legendLine" style={{ background: 'var(--color-text-placeholder)' }} />
                 <div>{_l('待执行')}</div>
               </Legend>
             </Fragment>
@@ -414,36 +424,56 @@ export class FlowChart extends Component {
   }
 }
 
-export default memo(({ appId, processId, instanceId, selectNodeId, onClose = () => {} }) => {
-  return (
-    <Modal
-      open
-      className="flowChartModal"
-      title={_l('流转图')}
-      styles={{
-        header: {
-          borderBottom: '1px solid var(--color-border-secondary)',
-          padding: '15px 24px',
-          marginBottom: 0,
-        },
-        container: {
-          padding: 0,
-        },
-      }}
-      type="fixed"
-      width={window.outerWidth - 60}
-      onCancel={onClose}
-    >
-      <FlowChart appId={appId} processId={processId} instanceId={instanceId} selectNodeId={selectNodeId} />
-    </Modal>
-  );
-});
+export default memo(
+  ({ appId, processId, instanceId, selectNodeId, currentNodeIds, works, processName, onClose = () => {} }) => {
+    return (
+      <Modal
+        open
+        className="flowChartModal"
+        title={_l('流转图')}
+        styles={{
+          header: {
+            borderBottom: '1px solid var(--color-border-secondary)',
+            padding: '15px 24px',
+            marginBottom: 0,
+          },
+          container: {
+            padding: 0,
+          },
+        }}
+        type="fixed"
+        width={window.outerWidth - 60}
+        onCancel={onClose}
+      >
+        <FlowChart
+          appId={appId}
+          processId={processId}
+          instanceId={instanceId}
+          selectNodeId={selectNodeId}
+          currentNodeIds={currentNodeIds}
+          works={works}
+          processName={processName}
+        />
+      </Modal>
+    );
+  },
+);
 
-export const MobileFlowChart = memo(({ appId, processId, instanceId, selectNodeId, onClose = () => {} }) => {
-  return (
-    <Popup className="flowChartModal mobileModal full" onClose={onClose} visible={true}>
-      <Icon className="textSecondary Font22 pointer mobileClose" icon="cancel" onClick={onClose} />
-      <FlowChart appId={appId} processId={processId} instanceId={instanceId} selectNodeId={selectNodeId} />
-    </Popup>
-  );
-});
+export const MobileFlowChart = memo(
+  ({ appId, processId, instanceId, selectNodeId, currentNodeIds, works, processName, onClose = () => {} }) => {
+    return (
+      <Popup className="flowChartModal mobileModal full" onClose={onClose} visible={true}>
+        <Icon className="textSecondary Font22 pointer mobileClose" icon="cancel" onClick={onClose} />
+        <FlowChart
+          appId={appId}
+          processId={processId}
+          instanceId={instanceId}
+          selectNodeId={selectNodeId}
+          currentNodeIds={currentNodeIds}
+          works={works}
+          processName={processName}
+        />
+      </Popup>
+    );
+  },
+);

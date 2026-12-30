@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import _ from 'lodash';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import { GROUP_ICON_DIALOG_REF_FLUSH_MS } from './constants';
 import { normalizeGroupIconForStorage } from './icon';
 import { isTypedCompositeLayout, layoutToPayload, segmentsFromView } from './layoutUtils';
@@ -19,6 +19,7 @@ export default function useCustomBtnGroupedLayout({
   projectId,
   onSaveLayout,
 }) {
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const btnFingerprint = useMemo(() => (btnData || []).map(b => b.btnId).join(','), [btnData]);
   const iconDraftRef = useRef({});
   const segmentsRef = useRef([]);
@@ -130,7 +131,7 @@ export default function useCustomBtnGroupedLayout({
 
   const handleAddGroup = useCallback(() => {
     iconDraftRef.current = {};
-    dialogSelectIcon({
+    openDialogSelectIcon({
       projectId,
       name: _l('未命名分组'),
       icon: 'adds',
@@ -162,7 +163,7 @@ export default function useCustomBtnGroupedLayout({
         }, GROUP_ICON_DIALOG_REF_FLUSH_MS);
       },
     });
-  }, [projectId, commit]);
+  }, [projectId, commit, openDialogSelectIcon]);
 
   const handleRenameGroup = useCallback(
     (segmentIndex, newName) => {
@@ -188,7 +189,7 @@ export default function useCustomBtnGroupedLayout({
       }
 
       iconDraftRef.current = { iconUrl: seg.iconUrl || '' };
-      dialogSelectIcon({
+      openDialogSelectIcon({
         projectId,
         name: seg.name,
         icon: (seg.icon || 'adds').replace(/_svg$/, ''),
@@ -225,7 +226,7 @@ export default function useCustomBtnGroupedLayout({
         },
       });
     },
-    [segments, projectId, commit],
+    [segments, projectId, commit, openDialogSelectIcon],
   );
 
   const toggleGroupCollapsed = useCallback(groupId => {
@@ -243,6 +244,7 @@ export default function useCustomBtnGroupedLayout({
   }, []);
 
   return {
+    dialogSelectIconHolder,
     segments,
     btnById,
     layoutDragStateRef,

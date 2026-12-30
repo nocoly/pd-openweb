@@ -3,6 +3,7 @@ import { DndProvider } from 'react-dnd-latest';
 import { useSetState } from 'react-use';
 import MouseBackEnd from '@mdfe/react-dnd-mouse-backend';
 import _ from 'lodash';
+import { isTreeTableView } from 'src/utils/domain/worksheet/tree';
 import RowBtn from '../RowBtn';
 import { CustomActionPanel, RecordClickAction, ToggleHeader } from './ActionSetSections';
 import { Wrap } from './ActionSetStyled';
@@ -49,7 +50,7 @@ export default function ActionSet(props) {
   const acstyle = safeParse(_.get(view, 'advancedSetting.acstyle')) || {};
   const showClickDetail = !['6'].includes(viewType);
   const showRowAction = !['21', '6', '7'].includes(viewType);
-  const isTableRowAction = isSheetView || (viewType === '2' && advancedSetting.hierarchyViewType === '3');
+  const isTableRowAction = isSheetView || isTreeTableView(view);
   const batchBtnList = btnList.filter(o => !((o.writeObject === 2 || o.writeType === 2) && o.clickType === 3));
 
   const toggleOpen = key => {
@@ -182,7 +183,7 @@ export default function ActionSet(props) {
           }}
         />
       )}
-      {isSheetView && (
+      {isTableRowAction && (
         <React.Fragment>
           <div className="line"></div>
           <ToggleHeader

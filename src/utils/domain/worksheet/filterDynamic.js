@@ -12,7 +12,7 @@ import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getAppTimeZone } from 'src/utils/platform/runtime/config';
 import { dateServerZoneToAppZone } from 'src/utils/platform/runtime/timeZone';
 import { API_ENUM_TO_TYPE, FILTER_CONDITION_TYPE } from './filterConstants';
-import { validate } from './filterQuick';
+import { formatQuickFilterScoreValues, validate } from './filterQuick';
 import { formatValues } from './filterValue';
 
 /** 筛选可作为动态筛选值来源的控件。 */
@@ -409,6 +409,33 @@ function fillConditionValue({
   }
 
   dynamicControl = redefineComplexControl(dynamicControl);
+
+  if (
+    rcid === 'fastFilter' &&
+    dynamicControl.type === WIDGETS_TO_API_TYPE_ENUM.SCORE &&
+    _.has(dynamicControl, 'quickFilterValues')
+  ) {
+    const scoreValues = formatQuickFilterScoreValues(dynamicControl.quickFilterValues);
+
+    if (!scoreValues.length) {
+      return abortFilterWhenEmpty ? undefined : condition;
+    }
+
+    if (
+      dataType === WIDGETS_TO_API_TYPE_ENUM.SCORE &&
+      _.includes([FILTER_CONDITION_TYPE.EQ, FILTER_CONDITION_TYPE.NE], condition.filterType)
+    ) {
+      condition.values = scoreValues;
+      return condition;
+    }
+
+    if (scoreValues.length === 1) {
+      condition.value = scoreValues[0];
+      return condition;
+    }
+
+    return abortFilterWhenEmpty ? undefined : condition;
+  }
 
   // 快速筛选配置的其他字段的值
   if (dynamicControl.filterValue) {

@@ -1,7 +1,6 @@
 import React from 'react';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getDefaultViewSet } from 'src/pages/worksheet/constants/common';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
@@ -28,6 +27,7 @@ const HIDDEN_MENU = [
 ];
 
 function getSettingMenuItems(props) {
+  const { openBuriedUpgradeVersionDialog } = props;
   const {
     isCharge,
     item,
@@ -95,7 +95,7 @@ function getSettingMenuItems(props) {
       }
 
       if (featureType === '2') {
-        buriedUpgradeVersionDialog(projectId, VersionProductType.batchDownloadFiles);
+        openBuriedUpgradeVersionDialog(projectId, VersionProductType.batchDownloadFiles);
         return;
       }
 

@@ -35,7 +35,7 @@ const refreshs = [
 ];
 
 export default props => {
-  const { appPkg, adjustScreen, config, updatePageInfo, handleChangeConfig } = props;
+  const { appPkg, adjustScreen, config, onChangeLayout, handleChangeConfig } = props;
   const { currentPcNaviStyle } = appPkg;
   return (
     <Fragment>
@@ -50,7 +50,7 @@ export default props => {
               { label: _l('适应屏幕高度'), value: 'fit-screen' },
             ]}
             value={adjustScreen ? 'fit-screen' : 'scroll'}
-            onChange={value => updatePageInfo({ adjustScreen: value === 'fit-screen' })}
+            onChange={value => onChangeLayout(value === 'fit-screen')}
           />
         </div>
       </div>
@@ -159,6 +159,17 @@ export default props => {
             }}
           >
             {_l('导出Excel')}
+          </Checkbox>
+          <Checkbox
+            className="flexRow alignItemsCenter"
+            checked={_.isUndefined(config.chartPrint) ? true : config.chartPrint}
+            onChange={event => {
+              handleChangeConfig({
+                chartPrint: event.target.checked,
+              });
+            }}
+          >
+            {_l('透视表打印')}
           </Checkbox>
         </div>
       </div>

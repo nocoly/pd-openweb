@@ -4,10 +4,12 @@ import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import AppAjax from 'src/api/appManagement';
 import DeleRoleDialog from 'src/pages/Role/AppRoleCon/component/DeleRoleDialog.jsx';
 import * as actions from 'src/pages/Role/AppRoleCon/redux/actions';
+import { RoleItemWorkspaceEnv } from 'src/pages/Role/component/RoleWorkspaceEnv';
+import { useRoleConfirm } from 'src/pages/Role/component/useRoleConfirm';
 import { sysRoleType } from 'src/pages/Role/config.js';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -205,7 +207,7 @@ class Con extends React.Component {
 
       this.setState({ showDeleRoleByMoveUser: true, delId: data.roleId });
     } else {
-      return Modal.confirm({
+      return this.props.openConfirm({
         title: <span className="Red textError">{_l('你确认删除此角色吗？')}</span>,
         okButtonProps: {
           danger: true,
@@ -260,7 +262,7 @@ class Con extends React.Component {
 
           location.reload();
         } else {
-          Modal.confirm({
+          this.props.openConfirm({
             title: (
               <span
                 style={{
@@ -303,8 +305,8 @@ class Con extends React.Component {
   };
 
   render() {
-    const { roleList, showDeleRoleByMoveUser, delId, selectDebugRole } = this.state;
-    const { appRole = {} } = this.props;
+    const { roleId, roleList, showDeleRoleByMoveUser, delId, selectDebugRole } = this.state;
+    const { appRole = {}, appId } = this.props;
     const { pageLoading } = appRole;
 
     if (pageLoading) {
@@ -313,6 +315,7 @@ class Con extends React.Component {
 
     return (
       <Wrap className="flexRow">
+        <RoleItemWorkspaceEnv appId={appId} roleId={roleId} roleList={roleList} />
         <RoleNav
           {...this.props}
           {...this.state}
@@ -355,4 +358,4 @@ const mapStateToProps = state => ({
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
 
-export default connect(mapStateToProps, mapDispatchToProps)(Con);
+export default connect(mapStateToProps, mapDispatchToProps)(withOpeners(Con, { openConfirm: useRoleConfirm }));

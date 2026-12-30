@@ -1,10 +1,10 @@
-import React, { Fragment, useContext, useState } from 'react';
+import React, { Fragment, useState } from 'react';
 import cx from 'classnames';
 import _, { get, identity } from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
-import previewAttachments, { transformQiniuUrl } from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { transformQiniuUrl, usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { getTitleControlId, getTitleTextFromRelateControl } from 'src/utils/domain/control/display';
 import { getRecordCardStyle } from '../../tools/utils';
 import CardCellControls from './CardCellControls';
@@ -110,8 +110,8 @@ function click(func) {
   };
 }
 
-export default function RecordCoverCard(props) {
-  const { openPreviewAttachments = previewAttachments } = useContext(RecordInfoContext) || props;
+function RecordCoverCard(props) {
+  const { openPreviewAttachments } = props;
   const {
     className,
     hideTitle,
@@ -249,3 +249,5 @@ RecordCoverCard.propTypes = {
   onClick: PropTypes.func,
   onDelete: PropTypes.func,
 };
+
+export default withOpeners(RecordCoverCard, { openPreviewAttachments: usePreviewAttachments });

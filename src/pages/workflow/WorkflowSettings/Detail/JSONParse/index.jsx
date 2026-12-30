@@ -1,5 +1,4 @@
 import React, { Component, Fragment } from 'react';
-import JsonView from '@mingdaocom/json-view';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
@@ -8,6 +7,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { Icon, LoadDiv, ScrollView, Support } from 'ming-ui';
 import { Dropdown, Modal, Radio } from 'ming-ui/antd-components';
 import flowNode from '../../../api/flowNode';
+import { useJsonPreviewDialog } from 'src/pages/workflow/components/useWorkflowJsonDialogs';
 import { FIELD_TYPE_LIST } from '../../enum';
 import { checkConditionsIsNull } from '../../utils';
 import {
@@ -80,6 +80,16 @@ const getDefaultParameters = () => {
     value: '',
   };
 };
+
+function JsonResultContent({ children }) {
+  const { open, holder } = useJsonPreviewDialog();
+  return (
+    <>
+      {holder}
+      {children(open)}
+    </>
+  );
+}
 
 export default class JSONParse extends Component {
   constructor(props) {
@@ -376,16 +386,22 @@ export default class JSONParse extends Component {
             footer={null}
             onCancel={() => this.setState({ showDialog: false })}
           >
-            <div style={{ minHeight: 400 }}>
-              <List className="flexRow" $isHeader>
-                <div className="width250 pLeft24 mRight10">{_l('名称')}</div>
-                <div className="width100 mRight10">{_l('类型')}</div>
-                <div className="flex mRight10">{_l('参考值')}</div>
-                <div className="width190 mRight10">JSON Path</div>
-                <div className="width150" />
-              </List>
-              {data.controls.filter(item => !item.dataSource).map(item => this.renderDialogJSONList(item))}
-            </div>
+            <JsonResultContent>
+              {openJsonPreview => (
+                <div style={{ minHeight: 400 }}>
+                  <List className="flexRow" $isHeader>
+                    <div className="width250 pLeft24 mRight10">{_l('名称')}</div>
+                    <div className="width100 mRight10">{_l('类型')}</div>
+                    <div className="flex mRight10">{_l('参考值')}</div>
+                    <div className="width190 mRight10">JSON Path</div>
+                    <div className="width150" />
+                  </List>
+                  {data.controls
+                    .filter(item => !item.dataSource)
+                    .map(item => this.renderDialogJSONList(item, openJsonPreview))}
+                </div>
+              )}
+            </JsonResultContent>
           </Modal>
         )}
       </Fragment>
@@ -395,7 +411,7 @@ export default class JSONParse extends Component {
   /**
    * 渲染查看json解析列表
    */
-  renderDialogJSONList(item) {
+  renderDialogJSONList(item, openJsonPreview) {
     const { data, foldIds, selectFiledId } = this.state;
     const hasFold = _.includes([10000006, 10000008], item.type);
     const parentNode = item.dataSource ? _.find(data.controls, o => o.jsonPath === item.dataSource) : {};
@@ -444,7 +460,7 @@ export default class JSONParse extends Component {
           <div className="width100 mRight10">{FIELD_TYPE_LIST.find(o => o.value === item.type).en}</div>
           <div
             className={cx('flex mRight10 ellipsis', { 'pointer hoverColorPrimary': hasFold })}
-            onClick={() => hasFold && this.previewJSON(JSON.parse(item.value))}
+            onClick={() => hasFold && openJsonPreview({ json: JSON.parse(item.value) })}
           >
             {item.value}
           </div>
@@ -495,7 +511,9 @@ export default class JSONParse extends Component {
           </div>
         </List>
         {!_.includes(foldIds, item.jsonPath) &&
-          data.controls.filter(o => o.dataSource === item.jsonPath).map(o => this.renderDialogJSONList(o))}
+          data.controls
+            .filter(o => o.dataSource === item.jsonPath)
+            .map(o => this.renderDialogJSONList(o, openJsonPreview))}
       </Fragment>
     );
   }
@@ -522,18 +540,6 @@ export default class JSONParse extends Component {
         </span>
       </Fragment>
     );
-  }
-
-  /**
-   * 预览json
-   */
-  previewJSON(json) {
-    Modal.confirm({
-      width: 720,
-      title: _l('查看'),
-      content: <JsonView data={json} />,
-      footer: null,
-    });
   }
 
   /**

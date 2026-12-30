@@ -11,6 +11,7 @@ import {
   DATE_TYPE_Y,
 } from './fastFilterConfig';
 
+// 设置面板选项。存量静态文案与等级运行时翻译保持各自的读取时机。
 // 文本筛选方式
 const TEXT_TYPE = [
   { text: _l('默认'), value: FILTER_CONDITION_TYPE.LIKE },
@@ -33,6 +34,11 @@ const GROUP_TYPE = [
 const NUMBER_TYPE = [
   { text: _l('在范围内'), value: FILTER_CONDITION_TYPE.BETWEEN },
   { text: _l('等于'), value: FILTER_CONDITION_TYPE.EQ },
+];
+const getScoreFilterTypes = () => [
+  { text: _l('是其中一个'), value: FILTER_CONDITION_TYPE.EQ },
+  { text: '≥', value: FILTER_CONDITION_TYPE.GTE },
+  { text: '≤', value: FILTER_CONDITION_TYPE.LTE },
 ];
 // 日期 日期时间筛选方式
 const DATE_FILTER_TYPE_ENUM = [
@@ -57,7 +63,7 @@ const OPTIONS_TYPE = [
 // 显示方式
 const SHOW_TYPE = [
   { text: _l('下拉框'), value: 2 },
-  { text: _l('平铺'), txt: _l('（最多显示20个）'), value: 1 },
+  { text: _l('平铺'), txt: _l('（最多显示50个）'), value: 1 },
 ];
 
 // 引导文字
@@ -122,6 +128,17 @@ export const NUMBER_FILTER_TYPE = {
   ],
   txt: _l('筛选方式'),
 };
+export const SCORE_FILTER_TYPE = {
+  key: 'filterType',
+  get types() {
+    return getScoreFilterTypes();
+  },
+  default: FILTER_CONDITION_TYPE.EQ,
+  keys: [28],
+  get txt() {
+    return _l('筛选方式');
+  },
+};
 // 筛选方式
 export const DATE_FILTER_TYPE = {
   //日期
@@ -164,7 +181,7 @@ export const SHOW_RELATE_TYPE = {
       return {
         ...o,
         get txt() {
-          return _l('（最多显示20个）');
+          return _l('（最多显示50个）');
         },
       };
     } else {
@@ -188,11 +205,13 @@ export const NAV_SHOW_TYPE = {
     10, // 多选
     9, // 单选 平铺
     26, //成员
+    27, // 部门
+    28, // 等级
   ],
   txt: _l('显示项'),
 };
 
-// 数值筛选方式
+// 日期筛选粒度（当前面板不提供季度和秒）。
 const DATE_GRANULARITY_TYPE_ENUM = [
   { text: _l('年'), value: DATE_RANGE_TYPE.YEAR }, //showtype 5
   // { text: _l('季'), value: DATE_RANGE_TYPE.QUARTER },//showtype 11
@@ -252,6 +271,7 @@ export const OPTIONS_ALLOWITEM = {
     23, // 地区 19'省23'省-市'24'省-市-县'
     24, // 地区 19'省23'省-市'24'省-市-县'
     35, //级联选择
+    28, // 等级
   ],
   txt: _l('允许选择数量'),
 };
@@ -269,13 +289,32 @@ export const DIRECTION_TYPE = {
   txt: _l('显示方式'),
 };
 
+export const SCORE_DIRECTION_TYPE = {
+  key: 'direction',
+  default: 1,
+  get types() {
+    return [
+      { text: _l('下拉框'), value: 2 },
+      { text: _l('平铺'), value: 1 },
+    ];
+  },
+  keys: [28],
+  get txt() {
+    return _l('显示方式');
+  },
+};
+
+// 默认设置按顺序合并，后面的同名设置覆盖前面的设置。
+// 例如部门同时命中 GROUP 与 MULTI_SELECT，最终使用 MULTI_SELECT 的“是”。
 const FAST_FILTERS_WHITELIST = [
   TEXT_FILTER_TYPE,
   NUMBER_FILTER_TYPE,
   DATE_FILTER_TYPE,
+  SCORE_FILTER_TYPE,
   DIRECTION_TYPE,
+  SCORE_DIRECTION_TYPE,
   SHOW_RELATE_TYPE,
-  // DATE_RANGE,
+  // DATE_RANGE 不参与初始化：预设日期范围由现有配置流程写入。
   OPTIONS_ALLOWITEM,
   APP_ALLOWSCAN,
   RELA_FILTER_TYPE,
@@ -297,7 +336,6 @@ export const FASTFILTER_CONDITION_TYPE = [
   9, // 9单选
   10, // 多选10
   11, // 11单选
-  // 14, // 附件
   15, // 日期
   16, // 日期
   17, // 时间段 日期17 日期时间18
@@ -310,7 +348,6 @@ export const FASTFILTER_CONDITION_TYPE = [
   // 25, // 大写金额
   26, // 成员
   27, // 部门
-  // 28, // 等级
   29, // 关联表
   // 30, // 他表字段
   31, // 公式  31数值计算 38日期计算
@@ -329,7 +366,9 @@ export const FASTFILTER_CONDITION_TYPE = [
   50, // API 查询
   53, // 函数公式
 ];
-//处理这些变更时，需要格式化处理fastFilter里的navfilters
+// 等级和附件目前只在工作表快速筛选中开放，其他配置入口保留原有能力。
+export const WORKSHEET_FASTFILTER_CONDITION_TYPE = [...FASTFILTER_CONDITION_TYPE, 14, 28];
+// 写入 advancedSetting 的键，其默认值使用 JSON 字符串保存。
 export const ADVANCEDSETTING_KEYS = [
   'allowscan',
   'daterange',
@@ -342,10 +381,38 @@ export const ADVANCEDSETTING_KEYS = [
 ];
 export const Filter_KEYS = ['filterType'];
 
+// 字段能力与布局规则
+
+/** 获取快速筛选设置面板可用的显示项范围。 */
+export const getFastFilterNavShowTypes = dataType => {
+  const types = [
+    { text: _l('全部'), value: '0' },
+    { text: _l('显示指定项'), value: '2' },
+    { text: _l('显示满足筛选条件的项'), value: '3' },
+  ];
+
+  if ([9, 10, 11, 26, 27, 28].includes(dataType)) return types.filter(item => ['0', '2'].includes(item.value));
+  return types;
+};
+
+/** 等级不支持把空值作为平铺选项。 */
+export const canShowFastFilterNull = dataType => dataType !== 28;
+
+/** 等级仅在“是其中一个”条件下显示选择数量和显示方式。 */
+export const isScoreSelectFilter = (dataType, filterType) =>
+  dataType === 28 && Number(filterType) === FILTER_CONDITION_TYPE.EQ;
+
+/** 判断快速筛选是否使用独占整行的平铺布局。 */
+export const isFastFilterFullLine = (filter = {}) =>
+  String(_.get(filter, 'advancedSetting.direction')) === '1' &&
+  (filter.dataType !== 28 || isScoreSelectFilter(filter.dataType, filter.filterType));
+
 /** 获取关联或他表字段归一化后的控件类型。 */
 export const getControlFormatType = (control = {}) => {
   return redefineComplexControl(control).type;
 };
+
+// 日期设置转换
 
 /** 根据日期显示粒度返回默认预设时间范围。 */
 export const getDefaultDateRange = showtype => {
@@ -525,3 +592,22 @@ export const getDaterange = advancedSetting => {
 
   return daterange;
 };
+
+/** 解析快速筛选中“显示指定部门”保存的部门 ID。 */
+export function getFastFilterDepartmentIds(navfilters) {
+  const parsed = Array.isArray(navfilters) ? navfilters : safeParse(navfilters, 'array');
+  const items = Array.isArray(parsed) ? parsed : [];
+
+  return [
+    ...new Set(
+      items
+        .map(item => {
+          const text = typeof item === 'string' ? item.trim() : '';
+          const data = text.startsWith('{') ? safeParse(text) : item;
+          const id = typeof data === 'string' ? data : data && data.id;
+          return typeof id === 'string' && id.trim() ? id : undefined;
+        })
+        .filter(Boolean),
+    ),
+  ];
+}

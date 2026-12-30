@@ -1,13 +1,12 @@
 import React, { useEffect } from 'react';
 import { useSetState } from 'react-use';
-import update from 'immutability-helper';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Modal, Select } from 'ming-ui/antd-components';
 import appManagementAjax from 'src/api/appManagement';
 import homeAppAjax from 'src/api/homeApp';
 
-const Config = [
+const getConfig = () => [
   {
     text: _l('应用'),
     key: 'app',
@@ -33,7 +32,6 @@ export default function SelectWorksheetDialog(props) {
   const { onClose, onOk, globalSheetInfo = {} } = props;
   const { appId: currentAppId, projectId, worksheetId } = globalSheetInfo;
   const [data, setData] = useSetState({ app: [], sheet: [] });
-  const [loading, setLoading] = useSetState(true);
   const [ids, setIds] = useSetState({
     appId: currentAppId,
     sheetId: '',
@@ -41,6 +39,8 @@ export default function SelectWorksheetDialog(props) {
     ..._.pick(props, ['appId', 'sheetId', 'appName']),
   });
   const { appId, sheetId, appName = '' } = ids;
+  const [loading, setLoading] = useSetState({ app: true, sheet: !!appId });
+  const [loadErrors, setLoadErrors] = useSetState({ app: false, sheet: false });
 
   const isDelete = key => {
     const currentData = data[key] || [];
@@ -48,36 +48,64 @@ export default function SelectWorksheetDialog(props) {
   };
 
   useEffect(() => {
-    appManagementAjax.getAppForManager({ projectId, type: 0 }).then(res => {
-      const getFormatApps = () => {
-        const currentIndex = _.findIndex(res, item => item.appId === globalSheetInfo.appId);
-        const currentApp = currentIndex > -1 ? res[currentIndex] : [];
-        const appList = [currentApp].concat(update(res, { $splice: [[currentIndex, 1]] }));
-        if (appList.length < 1) return [];
-        return appList.map(({ appName, appId }) =>
-          appId === currentAppId
-            ? { label: _l('%0  (本应用)', appName), value: appId }
-            : { label: appName, value: appId },
-        );
-      };
+    let active = true;
+    appManagementAjax
+      .getAppForManager({ projectId, type: 0 })
+      .then(res => {
+        if (!active) return;
 
-      setData({
-        app: getFormatApps(),
+        const getFormatApps = () => {
+          const currentIndex = _.findIndex(res, item => item.appId === currentAppId);
+          const appList =
+            currentIndex > -1
+              ? [res[currentIndex], ...res.slice(0, currentIndex), ...res.slice(currentIndex + 1)]
+              : res;
+          return appList.map(({ appName, appId }) =>
+            appId === currentAppId
+              ? { label: _l('%0  (本应用)', appName), value: appId }
+              : { label: appName, value: appId },
+          );
+        };
+
+        setData({
+          app: getFormatApps(),
+        });
+      })
+      .catch(() => {
+        if (active) setLoadErrors({ app: true });
+      })
+      .finally(() => {
+        if (active) setLoading({ app: false });
       });
-    });
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [currentAppId, projectId, setData, setLoadErrors, setLoading]);
 
   useEffect(() => {
     if (!appId) return;
-    homeAppAjax.getWorksheetsByAppId({ appId, type: 0 }).then(res => {
-      setData({
-        sheet: res.map(({ workSheetId: value, workSheetName: label }) =>
-          value === worksheetId ? { label: _l('%0  (本表)', label), value } : { label, value },
-        ),
+    let active = true;
+    homeAppAjax
+      .getWorksheetsByAppId({ appId, type: 0 })
+      .then(res => {
+        if (!active) return;
+
+        setData({
+          sheet: res.map(({ workSheetId: value, workSheetName: label }) =>
+            value === worksheetId ? { label: _l('%0  (本表)', label), value } : { label, value },
+          ),
+        });
+      })
+      .catch(() => {
+        if (active) setLoadErrors({ sheet: true });
+      })
+      .finally(() => {
+        if (active) setLoading({ sheet: false });
       });
-      setLoading(false);
-    });
-  }, [appId]);
+    return () => {
+      active = false;
+    };
+  }, [appId, setData, setLoadErrors, setLoading, worksheetId]);
 
   return (
     <Modal
@@ -87,14 +115,24 @@ export default function SelectWorksheetDialog(props) {
       keyboard
       title={<span className="Bold">{_l('选择工作表')}</span>}
       onCancel={onClose}
-      okButtonProps={{ disabled: !sheetId }}
+      okButtonProps={{
+        disabled: !!(
+          !sheetId ||
+          loading.app ||
+          loading.sheet ||
+          loadErrors.app ||
+          loadErrors.sheet ||
+          isDelete('app') ||
+          isDelete('sheet')
+        ),
+      }}
       onOk={() => {
         onOk({ sheetId, appId, appName });
         onClose();
       }}
     >
       <SelectSheetWrap>
-        {Config.map(({ text, key, disabled, filter = item => item }) => (
+        {getConfig().map(({ text, key, disabled, filter = item => item }) => (
           <div key={key}>
             <div className="title Bold">{text}</div>
             <Select
@@ -103,17 +141,35 @@ export default function SelectWorksheetDialog(props) {
               showPopupSearch
               optionFilterProp="label"
               listHeight={160}
+              loading={loading[key]}
+              labelRender={({ value }) => {
+                const option = _.find(data[key], item => item.value === value);
+                if (option) return option.label;
+
+                if (loadErrors[key]) return _l('加载失败');
+
+                if (loading[key]) {
+                  const initialId = key === 'app' ? props.appId || currentAppId : props.sheetId;
+                  const initialName = key === 'app' ? props.appName : props.sheetName;
+                  return (value === initialId && initialName) || _l('加载中...');
+                }
+
+                return <span className="Red">{_l('%0已删除', text)}</span>;
+              }}
               placeholder={
-                isDelete(key) && !loading ? (
+                isDelete(key) && !loading[key] ? (
                   <span className="Red">{_l('%0已删除', key === 'app' ? '应用' : '工作表')}</span>
                 ) : (
                   _l('请选择')
                 )
               }
-              disabled={disabled}
+              disabled={disabled || loading[key]}
               options={_.filter(data[key], filter)}
               onChange={value => {
                 if (key === 'app') {
+                  setData({ sheet: [] });
+                  setLoading({ sheet: true });
+                  setLoadErrors({ sheet: false });
                   setIds({
                     appId: value,
                     sheetId: '',

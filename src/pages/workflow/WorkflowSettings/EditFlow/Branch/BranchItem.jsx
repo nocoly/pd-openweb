@@ -1,7 +1,6 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Modal } from 'ming-ui/antd-components';
 import { addFlowNode } from '../../../redux/actions';
 import { NODE_TYPE } from '../../enum';
 import { getFilterText } from '../../utils';
@@ -213,7 +212,7 @@ export default class BranchItem extends Component {
         onMouseDown={e => {
           e.stopPropagation();
 
-          Modal.confirm({
+          this.props.openConfirm({
             title: (
               <span className="textError">
                 {_.includes([1, 2], item.resultTypeId)
@@ -265,12 +264,12 @@ export default class BranchItem extends Component {
 
                 <div className="workflowName flexRow">
                   {_.includes([1, 3], item.resultTypeId) ? (
-                    <div className="Font15 workflowYes">
+                    <div className="Font15 workflowYes flexRow alignItemsCenter">
                       <i className="icon-check_circle mRight5 Font18" />
                       {resultTypeText[item.resultTypeId]}
                     </div>
                   ) : (
-                    <div className="Font15 workflowNo">
+                    <div className="Font15 workflowNo flexRow alignItemsCenter">
                       <i className="icon-cancel mRight5 Font18" />
                       {resultTypeText[item.resultTypeId]}
                     </div>

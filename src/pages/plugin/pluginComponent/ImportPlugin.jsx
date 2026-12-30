@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import _ from 'lodash';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, QiniuUpload, Support, SvgIcon } from 'ming-ui';
 import { Button, Input, Modal, Select } from 'ming-ui/antd-components';
@@ -9,6 +8,7 @@ import fileApi from 'src/api/file';
 import importActiveImg from 'src/pages/Admin/app/appManagement/img/import_active.png';
 import importDisabledImg from 'src/pages/Admin/app/appManagement/img/import_disabled.png';
 import { formatFileSize } from 'src/utils/core/file';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { API_EXTENDS, fileCheckErrorMsg, PLUGIN_TYPE, pluginApiConfig } from '../config';
 
@@ -94,7 +94,9 @@ function ExistPluginDialog(props) {
       </div>
       <PluginInfoItem>
         <div className="labelText">{_l('将插件')}</div>
-        <div className="bold">{[name, versionCode, `(${releaseTime})`].join(' ')}</div>
+        <div className="bold">
+          {[name, versionCode, `(${formatProjectDate(releaseTime, projectId, { timeFormat: 'HH:mm:ss' })})`].join(' ')}
+        </div>
       </PluginInfoItem>
       <PluginInfoItem className="mBottom0">
         <div className="labelText">{_l('导入到')}</div>
@@ -106,7 +108,11 @@ function ExistPluginDialog(props) {
               return {
                 label: (
                   <span>
-                    {[item.name, item.currentVersion.versionCode, `(${item.currentVersion.releaseTime})`].join(' ')}
+                    {[
+                      item.name,
+                      item.currentVersion.versionCode,
+                      `(${formatProjectDate(item.currentVersion.releaseTime, projectId, { timeFormat: 'HH:mm:ss' })})`,
+                    ].join(' ')}
                   </span>
                 ),
                 value: item.id,
@@ -265,7 +271,7 @@ function ImportPlugin(props) {
         </div>
         <PluginInfoItem className="flex">
           <div className="labelText">{_l('发布时间')}</div>
-          <div className="bold">{moment(releaseTime).format('YYYY-MM-DD HH:mm:ss')}</div>
+          <div className="bold">{formatProjectDate(releaseTime, projectId, 'HH:mm:ss')}</div>
         </PluginInfoItem>
         <PluginInfoItem className="flex">
           <div className="labelText">{_l('发布说明')}</div>

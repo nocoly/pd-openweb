@@ -1,5 +1,5 @@
 ﻿import React, { Component, lazy, Suspense } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createPortal } from 'react-dom';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView, SortableList } from 'ming-ui';
@@ -7,7 +7,6 @@ import { Button, Tooltip } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
 import report from './api/report';
 import reportSort from './api/reportSort';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import Card from './Card';
@@ -15,9 +14,6 @@ import './index.less';
 
 const ChartDialog = lazy(() => import('./ChartDialog'));
 const ClickAwayable = ClickAway;
-let globalStatisticsRoot = null;
-let globalStatisticsContainer = null;
-let globalStatisticsResize = null;
 
 const exceptions = [
   '.hap-modal-wrap',
@@ -57,38 +53,6 @@ const renderSortableItem = ({ item, DragHandle, otherProps }) => {
   );
 };
 
-const removeGlobalStatisticsPanel = () => {
-  if (globalStatisticsResize) {
-    $(window).off('resize', globalStatisticsResize);
-    globalStatisticsResize.cancel && globalStatisticsResize.cancel();
-    globalStatisticsResize = null;
-  }
-
-  if (globalStatisticsRoot) {
-    globalStatisticsRoot.unmount();
-    globalStatisticsRoot = null;
-  }
-
-  if (globalStatisticsContainer) {
-    $(globalStatisticsContainer).remove();
-    globalStatisticsContainer = null;
-  }
-};
-
-const renderGlobalStatisticsPanel = node => {
-  if (!globalStatisticsContainer || !document.body.contains(globalStatisticsContainer)) {
-    globalStatisticsContainer = document.createElement('DIV');
-    globalStatisticsContainer.className = 'GlobalStatisticsPanel';
-    $('#container').append(globalStatisticsContainer);
-  }
-
-  if (!globalStatisticsRoot) {
-    globalStatisticsRoot = createRoot(globalStatisticsContainer);
-  }
-
-  globalStatisticsRoot.render(<AntdConfigProvider>{node}</AntdConfigProvider>);
-};
-
 export default class Statistics extends Component {
   constructor(props) {
     super();
@@ -106,19 +70,19 @@ export default class Statistics extends Component {
       pageLoading: false,
       showPublic,
       showSelf,
+      fullScreenContainer: null,
     };
   }
   componentDidMount() {
-    setTimeout(this.getReportConfigList, 250);
+    this.isUnmounted = false;
+    this.loadTimer = setTimeout(this.getReportConfigList, 250);
   }
   componentWillUnmount() {
     this.isUnmounted = true;
+    clearTimeout(this.loadTimer);
+    this.removeFullScreenResize();
     if (this.request) {
       this.request.abort();
-    }
-
-    if (!this.props.isFullScreen) {
-      removeGlobalStatisticsPanel();
     }
   }
   handleScrollEnd = () => {
@@ -194,23 +158,28 @@ export default class Statistics extends Component {
     const { isFullScreen } = this.props;
 
     if (isFullScreen) {
-      removeGlobalStatisticsPanel();
+      this.props.onExitFullScreen();
     } else {
-      renderGlobalStatisticsPanel(this.renderStatistics());
+      const fullScreenContainer = document.getElementById('container');
+      if (!fullScreenContainer) return;
 
-      if (globalStatisticsResize) {
-        $(window).off('resize', globalStatisticsResize);
-        globalStatisticsResize.cancel && globalStatisticsResize.cancel();
-      }
-
-      globalStatisticsResize = _.debounce(() => {
-        renderGlobalStatisticsPanel(this.renderStatistics());
-      }, 200);
-      $(window).on('resize', globalStatisticsResize);
+      this.setState({ fullScreenContainer });
+      window.addEventListener('resize', this.handleFullScreenResize);
     }
   };
+  handleFullScreenResize = _.debounce(() => this.forceUpdate(), 200);
+  removeFullScreenResize = () => {
+    window.removeEventListener('resize', this.handleFullScreenResize);
+    this.handleFullScreenResize.cancel();
+  };
+  handleExitFullScreen = () => {
+    this.removeFullScreenResize();
+    this.setState({ fullScreenContainer: null });
+  };
   renderStatistics = () => {
-    return <Statistics {...this.props} isFullScreen={true} onClose={_.noop} />;
+    return (
+      <Statistics {...this.props} isFullScreen={true} onClose={_.noop} onExitFullScreen={this.handleExitFullScreen} />
+    );
   };
   handleOpenChartDialog = () => {
     this.setState({ dialogVisible: true });
@@ -356,7 +325,7 @@ export default class Statistics extends Component {
     );
   }
   render() {
-    const { dialogVisible, newReport, loading, reports, ownerId } = this.state;
+    const { dialogVisible, newReport, loading, reports, ownerId, fullScreenContainer } = this.state;
     const { worksheetId, viewId, appId, projectId, permissionType } = this.props;
     return (
       <div className="StatisticsPanel">
@@ -391,6 +360,8 @@ export default class Statistics extends Component {
             </Suspense>
           ) : null}
         </ClickAwayable>
+        {fullScreenContainer &&
+          createPortal(<div className="GlobalStatisticsPanel">{this.renderStatistics()}</div>, fullScreenContainer)}
       </div>
     );
   }

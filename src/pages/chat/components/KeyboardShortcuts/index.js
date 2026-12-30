@@ -74,8 +74,12 @@ export default function KeyboardShortcuts(props) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const langType = getCurrentLangCode();
+
     fixedDataController
-      .loadHostKeys({ langType: getCurrentLangCode() })
+      .loadHostKeys({ langType })
+      // 当前语言暂无快捷键数据时，回退到英文列表。
+      .then(res => (res.length || langType === 1 ? res : fixedDataController.loadHostKeys({ langType: 1 })))
       .then(res => {
         setShortcutsData(res);
         setLoading(false);
@@ -131,6 +135,8 @@ export default function KeyboardShortcuts(props) {
   };
 
   const renderSection = (section, sectionIndex) => {
+    if (!section) return null;
+
     return (
       <div key={sectionIndex} className="shortcutSection">
         <div className="Font18 bold mTop18 mBottom8">{section.section}</div>

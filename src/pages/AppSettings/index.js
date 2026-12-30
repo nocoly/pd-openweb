@@ -4,13 +4,13 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, Support, UpgradeIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog, upgradeVersionDialog } from 'src/components/upgradeVersion';
+import UpgradeContent from 'src/components/UpgradeContent';
+import { BuriedUpgradeVersionContent, UpgradeVersionContent } from 'src/components/upgradeVersion';
 import VerifyDel from 'src/pages/AppHomepage/components/VerifyDel';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import {
   isAppSandboxInProduction,
   isSandboxEnvironment,
-  isSandboxFeatureEnvironment,
   isSandboxSupportedProject,
 } from 'src/utils/domain/app/sandbox';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -30,9 +30,13 @@ const LAZY_SETTING_COMPONENTS = new Map(routerConfigs.map(config => [config.type
 function UpgradeCom({ projectId, featureId }) {
   return (
     <Fragment>
-      {buriedUpgradeVersionDialog(projectId, featureId, {
-        dialogType: 'content',
-      })}
+      <BuriedUpgradeVersionContent
+        projectId={projectId}
+        featureId={featureId}
+        {...{
+          dialogType: 'content',
+        }}
+      />
     </Fragment>
   );
 }
@@ -48,6 +52,7 @@ class AppSettings extends Component {
       delAppConfirmVisible: false,
       collapseAppManageNav: localStorage.getItem('collapseAppManageNav') === 'true' ? true : false,
       allowDelete: true,
+      sandboxUpgrade: { appId: '', upgrading: false },
     };
   }
 
@@ -86,8 +91,7 @@ class AppSettings extends Component {
       : routerConfigs;
     return getAppConfig(filtered, permissionType)
       .filter(item => !item.featureId || getFeatureStatus(projectId, item.featureId))
-      .filter(item => item.type !== 'sandbox' || isSandboxFeatureEnvironment())
-      .filter(item => !sandboxEnvironment || item.type !== 'knowledge')
+      .filter(item => !sandboxEnvironment || !['knowledge', 'del'].includes(item.type))
       .filter(item => !isSandboxProduction || !SANDBOX_PRODUCTION_HIDDEN_TYPES.includes(item.type));
   };
   getData = () => {
@@ -157,6 +161,7 @@ class AppSettings extends Component {
     const { data } = this.state;
     const { permissionType, isLock, isPassword, projectId, sourceType, id, sandboxStatus, license = {} } = data;
     const isNormalApp = sourceType === 1;
+    const isMarketProduct = sourceType === 60 && license?.goodsPushType === 0;
     const isOwner = permissionType === APP_ROLE_TYPE.POSSESS_ROLE; // 拥有者
 
     const canLock = _.includes(
@@ -181,12 +186,14 @@ class AppSettings extends Component {
         return true;
       })
       .filter(it => {
+        if (it.type === 'sandbox' && isMarketProduct) return false;
+
         // 应用市场
         if (
-          ['options', 'aggregations', 'relationship', 'export', 'recyclebin'].includes(it.type) &&
+          ['options', 'aggregations', 'relationship', 'export', 'sandbox', 'recyclebin'].includes(it.type) &&
           sourceType === 60
         ) {
-          if (['export'].includes(it.type)) {
+          if (['export', 'sandbox'].includes(it.type)) {
             return data.exported;
           } // 模版应用
 
@@ -231,6 +238,10 @@ class AppSettings extends Component {
     });
   };
 
+  handleSandboxUpgradeStatusChange = (appId, upgrading) => {
+    this.setState({ sandboxUpgrade: { appId, upgrading } });
+  };
+
   render() {
     const {
       currentConfigType,
@@ -240,6 +251,7 @@ class AppSettings extends Component {
       configList = [],
       collapseAppManageNav,
       allowDelete,
+      sandboxUpgrade,
     } = this.state;
     const {
       id: appId,
@@ -250,11 +262,17 @@ class AppSettings extends Component {
       sandboxStatus: appSandboxStatus,
       sandboxRecordId,
     } = data;
+    const sandboxUpgrading =
+      currentConfigType === 'sandbox' &&
+      isAppSandboxInProduction(appSandboxStatus) &&
+      sandboxUpgrade.appId === appId &&
+      sandboxUpgrade.upgrading;
     const isSandboxUpgradeRequired = !isSandboxSupportedProject(projectId);
-    const featureId = (_.find(configList, it => it.type === currentConfigType) || {})['featureId'];
+    const currentConfig = _.find(configList, it => it.type === currentConfigType);
+    const featureId = currentConfig?.featureId;
     const featureType = featureId && getFeatureStatus(projectId, featureId);
     const Component =
-      LAZY_SETTING_COMPONENTS.get(currentConfigType) || LAZY_SETTING_COMPONENTS.get(routerConfigs[0].type);
+      LAZY_SETTING_COMPONENTS.get(currentConfig?.type) || LAZY_SETTING_COMPONENTS.get(routerConfigs[0].type);
     const componentProps = {
       ...this.props,
       data,
@@ -266,6 +284,7 @@ class AppSettings extends Component {
       appName: name,
       sandboxStatus: appSandboxStatus,
       sandboxRecordId,
+      onUpgradeStatusChange: this.handleSandboxUpgradeStatusChange,
       featureId: featureType && featureType === '2' ? featureId : undefined,
       onChangeData: obj =>
         this.setState(state => ({
@@ -274,7 +293,13 @@ class AppSettings extends Component {
     };
     return (
       <div className="manageAppWrap flexRow">
+        {sandboxUpgrading && (
+          <div className="flex h100">
+            <UpgradeContent appPkg={{ appStatus: 10 }} />
+          </div>
+        )}
         <div
+          style={sandboxUpgrading ? { display: 'none' } : undefined}
           className={cx('manageAppLeft', {
             collapseManageAppLeft: collapseAppManageNav,
           })}
@@ -285,7 +310,7 @@ class AppSettings extends Component {
               .map(item => {
                 const { type, icon, text } = item;
                 return (
-                  <Fragment>
+                  <Fragment key={type}>
                     {_.includes(['sandbox', 'language', 'recyclebin', 'appOfflineSubmit'], type) && (
                       <div className="line"></div>
                     )}
@@ -360,32 +385,39 @@ class AppSettings extends Component {
             </Tooltip>
           </div>
         </div>
-        <div className={cx('manageAppRight flex flexColumn minHeight0', currentConfigType)}>
+        {/* 隐藏时保留沙盒版本列表挂载，继续轮询升级结果。 */}
+        <div
+          className={cx('manageAppRight flex flexColumn minHeight0', currentConfigType)}
+          style={sandboxUpgrading ? { display: 'none' } : undefined}
+        >
           <div
             className="flexColumn flex minHeight0"
             style={{
-              minWidth: 800,
+              // 备份列表固定列 818px，名称列至少 240px；由直接子容器撑宽，保留滚动末端的 padding。
+              minWidth: currentConfigType === 'backup' ? 1058 : 800,
             }}
           >
             {loading ? (
               <LoadDiv />
             ) : !md.global.Config.EnableDataPipeline && 'aggregations' === currentConfigType ? (
               <div className="flexColumn alignItemsCenter justifyContentCenter h100">
-                {upgradeVersionDialog({
-                  hint: window.platformENV.isPlatform ? (
-                    _l('数据集成服务未部署，暂不可用')
-                  ) : (
-                    <span>
-                      {_l('数据集成服务未部署，请参考')}
-                      <Support type={3} href="https://docs-pd.mingdao.com/faq/integrate/flink" text={_l('帮助')} />
-                    </span>
-                  ),
-                  dialogType: 'content',
-                })}
+                <UpgradeVersionContent
+                  {...{
+                    hint: window.platformENV.isPlatform ? (
+                      _l('数据集成服务未部署，暂不可用')
+                    ) : (
+                      <span>
+                        {_l('数据集成服务未部署，请参考')}
+                        <Support type={3} href="https://docs-pd.mingdao.com/faq/integrate/flink" text={_l('帮助')} />
+                      </span>
+                    ),
+                    dialogType: 'content',
+                  }}
+                />
               </div>
             ) : featureType &&
               featureType === '2' &&
-              !['variables', 'aggregations', 'knowledge'].includes(currentConfigType) ? (
+              !['variables', 'aggregations', 'knowledge', 'sandbox'].includes(currentConfigType) ? (
               <UpgradeCom projectId={projectId} featureId={featureId} />
             ) : (
               <Suspense fallback={<LoadDiv className="mTop10" />}>

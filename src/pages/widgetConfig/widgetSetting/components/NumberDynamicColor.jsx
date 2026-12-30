@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useState } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
@@ -31,11 +31,12 @@ const defaultColor = '#1677ff';
 
 export default function NumberDynamicColor(props) {
   const { colors = [], max, handleChange, onClose } = props;
-  const [dynamicColor, setDynamicColor] = useState(colors);
+  const [dynamicColor, setDynamicColor] = useState(() => colors.map((color, renderKey) => ({ ...color, renderKey })));
+  const nextRenderKey = useRef(Math.max(colors.length, 1));
 
   useEffect(() => {
     if (!colors.length) {
-      setDynamicColor([{ key: max, value: defaultColor }]);
+      setDynamicColor([{ key: max, value: defaultColor, renderKey: 0 }]);
     }
   }, []);
 
@@ -55,7 +56,7 @@ export default function NumberDynamicColor(props) {
       cancelText={_l('取消')}
       onCancel={onClose}
       onOk={() => {
-        handleChange(dynamicColor.filter(i => i.key));
+        handleChange(dynamicColor.filter(i => i.key).map(color => _.omit(color, 'renderKey')));
         onClose();
       }}
     >
@@ -66,7 +67,7 @@ export default function NumberDynamicColor(props) {
         {dynamicColor.map((item, index) => {
           const deleteDisabled = dynamicColor.length === 1;
           return (
-            <DynamicColorWrap>
+            <DynamicColorWrap key={item.renderKey}>
               <span>{_l('当数值≤')}</span>
               <Input
                 className="dynamicColorInput"
@@ -98,7 +99,7 @@ export default function NumberDynamicColor(props) {
                 onClick={() => {
                   setDynamicColor([
                     ...dynamicColor.slice(0, index + 1),
-                    { key: '', value: defaultColor },
+                    { key: '', value: defaultColor, renderKey: nextRenderKey.current++ },
                     ...dynamicColor.slice(index + 1),
                   ]);
                 }}

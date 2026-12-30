@@ -1,4 +1,5 @@
 import React, { Component, Fragment } from 'react';
+import { connect } from 'react-redux';
 import axios from 'axios';
 import html2canvas from 'html2canvas';
 import _ from 'lodash';
@@ -24,7 +25,7 @@ const GANTT_MODAL_STYLES = {
   body: { padding: 0 },
 };
 
-export default class GanttDialog extends Component {
+class GanttDialog extends Component {
   static propTypes = {
     folderID: PropTypes.string.isRequired,
     closeLayer: PropTypes.func,
@@ -49,6 +50,12 @@ export default class GanttDialog extends Component {
 
   componentDidMount() {
     this.getData();
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.props.taskRefreshVersion !== prevProps.taskRefreshVersion) {
+      this.refresh();
+    }
   }
 
   /**
@@ -478,3 +485,5 @@ export default class GanttDialog extends Component {
     );
   }
 }
+
+export default connect(state => ({ taskRefreshVersion: state.task.taskRefreshVersion }))(GanttDialog);

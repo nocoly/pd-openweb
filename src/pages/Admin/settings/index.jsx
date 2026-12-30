@@ -3,7 +3,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, UpgradeIcon } from 'ming-ui';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -48,7 +49,7 @@ const CONFIGS = [
     clickFunc: 'openAppEmailService',
   },
 ];
-export default class GeneralSettings extends Component {
+class GeneralSettings extends Component {
   constructor(props) {
     super(props);
     const type = _.get(props, 'match.params.type');
@@ -79,6 +80,8 @@ export default class GeneralSettings extends Component {
    * 打开自定义图标
    */
   openCustomSvg = (toLink = true) => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const featureType = getFeatureStatus(Config.projectId, VersionProductType.customIcon);
 
     if (featureType === '2') {
@@ -95,6 +98,8 @@ export default class GeneralSettings extends Component {
   };
 
   openAppEmailService = (toLink = true) => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const featureType = getFeatureStatus(Config.projectId, VersionProductType.appAccessPolicy);
 
     if (featureType === '2') {
@@ -163,3 +168,4 @@ export default class GeneralSettings extends Component {
     );
   }
 }
+export default withOpeners(GeneralSettings, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });

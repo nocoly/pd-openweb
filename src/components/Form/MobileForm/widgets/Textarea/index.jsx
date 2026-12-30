@@ -232,7 +232,7 @@ const Textarea = props => {
           }}
           onClick={joinTextareaEdit}
         >
-          <span onClick={handleMaskClick}>
+          <span className={cx({ customFormPlaceholder: !value && hint })} onClick={handleMaskClick}>
             {getDisplayValue()}
             {renderMaskContent()}
           </span>

@@ -168,7 +168,7 @@ export default class WorksheetItem extends Component {
               trigger="click"
               placement="bottomLeft"
               styles={{
-                container: { minWidth: 180 },
+                container: { minWidth: 180, maxHeight: 400, overflowY: 'auto' },
               }}
               content={
                 <Fragment>

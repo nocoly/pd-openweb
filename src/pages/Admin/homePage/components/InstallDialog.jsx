@@ -3,7 +3,8 @@ import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectAjax from 'src/api/project';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 
@@ -23,7 +24,7 @@ const TYPE_CONFIG = {
     text: _l('扫描二维码，将页面发送给您的好友'),
   },
 };
-const InstallDialog = styled.div`
+const InstallDialogWrap = styled.div`
   position: absolute;
   left: 0;
   top: 0;
@@ -88,7 +89,7 @@ const InstallDialog = styled.div`
   }
 `;
 
-export default ({ projectId, type, onClose }) => {
+const InstallDialog = ({ projectId, type, onClose, openDialogSelectUser }) => {
   const { title, explain, text } = TYPE_CONFIG[type] || {};
   const { AjaxApiUrl } = _.get(md, ['global', 'Config']);
   const isDesktop = type === 'desktop';
@@ -97,7 +98,7 @@ export default ({ projectId, type, onClose }) => {
   const downloadUrl = pathCompletion('/download');
 
   const handleSelectUser = () => {
-    dialogSelectUser({
+    openDialogSelectUser({
       fromAdmin: true,
       SelectUserSettings: {
         projectId, // 默认取哪个网络的用户 为空则表示默认加载全部
@@ -127,7 +128,7 @@ export default ({ projectId, type, onClose }) => {
   };
 
   return (
-    <InstallDialog
+    <InstallDialogWrap
       ref={$ref}
       className={type}
       type={type}
@@ -172,6 +173,8 @@ export default ({ projectId, type, onClose }) => {
         {_l('或')}
         <span onClick={handleSelectUser}>{_l('从通讯录中选择')}</span>
       </div>
-    </InstallDialog>
+    </InstallDialogWrap>
   );
 };
+
+export default withOpeners(InstallDialog, { openDialogSelectUser: useDialogSelectUser });

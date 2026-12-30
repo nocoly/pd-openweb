@@ -3,7 +3,7 @@ import { useSetState } from 'react-use';
 import _ from 'lodash';
 import { Icon, UpgradeIcon } from 'ming-ui';
 import { Drawer, Dropdown, Modal } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import UpgradeProcess from 'src/pages/AppSettings/components/ImportUpgrade/components/UpgradeProcess';
 import AppTrash from 'src/pages/worksheet/common/Trash/AppTrash';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -14,6 +14,8 @@ import { useDecrypt } from './Dectypt';
 import SelectApp from './SelectApp';
 
 export default function BatchImportApp(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { projectId, updateExportIds = () => {}, updateList = () => {} } = props;
   const [data, setData] = useSetState({
     moreVisible: false,
@@ -113,6 +115,7 @@ export default function BatchImportApp(props) {
 
   return (
     <Fragment>
+      {buriedUpgradeVersionHolder}
       {decryptHolder}
       <Dropdown
         open={moreVisible}

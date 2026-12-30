@@ -22,11 +22,11 @@ import moment from 'moment';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
-import { Button, Dropdown, Skeleton, Tooltip } from 'ming-ui/antd-components';
+import { Button, Dropdown, Skeleton, Space, Tooltip } from 'ming-ui/antd-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
 import { createRequestPool } from 'worksheet/api/standard';
-import { mobileSelectRecord } from 'mobile/components/RecordCardListDialog';
+import { useMobileSelectRecord } from 'mobile/components/RecordCardListDialog';
 import { useBatchEditRecord } from 'worksheet/common/BatchEditRecord';
 import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
 import { getTreeExpandCellWidth } from 'worksheet/common/TreeTableHelper';
@@ -38,7 +38,6 @@ import { FORM_ERROR_TYPE_TEXT, FROM } from 'src/components/Form/core/config';
 import DataFormat from 'src/components/Form/core/DataFormat';
 import { ADD_EVENT_ENUM } from 'src/pages/widgetConfig/widgetSetting/components/CustomEvent/config.js';
 import { updateRelateRecordSorts } from 'src/pages/worksheet/controllers/record';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
 import { parseAdvancedSetting } from 'src/utils/domain/control/advancedSetting';
 import { getTitleTextFromControls } from 'src/utils/domain/control/display';
 import { updateOptionsOfControls } from 'src/utils/domain/control/options';
@@ -51,6 +50,7 @@ import { isRelateRecordTableControl } from 'src/utils/domain/control/type';
 import { checkCellIsEmpty, WIDGET_VALUE_ID } from 'src/utils/domain/control/value';
 import { SYS } from 'src/utils/domain/control/widget';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { CONTROL_EDITABLE_WHITELIST } from 'src/utils/domain/worksheet/constants';
 import { CHILD_TABLE_ALLOW_IMPORT_CONTROL_TYPES, ROW_HEIGHT } from 'src/utils/domain/worksheet/constants';
 import {
@@ -462,6 +462,9 @@ class ChildTable extends React.Component {
     this.isUnmounted = true;
     clearTimeout(this.loadingMaskDismissTimer);
     this.pendingRowWrites = 0;
+    if (this.showLoadingMask) {
+      control.onChildTableLoadingMaskChange?.(control.controlId, false, this);
+    }
 
     if (mode !== 'dialog' && _.isFunction(control.addRefreshEvents)) {
       control.addRefreshEvents(control.controlId, undefined);
@@ -546,6 +549,11 @@ class ChildTable extends React.Component {
       worksheetInfo.worksheetId,
       (newControls || get(base, 'controls') || props.controls).map(c => ({
         ...c,
+        ...([29, 35].includes(c.type) && {
+          masterWorksheetId: props.masterData?.worksheetId,
+          masterControlId: control.controlId,
+        }),
+        ...(isWorkflow && [29, 35].includes(c.type) ? { instanceId, workId } : {}),
         ...(isWorkflow
           ? {
               // 刷新行接口返回的是工作表权限，审批节点权限以初始化时的工作项字段为准。
@@ -1020,6 +1028,8 @@ class ChildTable extends React.Component {
     this.showLoadingMask = showLoadingMask;
     clearTimeout(this.loadingMaskDismissTimer);
     this.setState({ showLoadingMask, canDismissLoadingMask: false });
+    const { control } = this.props;
+    control.onChildTableLoadingMaskChange?.(control.controlId, showLoadingMask, this);
 
     if (showLoadingMask) {
       this.loadingMaskDismissTimer = setTimeout(() => {
@@ -1313,7 +1323,7 @@ class ChildTable extends React.Component {
 
     this.updateDefsourceOfControl();
     const tempRow = this.newRow();
-    const relateRecord = isMobile ? mobileSelectRecord : this.props.openSelectRecords;
+    const relateRecord = isMobile ? this.props.openMobileSelectRecord : this.props.openSelectRecords;
     relateRecord({
       entityName,
       appId,
@@ -2287,17 +2297,20 @@ class ChildTable extends React.Component {
             />
           )}
         {!isMobileSearchFocus && recordId && !valueChanged && (
-          <Tooltip title={_l('刷新')} placement="bottom">
+          <Tooltip title={isDirty ? _l('请先保存或取消当前更改') : _l('刷新')} placement="bottom">
             <span
-              className="mLeft6 Hand"
+              className={cx('mLeft6', isDirty ? 'cursorNotAllowed' : 'Hand')}
+              aria-disabled={isDirty}
               style={{
                 height: 28,
               }}
               onClick={() => {
-                this.refresh();
+                if (!this.props.store.getState().changes.isDirty) {
+                  this.refresh();
+                }
               }}
             >
-              <IconBtn className="hoverColorPrimary">
+              <IconBtn className={isDirty ? 'textDisabled' : 'hoverColorPrimary'}>
                 <i className="icon icon-task-later" />
               </IconBtn>
             </span>
@@ -2394,7 +2407,7 @@ class ChildTable extends React.Component {
                     </Button>
                   )}
                   {showImport && (
-                    <Button.Group className="importFromFile mRight8">
+                    <Space.Compact className="importFromFile mRight8">
                       <Tooltip placement="bottom" title={<span className="preWrap">{_l('导入数据')}</span>}>
                         <Button
                           aria-label={_l('导入数据')}
@@ -2450,7 +2463,7 @@ class ChildTable extends React.Component {
                           icon={<i className="icon icon-arrow-down Font15" />}
                         />
                       </Dropdown>
-                    </Button.Group>
+                    </Space.Compact>
                   )}
                   {showBatchEdit && (allowBatchDelete || allowEdit || (allowadd && allowCopy)) && (
                     <Fragment>
@@ -3396,4 +3409,5 @@ export default withOpeners(connect(mapStateToProps, mapDispatchToProps)(ChildTab
   importFileToChildTable: useImportFileToChildTable,
   openBatchEditRecord: useBatchEditRecord,
   openChildTable: useChildTableDialog,
+  openMobileSelectRecord: useMobileSelectRecord,
 });

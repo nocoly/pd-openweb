@@ -6,6 +6,7 @@ import styled from 'styled-components';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
 import { mdNotification } from 'ming-ui/functions';
 import userAJAX from 'src/api/user';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import { setCaretPosition } from 'src/utils/platform/browser/dom';
 import CardToolbar from '../../components/CardToolbar';
 import MessageSendText from '../../components/MessageSendText';
@@ -62,20 +63,6 @@ export class ChatPanelSession extends Component {
     }
 
     return false;
-  }
-  componentDidMount() {
-    const { id } = this.props.session;
-
-    if (
-      !window.isMDClient ||
-      !window.isMacOs ||
-      this.props.currentSession.value !== id ||
-      !window.requestAnimationFrame
-    ) {
-      return;
-    }
-
-    this.scheduleTextareaFocus(id);
   }
   componentWillUnmount() {
     const { session } = this.props;
@@ -571,6 +558,7 @@ export class ChatPanelSession extends Component {
                   onRemoveReferMessage={this.handleRemoveReferMessage.bind(this)}
                 />
                 <SendToolbar
+                  onRequestTextareaFocus={this.handleRequestTextareaFocus.bind(this)}
                   socketState={socketState}
                   session={session}
                   onSendEmotionTextMsg={this.handleSendEmotionTextMsg.bind(this)}
@@ -625,9 +613,17 @@ class ChatPanelWrapper extends Component {
   }
 }
 
-export default connect(state => {
+const PreviewScopeContent = connect(state => {
   const { currentSession } = state.chat;
   return {
     currentSession,
   };
 })(ChatPanelWrapper);
+
+export default React.forwardRef(function PreviewScope(props, ref) {
+  return (
+    <PreviewAttachmentsProvider>
+      <PreviewScopeContent {...props} ref={ref} />
+    </PreviewAttachmentsProvider>
+  );
+});

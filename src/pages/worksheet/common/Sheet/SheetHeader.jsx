@@ -8,6 +8,7 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon, RichText } from 'ming-ui';
 import { Button, Dropdown, Popover, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import Statistics from 'statistics';
 import BatchOperate from 'worksheet/common/BatchOperate';
 import Discussion from 'worksheet/common/Discussion';
@@ -89,6 +90,7 @@ const VerticalCenter = styled.div`
 `;
 
 function SheetHeader(props) {
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const { appPkg, worksheetInfo, controls, sheetSwitchPermit, isSingleView = false } = props;
   const { type, appId, groupId, view, viewId, isCharge, views } = props;
   // functions
@@ -177,10 +179,11 @@ function SheetHeader(props) {
 
   const selectIcon = () => {
     selectIconDialog({
+      openDialogSelectIcon,
       projectId,
       className: 'sheetSelectIconWrap',
       isActive: true,
-      name: worksheetInfo.name,
+      name: sheet.workSheetName || worksheetInfo.name,
       appItem: sheet,
       icon: sheet.icon,
       appId,
@@ -267,6 +270,7 @@ function SheetHeader(props) {
   const { ln } = getAppFeaturesVisible();
   return (
     <Fragment>
+      {dialogSelectIconHolder}
       {importDataFromExcelHolder}
       {importAttachmentsDialogHolder}
       <Con className="sheetHeader">
@@ -510,7 +514,7 @@ function SheetHeader(props) {
               </Dropdown>
             )}
             {/* 草稿箱入口 */}
-            {allowAdd && (
+            {allowAdd && !window.isPublicApp && (
               <WorksheetDraft
                 className="actionWrap"
                 showFillNext={true}

@@ -4,10 +4,11 @@ import cx from 'classnames';
 import { Icon, LoadDiv, Support, UpgradeIcon } from 'ming-ui';
 import { Button, Input, Modal, Switch } from 'ming-ui/antd-components';
 import workMicrosoftApi from 'src/api/workMicrosoft';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import CancelIntegration from '../components/CancelIntegration';
+import { useClearIntegrationDialog } from '../components/ClearISaventergrationModal';
 import SyncDialog from '../components/SyncDialog';
 import microsoftImg from '../images/microsoft.png';
 import microsoftLoginImg from '../images/microsoftLogin.png';
@@ -38,6 +39,10 @@ const SSO_DESC = [
 ];
 
 export default function Microsoft(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const { open: openClearIntegrationDialog, holder: clearIntegrationDialogHolder } = useClearIntegrationDialog();
   const { onClose, projectId, featureId, featureType } = props;
   const [pageLoading, setPageLoading] = useState(true);
   const [linkLoading, setLinkLoading] = useState(false);
@@ -91,6 +96,7 @@ export default function Microsoft(props) {
       integrationType: 7,
       onSave: handleConnect,
       onClose: () => setLinkLoading(false),
+      openClearIntegrationDialog,
     });
   };
 
@@ -173,7 +179,7 @@ export default function Microsoft(props) {
   };
 
   const onSync = ({ bindUsers, newUsers, deletedUsers, restoredUsers }) => {
-    Modal.confirm({
+    confirmModal.confirm({
       width: 600,
       title: _l('确定同步？'),
       content: (
@@ -209,11 +215,19 @@ export default function Microsoft(props) {
   };
 
   if (pageLoading) {
-    return <LoadDiv className="mTop80" />;
+    return (
+      <>
+        {buriedUpgradeVersionHolder}
+        <LoadDiv className="mTop80" />
+      </>
+    );
   }
 
   return (
     <div className="orgManagementWrap microsoftMainContent platformIntegrationContent">
+      {buriedUpgradeVersionHolder}
+      {modalContextHolder}
+      {clearIntegrationDialogHolder}
       <div className="orgManagementHeader">
         <div className="h100 flexRow alignItemsCenter">
           {setting.enable ? (

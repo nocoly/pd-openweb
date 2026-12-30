@@ -73,7 +73,7 @@ function Table(props) {
             <div className="tag flexRow alignItemsCenter itemCon InlineBlock"></div>
             {props.controls.map(control => {
               return (
-                <div className="itemCon flex flexRow alignItemsCenter Relative" width={width}>
+                <div key={control.controlId} className="itemCon flex flexRow alignItemsCenter Relative" width={width}>
                   {props.showIcon && control.icon && (
                     <React.Fragment>
                       {control.color && <div className="colorCon" style={{ backgroundColor: control.color }}></div>}
@@ -99,11 +99,11 @@ function Table(props) {
           <React.Fragment>
             {props.data.map((o, i) => {
               return (
-                <div className="rowCon flexRow">
+                <div key={o.rowid} className="rowCon flexRow">
                   <div className="tag flexRow alignItemsCenter itemCon InlineBlock">{i + 1}</div>
                   {props.controls.map(item => {
                     return (
-                      <div className="itemCon flex" width={width}>
+                      <div key={item.controlId} className="itemCon flex" width={width}>
                         <CellControl
                           cell={{ ...item, value: o[item.controlId] }}
                           worksheetId={props.worksheetId}

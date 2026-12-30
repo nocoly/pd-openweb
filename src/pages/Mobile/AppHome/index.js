@@ -481,6 +481,9 @@ class AppHome extends React.Component {
     );
     const currentProject = !_.isEmpty(projectObj) ? projectObj : { projectId: 'external', companyName: _l('外部协作') };
     const isExternal = currentProject.projectId === 'external';
+    const hasPageWaterMark =
+      !isExternal &&
+      (currentProject.enabledWatermark || (md.global.Account.isPortal && md.global.Account.watermark == 1));
     const sortModuleTypes = normalizeSortModuleIds(sortItems);
 
     if (isHomeLoading) {
@@ -502,7 +505,7 @@ class AppHome extends React.Component {
           )}
 
           {/* 流程待办 */}
-          <Process todoDisplay={todoDisplay} projectId={currentProject.projectId} />
+          <Process todoDisplay={todoDisplay} projectId={currentProject.projectId} withWaterMark={!hasPageWaterMark} />
           <div className="spaceBottom"></div>
 
           <Fragment>

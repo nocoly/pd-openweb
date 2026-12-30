@@ -144,6 +144,7 @@ export default function SelectSheetFromApp(props) {
           {initConfig.map(({ value, text }) => {
             return (
               <div
+                key={value}
                 className={cx('navItem', { active: queryType === value })}
                 onClick={() => {
                   const currentSheets = getCurrentSheets(value);

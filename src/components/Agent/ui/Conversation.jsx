@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import styled from 'styled-components';
 import { ScrollView } from 'ming-ui';
 import { IconArrowDown } from './icons';
@@ -7,6 +7,7 @@ import { colors, shadows, spacing, transitions } from './tokens';
 // 纵向滚动、隐藏横向，静态配置提升到模块顶层避免每次 render 重建
 const SCROLL_OPTIONS = { overflow: { x: 'hidden', y: 'scroll' } };
 const STICK_TO_BOTTOM_THRESHOLD = 16;
+const MIN_VISIBLE_CONTENT = 96;
 
 // 外层定位容器：负责 flex 撑高，并作为悬浮「回到底部」按钮的定位参照
 const Viewport = styled.div`
@@ -33,7 +34,7 @@ const Root = styled(ScrollView)`
 
 const Content = styled.div`
   width: 100%;
-  padding: 20px 0 30px;
+  padding: 8px 0 30px;
 
   @media (max-width: 768px) {
     padding: 0 0 20px;
@@ -121,26 +122,95 @@ export function Conversation({
   emptyState,
   scrollButtonOffset = 120,
   scrollBottomSignal = 0,
+  sessionId,
+  stickBottomKey = '',
+  bottomInset = 0,
   ...props
 }) {
   const scrollViewRef = useRef(null);
   // ScrollView（OverlayScrollbars）实际的滚动视口节点，经 setViewPortRef 异步拿到
   const [viewport, setViewport] = useState(null);
+  // 同一节点的 ref 副本：写 scrollTop 走 ref，避免修改 state 持有的值
+  const viewportRef = useRef(null);
+  const handleViewport = useCallback(node => {
+    viewportRef.current = node;
+    setViewport(node);
+  }, []);
   const [showScrollButton, setShowScrollButton] = useState(false);
   // 用户一旦 wheel/touchmove 就关掉自动跟随；autoScroll 由 false → true 时（新一轮流式）再打开
   const stickToBottomRef = useRef(true);
-  // 流式期间「预留占位」：内容高度回缩（典型如推理块流式结束收起）时，在底部补等高占位撑住滚动总高度，
-  // 避免 scrollTop 被 clamp 导致整列内容下移；随后流式新增内容把占位逐步吃掉，本轮结束清零。
-  const contentRef = useRef(null); // children 包裹层（不含占位），ResizeObserver 只观察它，避免反馈环
+  // 外层提前撑住正文，避免步骤折叠时浏览器先把滚动位置拉回。
+  const wrapperRef = useRef(null);
+  const contentRef = useRef(null);
+  const contentWidthRef = useRef(0);
   const reserveRef = useRef(0);
-  const [reserve, setReserve] = useState(0);
-  const peakRef = useRef(0); // 本轮见过的最大「真实内容」高度（不含占位）
-  const prevContentRef = useRef(0);
 
-  // 即时贴到「真实内容」底部（不含底部占位），流式跟随用、无动画
+  const followRef = useRef(null);
+  const stopFollowing = useCallback(() => {
+    if (followRef.current) cancelAnimationFrame(followRef.current.frame);
+    followRef.current = null;
+  }, []);
+
+  // 历史会话、固定卡片仍直接定位。
   const stickToBottom = useCallback(() => {
-    if (viewport) viewport.scrollTop = Math.max(0, viewport.scrollHeight - reserveRef.current - viewport.clientHeight);
-  }, [viewport]);
+    stopFollowing();
+    const el = viewportRef.current;
+
+    if (el) el.scrollTop = Math.max(0, el.scrollHeight - reserveRef.current - el.clientHeight);
+  }, [stopFollowing]);
+
+  // 流式追加只更新目标，复用同一个动画。保留小数位置，避免高刷屏上被 scrollTop 取整卡住。
+  const followBottom = useCallback(() => {
+    const el = viewportRef.current;
+    if (!el || !stickToBottomRef.current) return;
+    const target = Math.max(0, el.scrollHeight - reserveRef.current - el.clientHeight);
+
+    // 折叠和表格重排后先填满底部空白，自动跟随只向下滚动。
+    if (target <= el.scrollTop) {
+      stopFollowing();
+      return;
+    }
+
+    if (followRef.current?.target === target) return;
+    const streamingBody = el.querySelector('.md-body[data-streaming]');
+    const table = streamingBody ? streamingBody.lastElementChild?.tagName === 'TABLE' : followRef.current?.table;
+
+    if (followRef.current) {
+      followRef.current.target = target;
+      followRef.current.table = table;
+      return;
+    }
+
+    let position = el.scrollTop;
+    let smoothTarget = position;
+    let last = performance.now();
+    const follow = { target, table };
+
+    const step = now => {
+      const distance = follow.target - position;
+
+      if (Math.abs(distance) <= 0.5) {
+        el.scrollTop = follow.target;
+        followRef.current = null;
+        return;
+      }
+
+      // 图表批量撑高时限制跟随速度，慢帧也不一次跳过一整行以上。
+      const elapsed = Math.max(0, now - last);
+      const maxStep = Math.min(24, elapsed * 1.8);
+      // 表格整行出现时先平滑目标位置，避免每行都从接近静止突然加速。
+      const weight = 1 - Math.exp(-elapsed / (follow.table ? 150 : 115));
+      smoothTarget = follow.table ? smoothTarget + (follow.target - smoothTarget) * weight : follow.target;
+      const delta = (Math.min(smoothTarget, follow.target) - position) * weight;
+      position += Math.max(-maxStep, Math.min(maxStep, delta));
+      last = now;
+      el.scrollTop = position;
+      follow.frame = requestAnimationFrame(step);
+    };
+
+    followRef.current = follow;
+    follow.frame = requestAnimationFrame(step);
+  }, [stopFollowing]);
 
   // 通过 ScrollView API 重算与底部的距离，控制「回到底部」按钮显隐
   const updateScrollButton = useCallback(() => {
@@ -148,11 +218,12 @@ export function Conversation({
 
     if (!info) return;
     // 扣掉底部占位再算到真实内容底部的距离，避免占位期间误显「回到底部」按钮
-    const distanceToBottom = info.scrollHeight - reserveRef.current - info.scrollTop - info.clientHeight;
-    const isAtBottom = distanceToBottom <= STICK_TO_BOTTOM_THRESHOLD;
+    const remaining = info.scrollHeight - info.scrollTop - info.clientHeight;
+    const distanceToBottom = remaining - reserveRef.current;
+    const isAtBottom = remaining <= STICK_TO_BOTTOM_THRESHOLD;
 
     if (isAtBottom) stickToBottomRef.current = true;
-    setShowScrollButton(distanceToBottom > scrollButtonOffset);
+    setShowScrollButton(!followRef.current && distanceToBottom > scrollButtonOffset);
   }, [scrollButtonOffset]);
 
   // 切换/新建会话导致消息被清空、或视口刚就绪时，scroll 事件不会触发，需主动重算距离
@@ -164,80 +235,129 @@ export function Conversation({
     if (!viewport) return undefined;
     const onUserScroll = () => {
       stickToBottomRef.current = false;
+      stopFollowing();
     };
 
     viewport.addEventListener('wheel', onUserScroll, { passive: true });
     viewport.addEventListener('touchmove', onUserScroll, { passive: true });
     return () => {
+      stopFollowing();
       viewport.removeEventListener('wheel', onUserScroll);
       viewport.removeEventListener('touchmove', onUserScroll);
     };
-  }, [viewport]);
+  }, [viewport, stopFollowing]);
 
   useEffect(() => {
     if (autoScroll) {
-      // 新一轮流式开始（autoScroll false → true）：恢复贴底并重置占位追踪
+      // 上翻后发起新一轮，直接定位新问题，避免限速后滚过整段历史。
+      if (!stickToBottomRef.current) stickToBottom();
       stickToBottomRef.current = true;
-      peakRef.current = 0;
-      prevContentRef.current = 0;
-    } else {
-      // 本轮结束：释放占位（此时已贴在真实内容底部，移除底部占位不会引起跳动）
-      peakRef.current = 0;
-      prevContentRef.current = 0;
-      if (reserveRef.current !== 0) {
-        reserveRef.current = 0;
-        setReserve(0);
-      }
+    } else if (followRef.current) {
+      followBottom();
     }
-  }, [autoScroll]);
+  }, [autoScroll, followBottom, stickToBottom]);
+
+  // 回复结束后仅跟踪本轮尚未加载的图片和流程图，不跟随历史消息展开或面板尺寸变化。
+  const wasStreamingRef = useRef(false);
+  useLayoutEffect(() => {
+    const justFinished = wasStreamingRef.current && !autoScroll;
+    wasStreamingRef.current = autoScroll;
+    if (!justFinished || !stickToBottomRef.current || typeof ResizeObserver === 'undefined') return undefined;
+
+    const row = contentRef.current?.querySelector('.agentMessageRow:last-child');
+    const pending = Array.from(row?.querySelectorAll('.md-body img, [data-mermaid-pending]') || []).filter(
+      node => !node.complete,
+    );
+    if (!pending.length) return undefined;
+    const observer = new ResizeObserver(entries => {
+      for (const { target } of entries) {
+        if (target.tagName === 'IMG' ? !target.naturalWidth : target.hasAttribute('data-mermaid-pending')) continue;
+        observer.unobserve(target);
+        followBottom();
+      }
+    });
+    pending.forEach(node => observer.observe(node));
+    return () => observer.disconnect();
+  }, [autoScroll, sessionId, scrollBottomSignal, followBottom]);
 
   useEffect(() => {
     if (!autoScroll || !stickToBottomRef.current || !viewport) return undefined;
-    const raf = requestAnimationFrame(() => {
-      if (stickToBottomRef.current) stickToBottom();
-    });
+    const raf = requestAnimationFrame(followBottom);
 
     return () => cancelAnimationFrame(raf);
-  }, [autoScroll, children, viewport, stickToBottom]);
+  }, [autoScroll, children, viewport, followBottom]);
 
-  // 内容高度变化不一定伴随 children 变化（推理块内部 state 收起、图表/图片迟到布局），用 ResizeObserver 观察 children 包裹层。
-  // 回缩：在底部补占位撑住总高度、不动 scrollTop（内容不下移）；增长：吃掉占位并贴真实底部跟随。
-  useEffect(() => {
+  useLayoutEffect(() => {
+    stopFollowing();
+    if (wrapperRef.current) wrapperRef.current.style.minHeight = '';
+    reserveRef.current = 0;
+  }, [sessionId, scrollBottomSignal, stopFollowing]);
+
+  // 折叠只保留视口内的空白，超长步骤收起时仍让正文末尾可见。结束后上翻逐步释放占位。
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
     const content = contentRef.current;
 
-    if (!content || typeof ResizeObserver === 'undefined') return undefined;
+    if (!viewport || !wrapper || !content || typeof ResizeObserver === 'undefined') return undefined;
+    // 普通会话结束后仍可手动收起工作步骤。静态分享页没有 sessionId，沿用原布局。
+    if (!autoScroll && !sessionId) return undefined;
+
     let raf = 0;
-    const ro = new ResizeObserver(() => {
+
+    const updateHeight = () => {
       const contentH = content.offsetHeight;
+      const width = content.offsetWidth;
+      // 面板宽度变化会让正文重新换行，旧宽度下的占位不再适用。
+      const gap = width === contentWidthRef.current ? wrapper.offsetHeight - contentH : 0;
+      contentWidthRef.current = width;
 
-      if (!autoScroll || !stickToBottomRef.current) {
-        prevContentRef.current = contentH;
-        return;
-      }
+      // 手动上翻时保留可滚动范围，避免正文追加时误判用户已回到底部。
+      const below =
+        autoScroll && !stickToBottomRef.current
+          ? 0
+          : Math.max(0, viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight);
+      const reserve = Math.max(0, Math.min(gap - below, viewport.clientHeight - MIN_VISIBLE_CONTENT));
 
-      if (contentH > peakRef.current) peakRef.current = contentH;
-      const nextReserve = Math.max(0, peakRef.current - contentH);
+      reserveRef.current = reserve;
+      wrapper.style.minHeight = `${contentH + reserve}px`;
+      if (!autoScroll) return;
 
-      if (nextReserve !== reserveRef.current) {
-        reserveRef.current = nextReserve;
-        setReserve(nextReserve);
-      }
+      cancelAnimationFrame(raf);
+      if (stickToBottomRef.current) raf = requestAnimationFrame(followBottom);
+    };
 
-      // 增长（或持平）才贴真实底部跟随；回缩不动 scrollTop，由占位撑住高度避免下移
-      if (contentH >= prevContentRef.current) {
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(stickToBottom);
-      }
+    const ro = new ResizeObserver(updateHeight);
 
-      prevContentRef.current = contentH;
-    });
+    const releaseReserve = () => {
+      if (reserveRef.current) updateHeight();
+    };
 
     ro.observe(content);
+    ro.observe(viewport);
+    if (!autoScroll) viewport.addEventListener('scroll', releaseReserve);
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      viewport.removeEventListener('scroll', releaseReserve);
     };
-  }, [autoScroll, stickToBottom]);
+  }, [autoScroll, viewport, followBottom, sessionId, scrollBottomSignal]);
+
+  // 底部固定卡片出现 / 换成另一张（key 变化）：强制贴底，让消息最后一行落在卡片顶部
+  useEffect(() => {
+    if (!stickBottomKey || !viewport) return undefined;
+    stickToBottomRef.current = true;
+    const raf = requestAnimationFrame(stickToBottom);
+
+    return () => cancelAnimationFrame(raf);
+  }, [stickBottomKey, viewport, stickToBottom]);
+
+  // 底部留白随卡片高度变化（骨架换真卡、翻题）：仍处于贴底跟随则重新贴底，最后一行保持在卡片顶部
+  useEffect(() => {
+    if (!viewport || !stickToBottomRef.current) return undefined;
+    const raf = requestAnimationFrame(stickToBottom);
+
+    return () => cancelAnimationFrame(raf);
+  }, [bottomInset, viewport, stickToBottom]);
 
   // 一次性贴底信号（如打开历史会话）：与 autoScroll 无关，强制滚到底部并恢复贴底跟随
   useEffect(() => {
@@ -265,9 +385,13 @@ export function Conversation({
 
   return (
     <Viewport {...props}>
-      <Root ref={scrollViewRef} setViewPortRef={setViewport} onScroll={updateScrollButton} options={SCROLL_OPTIONS}>
-        <div ref={contentRef}>{hasContent ? children : emptyState || defaultEmpty}</div>
-        {reserve > 0 && <div aria-hidden style={{ height: `${reserve}px`, flex: 'none' }} />}
+      <Root ref={scrollViewRef} setViewPortRef={handleViewport} onScroll={updateScrollButton} options={SCROLL_OPTIONS}>
+        {/* 流式表格重新排版时，避免浏览器的滚动锚定与跟随动画同时调整位置。 */}
+        <div ref={wrapperRef} style={autoScroll ? { overflowAnchor: 'none' } : undefined}>
+          <div ref={contentRef}>{hasContent ? children : emptyState || defaultEmpty}</div>
+        </div>
+        {/* 底部悬浮层（如固定卡片）高出输入区的部分：在内容末尾让出等高留白，滚动区域本身不变 */}
+        {bottomInset > 0 && <div aria-hidden style={{ height: `${bottomInset}px`, flex: 'none' }} />}
       </Root>
       {showScrollButton && (
         <FloatingScrollButton

@@ -14,6 +14,7 @@ import {
   emptyShowTypes,
   filterAreaParticleSizeDropdownData,
   filterDisableParticleSizeTypes,
+  isXAxisControl,
   textNormTypes,
   xaxisEmptyShowTypes,
 } from 'statistics/common/reportConfigUtils';
@@ -21,14 +22,17 @@ import {
   filterTimeData,
   filterTimeGatherParticle,
   formatTimeFormats,
+  getTimeGroupingFormat,
   timeDataParticle,
   timeFormats,
   timeGatherParticle,
   timeParticleSizeDropdownData,
 } from 'statistics/common/timeUtils';
 import { ShowFormatDialog } from 'src/pages/widgetConfig/widgetSetting/components/WidgetHighSetting/ControlSetting/DateConfig';
+import { DATE_SHOW_TYPES } from 'src/utils/domain/control/setting';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
-import { normTypes } from '../../../enum';
+import { getCurrentProject } from 'src/utils/services/project';
+import { getNormTypes } from '../../../enum';
 import RenameModal from './RenameModal';
 import ShowControlModal from './ShowControlModal';
 import WithoutFidldItem from './WithoutFidldItem';
@@ -70,6 +74,7 @@ const getMenuItems = ({
   openShowFormatDialog,
   verifyNumber,
 }) => {
+  const normTypes = getNormTypes();
   const {
     normType,
     showFormat,
@@ -430,6 +435,7 @@ const renderSortableItem = props => {
     verifyNumber,
   };
   const tip = item.rename && item.rename !== axis.controlName ? axis.controlName : null;
+  const normTypes = getNormTypes();
   return (
     <SortableItemContent className="mBottom12">
       <DragHandle>
@@ -509,6 +515,24 @@ let PivotTableAxis = class PivotTableAxis extends Component {
 
   handleVerification = (data, isAlert = false) => {
     const { type, list, axisList, verifyNumber } = this.props;
+
+    if (type === 'sankey') {
+      if (list.length >= 4) {
+        isAlert && alert(_l('节点类别最多添加4个字段'), 2);
+        return false;
+      }
+
+      if (list.some(item => item.controlId === data.controlId)) {
+        isAlert && alert(_l('不允许添加重复字段'), 2);
+        return false;
+      }
+
+      if (!isXAxisControl(data.type)) {
+        isAlert && alert(_l('不支持此字段作为节点类别'), 2);
+        return false;
+      }
+    }
+
     const isAxis = ['lines', 'columns'].includes(type);
 
     if (
@@ -573,7 +597,7 @@ let PivotTableAxis = class PivotTableAxis extends Component {
     const { currentControl } = this.state;
     const newList = list.map(item => {
       if (item.controlId === currentControl.controlId && currentControl.particleSizeType === item.particleSizeType) {
-        item.rename = name;
+        return { ...item, rename: name };
       }
 
       return item;
@@ -581,12 +605,19 @@ let PivotTableAxis = class PivotTableAxis extends Component {
     this.props.onUpdateList(newList);
   };
   handleUpdateParticleSizeType = (controlId, particleSizeType, value) => {
-    const { list } = this.props;
+    const { list, worksheetInfo } = this.props;
     const id = particleSizeType ? `${controlId}-${particleSizeType}` : controlId;
     const newList = list.map(item => {
       if (item.controlId === controlId && item.particleSizeType === particleSizeType) {
-        item.particleSizeType = value;
-        item.showFormat = '0';
+        const isTime = isTimeControl(item.controlType);
+        const { dateFormat } = isTime ? getCurrentProject(worksheetInfo?.projectId) : {};
+        const showFormat =
+          value === 1
+            ? DATE_SHOW_TYPES.find(item => item.format === dateFormat)?.value || dateFormat || '0'
+            : isTime
+              ? getTimeGroupingFormat(value, dateFormat)
+              : '0';
+        return { ...item, particleSizeType: value, showFormat };
       }
 
       return item;
@@ -670,7 +701,9 @@ let PivotTableAxis = class PivotTableAxis extends Component {
           onSortEnd={this.handleSortEnd}
         />
 
-        {<WithoutFidldItem onVerification={this.handleVerification} onAddControl={this.handleAddControl} />}
+        {(type !== 'sankey' || list.length < 4) && (
+          <WithoutFidldItem onVerification={this.handleVerification} onAddControl={this.handleAddControl} />
+        )}
         {this.renderModal()}
       </div>
     );

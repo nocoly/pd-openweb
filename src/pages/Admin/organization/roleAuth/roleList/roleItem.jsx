@@ -2,13 +2,14 @@ import React, { useCallback, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
-import { Dropdown, Modal } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { Dropdown } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import roleApi from 'src/api/role';
 import { getCurrentProject } from 'src/utils/services/project';
 
-export default function RoleItem(props) {
-  const { role, projectId, isApply, onRefreshRoleList, onOpenDrawer, selectedRole } = props;
+function RoleItem(props) {
+  const { openConfirm, role, projectId, isApply, onRefreshRoleList, onOpenDrawer, selectedRole } = props;
   const [hasApply, setHasApply] = useState(false);
   const [popupVisibleId, setPopupVisibleId] = useState(null);
   const [isMembersOverflow, setIsMembersOverflow] = useState(false);
@@ -38,7 +39,7 @@ export default function RoleItem(props) {
 
     switch (type) {
       case 'addMember':
-        dialogSelectUser({
+        props.openDialogSelectUser({
           sourceId: 0,
           fromType: 0,
           fromAdmin: true,
@@ -88,7 +89,7 @@ export default function RoleItem(props) {
         break;
       case 'delete':
         setPopupVisibleId(null);
-        Modal.confirm({
+        openConfirm({
           title: <span className="Red textError">{_l('确定删除权限组') + `"${role.roleName}"?`}</span>,
           content: <span className="textPrimary">{_l('删除后无法恢复')}</span>,
           okButtonProps: {
@@ -190,3 +191,5 @@ export default function RoleItem(props) {
     </React.Fragment>
   );
 }
+
+export default withOpeners(RoleItem, { openDialogSelectUser: useDialogSelectUser });

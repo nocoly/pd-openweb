@@ -7,13 +7,16 @@ import { array, bool, func, number, object, string } from 'prop-types';
 import filterXSS from 'xss';
 import { Icon, Linkify, UserHead } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import WorksheetRecordLogDialog from 'src/pages/worksheet/components/WorksheetRecordLog/WorksheetRecordLogDialog';
 import { getIconNameByExt } from 'src/utils/core/file';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { getTranslateInfo } from 'src/utils/services/app';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate, formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { getOperationLogActionText } from '../../utils';
 import './index.less';
 
@@ -85,9 +88,14 @@ const SIGN_COUNTERSIGN_TYPE = {
 /**
  * 格式化时间
  */
-const formatTime = time => moment(dateConvertToUserZone(time)).format('YYYY-MM-DD HH:mm:ss');
+const formatTime = (value, projectId) => {
+  const time = dateConvertToUserZone(value);
+  return getCurrentProject(projectId).dateFormat
+    ? formatProjectDate(time, projectId, 'HH:mm:ss')
+    : moment(time).format('YYYY-MM-DD HH:mm:ss');
+};
 
-export default class StepItem extends Component {
+class StepItem extends Component {
   static propTypes = {
     data: object,
     currentType: number,
@@ -307,7 +315,7 @@ export default class StepItem extends Component {
               workItemAccount.fullName + (administrator ? _l('(%0操作)', administrator.fullName) : ''),
             )}
             <div className="timeAction flexRow textSecondary">
-              {formatTime(operationTime)}
+              {formatTime(operationTime, this.props.projectId)}
               <span className="mLeft4">{_l('查看')}</span>
             </div>
           </Fragment>
@@ -400,8 +408,8 @@ export default class StepItem extends Component {
         {files && this.renderFiles(files)}
         {action !== UNNECESSARY_OPERATION_CODE && (
           <div className="timeAction flexRow textSecondary">
-            {operationTime && formatTime(operationTime)}
-            {!operationTime && !!logIds && updateTime && formatTime(updateTime)}
+            {operationTime && formatTime(operationTime, this.props.projectId)}
+            {!operationTime && !!logIds && updateTime && formatTime(updateTime, this.props.projectId)}
           </div>
         )}
       </Fragment>
@@ -453,7 +461,7 @@ export default class StepItem extends Component {
    * 预览附件
    */
   previewAttachments(file) {
-    const openPreviewAttachments = this.props.openPreviewAttachments || previewAttachments;
+    const { openPreviewAttachments } = this.props;
 
     openPreviewAttachments({
       attachments: [Object.assign({}, file, { path: file.privateDownloadUrl })],
@@ -664,7 +672,8 @@ export default class StepItem extends Component {
         <div className="stepItem flex flexColumn">
           <div className="flexRow alignItemsCenter">
             <div className="stepItemTime Font15 flex ellipsis textSecondary bold">
-              {workItems[0] && createTimeSpan(dateConvertToUserZone(workItems[0].receiveTime))}
+              {workItems[0] &&
+                formatProjectTimeSpan(dateConvertToUserZone(workItems[0].receiveTime), this.props.projectId)}
             </div>
             {this.renderTimeConsuming()}
             {this.renderSurplusTime()}
@@ -789,3 +798,5 @@ export default class StepItem extends Component {
     );
   }
 }
+
+export default withOpeners(StepItem, { openPreviewAttachments: usePreviewAttachments });

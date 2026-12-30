@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import cx from 'classnames';
 import styled from 'styled-components';
-import { LoadDiv, MobileSearch, ScrollView } from 'ming-ui';
+import { LoadDiv, ScrollView } from 'ming-ui';
 import { Skeleton } from 'ming-ui/antd-components';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
+import useAutoLoadUntilScrollable from 'ming-ui/hooks/useAutoLoadUntilScrollable';
 import SessionActions from './SessionActions';
 import SessionRow from './SessionRow';
 import useSessionHistory from './useSessionHistory';
@@ -86,8 +87,28 @@ export default function SessionHistory({
   onClose = () => {},
 }) {
   const [action, setAction] = useState(null);
-  const { isLoading, isLoadingMore, keyword, sessions, loadMore, removeSession, search, updateSessionTitle } =
-    useSessionHistory();
+  const scrollViewRef = useRef(null);
+  const {
+    isLoading,
+    isLoadingMore,
+    hasMore,
+    loadMoreFailed,
+    keyword,
+    sessions,
+    loadMore,
+    removeSession,
+    search,
+    updateSessionTitle,
+  } = useSessionHistory();
+
+  useAutoLoadUntilScrollable({
+    scrollViewRef,
+    hasMore: hasMore && !loadMoreFailed,
+    loading: isLoading,
+    loadingMore: isLoadingMore,
+    contentKey: sessions.length,
+    onLoadMore: loadMore,
+  });
 
   const handleDeleted = sessionId => {
     removeSession(sessionId);
@@ -97,8 +118,8 @@ export default function SessionHistory({
   const content = (
     <Content className={cx({ inlineHistory: inline })}>
       {inline && <div className="inlineTitle">{_l('历史对话')}</div>}
-      <MobileSearch placeholder={_l('搜索历史对话')} onSearch={search} />
-      <ScrollView className="sessionList" options={HIDDEN_SCROLLBAR_OPTIONS} onScrollEnd={loadMore}>
+      <SearchBar placeholder={_l('搜索历史对话')} onSearch={search} />
+      <ScrollView ref={scrollViewRef} className="sessionList" options={HIDDEN_SCROLLBAR_OPTIONS} onScrollEnd={loadMore}>
         {isLoading ? (
           <Skeleton
             className="pAll20"
@@ -108,7 +129,7 @@ export default function SessionHistory({
               width: [100, '100%', '100%', '50%'],
             }}
           />
-        ) : !sessions.length ? (
+        ) : !sessions.length && !hasMore ? (
           <div className="emptyStatus">{keyword ? _l('无搜索结果') : _l('暂无历史对话')}</div>
         ) : (
           <React.Fragment>
@@ -121,9 +142,9 @@ export default function SessionHistory({
                 onOpenActions={session => setAction({ type: 'menu', session })}
               />
             ))}
-            {isLoadingMore && <LoadDiv className="mTop6 mBottom6" size={20} />}
           </React.Fragment>
         )}
+        {isLoadingMore && <LoadDiv className="mTop6 mBottom6" size={20} />}
       </ScrollView>
     </Content>
   );

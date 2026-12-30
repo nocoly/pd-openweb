@@ -4,10 +4,11 @@ import _ from 'lodash';
 import { node, object, string } from 'prop-types';
 import { Button } from 'ming-ui/antd-components';
 import projectApi from 'src/api/project';
-import { versionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
+import { useVersionUpgradeModal } from 'src/components/pay/versionUpgrade/VersionUpgradeModal';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 
 export default function PurchaseExpandPack(props) {
+  const { open: openVersionUpgrade, holder: versionUpgradeHolder } = useVersionUpgradeModal();
   const { buttonProps, className, text, type, projectId, routePath = 'expansionservice', extraParam, onClick } = props;
   const { version, licenseType } = _.find(md.global.Account.projects, item => item.projectId === projectId) || {};
 
@@ -33,16 +34,16 @@ export default function PurchaseExpandPack(props) {
                     .then(res =>
                       res
                         ? navigateTo(`/admin/${routePath}/${projectId}/${type}${extraParam ? '/' + extraParam : ''}`)
-                        : versionUpgradeModal({ projectId, type }),
+                        : openVersionUpgrade({ projectId, type }),
                     )
-              : versionUpgradeModal({ projectId, type, showOffLine: true });
+              : openVersionUpgrade({ projectId, type, showOffLine: true });
           }
         });
 
         return;
       }
 
-      versionUpgradeModal({ projectId, type });
+      openVersionUpgrade({ projectId, type });
     }
   };
 
@@ -66,14 +67,19 @@ export default function PurchaseExpandPack(props) {
     return null;
   }
 
-  return buttonProps ? (
-    <Button {...buttonProps} className={cx(className, buttonProps.className)} onClick={handleClick}>
-      {text}
-    </Button>
-  ) : (
-    <span className={cx('Normal colorPrimary Hand', className)} onClick={handleClick}>
-      {text}
-    </span>
+  return (
+    <React.Fragment>
+      {versionUpgradeHolder}
+      {buttonProps ? (
+        <Button {...buttonProps} className={cx(className, buttonProps.className)} onClick={handleClick}>
+          {text}
+        </Button>
+      ) : (
+        <span className={cx('Normal colorPrimary Hand', className)} onClick={handleClick}>
+          {text}
+        </span>
+      )}
+    </React.Fragment>
   );
 }
 

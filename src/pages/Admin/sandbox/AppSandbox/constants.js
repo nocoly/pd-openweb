@@ -1,5 +1,10 @@
 export const PAGE_SIZE = 20;
 
+export const SANDBOX_APP_UPGRADE_ORDER = {
+  DESC: 9,
+  ASC: 10,
+};
+
 export const AVAILABLE_APP_REQUEST_PARAMS = { sandboxStatus: 0 };
 
 export const REVIEW_RULE_LABEL = {

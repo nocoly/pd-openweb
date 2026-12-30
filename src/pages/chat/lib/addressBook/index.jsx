@@ -16,7 +16,7 @@ import './style.less';
 
 const ADDRESS_BOOK_MODAL_STYLES = {
   body: { overflow: 'hidden' },
-  container: { padding: 0 },
+  container: { padding: 0, overflow: 'hidden' },
 };
 
 class AddressBook extends React.Component {

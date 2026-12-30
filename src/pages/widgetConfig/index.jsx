@@ -11,6 +11,7 @@ import worksheetAjax from 'src/api/worksheet';
 import { useGlobalStore } from 'src/common/providers/GlobalStore';
 import { updateGlobalStoreForMingo } from 'src/common/runtime/mingoStore';
 import ErrorState from 'src/components/errorPage/errorState';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import {
   batchUpdateWidgetsLayout,
   checkWidgetErrorBeforeSave,
@@ -20,6 +21,7 @@ import {
   handleAddWidgets,
   handleDeleteWidgetsForMingo,
   handleUpdateWidgetsAttribute,
+  normalizeControlConfigs,
   scrollToVisibleRange,
 } from 'src/pages/widgetConfig/internal/editorData';
 import { getUrlPara, returnMasterPage } from 'src/pages/widgetConfig/navigation';
@@ -39,12 +41,14 @@ import { formatControlsData } from 'src/utils/domain/control/normalization';
 import { ALL_SYS } from 'src/utils/domain/control/widget';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { useProvideWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
+import { getTranslateInfo } from 'src/utils/services/app';
 import Content from './content';
 import Header from './Header';
 import { useSheetInfo } from './hooks';
 import { resetDisplay } from './util/drag';
 import NoTitleControlDialog from './widgetSetting/components/NoTitleControlDialog';
-import VerifyModifyDialog, { verifyModifyDialog } from './widgetSetting/components/VerifyModifyDialog';
+import VerifyModifyModal from './widgetSetting/components/VerifyModifyModal';
 import './index.less';
 
 const checkAutoIdReset = (data = {}, originControls = [], globalInfo = {}) => {
@@ -98,6 +102,9 @@ const WidgetConfig = styled.div`
 `;
 
 export default function Container({ isDialog, ...props }) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
+  const [modal, contextHolder] = Modal.useModal();
   const { store: { mingoIsCreatingWorksheetStatus } = {} } = useGlobalStore() || {};
   // 本表设置相关信息
   const [{ version }, setInfo] = useState({ version: 1 });
@@ -128,7 +135,6 @@ export default function Container({ isDialog, ...props }) {
 
   const setStyleInfo = obj => setStyle(Object.assign({}, styleInfo, obj));
 
-  const $switchArgs = useRef(null);
   const $contentRef = useRef(null);
 
   const cache = useRef({});
@@ -136,7 +142,6 @@ export default function Container({ isDialog, ...props }) {
   const [status, setStatus] = useSetState({
     saved: false,
     saveIndex: 0,
-    modify: false,
     noTitleControl: false,
   });
 
@@ -155,8 +160,28 @@ export default function Container({ isDialog, ...props }) {
   });
 
   const [worksheetName, setWorksheetName] = useState();
+  const [saveConfirm, setSaveConfirm] = useState(null);
 
   useTitle(_l('编辑字段 - %0', get(globalInfo, 'name') || ''));
+
+  // 字段配置 URL 上只有 sourceId，应用与工作表信息都来自 getWorksheetInfo，靠这里上报运行时位置。
+  // 等 globalInfo 到达后才贡献，避免切表瞬间出现「新 id 配旧名字」。
+  useProvideWorkspaceEnv(
+    get(globalInfo, 'appId')
+      ? {
+          projectId: get(globalInfo, 'projectId'),
+          appId: get(globalInfo, 'appId'),
+          // 应用名与应用内展示同口径先走多语言替换；取不到则留空不传（该字段可选）
+          appName:
+            getTranslateInfo(get(globalInfo, 'appId'), null, get(globalInfo, 'appId')).name ||
+            get(globalInfo, 'appName'),
+          itemType: 'worksheet',
+          itemId: get(globalInfo, 'worksheetId') || sourceId,
+          itemName: get(globalInfo, 'name'),
+          scene: 'fieldConfig',
+        }
+      : null,
+  );
 
   const handleSizeChange = (id, data) => {
     const path = getPathById(widgets, id);
@@ -302,7 +327,7 @@ export default function Container({ isDialog, ...props }) {
           if (savedWidgets) {
             // 未被保存过的更改 可以恢复
             if (savedWidgets.version === version) {
-              Modal.confirm({
+              modal.confirm({
                 title: _l('发现有未保存的更改，是否需要恢复 ？'),
                 okText: _l('恢复'),
                 cancelText: _l('取消'),
@@ -346,7 +371,7 @@ export default function Container({ isDialog, ...props }) {
       },
       'clear',
     );
-  }, [globalInfo]);
+  }, [globalInfo, modal]);
 
   const getPortalState = () => {
     const appId = _.get(globalInfo, 'appId');
@@ -445,7 +470,7 @@ export default function Container({ isDialog, ...props }) {
       .saveWorksheetControls({
         version: newVersion || version,
         sourceId,
-        controls: formatControlsData(saveControls),
+        controls: formatControlsData(normalizeControlConfigs(saveControls)),
       })
       .then(({ data, code }) => {
         // 多窗口编辑冲突
@@ -466,7 +491,8 @@ export default function Container({ isDialog, ...props }) {
         setWidgets(nextWidgets);
         $originControls.current = flattenControls;
         setInfo({ version });
-        setStatus({ saved: true, saveIndex: status.saveIndex + 1, modify: false });
+        setStatus({ saved: true, saveIndex: status.saveIndex + 1 });
+        setSaveConfirm(null);
 
         localStorage.removeItem(`worksheetConfig-${sourceId}`);
 
@@ -489,7 +515,7 @@ export default function Container({ isDialog, ...props }) {
   const updateConflictDialog = data => {
     const { version, fullname, updateTime } = safeParse(data || '{}');
     const timeAgo = window.createTimeSpan(dateConvertToUserZone(updateTime));
-    Modal.confirm({
+    modal.confirm({
       title: _l('发现更新冲突，是否覆盖 ？'),
       content: _l('在你编辑期间，当前表单已被更新（%0, %1）。现在保存将会覆盖此更新。', fullname, timeAgo),
       okText: _l('放弃保存'),
@@ -599,13 +625,7 @@ export default function Container({ isDialog, ...props }) {
 
   const relateToNewPage = toPage => {
     if (isControlsModified()) {
-      verifyModifyDialog({
-        desc: _l('当前有尚未保存的更改，您在打开新页面前是否需要先保存这些更改'),
-        cancelText: _l('否，暂不打开'),
-        okText: _l('是，保存更改'),
-        handleSave,
-        toPage,
-      });
+      setSaveConfirm({ type: 'openPage', toPage });
     } else {
       toPage();
     }
@@ -613,6 +633,7 @@ export default function Container({ isDialog, ...props }) {
 
   const allControls = useMemo(() => genControlsByWidgets(widgets), [widgets]);
   const widgetProps = {
+    openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
     isDialog,
     activeWidget,
     setActiveWidget: handleActiveSet,
@@ -735,8 +756,7 @@ export default function Container({ isDialog, ...props }) {
 
   const handleClose = args => {
     if (isControlsModified()) {
-      setStatus({ modify: true });
-      if (!isEmpty(args)) $switchArgs.current = args;
+      setSaveConfirm({ type: 'leave', args });
       return;
     }
 
@@ -788,8 +808,12 @@ export default function Container({ isDialog, ...props }) {
     };
   }, []);
 
+  const isOpeningPage = saveConfirm?.type === 'openPage';
+
   return (
     <Fragment>
+      {buriedUpgradeVersionHolder}
+      {contextHolder}
       {getLoading ? (
         <div className="savingMask flexCenter">
           <LoadDiv className="mTop20" />
@@ -819,22 +843,30 @@ export default function Container({ isDialog, ...props }) {
           )}
           <Content {...widgetProps} onRef={$contentRef} />
           {status.noTitleControl && <NoTitleControlDialog onClose={() => setStatus({ noTitleControl: false })} />}
-          {status.modify && (
-            <VerifyModifyDialog
+          {saveConfirm && (
+            <VerifyModifyModal
+              desc={isOpeningPage ? _l('当前有尚未保存的更改，您在打开新页面前是否需要先保存这些更改') : undefined}
+              cancelText={isOpeningPage ? _l('否，暂不打开') : undefined}
               onOk={() => {
                 handleSave(() => {
-                  cancelSubmit($switchArgs.current);
-                  localStorage.removeItem(`worksheetConfig-${sourceId}`);
-                  setStatus({ modify: false });
+                  setSaveConfirm(null);
+                  if (isOpeningPage) {
+                    saveConfirm.toPage();
+                  } else {
+                    cancelSubmit(saveConfirm.args);
+                    localStorage.removeItem(`worksheetConfig-${sourceId}`);
+                  }
                 });
               }}
               onCancel={() => {
-                setStatus({ modify: false });
+                setSaveConfirm(null);
               }}
               onClose={() => {
-                setStatus({ modify: false });
-                cancelSubmit($switchArgs.current);
-                localStorage.removeItem(`worksheetConfig-${sourceId}`);
+                setSaveConfirm(null);
+                if (!isOpeningPage) {
+                  cancelSubmit(saveConfirm.args);
+                  localStorage.removeItem(`worksheetConfig-${sourceId}`);
+                }
               }}
             />
           )}

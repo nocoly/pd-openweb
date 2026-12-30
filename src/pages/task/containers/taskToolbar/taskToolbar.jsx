@@ -1,11 +1,15 @@
-﻿import React, { Component } from 'react';
+import React, { Component } from 'react';
 import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Button, Dropdown, Tooltip } from 'ming-ui/antd-components';
+import { Button, Dropdown, Tooltip, useDeleteReconfirm } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { useQuickSelectUser } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
-import createTask from 'src/components/createTask/load';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
+import { useTaskCreation } from 'src/pages/task/components/TaskCreationScope';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import { htmlEncodeReg } from 'src/utils/core/string';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import CopyFolder from '../../components/copyFolder/copyFolder';
@@ -93,16 +97,21 @@ class TaskToolbar extends Component {
       // 延迟解决 第一次初始化的时候就进入了document事件
       setTimeout(() => {
         quickCreateTask.init({
+          openExpireDialogAsync: this.props.openExpireDialogAsync,
           folderId: folderId === 1 ? '' : folderId,
           projectId,
+          openDialogSelectUser: this.props.openDialogSelectUser,
+          openQuickSelectUser: this.props.openQuickSelectUser,
         });
       }, 10);
     } else {
-      createTask();
+      this.props.openCreateTask();
     }
   };
 
   handleFolderOperatorClick = ({ key }) => {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     const { folderId } = this.props.taskConfig;
     const { projectID } = this.props.folderSettings;
 
@@ -132,10 +141,10 @@ class TaskToolbar extends Component {
         this.updateFolderArchived();
         break;
       case 'delete':
-        deleteFolder(folderId, this.props.hideNavigation);
+        deleteFolder(folderId, this.props.hideNavigation, this.props.openDeleteReconfirm);
         break;
       case 'exit':
-        exitFolder(folderId, this.props.hideNavigation);
+        exitFolder(folderId, this.props.hideNavigation, this.props.openConfirm);
         break;
     }
   };
@@ -664,4 +673,11 @@ class TaskToolbar extends Component {
   }
 }
 
-export default connect(state => state.task)(TaskToolbar);
+export default withOpeners(connect(state => state.task)(TaskToolbar), {
+  openCreateTask: useTaskCreation,
+  openDeleteReconfirm: useDeleteReconfirm,
+  openExpireDialogAsync: useExpireDialogAsync,
+  openConfirm: useTaskConfirm,
+  openDialogSelectUser: useDialogSelectUser,
+  openQuickSelectUser: useQuickSelectUser,
+});

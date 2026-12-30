@@ -137,6 +137,26 @@ const ScaleBox = styled.div`
       }
     }
   }
+  ${({ $isMobile }) =>
+    $isMobile &&
+    `
+      .pointContent {
+        /* 轨道高 6px，刻度层上移 10px，14px 的刻度行与轨道中心重合。 */
+        height: 14px;
+        flex-shrink: 0;
+        .pointItem {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 100%;
+          .pointCon {
+            display: flex;
+            align-items: center;
+            margin-top: 0;
+          }
+        }
+      }
+    `}
   .scaleContent {
     width: ${({ $total }) => `${$total}%`};
     display: flex;
@@ -188,7 +208,9 @@ const PortraitScaleBox = styled.div`
   flex-direction: row;
   overflow: hidden;
   margin-left: -30px;
-  padding: 0 4px;
+  /* 为末端 8px 圆点保留半径空间，不改变轨道和选项的排布高度。 */
+  margin-bottom: -4px;
+  padding: 0 4px 4px;
   .portraitPointContent {
     width: 6px;
     height: ${({ $total }) => `${$total}%`};
@@ -343,7 +365,7 @@ export default function Steps(props) {
             >
               {filterOptions.map((option, index) => {
                 return (
-                  <div className="portraitPointItem">
+                  <div key={option.key} className="portraitPointItem">
                     <Tooltip
                       title={(from === 'recordInfo' && disabled) || !showTip ? '' : <span>{option.value}</span>}
                       placement={tipDirection || 'top'}
@@ -371,7 +393,7 @@ export default function Steps(props) {
               <div className="portraitScaleContent">
                 {filterOptions.map((option, index) => {
                   return (
-                    <span className="portraitContentItem">
+                    <span key={option.key} className="portraitContentItem">
                       <span
                         style={{
                           color: index <= currentValue ? 'var(--color-text-title)' : 'var(--color-text-tertiary)',
@@ -466,7 +488,7 @@ export default function Steps(props) {
           >
             {filterOptions.map((option, index) => {
               return (
-                <div className="pointItem">
+                <div key={option.key} className="pointItem">
                   <Tooltip
                     title={(from === 'recordInfo' && disabled) || !showTip ? '' : <span>{option.value}</span>}
                     placement={tipDirection || 'top'}
@@ -498,7 +520,7 @@ export default function Steps(props) {
             <div className="scaleContent">
               {filterOptions.map((option, index) => {
                 return (
-                  <span className="contentItem">
+                  <span key={option.key} className="contentItem">
                     <span
                       style={{
                         color: index <= currentValue ? 'var(--color-text-title)' : 'var(--color-text-tertiary)',

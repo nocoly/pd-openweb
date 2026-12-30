@@ -282,6 +282,7 @@ class PBC extends Component {
             mask={{ closable: false }}
             open
             classNames={{ body: 'workflowDetail' }}
+            styles={{ body: { width: 'auto' } }}
             title={FIELD_TYPE_LIST.find(o => o.value === selectItem.type).text}
             onCancel={() => {
               this.updateSource({
@@ -309,7 +310,7 @@ class PBC extends Component {
 
             <div className="mTop20 mBottom2 bold">{_l('值')}</div>
             <div className="Font14" style={{ lineHeight: 1.5715 }}>
-              {this.renderFieldValue(selectItem)}
+              {this.renderFieldValue(selectItem, { fieldPickerInPopover: true })}
             </div>
 
             <div className="mTop25" style={{ height: 1, background: 'var(--color-border-primary)' }} />
@@ -396,7 +397,7 @@ class PBC extends Component {
   /**
    * 渲染字段值
    */
-  renderFieldValue = item => {
+  renderFieldValue = (item, { fieldPickerInPopover = false } = {}) => {
     const { isPlugin } = this.props;
     const { data, selectFieldId } = this.state;
     const parentNode = item.dataSource ? _.find(data.fields, o => o.fieldId === item.dataSource) : {};
@@ -422,6 +423,7 @@ class PBC extends Component {
         item={item}
         i={_.findIndex(data.fields, o => o.fieldId === item.fieldId)}
         isPlugin={isPlugin}
+        fieldPickerInPopover={fieldPickerInPopover}
         moreNodesMenuStyle={
           item.type === 26 && item.nodeId
             ? {}
@@ -724,7 +726,6 @@ class PBC extends Component {
               data={{
                 ...data,
                 fields: this.splitFields(0),
-                subProcessVariables: data.subProcessVariables.filter(o => o.processVariableType === 0),
               }}
               selectProcessId={_.find(data.appList, o => o.id === data.appId)?.otherApkId ? '' : data.appId}
               desc={_l('向业务流程的流程参数传递初始值，供其执行时使用')}

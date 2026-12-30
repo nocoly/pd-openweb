@@ -10,9 +10,28 @@
   white-space: nowrap;
   vertical-align: middle;
 }
-.homePostFilter .icon-arrow-down-border {
-  display: inline-block;
-  vertical-align: middle;
+.homePostFilter .searchFilter {
+  gap: 6px;
+}
+
+.homePostFilter .accountFilterClear {
+  margin-left: 2px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.homePostFilter .accountFilterClear:hover {
+  color: var(--color-text-primary);
+}
+
+.homePostFilter .filterDivider {
+  width: 1px;
+  height: 16px;
+  /* 与容器 gap 叠加后两侧约 10px */
+  margin: 0 4px;
+  background-color: var(--color-border-secondary);
 }
 
 .homePostFilter .notGroupHint {

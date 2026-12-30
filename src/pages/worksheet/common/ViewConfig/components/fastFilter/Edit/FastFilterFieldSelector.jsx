@@ -4,7 +4,11 @@ import { Icon } from 'ming-ui';
 import AddCondition from 'src/pages/worksheet/common/WorkSheetFilter/components/AddCondition';
 import { filterOnlyShowField } from 'src/utils/domain/control/filters';
 import { getIconByType } from 'src/utils/domain/control/metadata';
-import { FASTFILTER_CONDITION_TYPE, getControlFormatType, getSetDefault } from 'src/utils/domain/worksheet/fastFilter';
+import {
+  getControlFormatType,
+  getSetDefault,
+  WORKSHEET_FASTFILTER_CONDITION_TYPE,
+} from 'src/utils/domain/worksheet/fastFilter';
 import { setSysWorkflowTimeControlFormat } from 'src/utils/services/worksheet/calendar';
 
 // 快速筛选字段切换，替换字段时同步清理必填筛选配置。
@@ -31,8 +35,8 @@ export default function FastFilterFieldSelector(props) {
           setSysWorkflowTimeControlFormat(worksheetControls, currentSheetInfo.switches || []),
         ).filter(
           o =>
-            (FASTFILTER_CONDITION_TYPE.includes(o.type) ||
-              (o.type === 30 && FASTFILTER_CONDITION_TYPE.includes(getControlFormatType(o)))) &&
+            (WORKSHEET_FASTFILTER_CONDITION_TYPE.includes(o.type) ||
+              (o.type === 30 && WORKSHEET_FASTFILTER_CONDITION_TYPE.includes(getControlFormatType(o)))) &&
             !fastFilters.map(o => o.controlId).includes(o.controlId),
         )}
         onAdd={data => {

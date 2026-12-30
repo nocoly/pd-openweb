@@ -5,6 +5,7 @@ import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Dropdown, Input, Radio, Select } from 'ming-ui/antd-components';
 import merchantInvoiceApi from 'src/api/merchantInvoice';
+import { formatCurrencyAmount } from 'src/pages/Admin/pay/currencyAmount';
 import { INVOICE_TYPE_OPTIONS, RADIO_DATA } from '../constant';
 
 const Wrapper = styled.div`
@@ -215,7 +216,7 @@ export default function InvoiceForm(props) {
         <div className={cx('topInfoBlock', { pAll25: type === 'test' })}>
           <div className="flexRow alignItemsCenter">
             <span className="textSecondary">{_l('开票金额：')}</span>
-            <span className="greenColor Font32 bold">{'￥' + price}</span>
+            <span className="greenColor Font32 bold">{formatCurrencyAmount(price)}</span>
           </div>
           {type !== 'test' && (
             <div>
@@ -269,7 +270,7 @@ export default function InvoiceForm(props) {
         {(isExpand || isConfirmOrTest) &&
           formData.invoiceOutputType === 1 &&
           optionalFields.map(item => (
-            <div className="formItem">
+            <div key={item.key} className="formItem">
               <div className="label">{item.label}</div>
               {renderFieldComponent(item.key)}
             </div>

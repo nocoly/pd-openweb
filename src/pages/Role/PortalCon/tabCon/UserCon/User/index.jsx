@@ -18,6 +18,7 @@ import { Wrap } from './style';
 import { getColumns, getColumnsShowControls } from './util';
 
 function User(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     portal = {},
     setControls,
@@ -52,7 +53,7 @@ function User(props) {
     telFilters,
   } = portal;
 
-  const { isSendMsgs } = baseInfo;
+  const { isSendMsgs, projectId } = baseInfo;
   const [changeRoleDialog, setChangeRoleDialog] = useState(false);
   const [showUserInfoDialog, setShowUserInfoDialog] = useState(false);
   const [addUserDialog, setAddUserDialog] = useState(false);
@@ -118,13 +119,14 @@ function User(props) {
   };
 
   useEffect(() => {
-    setColumns(getColumns(controls, roleList, setFastFilters, filterStatusNum, appId));
-  }, [controls, showPortalControlIds, roleList, appId]);
+    setColumns(getColumns(controls, roleList, setFastFilters, filterStatusNum, appId, projectId));
+  }, [controls, showPortalControlIds, roleList, appId, projectId, setFastFilters]);
 
   const [showControls, setShowControls] = useState([]); //显示列
 
   useEffect(() => {
     const columnsShowControls = getColumnsShowControls({
+      modal,
       columns,
       showPortalControlIds,
       updateActivationStatus,
@@ -136,10 +138,10 @@ function User(props) {
       appId,
     });
     setShowControls(columnsShowControls);
-  }, [columns, showPortalControlIds, list]);
+  }, [columns, showPortalControlIds, list, modal]);
 
   const delOne = id => {
-    Modal.confirm({
+    modal.confirm({
       title: <span className="Red textError">{_l('注销%0个成员', 1)}</span>,
       okButtonProps: {
         danger: true,
@@ -186,6 +188,7 @@ function User(props) {
 
   return (
     <Wrap className="flex flexColumn overflowHidden" $len={showControls.length}>
+      {contextHolder}
       <HeaderCon
         {...props}
         setSelectedIds={setSelectedIds}

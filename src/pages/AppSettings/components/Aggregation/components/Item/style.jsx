@@ -1,26 +1,14 @@
 import styled from 'styled-components';
 
 export const Wrap = styled.div`
-  .flexShrink0 {
-    flex-shrink: 0;
-    min-width: 0;
-  }
   background: var(--color-background-primary);
   min-height: 68px;
-  padding: 12px 0;
-  margin: 0 40px;
   .iconCon {
     width: 36px;
     height: 36px;
-    border-radius: 5px;
-    flex-shrink: 0;
-    min-width: 0;
     background: var(--color-text-disabled);
     &.isRun {
       background: var(--color-primary);
-    }
-    .iconTitle {
-      color: var(--color-white);
     }
   }
   .moreActive {
@@ -34,9 +22,6 @@ export const Wrap = styled.div`
     .moreActive {
       opacity: 1;
     }
-  }
-  .hap-switch-checked {
-    background-color: var(--color-task);
   }
 `;
 

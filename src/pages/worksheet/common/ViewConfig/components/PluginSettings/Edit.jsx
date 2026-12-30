@@ -438,7 +438,7 @@ function Edit(params) {
         </div>
         <div className="flex editCon">
           {keys.map(o => {
-            return <React.Fragment>{renderContent(o)}</React.Fragment>;
+            return <React.Fragment key={o}>{renderContent(o)}</React.Fragment>;
           })}
         </div>
       </div>

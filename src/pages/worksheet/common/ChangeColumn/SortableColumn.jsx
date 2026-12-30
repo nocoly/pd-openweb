@@ -144,7 +144,9 @@ export default function SortableColumn(props) {
 
   return (
     <div className="columnCheckList" style={{ overflow: 'auto', maxHeight }} ref={listRef}>
-      {search && !items.length && <div className="emptyTip TxtCenter">{_l('没有搜索结果')}</div>}
+      {!items.length && (search || columnTexts.empty) && (
+        <div className="emptyTip TxtCenter">{search ? _l('没有搜索结果') : columnTexts.empty}</div>
+      )}
       {sortAutoChange && isShowColumns && (!search || !!filteredShowColumns.length) && (
         <React.Fragment>
           <div className="textSecondary Font13 bold mBottom14 mTop12 pLeft9 columnCheckListTitle showColumnCheckListTitle">

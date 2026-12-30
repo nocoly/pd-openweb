@@ -1,199 +1,141 @@
-import React from 'react';
+import React, { Component } from 'react';
 import moment from 'moment';
 import { Input, Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { formatFileSize } from 'src/utils/core/file';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import './style.less';
 
 const FILE_NAME_INPUT_STYLE = { width: 334 };
+const PREVIEW_STYLE = { display: 'block' };
+const ILLEGAL_CHARACTERS = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 
-var FileConfirm = function (file, callback) {
-  var FC = this;
-  FC.file = file;
-  FC.callback = callback;
-  this.init();
-};
+class FileConfirmDialog extends Component {
+  constructor(props) {
+    super(props);
+    const { name } = props.file;
+    const dotIndex = name.lastIndexOf('.');
+    this.ext = dotIndex > -1 ? name.slice(dotIndex + 1).toLowerCase() : '';
+    const basename = dotIndex > -1 ? name.slice(0, dotIndex) : name;
+    this.state = {
+      name: basename === '剪切板贴图' ? moment().format(_l('上传于YYYY-MM-DD HH时mm分')) : basename,
+      preview: '',
+    };
+  }
 
-FileConfirm.prototype = {
-  init: function () {
-    var FC = this;
-    var name;
-    var file = FC.file;
-    var fullname = file.name;
-    if (fullname.lastIndexOf('.') > -1) {
-      FC.ext = fullname.slice(fullname.lastIndexOf('.') + 1).toLowerCase();
-      name = fullname.slice(0, fullname.lastIndexOf('.'));
-    } else {
-      name = fullname;
+  componentDidMount() {
+    const { file } = this.props;
+
+    if (RegExpValidator.fileIsPicture('.' + this.ext) && typeof FileReader !== 'undefined') {
+      this.reader = new FileReader();
+      this.reader.onload = () => this.setState({ preview: this.reader.result });
+      this.reader.readAsDataURL(file.getNative ? file.getNative() : file);
+    }
+  }
+
+  componentWillUnmount() {
+    if (this.reader) {
+      this.reader.onload = null;
+      if (this.reader.readyState === 1) this.reader.abort();
+    }
+  }
+
+  handleCancel = () => {
+    if (this.finished) return;
+    this.finished = true;
+    const { file, callback, onClose } = this.props;
+
+    try {
+      if (typeof callback?.noFn === 'function') callback.noFn(file);
+      onClose();
+    } catch (error) {
+      this.finished = false;
+      throw error;
+    }
+  };
+
+  handleUpload = (name = this.state.name) => {
+    if (this.finished) return;
+
+    if (!name.trim()) return;
+
+    if (ILLEGAL_CHARACTERS.some(character => name.includes(character))) {
+      alert(_l('名称不能包含以下字符:') + ' ' + ILLEGAL_CHARACTERS.join(' '), 3);
+      return;
     }
 
-    if (name === '剪切板贴图') {
-      name = moment().format(_l('上传于YYYY-MM-DD HH时mm分'));
+    const { file, callback, onClose } = this.props;
+    if (typeof callback?.yesFn !== 'function') return;
+    this.finished = true;
+    try {
+      file.name = name + (this.ext ? '.' + this.ext : '');
+      callback.yesFn(file);
+      onClose();
+      return true;
+    } catch (error) {
+      this.finished = false;
+      throw error;
     }
+  };
 
-    FC.dialogBoxID = 'fileConfirmDialog_' + Math.random().toString(16).slice(2);
-
-    const modal = Modal.confirm({
-      wrapClassName: `${FC.dialogBoxID} fileConfirmDialog`,
-      width: 540,
-      title: _l('上传文件'),
-      closable: false,
-      content: (
+  render() {
+    const { file, visible } = this.props;
+    const { name, preview } = this.state;
+    return (
+      <Modal
+        open={visible}
+        wrapClassName="fileConfirmDialog"
+        width={540}
+        title={_l('上传文件')}
+        closable={false}
+        maskClosable={false}
+        cancelText={_l('取消')}
+        okText={_l('上传')}
+        okButtonProps={{ disabled: !name.trim() }}
+        onCancel={this.handleCancel}
+        onOk={() => this.handleUpload()}
+      >
         <div className="fileConfirmDialogContainer">
           <div className="filePreview">
-            <div className="fileIcon">
-              <span className="fileSize"></span>
-            </div>
-            <div className="thumbnailCon">
-              <div className="thumbnail"></div>
-            </div>
+            {preview ? (
+              <div className="thumbnailCon" style={PREVIEW_STYLE}>
+                <div className="thumbnail">
+                  <img src={preview} onError={() => this.setState({ preview: '' })} />
+                </div>
+              </div>
+            ) : (
+              <div className={`fileIcon ${getClassNameByExt('.' + this.ext)}`} style={PREVIEW_STYLE}>
+                <span className="fileSize">{formatFileSize(file.size).replace(/ /g, '')}</span>
+              </div>
+            )}
           </div>
           <div className="dList">
             <div className="dItem">
               <div className="itemLabel">{_l('名称')}</div>
               <div className="itemContent">
                 <Input
-                  type="text"
-                  id="fileName"
+                  autoFocus
                   style={FILE_NAME_INPUT_STYLE}
                   placeholder={_l('名称')}
-                  defaultValue={name}
+                  value={name}
+                  onChange={event => this.setState({ name: event.target.value })}
+                  onPressEnter={event => {
+                    if (event.nativeEvent.isComposing) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (this.handleUpload(event.currentTarget.value)) this.props.onRequestTextareaFocus?.();
+                  }}
                 />
               </div>
             </div>
           </div>
         </div>
-      ),
-      cancelText: _l('取消'),
-      okText: _l('上传'),
-      manualClose: true,
-      onCancel: () => {
-        $(document).off('keyup.fileConfirm.upload');
-        if (FC.callback && typeof FC.callback.noFn === 'function') {
-          FC.callback.noFn(FC.file);
-        }
-      },
-      onOk: close => {
-        if (FC.yesFn()) {
-          $(document).off('keyup.fileConfirm.upload');
-          close();
-        }
-      },
-    });
-
-    setTimeout(() => {
-      FC.dialogEle = {};
-      FC.$dialog = $('.' + FC.dialogBoxID);
-      FC.dialogEle.$fileIcon = FC.$dialog.find('.fileIcon');
-      FC.dialogEle.$fileSize = FC.$dialog.find('.fileSize');
-      FC.dialogEle.$thumbnailCon = FC.$dialog.find('.thumbnailCon');
-      FC.dialogEle.$thumbnail = FC.$dialog.find('.thumbnail');
-      FC.dialogEle.$fileName = FC.$dialog.find('#fileName');
-      FC.dialogEle.$fileName.focus();
-      $(document).on('keyup.fileConfirm.upload', function (e) {
-        e.stopPropagation();
-        if (e.keyCode === 13) {
-          if (FC.yesFn()) {
-            $(document).off('keyup.fileConfirm.upload');
-            modal.destroy();
-            $('.chatMessage-textarea textarea').focus();
-          } else {
-            return false;
-          }
-        }
-
-        if (e.keyCode === 27) {
-          $(document).off('keyup.fileConfirm.upload');
-          if (FC.callback && typeof FC.callback.noFn === 'function') {
-            FC.callback.noFn(FC.file);
-          }
-
-          modal.destroy();
-        }
-      });
-      FC.previewFile();
-      FC.first = true;
-    }, 200);
-  },
-  yesFn: function () {
-    var FC = this;
-    var fileName = FC.dialogEle?.$fileName?.val() || '';
-    if (fileName.trim() === '') {
-      alert(_l('名称不能为空'), 3);
-      return false;
-    }
-
-    if (!FC.validate(fileName)) {
-      return false;
-    }
-
-    if (FC.callback && typeof FC.callback.yesFn === 'function' && FC.first) {
-      FC.file.name = FC.getFullFileName();
-      FC.callback.yesFn(FC.file);
-      FC.first = false;
-      return true;
-    }
-  },
-  previewFile: function () {
-    var FC = this;
-    if (RegExpValidator.fileIsPicture('.' + FC.ext) && FileReader) {
-      FC.loadPicture();
-    } else {
-      FC.loadDocIcon();
-    }
-  },
-  loadDocIcon: function () {
-    var FC = this;
-    FC.dialogEle.$fileIcon.show();
-    var fileIconClass = getClassNameByExt('.' + FC.ext);
-    FC.dialogEle.$fileIcon.addClass(fileIconClass).show();
-    FC.dialogEle.$fileSize.text(formatFileSize(FC.file.size).replace(/ /g, ''));
-  },
-  loadPicture: function () {
-    var FC = this;
-    FC.dialogEle.$thumbnailCon.show();
-    var reader = new FileReader();
-    var img = document.createElement('img');
-    img.addEventListener(
-      'error',
-      function () {
-        FC.dialogEle.$thumbnail.hide();
-        FC.loadDocIcon();
-      },
-      false,
+      </Modal>
     );
-    reader.addEventListener(
-      'load',
-      function () {
-        img.src = reader.result;
-      },
-      false,
-    );
-    if (FC.file) {
-      reader.readAsDataURL(FC.file.getNative ? FC.file.getNative() : FC.file);
-    }
+  }
+}
 
-    FC.dialogEle.$thumbnail.append(img).show();
-  },
-  getFullFileName: function () {
-    var FC = this;
-    return FC.dialogEle.$fileName.val() + (FC.ext ? '.' + FC.ext : '');
-  },
-  validate: function (str) {
-    const illegalSet = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
-    const illegalChars = new RegExp(`[${illegalSet.map(c => '\\' + c).join('')}]`, 'g');
-
-    if (illegalChars.test(str)) {
-      alert(_l('名称不能包含以下字符:') + ' ' + illegalSet.join(' '), 3);
-      return false;
-    }
-
-    return true;
-  },
-};
-
-export default function (file, callback) {
-  var fileConfirm = new FileConfirm(file, callback);
-  return fileConfirm.dialog;
+export function useFileConfirmDialog() {
+  return useFunctionWrapComponent(FileConfirmDialog);
 }

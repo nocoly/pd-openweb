@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
+import moment from 'moment';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Drawer, Tooltip } from 'ming-ui/antd-components';
 import agentAjax from 'src/api/agent';
 import billingAjax from 'src/api/billing';
+import computeBillingApi from 'src/pages/compute/api/billing';
+import { getTimeZone } from 'src/utils/platform/runtime/timeZone';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { getAITypeLabel } from '../config';
 import { formatBillingDeduction, formatBillingNumber, getCreditTypeLabel } from './config';
@@ -14,13 +18,21 @@ const LOADING_DETAIL = { loading: true, list: [] };
 
 const getErrorMessage = error => error?.errorMessage || error?.data?.errorMessage || _l('获取扣费明细失败');
 
+// Compute 返回 Unix 毫秒，直接从 UTC 应用用户时区的分钟偏移。
+const formatComputeDate = (createdAt, projectId, userZone) =>
+  formatProjectDate(moment.utc(createdAt).add(userZone, 'minutes'), projectId, {
+    timeFormat: 'HH:mm:ss',
+    fallbackFormat: 'YYYY-MM-DD',
+  });
+
 export default function BillingDetailDrawer({ projectId, detail, onClose = () => {} }) {
   const [detailData, setDetailData] = useState(EMPTY_DETAIL);
   const cacheRef = useRef(new Map());
-  const { traceId, instanceId, amountType } = detail;
-  const isInstanceDetail = Boolean(instanceId);
-  const id = instanceId || traceId;
-  const cacheKey = projectId && id ? `${isInstanceDetail ? 'instance' : 'trace'}_${projectId}_${id}` : '';
+  const { traceId, instanceId, amountType, isCompute } = detail;
+  const detailType = isCompute ? 'compute' : instanceId ? 'instance' : 'trace';
+  const isInstanceDetail = detailType === 'instance';
+  const id = isInstanceDetail ? instanceId : traceId;
+  const cacheKey = projectId && id ? `${detailType}_${projectId}_${id}` : '';
 
   useEffect(() => {
     if (!cacheKey) return;
@@ -33,31 +45,37 @@ export default function BillingDetailDrawer({ projectId, detail, onClose = () =>
     }
 
     setDetailData({ cacheKey, loading: true, list: [] });
-    const request = isInstanceDetail
-      ? billingAjax.getCreditPointDetailsByInstanceId({ projectId, instanceId: id })
-      : agentAjax.getAgentBillingTransactionsByTraceId({ projectId, traceId: id });
+    const request =
+      detailType === 'compute'
+        ? computeBillingApi.getOrgChargeDetail({ org: projectId, charge: id }, { silent: true })
+        : isInstanceDetail
+          ? billingAjax.getCreditPointDetailsByInstanceId({ projectId, instanceId: id })
+          : agentAjax.getAgentBillingTransactionsByTraceId({ projectId, traceId: id });
 
     request
       .then(res => {
-        if (!isInstanceDetail && !res.success) throw res;
+        if (cancelled) return;
+        if (detailType === 'trace' && !res.success) throw res;
 
-        const list = isInstanceDetail ? res.items : res.data.items;
+        const list = detailType === 'trace' ? res.data.items : res.items;
         cacheRef.current.set(cacheKey, list);
-        if (!cancelled) setDetailData({ cacheKey, loading: false, list });
+        setDetailData({ cacheKey, loading: false, list });
       })
       .catch(error => {
+        if (cancelled) return;
         if (!isInstanceDetail) alertIfNotUnauthorized(error, getErrorMessage(error), 2);
-        if (!cancelled) setDetailData({ cacheKey, loading: false, list: [] });
+        setDetailData({ cacheKey, loading: false, list: [] });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, id, isInstanceDetail, projectId]);
+  }, [cacheKey, detailType, id, isInstanceDetail, projectId]);
 
   const { loading, list } = detailData.cacheKey === cacheKey ? detailData : LOADING_DETAIL;
   const isAIBenefit = amountType === 'aiBenefit';
   const idLabel = isInstanceDetail ? 'InstanceID' : 'TraceID';
+  const userZone = isCompute ? getTimeZone().userZone : 0;
 
   return (
     <Drawer
@@ -90,22 +108,36 @@ export default function BillingDetailDrawer({ projectId, detail, onClose = () =>
         <LoadDiv />
       ) : list.length ? (
         <div className="agentBillingDetailTable">
-          {isInstanceDetail ? (
+          {isInstanceDetail || isCompute ? (
             <>
               <div className="agentBillingDetailRow agentBillingDetailHeader instanceBillingDetailRow">
-                <div className="detailName">{_l('产品类型')}</div>
+                <div className="detailName">{_l('明细项')}</div>
                 <div className="credits">{_l('信用点')}</div>
                 <div className="createTime">{_l('时间')}</div>
               </div>
-              {list.map((item, index) => (
-                <div className="agentBillingDetailRow instanceBillingDetailRow" key={item.id || `${id}_${index}`}>
-                  <div className="detailName ellipsis" title={getCreditTypeLabel(item.businessType)}>
-                    {getCreditTypeLabel(item.businessType)}
+              {list.map((item, index) => {
+                const name = isCompute ? item.name : getCreditTypeLabel(item.businessType);
+                return (
+                  <div
+                    className="agentBillingDetailRow instanceBillingDetailRow"
+                    key={item.id || item.incarnation || `${id}_${index}`}
+                  >
+                    <div className="detailName ellipsis" title={name}>
+                      {name}
+                    </div>
+                    <div className="credits">
+                      {isCompute && Number(item.credits) !== 0
+                        ? formatBillingDeduction(item.credits)
+                        : formatBillingNumber(isCompute ? item.credits : item.amount)}
+                    </div>
+                    <div className="createTime">
+                      {isCompute
+                        ? formatComputeDate(item.createdAt, projectId, userZone)
+                        : formatProjectDate(item.createTime, projectId, { timeFormat: 'HH:mm:ss' })}
+                    </div>
                   </div>
-                  <div className="credits">{formatBillingNumber(item.amount)}</div>
-                  <div className="createTime">{item.createTime}</div>
-                </div>
-              ))}
+                );
+              })}
             </>
           ) : (
             <>
@@ -139,7 +171,9 @@ export default function BillingDetailDrawer({ projectId, detail, onClose = () =>
                       <div className="credits">
                         {formatBillingDeduction(isAIBenefit ? item.freeApplied : item.credits)}
                       </div>
-                      <div className="createTime">{item.createTime}</div>
+                      <div className="createTime">
+                        {formatProjectDate(item.createTime, projectId, { timeFormat: 'HH:mm:ss' })}
+                      </div>
                     </div>
                   );
                 })}

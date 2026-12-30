@@ -215,6 +215,15 @@ let AdminLeftMenu = class AdminLeftMenu extends Component {
     const { menuList = [], match, location } = this.props;
     const { params } = match;
     const { pathname } = location;
+    // 过滤菜单展示
+    const menus = menuList.map(item => ({
+      ...item,
+      title:
+        item.key === 'pay' && window.platformENV.isOverseas && !window.platformENV.isLocal ? _l('支付') : item.title,
+      subMenuList: (item.subMenuList || []).filter(
+        sub => sub.key !== 'invoice' || !window.platformENV.isOverseas || window.platformENV.isLocal,
+      ),
+    }));
     return (
       <div id="menuList" className={cx(isExtend ? 'extendList' : 'closeList')}>
         <div className="h100 Relative menuContainer">
@@ -239,7 +248,7 @@ let AdminLeftMenu = class AdminLeftMenu extends Component {
           </div>
           <div className="listContainer pTop8 pBottom30">
             {isExtend
-              ? menuList.map((item, index) => {
+              ? menus.map((item, index) => {
                   const { key, title, icon } = item;
                   let { subMenuList = [] } = item;
                   subMenuList = _.filter(
@@ -291,7 +300,7 @@ let AdminLeftMenu = class AdminLeftMenu extends Component {
                     </div>
                   );
                 })
-              : menuList.map(item => {
+              : menus.map(item => {
                   const { key, title, icon, subMenuList = [] } = item;
 
                   const currentPathNames = _.reduce(

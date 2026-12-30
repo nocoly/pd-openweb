@@ -135,8 +135,59 @@ const SelectWrapper = styled.div`
   align-items: center;
 `;
 
+const getWorksheetTypeNames = () => ({
+  2: _l('文本'),
+  3: _l('手机'),
+  4: _l('座机'),
+  5: _l('邮箱'),
+  6: _l('数值'),
+  7: _l('证件'),
+  8: _l('金额'),
+  9: _l('单选'),
+  10: _l('多选'),
+  11: _l('单选'),
+  14: _l('附件'),
+  15: _l('日期'),
+  16: _l('日期时间'),
+  19: _l('地区'),
+  21: _l('自由连接%04008'),
+  22: _l('分段%04006'),
+  23: _l('地区'),
+  24: _l('地区'),
+  25: _l('大写金额%04009'),
+  26: _l('成员'),
+  27: _l('部门'),
+  28: _l('等级'),
+  29: _l('关联记录%04001'),
+  30: _l('他表字段%04004'),
+  31: _l('公式'),
+  32: _l('文本组合%04000'),
+  33: _l('自动编号'),
+  34: _l('子表%04002'),
+  35: _l('级联选择%04003'),
+  36: _l('检查项'),
+  37: _l('汇总%04005'),
+  38: _l('日期公式'),
+  40: _l('定位'),
+  41: _l('富文本'),
+  42: _l('签名'),
+  43: _l('文本识别'),
+  45: _l('嵌入%04010'),
+  46: _l('时间'),
+  47: _l('条码'),
+  48: _l('组织角色'),
+  49: _l('API查询'),
+  50: _l('API查询'),
+  51: _l('查询记录'),
+  52: _l('标签页'),
+  53: _l('函数公式'),
+  54: _l('自定义字段'),
+  10010: _l('备注%04007'),
+});
+
 export default function FieldMappingList(props) {
   const { sourceData = {}, destData = {}, isCreate, fieldsMapping, setFieldsMapping, matchedTypes } = props;
+  const worksheetTypeNames = destData.isDbType ? {} : getWorksheetTypeNames();
   const selectedFieldIds = fieldsMapping.map(item => _.get(item, 'destField.id')).filter(o => o);
   const selectNameRef = useRef([]);
   const isExistJoinPk = !!(sourceData.sourceFields || []).filter(item => item.isUniquePk).length;
@@ -269,6 +320,7 @@ export default function FieldMappingList(props) {
     const { sourceField } = data;
     if (!matchedTypes) return;
     const options = (matchedTypes[sourceField.id] || []).map((o, i) => {
+      const typeLabel = worksheetTypeNames[Number(o.mdType)] || o.typeName.toLowerCase();
       return {
         ...o,
         key: `${sourceField.id}-${i}`,
@@ -277,8 +329,8 @@ export default function FieldMappingList(props) {
             {!destData.isDbType && (
               <Icon icon={getIconByType(o.mdType, false)} className={cx('Font18 textDisabled customIcon')} />
             )}
-            <span title={o.typeName.toLowerCase()} className="textPrimary mLeft8 w100 overflow_ellipsis">
-              {o.typeName.toLowerCase()}
+            <span title={typeLabel} className="textPrimary mLeft8 w100 overflow_ellipsis">
+              {typeLabel}
             </span>
           </div>
         ),
@@ -849,7 +901,7 @@ export default function FieldMappingList(props) {
           data.map((field, i) => {
             const sourceField = field.sourceField || {};
             return (
-              <div className="itemWrapper">
+              <div key={`${sourceField.id}-${sourceField.alias}`} className="itemWrapper">
                 <div key={i} className="dataItem">
                   {getColumns().map((column, j) => {
                     return (

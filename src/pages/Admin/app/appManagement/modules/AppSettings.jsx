@@ -47,7 +47,7 @@ export default class AppSettings extends React.Component {
         <ScrollView className="singleItemAppContent">
           {entities.map((entity, index) => {
             return (
-              <div className="singleItemHeader mBottom10">
+              <div key={entity.worksheetId} className="singleItemHeader mBottom10">
                 <div className="singleItemLeft">
                   <div className="mLeft35">{entity.worksheetName}</div>
                   <div className="Font12 textTertiary">{`（${entity.totalRecordNum}）`}</div>
@@ -165,7 +165,7 @@ export default class AppSettings extends React.Component {
       <Fragment>
         {list.map(item => {
           return (
-            <div className="singleItemOption">
+            <div key={item.appId} className="singleItemOption">
               <div className="singleItemHeader">
                 <div className="singleItemLeft">
                   <div className="mRight15 svgBox" style={{ backgroundColor: item.iconColor }}>

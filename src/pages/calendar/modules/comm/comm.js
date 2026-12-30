@@ -1,5 +1,5 @@
 ﻿import React, { useState } from 'react';
-import { Input, Modal, Radio, Space } from 'ming-ui/antd-components';
+import { Input, Radio, Space } from 'ming-ui/antd-components';
 import calendarController from 'src/api/calendar';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
@@ -68,7 +68,7 @@ Comm.inviteCalendar = {
   },
   refuse: function (calendarId, recurTime, options = {}) {
     let reason = _l('时间与行程冲突');
-    return Modal.confirm({
+    return options.openConfirm({
       wrapClassName: 'inviteDirectMessages',
       width: 488,
       title: <span className="resuserTitle colorPrimary">{_l('请回复您不能参加的原因')}</span>,

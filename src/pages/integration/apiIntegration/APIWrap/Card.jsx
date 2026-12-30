@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import { Icon, LoadDiv, Support } from 'ming-ui';
 import { Button, Checkbox, Tooltip } from 'ming-ui/antd-components';
 import flowNodeAjax from 'src/pages/workflow/api/flowNode';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { renderValue } from 'src/pages/integration/apiIntegration/util';
 import Detail from 'src/pages/workflow/WorkflowSettings/Detail';
 import { JSONAnalysis } from 'src/pages/workflow/WorkflowSettings/Detail/components';
@@ -83,14 +83,22 @@ const Wrap = styled.div`
 `;
 
 function AddNode(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const featureType = getFeatureStatus(localStorage.getItem('currentProjectId'), VersionProductType.codeBlockNode);
 
   if (!props.canEdit || !featureType) {
-    return '';
+    return (
+      <>
+        {buriedUpgradeVersionHolder}
+        {''}
+      </>
+    );
   }
 
   return (
     <React.Fragment>
+      {buriedUpgradeVersionHolder}
       <Icon icon={'arrow'} className="Font24 TxtCenter InlineBlock" style={{ color: 'var(--color-border-primary)' }} />
       <WrapBtn
         className="Hand flexRow alignItemsCenter"

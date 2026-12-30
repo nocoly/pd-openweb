@@ -8,6 +8,7 @@ import {
   formatFastFilterData,
   getControlFormatType,
   getSetDefault,
+  isScoreSelectFilter,
 } from 'src/utils/domain/worksheet/fastFilter';
 import SearchConfig from '../SearchConfig';
 import DefCom from './DefCom';
@@ -145,15 +146,7 @@ export default function EditContent(params) {
           setActiveFastFilterId={setActiveFastFilterId}
           updateView={updateView}
         />
-        <FilterControlSettings
-          worksheetControls={worksheetControls}
-          control={control}
-          advancedSetting={advancedSetting}
-          dataType={dataType}
-          dataControls={dataControls}
-          updateViewSet={updateViewSet}
-          setAdvancedSetting={value => setState({ advancedSetting: value })}
-        >
+        {(!dataType || dataType !== 28 || isScoreSelectFilter(dataType, control.filterType)) && (
           <NavShowSetting
             dataType={dataType}
             control={control}
@@ -163,9 +156,18 @@ export default function EditContent(params) {
             activeFastFilterId={activeFastFilterId}
             updateViewSet={updateViewSet}
           />
-        </FilterControlSettings>
+        )}
+        <FilterControlSettings
+          worksheetControls={worksheetControls}
+          control={control}
+          advancedSetting={advancedSetting}
+          dataType={dataType}
+          dataControls={dataControls}
+          updateViewSet={updateViewSet}
+          setAdvancedSetting={value => setState({ advancedSetting: value })}
+        />
         {/* 支持默认值的快速筛选类型：文本、数值、日期、选项、人员、部门、关联、级联等。 */}
-        {[1, 2, 32, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 46, 9, 10, 11, 36, 27, 26, 48, 29, 35].includes(dataType) && (
+        {[1, 2, 32, 3, 4, 5, 6, 7, 8, 15, 16, 17, 18, 46, 9, 10, 11, 36, 27, 26, 28, 48, 29, 35].includes(dataType) && (
           <div className="mTop24">
             <DefCom
               view={view}

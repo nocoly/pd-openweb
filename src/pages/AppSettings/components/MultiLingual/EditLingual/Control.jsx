@@ -93,6 +93,7 @@ export default function Control(props) {
         <div className="pLeft20 pRight20">
           {controls.map(c => (
             <ControlContent
+              key={c.controlId}
               app={app}
               control={c}
               selectNode={selectNode}

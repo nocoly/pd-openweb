@@ -14,7 +14,7 @@ import createLinksForMessage from 'src/components/comment/utils/createLinksForMe
 import { filterOnlyShowField } from 'src/utils/domain/control/filters';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
-import { getFeatureStatus } from 'src/utils/services/project';
+import { getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
 import AddCondition from '../../common/WorkSheetFilter/components/AddCondition';
 import DatePickSelect from '../DatePickerSelect';
 import ExportTrigger from './component/ExportTrigger';
@@ -92,6 +92,7 @@ function WorksheetRecordLog(props, ref) {
   });
   const [moreList, setMoreList] = useState([]);
   const [worksheetInfo, setWorksheetInfo] = useState({});
+  const logProjectId = projectId || worksheetInfo.projectId;
   const worksheetOperationLogPermission = _.get(worksheetInfo, 'worksheetOperationLogPermission');
   const logPermission = {
     allowExport: propsAllowExport,
@@ -447,7 +448,11 @@ function WorksheetRecordLog(props, ref) {
                 {item.accountName} <span className="textTertiary">{_l('更新了 %0 个字段', item.child.length)}</span>
               </span>
             </div>
-            <PreferenceTime value={item.time} className="worksheetRocordLogCardName textTertiary timeDataTip" />
+            <PreferenceTime
+              value={item.time}
+              projectId={logProjectId}
+              className="worksheetRocordLogCardName textTertiary timeDataTip"
+            />
           </div>
           {item.child.map(childData => {
             const message = createLinksForMessage({
@@ -529,6 +534,7 @@ function WorksheetRecordLog(props, ref) {
               <OperatePicker value={requestType} onChange={value => changeSelect(undefined, { requestType: value })} />
             )}
             <AddCondition
+              placement="bottomLeft"
               columns={columns}
               defaultVisible={false}
               onAdd={control => changeSelect(undefined, { selectField: control }, { filedId: control.controlId })}
@@ -550,6 +556,7 @@ function WorksheetRecordLog(props, ref) {
               offset={[0, 5]}
             />
             <DatePickSelect
+              dateFormat={getCurrentProject(logProjectId).dateFormat}
               timePicker
               open={selectDate.visible}
               onOpenChange={visible =>
@@ -712,6 +719,7 @@ function WorksheetRecordLog(props, ref) {
                     )}
                     <PreferenceTime
                       value={item.time}
+                      projectId={logProjectId}
                       className="worksheetRocordLogCardName nowrap textTertiary mLeft12 timeDataTip"
                     />
                   </div>
@@ -749,12 +757,16 @@ function WorksheetRecordLog(props, ref) {
                                 </Fragment>
                               )}
                             </span>
-                            <PreferenceTime value={childData.operatContent.createTime} className="timeDataTip" />
+                            <PreferenceTime
+                              value={childData.operatContent.createTime}
+                              projectId={logProjectId}
+                              className="timeDataTip"
+                            />
                           </div>
                         )}
                         <WorksheetRecordLogItem
                           childData={childData}
-                          recordInfo={props}
+                          recordInfo={{ ...props, projectId: logProjectId }}
                           extendParam={{
                             selectField: selectField,
                             moreList: moreList,

@@ -2,15 +2,16 @@ import React, { Fragment, useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import moment from 'moment';
-import { FunctionWrap } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
 import { mdNotification } from 'ming-ui/functions';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import calendarAjax from 'src/api/calendar';
 import { htmlEncodeReg } from 'src/utils/core/string';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import './css/createShare.css';
 
 const SHARE_BUTTON_STYLE = { marginRight: 24 };
+const noop = () => {};
 
 const getDefaultCalendarOpt = () => ({
   title: _l('分享日程'),
@@ -59,7 +60,8 @@ function CreateShare(props) {
     linkURL = '',
     content = '',
     calendarOpt,
-    onClose = () => {},
+    onClose = noop,
+    onShareDialogOpen = noop,
   } = props;
 
   const [setting, setSetting] = useState(() => calendarOpt || getDefaultCalendarOpt());
@@ -76,7 +78,10 @@ function CreateShare(props) {
     if (isCalendar) {
       btnList.push({
         text: _l('邀请微信好友'),
-        onClick: () => setVisible(true),
+        onClick: () => {
+          onShareDialogOpen();
+          setVisible(true);
+        },
       });
     }
 
@@ -92,7 +97,7 @@ function CreateShare(props) {
       duration: 5,
       btnList,
     });
-  }, [content, isCalendar, isCreate, linkURL]);
+  }, [content, isCalendar, isCreate, linkURL, onShareDialogOpen]);
 
   const handleCopy = () => {
     copy(data.copy);
@@ -210,6 +215,8 @@ function CreateShare(props) {
   );
 }
 
-export default props => {
-  FunctionWrap(CreateShare, { ...props, onClose: () => {} });
-};
+const getCreateShareProps = props => ({ ...props, onClose: props.onClose || noop });
+
+export function useCreateShare() {
+  return useFunctionWrapComponent(CreateShare, getCreateShareProps);
+}

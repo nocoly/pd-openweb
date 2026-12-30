@@ -14,7 +14,58 @@ const getDisplayOptions = () => [
   { label: _l('自定义'), value: '0' },
 ];
 
+export function MoneyShowFormatSetting({ data, onChange, showRepeatError }) {
+  const { showformat = '0' } = getAdvanceSetting(data);
+
+  return (
+    <Fragment>
+      <SettingItem>
+        <div className="settingItemTitle">{_l('显示方式')}</div>
+        <Segmented
+          block
+          value={showformat}
+          options={getDisplayOptions()}
+          onChange={value => {
+            onChange(
+              handleAdvancedSettingChange(data, {
+                showformat: value,
+                ...(_.includes(['1', '2'], value) ? { suffix: '', prefix: '' } : { suffix: _l('元'), prefix: '' }),
+              }),
+              'moneyShowFormat',
+            );
+          }}
+        />
+      </SettingItem>
+      {showformat === '0' && (
+        <SettingItem>
+          <PreSuffix data={data} onChange={nextData => onChange(nextData, 'moneyShowFormat')} />
+          {showRepeatError && (
+            <div className="Red mTop8" style={{ paddingLeft: '98px' }}>
+              {_l('与系统类型重复')}
+            </div>
+          )}
+        </SettingItem>
+      )}
+    </Fragment>
+  );
+}
+
 export default function Money(props) {
+  const { data = {}, onChange, capabilities } = props;
+
+  if (capabilities) {
+    return (
+      <Fragment>
+        <PointerConfig {...props} />
+        {capabilities.includes('moneyShowFormat') && <MoneyShowFormatSetting data={data} onChange={onChange} />}
+      </Fragment>
+    );
+  }
+
+  return <MoneySetting {...props} />;
+}
+
+function MoneySetting(props) {
   const { data = {}, onChange, globalSheetInfo = {} } = props;
   const { currency, showformat = '0', suffix, prefix } = getAdvanceSetting(data);
   const { currencycode } = safeParse(currency || '{}');
@@ -121,32 +172,7 @@ export default function Money(props) {
         />
       </SettingItem>
       <PointerConfig {...props} />
-      <SettingItem>
-        <div className="settingItemTitle">{_l('显示方式')}</div>
-        <Segmented
-          block
-          value={showformat}
-          options={getDisplayOptions()}
-          onChange={value => {
-            onChange(
-              handleAdvancedSettingChange(data, {
-                showformat: value,
-                ...(_.includes(['1', '2'], value) ? { suffix: '', prefix: '' } : { suffix: _l('元'), prefix: '' }),
-              }),
-            );
-          }}
-        />
-      </SettingItem>
-      {showformat === '0' && (
-        <SettingItem>
-          <PreSuffix {...props} />
-          {isRepeat() && (
-            <div className="Red mTop8" style={{ paddingLeft: '98px' }}>
-              {_l('与系统类型重复')}
-            </div>
-          )}
-        </SettingItem>
-      )}
+      <MoneyShowFormatSetting data={data} onChange={onChange} showRepeatError={isRepeat()} />
     </Fragment>
   );
 }

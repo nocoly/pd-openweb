@@ -2,6 +2,7 @@ import React from 'react';
 import { find, get, identity } from 'lodash';
 import { arrayOf, bool, func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import RecordCoverCard from '../RelateRecordCards/RecordCoverCard';
 
 const Con = styled.div`
@@ -28,29 +29,31 @@ export default function RecordCoverCardList(props) {
   } = props;
   const showControls = get(props, 'control.showControls') || [];
   return (
-    <Con
-      style={{
-        gridTemplateColumns: `repeat(${col}, minmax(200px, 1fr))`,
-      }}
-    >
-      {records.map((record, i) => (
-        <RecordCoverCard
-          style={{ margin: 0 }}
-          key={i}
-          controls={showControls.map(scid => find(controls, c => c.controlId === scid)).filter(identity)}
-          parentControl={control}
-          data={record}
-          viewId={viewId}
-          disabled={disabled || !allowRemove}
-          isCharge={isCharge}
-          cover={getCoverUrl(record)}
-          allowlink={allowlink}
-          sourceEntityName={sourceEntityName}
-          onClick={() => onCardClick(record)}
-          onDelete={() => onDelete(record)}
-        />
-      ))}
-    </Con>
+    <PreviewAttachmentsProvider>
+      <Con
+        style={{
+          gridTemplateColumns: `repeat(${col}, minmax(200px, 1fr))`,
+        }}
+      >
+        {records.map((record, i) => (
+          <RecordCoverCard
+            style={{ margin: 0 }}
+            key={i}
+            controls={showControls.map(scid => find(controls, c => c.controlId === scid)).filter(identity)}
+            parentControl={control}
+            data={record}
+            viewId={viewId}
+            disabled={disabled || !allowRemove}
+            isCharge={isCharge}
+            cover={getCoverUrl(record)}
+            allowlink={allowlink}
+            sourceEntityName={sourceEntityName}
+            onClick={() => onCardClick(record)}
+            onDelete={() => onDelete(record)}
+          />
+        ))}
+      </Con>
+    </PreviewAttachmentsProvider>
   );
 }
 

@@ -649,16 +649,22 @@ export const isCount = list => {
 
 export const getToolbarConfig = () => {
   const mingoFixing = localStorage.getItem('mingoFixing') === 'true';
+  const mingoWindowed = localStorage.getItem('mingoWindowed') === 'true';
   const sessionListFixing = localStorage.getItem('sessionListFixing') === 'true';
   const favoriteFixing = localStorage.getItem('favoriteFixing') === 'true';
   const toolBarOpenType = localStorage.getItem('toolBarOpenType');
   return {
-    mingoVisible: !md.global.SysSettings.hideAIBasicFun && toolBarOpenType === 'mingo' && mingoFixing,
+    // 固定与窗口模式刷新后保持打开；侧边抽屉（浮层）刷新后收起
+    mingoVisible:
+      !md.global.SysSettings.hideAIBasicFun && toolBarOpenType === 'mingo' && (mingoFixing || mingoWindowed),
     mingoFixing,
+    mingoWindowed,
     sessionListVisible: toolBarOpenType === 'sessionList' && sessionListFixing,
     sessionListFixing,
     favoriteVisible: toolBarOpenType === 'favorite' && favoriteFixing,
     favoriteFixing,
+    backendJobsVisible: false,
+    ongoingCount: 0,
   };
 };
 

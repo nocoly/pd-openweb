@@ -37,7 +37,7 @@ export default class MobileDraftList extends Component {
   getDraftData = () => {
     const { appId, worksheetId } = _.get(this.props, 'match.params');
     worksheetAjax
-      .getFilterRows({ appId, worksheetId: worksheetId, getType: 21 })
+      .chooseRelationRows({ appId, worksheetId: worksheetId, getType: 21 })
       .then(res => {
         this.setState({ draftData: res.data, loading: false });
       })

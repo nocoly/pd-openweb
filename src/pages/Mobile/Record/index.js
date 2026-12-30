@@ -1,11 +1,12 @@
-import React, { forwardRef, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Provider } from 'react-redux';
 import cx from 'classnames';
 import { createGlobalStyle } from 'styled-components';
 import { MobilePopup } from 'ming-ui/antd-mobile-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import Back from 'mobile/components/Back';
 import RecordInfo from 'mobile/components/RecordInfo/RecordInfo';
+import { useModalMessage } from 'mobile/components/socket/modalMessage';
 import workflowPushSoket from 'mobile/components/socket/workflowPushSoket';
 import { configureStore } from 'src/redux/configureStore';
 import { RECORD_INFO_FROM } from 'src/utils/domain/worksheet/constants';
@@ -20,6 +21,7 @@ const RecordInfoPageStyle = createGlobalStyle`
 `;
 
 const RecordInfoPage = props => {
+  const { open: openModalMessage, holder: modalMessageHolder } = useModalMessage();
   const { params } = props.match;
   let { appId, worksheetId, viewId, rowId, from } = params;
 
@@ -30,11 +32,12 @@ const RecordInfoPage = props => {
   }
 
   useEffect(() => {
-    workflowPushSoket();
-  }, []);
+    workflowPushSoket(openModalMessage);
+  }, [openModalMessage]);
 
   return (
-    <>
+    <React.Fragment>
+      {modalMessageHolder}
       <RecordInfoPageStyle />
       <RecordInfo
         className="recordInfoPage"
@@ -46,13 +49,13 @@ const RecordInfoPage = props => {
         getDataType={from}
         isLandPage
       />
-    </>
+    </React.Fragment>
   );
 };
 
 export default RecordInfoPage;
 
-export const RecordInfoModal = forwardRef(props => {
+export const RecordInfoModal = props => {
   const {
     rowId,
     appId,
@@ -69,7 +72,7 @@ export const RecordInfoModal = forwardRef(props => {
     updateRow,
   } = props;
   const { className, visible, onClose } = props;
-  const store = useMemo(configureStore, []);
+  const store = useMemo(() => configureStore(), []);
   const [isEditable, setIsEditable] = useState(false);
 
   if (!visible) return null;
@@ -124,6 +127,8 @@ export const RecordInfoModal = forwardRef(props => {
       )}
     </MobilePopup>
   );
-});
+};
 
-export const openMobileRecordInfo = props => functionWrap(RecordInfoModal, { ...props });
+export function useMobileRecordInfo() {
+  return useFunctionWrapComponent(RecordInfoModal);
+}

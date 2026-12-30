@@ -25,6 +25,12 @@ export default props => {
   const backgroundColor =
     appPkg.pcNaviStyle === 1 ? pageConfig.darkenPageBgColor || pageConfig.pageBgColor : pageConfig.pageBgColor;
 
+  const themeDarkColor = {
+    color: generate(appPkg.iconColor)[9],
+    value: 'iconColor10',
+    title: _l('主题深色'),
+    className: 'themeColorWrap',
+  };
   const lightColors = [
     _.find(themeColors, { value: 'lightColor' }),
     {
@@ -39,12 +45,7 @@ export default props => {
     },
   ];
   const darkColors = [
-    {
-      color: generate(appPkg.iconColor)[9],
-      value: 'iconColor10',
-      title: _l('主题深色'),
-      className: 'themeColorWrap',
-    },
+    themeDarkColor,
     {
       color: '#1b2025',
       value: '#1b2025',
@@ -63,6 +64,8 @@ export default props => {
   } else {
     darkColors.push(appColor);
   }
+
+  lightColors.push(themeDarkColor);
 
   const colors = pageStyleType === 'light' ? lightColors : darkColors;
 

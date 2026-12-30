@@ -111,7 +111,7 @@ export default class InvitationList extends Component {
             <Fragment>
               {list.map(item => {
                 return (
-                  <Fragment>
+                  <Fragment key={`${item.projectId}:${item.token}`}>
                     <li className="Left LineHeight25 Width250 overflow_ellipsis">{item.companyName}</li>
                     {this.renderOption(item)}
                   </Fragment>
@@ -119,7 +119,7 @@ export default class InvitationList extends Component {
               })}
             </Fragment>
           ) : (
-            <li class="Left LineHeight25 w100">{_l('暂无邀请记录！')}</li>
+            <li className="Left LineHeight25 w100">{_l('暂无邀请记录！')}</li>
           )}
         </ul>
       </div>

@@ -3,7 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import worksheetAjax from 'src/api/worksheet';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import {
   clearValue,
@@ -15,6 +15,8 @@ import {
 import PopupSearch from './PopupSearch';
 
 const SearchBox = props => {
+  const { open: upgradeVersionDialog, holder: upgradeVersionHolder } = useUpgradeVersionDialog();
+
   const { advancedSetting = {}, formData, type, hint, enumDefault, value, controlName, disabled, formDisabled } = props;
   const { itemsource, itemtitle, itemdesc, responsemap, min = '0' } = advancedSetting;
   const postList = useRef(null);
@@ -160,11 +162,12 @@ const SearchBox = props => {
       <div
         style={style}
         className="customFormControlBox customFormButton"
-        onClick={() => {
-          if (loading) return;
+        onClick={event => {
+          if (!event.currentTarget.contains(event.target) || loading) return;
           handleSearch(props, keywords);
         }}
       >
+        {upgradeVersionHolder}
         {loading ? (
           <Icon icon="loading_button" className="loading" />
         ) : (
@@ -178,30 +181,34 @@ const SearchBox = props => {
   }
 
   return (
-    <PopupSearch
-      value={value}
-      hint={hint}
-      loading={loading}
-      enumDefault={enumDefault}
-      onChange={props.onChange}
-      controlName={controlName}
-      advancedSetting={advancedSetting}
-      optionData={getOptions()}
-      handleSearch={key => {
-        setKeywords(key);
-        handleSearch(props, key);
-      }}
-      renderListItem={renderListItem}
-      realTimeSearch={key => {
-        setKeywords(key);
-        if (key.length < parseInt(min)) return;
-        handleSearch(props, key);
-      }}
-      disabled={disabled}
-      formDisabled={formDisabled}
-      handleSelect={handleSelect}
-      cancelSearch={cancelSearch}
-    />
+    <>
+      {upgradeVersionHolder}
+
+      <PopupSearch
+        value={value}
+        hint={hint}
+        loading={loading}
+        enumDefault={enumDefault}
+        onChange={props.onChange}
+        controlName={controlName}
+        advancedSetting={advancedSetting}
+        optionData={getOptions()}
+        handleSearch={key => {
+          setKeywords(key);
+          handleSearch(props, key);
+        }}
+        renderListItem={renderListItem}
+        realTimeSearch={key => {
+          setKeywords(key);
+          if (key.length < parseInt(min)) return;
+          handleSearch(props, key);
+        }}
+        disabled={disabled}
+        formDisabled={formDisabled}
+        handleSelect={handleSelect}
+        cancelSearch={cancelSearch}
+      />
+    </>
   );
 };
 

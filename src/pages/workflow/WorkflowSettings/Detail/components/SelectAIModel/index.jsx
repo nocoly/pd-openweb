@@ -1,17 +1,19 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Checkbox, Modal, Select } from 'ming-ui/antd-components';
+import { Checkbox, Modal, Segmented, Select, Tooltip } from 'ming-ui/antd-components';
 import aIService from 'src/api/aIService';
 import { useSelectAIModelDialog } from '../../../../components/selectAIModelDialog';
 import SpecificFieldsValue from '../SpecificFieldsValue';
+
+const REASONING_LEVELS = ['off', 'low', 'medium', 'high', 'xhigh'];
 
 export default ({
   appId,
   projectId,
   data,
   emptyModelText = _l('选择模型'),
-  showImageRecognition = false,
+  showAgentCapabilities = false,
   showModelSettings = false,
   updateSource = () => {},
 }) => {
@@ -19,6 +21,14 @@ export default ({
   const [modelParameterDialog, setModelParameterDialog] = useState(false);
   const [modelParameter, setModelParameter] = useState({});
   const { open: openSelectAIModelDialog, holder: selectAIModelDialogHolder } = useSelectAIModelDialog();
+
+  const availableLevels = modelDetail.reasoning?.availableLevels;
+  const defaultReasoningEffort = REASONING_LEVELS[modelDetail.reasoning?.defaultLevel] || 'off';
+  const supportsDisable = modelDetail.reasoning?.supportsDisable !== false;
+  const reasoningEffort =
+    data.reasoningEffort === 'off' && !supportsDisable
+      ? defaultReasoningEffort
+      : data.reasoningEffort || defaultReasoningEffort;
 
   const renderModelInfo = info => {
     const ICONS = {
@@ -77,10 +87,12 @@ export default ({
           if (res) {
             setModelDetail({
               status: true,
+              model: data.model,
               name: res.alias,
               type: res.developerType,
               icon: res.developerIcon,
               caps: res.caps,
+              reasoning: res.reasoning,
             });
           } else {
             setModelDetail({ status: false });
@@ -198,14 +210,68 @@ export default ({
         )}
       </div>
 
-      {showImageRecognition && data.model && modelDetail.caps && !_.includes(modelDetail.caps, 1) && (
-        <Checkbox
-          className="mTop5"
-          checked={!!data.enableImageRecognition}
-          onChange={event => updateSource({ enableImageRecognition: event.target.checked })}
-        >
-          {_l('当前模型不支持图片输入，启用图片识别')}
-        </Checkbox>
+      {showAgentCapabilities && data.model && modelDetail.model === data.model && Array.isArray(modelDetail.caps) && (
+        <Fragment>
+          {_.includes(modelDetail.caps, 4) && (
+            <div className="flexRow alignItemsCenter mTop10">
+              <div>
+                {_l('推理')}
+                <Tooltip
+                  title={_l('选择任务所需的推理程度。档位越高，越适合复杂任务，但通常会增加响应时间和 Token 消耗。')}
+                >
+                  <i className="icon-info Font14 textTertiary mLeft5" />
+                </Tooltip>
+              </div>
+              <Segmented
+                className="mLeft15"
+                value={reasoningEffort}
+                options={[
+                  { label: _l('低'), value: 'low' },
+                  { label: _l('中'), value: 'medium' },
+                  { label: _l('高'), value: 'high' },
+                  { label: _l('极高'), value: 'xhigh' },
+                  { label: _l('关闭'), value: 'off' },
+                ].map(option => ({
+                  ...option,
+                  disabled:
+                    option.value === 'off'
+                      ? !supportsDisable
+                      : Array.isArray(availableLevels) &&
+                        !availableLevels.includes(REASONING_LEVELS.indexOf(option.value)),
+                }))}
+                onChange={reasoningEffort => updateSource({ reasoningEffort })}
+              />
+            </div>
+          )}
+          {_.includes(modelDetail.caps, 6) && (
+            <div>
+              <Checkbox
+                className="mTop10"
+                checked={!!data.enableWebSearch}
+                onChange={event => updateSource({ enableWebSearch: event.target.checked })}
+              >
+                {_l('联网搜索')}
+                <Tooltip title={_l('开启后，模型可根据任务搜索互联网。实际能力和费用以当前模型为准')}>
+                  <i className="icon-info Font14 textTertiary mLeft5" />
+                </Tooltip>
+              </Checkbox>
+            </div>
+          )}
+          {!_.includes(modelDetail.caps, 1) && (
+            <div>
+              <Checkbox
+                className="mTop10"
+                checked={!!data.enableImageRecognition}
+                onChange={event => updateSource({ enableImageRecognition: event.target.checked })}
+              >
+                {_l('图片识别')}
+                <Tooltip title={_l('当前模型不支持图片输入。开启后，将使用平台提供的图片识别能力解析图片内容。')}>
+                  <i className="icon-info Font14 textTertiary mLeft5" />
+                </Tooltip>
+              </Checkbox>
+            </div>
+          )}
+        </Fragment>
       )}
     </Fragment>
   );

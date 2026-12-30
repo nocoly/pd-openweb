@@ -9,7 +9,6 @@ import { createRequestPool } from 'worksheet/api/standard';
 import { setRowsFromStaticRows } from 'worksheet/components/ChildTable/redux/actions';
 import generateSubListStore from 'worksheet/components/ChildTable/redux/store';
 import generateRelateRecordTableStore from 'worksheet/components/RelateRecordTable/redux/store.js';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
 import { isUnTextWidget } from 'src/utils/domain/control/capabilities';
 import { formatColumnToText } from 'src/utils/domain/control/controlValue';
 import { getDatePickerConfigs } from 'src/utils/domain/control/date';
@@ -18,8 +17,10 @@ import { controlState } from 'src/utils/domain/control/state';
 import { getDefaultCount, isRelateRecordTableControl } from 'src/utils/domain/control/type';
 import { checkCellIsEmpty, getRelateRecordRowIds } from 'src/utils/domain/control/value';
 import { SYSTEM_CONTROL_WITH_UAID } from 'src/utils/domain/control/widget';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { RELATE_RECORD_SHOW_TYPE, SYSTEM_CONTROLS } from 'src/utils/domain/worksheet/constants';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
+import { sumNumbers } from 'src/utils/domain/worksheet/record';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getMapConfig } from 'src/utils/platform/runtime/config';
 import { compatibleMDJS, getCurrentProject } from 'src/utils/services/project';
@@ -345,7 +346,7 @@ export default class DataFormat {
         }
 
         // 定位控件默认选中当前位置
-        if (item.type === 40 && item.advancedSetting.defsource && controlState(item, this.from).visible) {
+        if (item.type === 40 && item.advancedSetting.defsource) {
           if (_.get(safeParse(item.advancedSetting.defsource), '0.cid') === 'current-location') {
             locationIds.push(item.controlId);
           }
@@ -369,6 +370,8 @@ export default class DataFormat {
     }
 
     this.data.forEach(item => {
+      // 初始化结束后清除缓存标记，后续异步回填和用户编辑正常重算。
+      delete item.isRestoredFromCache;
       item.advancedSetting = item.advancedSetting || {};
       item.dataSource = item.dataSource || '';
       item.disabled = (item.ignoreDisabled ? false : !!disabled) || item.disabled;
@@ -846,7 +849,7 @@ export default class DataFormat {
             const needSearch = this.getFilterConfigs(item, 'onBlur');
 
             if (!currentIgnoreSearch && (currentSearchByChange ? isUnTextWidget(item) : needSearch.length > 0)) {
-              this.updateDataBySearchConfigs({ control: item, searchType: 'onBlur' });
+              this.updateDataBySearchConfigs({ control: item, searchType: 'onBlur', isInit });
             }
 
             // 字段被引用，限制输入格式重新校验
@@ -985,6 +988,25 @@ export default class DataFormat {
                   : `${formulaResult.result}${singleControl.unit}`;
               }
 
+              const isDateTimeReference =
+                singleControl.type === 16 ||
+                (singleControl.type === 37 &&
+                  singleControl.enumDefault2 === 16 &&
+                  [2, 3].includes(singleControl.enumDefault)) ||
+                (singleControl.type === 53 && singleControl.enumDefault2 === 16) ||
+                (singleControl.type === 38 && singleControl.enumDefault === 2 && singleControl.unit === '1');
+
+              if (isDateTimeReference && _.get(currentItem, 'advancedSetting.usetimezone') === '1') {
+                const displayControl = {
+                  ...singleControl,
+                  advancedSetting: { ...singleControl.advancedSetting, ...{ timezonetype: '1', showtimezone: '0' } },
+                };
+                return formatColumnToText(displayControl, true, true, {
+                  doNotHandleTimeZone: false,
+                  appId: this.appId,
+                });
+              }
+
               return formatColumnToText(singleControl, true, true, { doNotHandleTimeZone: true });
             });
           }
@@ -1031,9 +1053,13 @@ export default class DataFormat {
 
           // 动态默认值
           if (currentItem.advancedSetting && currentItem.advancedSetting.defsource) {
+            // 缓存恢复初始化时保留非空值，避免关联详情无权限时被默认值清空；成功回填和后续编辑正常重算。
             // 用 checkCellIsEmpty 判空：关联记录等类型的空值是 '[]' 这类真值字符串，
             // 直接用 currentItem.value 会把空的导入项误判为“有值”，导致关联记录详情异步回填后默认值不再重算
-            if (currentItem.isImportFromExcel && !checkCellIsEmpty(currentItem.value)) {
+            if (
+              (currentItem.isImportFromExcel || (isInit && currentItem.isRestoredFromCache)) &&
+              !checkCellIsEmpty(currentItem.value)
+            ) {
               value = currentItem.value;
             } else {
               value = getDynamicValue(this.data, currentItem, this.masterData);
@@ -1158,16 +1184,23 @@ export default class DataFormat {
                         return;
                       value = calcSubTotalCount(valuesOfRecords, sourceControl, currentItem);
                       break;
-                    case 5: // 求和
-                      value = _.sum(
-                        valuesOfRecords
-                          .map(v => v || 0)
-                          .map(v =>
-                            _.isNumber(parseFloat(v, 10)) && !_.isNaN(parseFloat(v, 10)) ? parseFloat(v, 10) : 0,
-                          ),
-                      );
-                      value = handleDotAndRound(currentItem, value, false);
+                    case 5: {
+                      // 求和
+                      const numbers = valuesOfRecords.map(v => parseFloat(v) || 0);
+                      const { numshow, roundtype = '2' } = currentItem.advancedSetting;
+
+                      if (numshow === '1') {
+                        const total = sumNumbers(numbers);
+                        const dot = (Number(currentItem.dot) || 0) + 2;
+                        const round = roundtype === '1' ? _.ceil : !roundtype || roundtype === '2' ? _.round : _.floor;
+                        value = String(Math.sign(total) * round(Math.abs(total), dot));
+                      } else {
+                        value = handleDotAndRound(currentItem, _.sum(numbers), false);
+                      }
+
                       break;
+                    }
+
                     case 1: // 平均
                       value =
                         _.sum(
@@ -1574,48 +1607,90 @@ export default class DataFormat {
   /**
    * 获取当前位置
    */
-  getCurrentLocation(ids) {
-    // 处理定位回来慢但是用户已经选择了位置
-    ids = ids.filter(controlId => !this.data.find(o => o.controlId === controlId).value);
+  async getCurrentLocation(ids) {
+    const needsLocation = id => {
+      const control = this.getControlById(id);
+      return control && !control.value;
+    };
 
+    ids = ids.filter(needsLocation);
     if (!ids.length) return;
 
     const isGoogle = Number(getMapConfig()) === 1;
+    this.setLoadingInfo(ids, true);
 
     if (isGoogle) {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(position => {
-          const lat = position.coords.latitude;
-          const lng = position.coords.longitude;
-          const mapValue = JSON.stringify({
-            x: lng,
-            y: lat,
-            address: '',
-            title: '',
-            coordinate: 'wgs84',
-          });
-          ids.forEach(controlId => {
-            this.updateDataSource({
-              controlId,
-              value: mapValue,
-              isInit: true,
-              isDefaultValue: true,
-            });
-          });
-          this.onAsyncChange({
-            controlIds: ids,
-            value: mapValue,
+      const timeout = 15000;
+      let timer;
+
+      try {
+        const { coords } = await new Promise((resolve, reject) => {
+          if (!navigator.geolocation) {
+            reject({ code: 2 });
+            return;
+          }
+
+          // 浏览器等待用户授权的时间不计入定位超时。
+          timer = setTimeout(() => reject({ code: 3 }), timeout);
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout,
+            maximumAge: 0,
           });
         });
+
+        if (this.abortController?.signal?.aborted) return;
+        // 等待定位期间可能已手动选点。
+        const controlIds = ids.filter(needsLocation);
+        if (!controlIds.length) return;
+
+        const value = JSON.stringify({
+          x: coords.longitude,
+          y: coords.latitude,
+          address: '',
+          title: '',
+          coordinate: 'wgs84',
+        });
+        controlIds.forEach(controlId => {
+          this.updateDataSource({ controlId, value, isInit: true, isDefaultValue: true });
+        });
+        this.onAsyncChange({ controlIds, value });
+      } catch (error) {
+        if (this.abortController?.signal?.aborted) return;
+        if (!ids.some(id => needsLocation(id) && controlState(this.getControlById(id), this.from).visible)) return;
+
+        if (error?.code === 1) {
+          alert(_l('未获得定位权限，请允许访问您的位置'), 2);
+        } else if (error?.code === 3) {
+          alert(_l('定位超时，请重试'), 2);
+        } else {
+          alert(_l('无法获取当前位置，请检查定位服务后重试'), 2);
+        }
+      } finally {
+        clearTimeout(timer);
+        this.setLoadingInfo(ids, false);
       }
 
       return;
     }
 
+    // 兜底超时后表单可能已经提交，忽略迟到的定位回调。
+    let finished = false;
+    let mapHandler;
+    const finishLoading = _.once(() => {
+      finished = true;
+      clearTimeout(loadingTimer);
+      this.setLoadingInfo(ids, false);
+      mapHandler?.destroyMap();
+    });
+    const loadingTimer = setTimeout(finishLoading, 30000);
+
     compatibleMDJS(
       'getLocation',
       {
         success: res => {
+          if (finished) return;
+
           const { cLongitude, cLatitude, longitude, latitude, address, title } = res;
           ids.forEach(controlId => {
             let value = null;
@@ -1656,8 +1731,12 @@ export default class DataFormat {
               title,
             }),
           });
+          finishLoading();
         },
         cancel: res => {
+          if (finished) return;
+
+          finishLoading();
           const { errMsg } = res;
 
           if (!(errMsg.includes('cancel') || errMsg.includes('canceled'))) {
@@ -1666,41 +1745,55 @@ export default class DataFormat {
         },
       },
       () => {
-        new MapLoader().loadJs().then(() => {
-          const mapHandler = new MapHandler();
-          mapHandler.getCurrentPos(
-            (status, res) => {
-              if (status === 'complete') {
-                ids.forEach(controlId => {
-                  this.updateDataSource({
-                    controlId,
+        new MapLoader()
+          .loadJs()
+          .then(() => {
+            if (finished) return;
+
+            mapHandler = new MapHandler();
+            mapHandler.getCurrentPos(
+              (status, res) => {
+                if (finished) return;
+
+                if (status === 'complete') {
+                  ids.forEach(controlId => {
+                    this.updateDataSource({
+                      controlId,
+                      value: JSON.stringify({
+                        x: res.position.lng,
+                        y: res.position.lat,
+                        address: res.formattedAddress || '',
+                        title: (res.addressComponent || {}).building || '',
+                      }),
+                      isInit: true,
+                      isDefaultValue: true,
+                    });
+                  });
+                  this.onAsyncChange({
+                    controlIds: ids,
                     value: JSON.stringify({
                       x: res.position.lng,
                       y: res.position.lat,
                       address: res.formattedAddress || '',
                       title: (res.addressComponent || {}).building || '',
                     }),
-                    isInit: true,
-                    isDefaultValue: true,
                   });
-                });
-                this.onAsyncChange({
-                  controlIds: ids,
-                  value: JSON.stringify({
-                    x: res.position.lng,
-                    y: res.position.lat,
-                    address: res.formattedAddress || '',
-                    title: (res.addressComponent || {}).building || '',
-                  }),
-                });
-              }
+                }
 
-              mapHandler.destroyMap();
-            },
-            false,
-            { locationFailedAlert: !!ids.length },
-          );
-        });
+                finishLoading();
+              },
+              false,
+              {
+                locationFailedCallback: () => {
+                  if (finished) return;
+
+                  finishLoading();
+                  alert(_l('定位获取失败，请重试'), 2);
+                },
+              },
+            );
+          })
+          .catch(finishLoading);
       },
     );
   }
@@ -1980,12 +2073,17 @@ export default class DataFormat {
   /**
    * 根据查询配置更新数据
    */
-  updateDataBySearchConfigs = ({ control = {}, searchType }) => {
+  updateDataBySearchConfigs = ({ control = {}, searchType, isInit = false }) => {
     const filterSearchConfig = this.getFilterConfigs(control, searchType);
 
     if (_.isEmpty(filterSearchConfig)) return;
 
     filterSearchConfig.forEach(async currentConfig => {
+      // 初始化回填筛选字段时，保留公开表单草稿中已恢复的子表行。
+      if (isInit && this.getControlById(currentConfig.controlId)?.isRestoredFromPublicDraft) {
+        return;
+      }
+
       this.setLoadingInfo(currentConfig.controlId, true);
       const completeSearch = () => {
         if (!this.pendingSearchRequests?.get(currentConfig.controlId)) {

@@ -26,6 +26,7 @@ const MobileAction = styled.div`
   margin-right: ${props => (props.$type === 'subtract' ? '6px' : 0)};
   margin-left: ${props => (props.$type === 'add' ? '6px' : 0)};
   border: 1px solid var(--color-border-primary);
+  border-radius: 4px;
   .icon {
     color: var(--color-primary);
   }
@@ -51,6 +52,9 @@ const getEditValue = ({ value, dotformat, numshow }) => {
 };
 
 const getInputValue = value => (value === null || value === undefined ? '' : String(value));
+
+// 允许 0 作为有效数值。
+const isEffective = value => value !== null && value !== undefined && value !== '';
 
 const Numeric = props => {
   const {
@@ -83,16 +87,13 @@ const Numeric = props => {
   const [currentValue, setCurrentValue] = useState(getEditValue({ value: props.value, dotformat, numshow }));
   const isStepNumber = showtype === '3';
 
-  const isEffective = (val = currentValue) => {
-    // 允许为 0
-    return val !== null && val !== undefined && val !== '';
-  };
-
-  const showClear = isEditing && isEffective();
+  const hasCurrentValue = isEffective(currentValue);
+  const showClear = isEditing && hasCurrentValue;
   const fieldSize = FIELD_SIZE_OPTIONS[_.get(props, 'advancedSetting.valuesize') || '0'];
 
   const getShowValue = () => {
-    let value = getEditValue({ value: props.value, dotformat, numshow });
+    // 步进按钮会先更新本地值，使用 props.value 会在防抖回载前短暂显示旧内容。
+    let value = isStepNumber ? currentValue : getEditValue({ value: props.value, dotformat, numshow });
 
     value = value || value === 0 ? getAutoValue(dotformat, toFixed(value, dot)) : '';
     // 数值、金额字段掩码时，不显示千分位
@@ -107,7 +108,7 @@ const Numeric = props => {
       }
     }
 
-    return `${value || value === 0 ? [prefix, value, suffix].filter(v => isEffective(v)).join(' ') : hint}`;
+    return `${value || value === 0 ? [prefix, value, suffix].filter(isEffective).join(' ') : hint}`;
   };
 
   const onFocus = e => {
@@ -187,11 +188,7 @@ const Numeric = props => {
   const handleControl = action => {
     if (!numinterval || disabled) return null;
 
-    let value = props.value;
-
-    if (numshow === '1' && !isNaN(parseFloat(value))) {
-      value = accMul(value, 100);
-    }
+    let value = currentValue;
 
     if (action === 'add') {
       value = accAdd(parseFloat(value || 0), parseFloat(numinterval));
@@ -243,7 +240,7 @@ const Numeric = props => {
       <div className={cx('Relative flex', { [CLEAR_ICON_SAFE_CLASS]: showClear })}>
         <div
           className={cx('customFormControlBox customFormControlInputView', {
-            controlEditReadonly: !formDisabled && isEffective() && disabled,
+            controlEditReadonly: !formDisabled && hasCurrentValue && disabled,
             controlDisabled: formDisabled,
           })}
           style={{ zIndex: isEditing ? -1 : 1 }}
@@ -253,7 +250,7 @@ const Numeric = props => {
             inputRef.current.focus();
           }}
         >
-          {!isEffective() && prefix && (
+          {!hasCurrentValue && prefix && (
             <div className="ellipsis mRight15" style={{ maxWidth: 80 }}>
               {prefix}
             </div>
@@ -262,7 +259,7 @@ const Numeric = props => {
           <NumWrap
             $isMaskReadonly={isMaskReadonly}
             className={cx('ellipsis', {
-              textDisabled: !isEffective(),
+              textDisabled: !hasCurrentValue,
             })}
             onClick={handleMaskClick}
           >
@@ -270,7 +267,7 @@ const Numeric = props => {
             {renderMaskContent()}
           </NumWrap>
 
-          {!isEffective() && (
+          {!hasCurrentValue && (
             <div className="ellipsis" style={{ maxWidth: 80 }}>
               {suffix}
             </div>

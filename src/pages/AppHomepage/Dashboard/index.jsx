@@ -18,16 +18,18 @@ import NoProjectsStatus from '../AppCenter/components/NoProjectsStatus';
 import BulletinBoard from './BulletinBoard';
 import CollectionApps from './CollectionApps';
 import CollectionCharts from './CollectionCharts';
+import MergedApps from './MergedApps';
 import Process from './Process';
 import RecentApps from './RecentApps';
 import {
   CardItem,
+  getDashboardModuleIds,
   getGreetingText,
   getImageBase64UploadData,
-  getModuleVisible,
+  getMergedModuleTabs,
   getUrlWithRandomQuery,
+  MERGED_MODULE_TYPES,
   MODULE_TYPES,
-  normalizeSortModuleIds,
   urlToBase64,
 } from './utils';
 
@@ -169,7 +171,15 @@ export default function Dashboard(props) {
     projectGroupsLang,
   } = state;
   const { logo, logoSwitch, slogan, boardSwitch, logoHeight, bulletinBoards = [] } = platformSetting;
-  const { displayCommonApp, rowCollect, todoDisplay, displayApp, displayChart, sortItems } = origin.homeSetting || {};
+  const {
+    mergeDisplay = true,
+    displayCommonApp,
+    rowCollect,
+    todoDisplay,
+    displayApp,
+    displayChart,
+    sortItems,
+  } = origin.homeSetting || {};
   const hasNewTheme = window.platformENV.isHap && !!advancedThemes.length;
   const newTheme = advancedThemes[0] || {};
   const hasProjectSetting = hasPermission(myPermissions, PERMISSION_ENUM.DASHBOARD_SETTING);
@@ -321,9 +331,7 @@ export default function Dashboard(props) {
       chartCollectCount: currentCollectCounts.chart,
       displayApp,
     };
-    const visibleSortModuleIds = normalizeSortModuleIds(sortItems).filter(moduleType =>
-      getModuleVisible(moduleType, moduleVisibleData),
-    );
+    const visibleSortModuleIds = getDashboardModuleIds(sortItems, moduleVisibleData, mergeDisplay);
     const hasRecentAndRecordCollect =
       _.includes(visibleSortModuleIds, MODULE_TYPES.RECENT) &&
       _.includes(visibleSortModuleIds, MODULE_TYPES.ROW_COLLECTION);
@@ -337,6 +345,30 @@ export default function Dashboard(props) {
     return (
       <div className="sortableCardsWrap">
         {visibleSortModuleIds.map(type => {
+          if (mergeDisplay && MERGED_MODULE_TYPES.includes(type)) {
+            return (
+              <CardItem key="merged" className="sortItem">
+                <MergedApps
+                  key={`${!!displayCommonApp}_${!!rowCollect}`}
+                  projectId={projectId}
+                  tabs={getMergedModuleTabs(sortItems, moduleVisibleData)}
+                  loading={dashboardLoading}
+                  dashboardColor={dashboardColor}
+                  apps={apps}
+                  markedApps={markedApps}
+                  recentApps={recentApps}
+                  recentAppItems={recentAppItems}
+                  appLang={appLang}
+                  onMarkApp={para => actions.markApp(para)}
+                  onMarkApps={para => actions.markApps(para)}
+                  onAppSorted={args => actions.updateAppSort(args)}
+                  onDataCountChange={handleCollectCountChange}
+                  currentTheme={currentTheme}
+                />
+              </CardItem>
+            );
+          }
+
           switch (type) {
             case MODULE_TYPES.APP_COLLECTION:
               return (
@@ -522,7 +554,7 @@ export default function Dashboard(props) {
                     homeSetting={origin.homeSetting}
                     updatePlatformSetting={updatePlatformSetting}
                     updateHomeSetting={(updateObj, editingKey) => {
-                      actions.editHomeSetting({
+                      return actions.editHomeSetting({
                         projectId,
                         setting: { ...origin.homeSetting, ...updateObj },
                         editingKey,

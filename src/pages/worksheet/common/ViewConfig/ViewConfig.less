@@ -264,6 +264,27 @@
         height: 100%;
         padding: 0;
       }
+      &.viewDisplayColumns {
+        .sortColumnWrap,
+        .sortableList {
+          display: grid;
+          grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+          min-height: 0;
+        }
+
+        .sortColumnWrap {
+          flex: 1;
+        }
+
+        > .viewSetTitle,
+        .searchBar {
+          flex-shrink: 0;
+        }
+
+        .columnCheckList {
+          max-height: none;
+        }
+      }
       .viewSetText {
         font-size: 12px;
         margin-bottom: 0px;

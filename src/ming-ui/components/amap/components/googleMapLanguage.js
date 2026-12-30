@@ -13,5 +13,8 @@ export const getGoogleMapLanguage = () => {
   const language =
     appLang === '_base_' ? window.getCurrentLang() : appLang || accountAppLang || window.getCurrentLang();
 
-  return GOOGLE_MAP_LANGUAGE[language] || 'zh-CN';
+  const mappedLanguage = GOOGLE_MAP_LANGUAGE[language];
+  if (typeof mappedLanguage === 'string') return mappedLanguage;
+
+  return window.platformENV?.isOverseas ? 'en' : 'zh-CN';
 };

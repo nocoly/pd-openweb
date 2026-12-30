@@ -1,7 +1,8 @@
-import React, { Fragment, useState } from 'react';
+import React, { Fragment, useRef, useState } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, ScrollView } from 'ming-ui';
+import { MobileConfirmPopup } from 'ming-ui/antd-mobile-components';
 import worksheetAjax from 'src/api/worksheet';
 import { RecordInfoModal } from 'mobile/Record';
 import { SYSTEM_ENUM } from 'src/components/Form/core/config';
@@ -57,24 +58,45 @@ export default function DraftList(props) {
     switches,
   } = worksheetInfo;
   const [currentRowId, setCurrentRowId] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const pendingDeletes = useRef(new Set());
 
   const handleDelete = (e, data) => {
     e.stopPropagation();
-    worksheetAjax
-      .deleteWorksheetRows({
-        appId,
-        worksheetId,
-        rowIds: [data.rowid],
-        deleteType: 21,
-      })
-      .then(res => {
-        if (res.successCount === 1) {
-          alert(_l('删除草稿成功'));
-          updateDraftList(data.rowid);
-        } else {
-          alert(_l('删除草稿失败'), 2);
-        }
-      });
+    setDeleteTarget(data);
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget || pendingDeletes.current.has(deleteTarget.rowid)) return;
+
+    const rowId = deleteTarget.rowid;
+    pendingDeletes.current.add(rowId);
+    setDeleting(true);
+    return (
+      worksheetAjax
+        .deleteWorksheetRows({
+          appId,
+          worksheetId,
+          rowIds: [rowId],
+          deleteType: 21,
+        })
+        .then(res => {
+          if (res.successCount === 1) {
+            alert(_l('删除草稿成功'));
+            setDeleteTarget(null);
+            updateDraftList(rowId);
+          } else {
+            alert(_l('删除草稿失败'), 2);
+          }
+        })
+        // 请求异常由统一 API 层提示，保留确认层以便重试。
+        .catch(_.noop)
+        .finally(() => {
+          pendingDeletes.current.delete(rowId);
+          setDeleting(false);
+        })
+    );
   };
 
   const renderRecordItem = data => {
@@ -151,6 +173,16 @@ export default function DraftList(props) {
 
   return (
     <Fragment>
+      <MobileConfirmPopup
+        visible={!!deleteTarget}
+        title={_l('是否删除此草稿？')}
+        confirmText={deleting ? _l('删除中...') : _l('删除')}
+        confirmType="delete"
+        onConfirm={confirmDelete}
+        onCancel={() => {
+          if (!pendingDeletes.current.has(deleteTarget?.rowid)) setDeleteTarget(null);
+        }}
+      />
       {_.isEmpty(draftData) ? (
         <div className="withoutRows flexColumn alignItemsCenter justifyContentCenter">
           <Icon icon="drafts_approval" />

@@ -1,11 +1,13 @@
-﻿import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import filterXss from 'xss';
 import { Icon, UserHead, UserName } from 'ming-ui';
-import { Button, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Button, Flex, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import downloadAjax from 'src/api/download';
 import openAuthorAjax from 'src/api/openAuthor';
@@ -13,16 +15,18 @@ import sheetAjax from 'src/api/worksheet';
 import ArchivedList from 'src/components/ArchivedList';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
 import unauthorizedPic from 'src/components/UnusualContent/unauthorized.png';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { BuriedUpgradeVersionContent } from 'src/components/upgradeVersion';
 import IsAppAdmin from 'src/pages/Admin/components/IsAppAdmin';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
+import { useErrorDialog } from 'src/pages/worksheet/common/WorksheetBody/ImportDataFromExcel/ErrorDialog';
 import WorksheetRecordLogDialog from 'src/pages/worksheet/components/WorksheetRecordLog/WorksheetRecordLogDialog';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getRequest } from 'src/utils/platform/browser/device';
-import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { getTranslateInfo } from 'src/utils/services/app';
-import { getFeatureStatus } from 'src/utils/services/project';
+import { getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { getMyPermissions, hasPermission } from 'src/utils/services/security/permission';
 import PageTableCon from '../../../components/PageTableCon';
 import SearchWrap from '../../../components/SearchWrap';
@@ -35,6 +39,7 @@ import {
 } from '../../enum';
 import { completeAdminLogLinks } from '../../utils';
 import WorksheetLogDrawer from '../WorksheetLogDrawer';
+import LogFile from './LogFile';
 
 const FlexWrap = styled.div`
   flex: 1;
@@ -43,6 +48,18 @@ const FlexWrap = styled.div`
   .disabledDetail {
     cursor: not-allowed;
     color: var(--color-text-secondary);
+  }
+  .logOperationContent {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    .reportButton {
+      flex-shrink: 0;
+      color: var(--color-text-secondary);
+      &:hover {
+        color: var(--color-primary);
+      }
+    }
   }
 `;
 const TabWrap = styled.div`
@@ -119,13 +136,19 @@ const AvatarWrap = styled.div`
   background: var(--color-background-secondary);
 `;
 const PAGE_SIZE = 50;
-const SOURCE_TYPE_LABEL = {
+const getSourceTypeLabels = () => ({
   1: _l('界面操作'),
   3: _l('个人访问令牌'),
   4: _l('应用密钥'),
   5: 'HAP-CLI',
+  6: _l('工作流'),
+});
+const REPORT_OPTIONS = {
+  excelImport: {},
+  attachmentImport: { isAttachmentImport: true },
+  attachmentExport: { isAttachmentExport: true },
 };
-export default class AppAndWorksheetLog extends Component {
+class AppAndWorksheetLog extends Component {
   constructor(props) {
     super(props);
     const columns =
@@ -175,8 +198,8 @@ export default class AppAndWorksheetLog extends Component {
       .map(item => {
         return {
           width: 150,
-          ellipsis: true,
           ...item,
+          ellipsis: item.dataIndex !== 'opeartContent',
           render: (text, record) => {
             const {
               companyName,
@@ -190,6 +213,7 @@ export default class AppAndWorksheetLog extends Component {
               operator = {},
               opeartContent = '',
               extrasAccounts = [],
+              expandList,
             } = record;
             const { projectId } = this.props;
             const { accountId, avatar, fullname } = operator;
@@ -274,6 +298,37 @@ export default class AppAndWorksheetLog extends Component {
                   : '';
                 const content = completeAdminLogLinks(isUser ? message : opeartContent);
                 const txt = content.replace(/<a.*?>/, '').replace(/<\/a>/, '');
+
+                if (expandList?.downloadFileName || expandList?.errorReportKey) {
+                  const reportOptions = _.has(REPORT_OPTIONS, expandList.errorReportType)
+                    ? REPORT_OPTIONS[expandList.errorReportType]
+                    : null;
+                  return (
+                    <Flex className="logOperationContent" align="center" wrap gap={8}>
+                      {opeartContent && (
+                        <Tooltip title={txt} placement="bottom">
+                          <span dangerouslySetInnerHTML={{ __html: filterXss(content) }} />
+                        </Tooltip>
+                      )}
+                      <LogFile {...expandList} />
+                      {expandList.errorReportKey && reportOptions && (
+                        <Tooltip title={_l('错误报告')}>
+                          <Button
+                            type="text"
+                            size="small"
+                            className="reportButton"
+                            aria-label={_l('错误报告')}
+                            icon={<Icon icon="assignment" />}
+                            onClick={() =>
+                              this.props.openErrorDialog({ fileKey: expandList.errorReportKey, ...reportOptions })
+                            }
+                          />
+                        </Tooltip>
+                      )}
+                    </Flex>
+                  );
+                }
+
                 return opeartContent ? (
                   <Tooltip title={<spam>{txt}</spam>} placement="bottom">
                     <span
@@ -289,9 +344,17 @@ export default class AppAndWorksheetLog extends Component {
                   <span>{_.get(_.find(OPERATE_LIST, it => it.value === operationType) || {}, 'label') || '-'}</span>
                 );
               case 'sourceType':
-                return <span>{SOURCE_TYPE_LABEL[souceType] || sourceName}</span>;
+                return <span>{getSourceTypeLabels()[souceType] || sourceName}</span>;
               case 'operationDatetime':
-                return <span>{dateConvertToUserZone(operationDatetime)}</span>;
+                return (
+                  <span>
+                    {formatProjectDate(operationDatetime, projectId, {
+                      timeFormat: 'HH:mm:ss',
+                      toUserZone: true,
+                      fallbackFormat: 'YYYY-MM-DD',
+                    })}
+                  </span>
+                );
               default:
                 return <span>{text}</span>;
             }
@@ -369,6 +432,7 @@ export default class AppAndWorksheetLog extends Component {
 
   getConditions = () => {
     const { appId, projectId } = this.props;
+    const dateFormat = getCurrentProject(projectId).dateFormat;
     const {
       logType,
       appList,
@@ -425,7 +489,8 @@ export default class AppAndWorksheetLog extends Component {
             type: 'antdRangePicker',
             label: _l('操作时间'),
             placeholder: [_l('最近30天'), _l('至今')],
-            format: 'YYYY-MM-DD',
+            format: (dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, ''),
+            locale: dateFormat?.includes('#EN#') ? en_US : undefined,
             value: !_.isEmpty(dateTimeRange) ? [dateTimeRange.startDate, dateTimeRange.endDate] : [],
             onOpenChange: open => {
               if (open) {
@@ -557,6 +622,7 @@ export default class AppAndWorksheetLog extends Component {
         allowClear: true,
         options: [
           { value: 1, label: _l('界面操作') },
+          { value: 6, label: _l('工作流') },
           { value: 2, label: _l('OAuth 应用') },
           { value: 3, label: _l('个人访问令牌') },
           { value: 4, label: _l('应用密钥') },
@@ -588,7 +654,7 @@ export default class AppAndWorksheetLog extends Component {
 
             this.setState({ LoadingIntegrationApp: true });
             openAuthorAjax
-              .getAppConfigs({ projectId, appId })
+              .getAppConfigs({ projectId, appId, entityType: 10 })
               .then(res => {
                 this.setState({ LoadingIntegrationApp: false, integrationAppList: res });
               })
@@ -753,7 +819,7 @@ export default class AppAndWorksheetLog extends Component {
       .then(res => {
         this.setState({ disabledExportBtn: false });
         if (!res) {
-          Modal.confirm({
+          this.props.openConfirm({
             title: _l('数据导出超过100,000行，本次仅导出前100,000行记录'),
             okText: _l('导出'),
             onOk: () => {
@@ -817,7 +883,11 @@ export default class AppAndWorksheetLog extends Component {
     if (glFeatureType === '2') {
       return (
         <div className="orgManagementWrap h100">
-          {buriedUpgradeVersionDialog(projectId, VersionProductType.glabalLog, { dialogType: 'content' })}
+          <BuriedUpgradeVersionContent
+            projectId={projectId}
+            featureId={VersionProductType.glabalLog}
+            {...{ dialogType: 'content' }}
+          />
         </div>
       );
     }
@@ -927,7 +997,11 @@ export default class AppAndWorksheetLog extends Component {
         </TabWrap>
         {logType === 3 && galFeatureType === '2' ? (
           <div className="flex">
-            {buriedUpgradeVersionDialog(projectId, VersionProductType.globalBehaviorLog, { dialogType: 'content' })}
+            <BuriedUpgradeVersionContent
+              projectId={projectId}
+              featureId={VersionProductType.globalBehaviorLog}
+              {...{ dialogType: 'content' }}
+            />
           </div>
         ) : (
           <FlexWrap
@@ -996,6 +1070,10 @@ export default class AppAndWorksheetLog extends Component {
                         : {
                             ...searchValues,
                             ...searchParams,
+                            integrationApp:
+                              searchParams.operationSource && searchParams.operationSource !== 2
+                                ? []
+                                : searchParams.integrationApp,
                             worksheetIds: searchParams.worksheetIds
                               ? searchParams.worksheetIds
                               : searchParams.appIds && _.isEmpty(searchParams.appIds)
@@ -1071,3 +1149,5 @@ export default class AppAndWorksheetLog extends Component {
     );
   }
 }
+
+export default withOpeners(AppAndWorksheetLog, { openConfirm: useAdminConfirm, openErrorDialog: useErrorDialog });

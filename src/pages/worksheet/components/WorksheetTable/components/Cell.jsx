@@ -1,4 +1,5 @@
 import React, { Fragment, memo, useCallback } from 'react';
+import { areEqual } from 'react-window';
 import cx from 'classnames';
 import { every, find, findIndex, get, includes, isEmpty, isEqual, isFunction, isUndefined } from 'lodash';
 import _ from 'lodash';
@@ -252,7 +253,8 @@ function getCellType(id) {
 }
 
 function Cell(props) {
-  const { key, style = {}, data = {} } = props;
+  const { style = {}, data = {} } = props;
+  const key = `${props.rowIndex}:${props.columnIndex}`;
   const {
     isCharge,
     tableDataWithRowFormData,
@@ -728,14 +730,12 @@ function Cell(props) {
                 if (_.isFunction(actions.handleAddNewRecord)) {
                   actions.handleAddNewRecord(row, { addParentControl, addChildControl });
                 } else {
+                  const masterRelatedSheet = actions.getTreeDefaultRelatedSheet?.();
                   openAddRecord({
                     worksheetId,
                     isDraft,
-                    // 关联记录表格（本表关联树形）会传入 masterRecord（外层主记录）。此时层级控件为列表(LIST)展示，
-                    // defaultRelatedSheet 会被 getFormDataForNewRecord 的 showtype 过滤掉，父级未写入，记录被错误挂到主记录。
-                    // 这里直接把层级控件默认值设为当前节点行（与 ChildTable 一致），并清除指向主记录的 masterRecord，
-                    // 确保新建子记录关联到当前行而非主记录。主表树视图（无 masterRecord）维持原逻辑不变。
-                    ...(masterRecord
+                    // 跨表时反向关联取外层主记录，父级单独指定为当前行。本表关联不能将外层记录作为父级。
+                    ...(masterRecord || masterRelatedSheet
                       ? {
                           masterRecord: undefined,
                           defaultFormData: {
@@ -743,10 +743,10 @@ function Cell(props) {
                               { sid: row.rowid, sourcevalue: JSON.stringify(row), type: 8 },
                             ]),
                           },
-                          defaultFormDataEditable: true,
+                          defaultFormDataEditable: !!masterRecord,
                         }
                       : { masterRecord }),
-                    defaultRelatedSheet: {
+                    defaultRelatedSheet: masterRelatedSheet || {
                       worksheetId,
                       relateSheetControlId: addParentControl.sourceControlId,
                       value: {
@@ -781,4 +781,4 @@ function Cell(props) {
   return cell;
 }
 
-export default Cell;
+export default memo(Cell, areEqual);

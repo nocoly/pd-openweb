@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleProvider } from '@ant-design/cssinjs';
 import { App, ConfigProvider } from 'ming-ui/antd-components';
-import { GlobalFunctionWrapHolder } from 'ming-ui/components/FunctionWrap';
 import { antdConfigProviderProps } from 'src/common/config/theme/antdConfig';
 import { getAntdStyleProviderProps } from 'src/common/config/theme/antdStyle';
 import { getAntdThemeConfig, getCurrentAntdThemeMode, HAP_PREFIX_CLS } from 'src/common/config/theme/antdTheme';
@@ -65,10 +64,7 @@ export default function AntdThemeProvider({ children }) {
   return (
     <StyleProvider {...getAntdStyleProviderProps()}>
       <ConfigProvider {...antdConfigProviderProps} theme={themeConfig}>
-        <App rootClassName="h100">
-          {children}
-          <GlobalFunctionWrapHolder />
-        </App>
+        <App rootClassName="h100">{children}</App>
       </ConfigProvider>
     </StyleProvider>
   );

@@ -1,9 +1,11 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
-import { ConfigProvider, Input, Modal, Spin } from 'ming-ui/antd-components';
+import { ConfigProvider, Input, Spin } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import groupController from 'src/api/group';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import Empty from '../../common/TableEmpty';
 import PaginationWrap from '../../components/PaginationWrap';
 import Config from '../../config';
@@ -11,7 +13,7 @@ import './index.less';
 
 const { Search } = Input;
 
-export default class MemberList extends Component {
+class MemberList extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -32,7 +34,7 @@ export default class MemberList extends Component {
             <div className="nameBox">
               <img src={record.avatar} alt="avatar" />
               <span className="mRight5 ellipsis">{text}</span>
-              {record.groupUserRole === 1 ? <i class="TxtMiddle icon-limit-othermember color_y Font10"></i> : ''}
+              {record.groupUserRole === 1 ? <i className="TxtMiddle icon-limit-othermember color_y Font10"></i> : ''}
             </div>
           );
         },
@@ -114,7 +116,7 @@ export default class MemberList extends Component {
   }
 
   handleSet = id => {
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('设置管理员'),
       content: _l('确认将所选择人员设置为管理员?'),
       onOk: () => {
@@ -134,7 +136,7 @@ export default class MemberList extends Component {
   };
 
   handleDelete(id, name) {
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('移除管理员')}</span>,
       content: _l('确认移除%0的管理员权限？', name),
       onOk: () => {
@@ -219,3 +221,5 @@ export default class MemberList extends Component {
     );
   }
 }
+
+export default withOpeners(MemberList, { openConfirm: useAdminConfirm });

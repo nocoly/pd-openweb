@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
@@ -6,6 +7,7 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Checkbox, DatePicker, Input, Popover, Select, TimePicker } from 'ming-ui/antd-components';
 import { generateRandomPassword } from 'src/utils/core/string';
+import { getCurrentProject } from 'src/utils/services/project';
 import { FFILLLIMIT_OPTIONS, MONTHS, TIME_PERIOD_OPTIONS, TIME_PERIOD_TYPE, TIME_TYPE, WEEKS } from '../../enum';
 import CommonSwitch from './CommonSwitch';
 import SectionTitle from './SectionTitle';
@@ -172,7 +174,8 @@ const getDisabledTime = (from, itemData) => {
 };
 
 export default function DataCollectionSettings(props) {
-  const { data, setState } = props;
+  const { data, setState, projectId } = props;
+  const { dateFormat } = getCurrentProject(projectId);
   const {
     linkSwitchTime = {},
     limitWriteTime = {},
@@ -291,6 +294,7 @@ export default function DataCollectionSettings(props) {
                   const isSelected = _.includes(selectedDays, item);
                   return (
                     <div
+                      key={item}
                       className={cx('dayItem', { active: isSelected })}
                       onClick={() => {
                         const newLimitWriteTime = _.cloneDeep(limitWriteTime);
@@ -423,6 +427,8 @@ export default function DataCollectionSettings(props) {
               <div className="commonMargin flexRow alignItemsCenter">
                 <RangePicker
                   showTime={true}
+                  format={`${(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')} HH:mm:ss`}
+                  locale={dateFormat?.includes('#EN#') ? en_US : undefined}
                   value={
                     !linkSwitchTime.startTime || linkSwitchTime.startTime.substr(0, 4) === '0001'
                       ? null

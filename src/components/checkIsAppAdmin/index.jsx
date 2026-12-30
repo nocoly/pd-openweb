@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import _ from 'lodash';
-import { FunctionWrap } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement.js';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { addBehaviorLog } from 'src/utils/services/project';
@@ -70,6 +70,6 @@ export function CheckIsAppAdminCon(props) {
   );
 }
 
-export default props => {
-  FunctionWrap(CheckIsAppAdminCon, props);
-};
+export function useCheckIsAppAdmin() {
+  return useFunctionWrapComponent(CheckIsAppAdminCon);
+}

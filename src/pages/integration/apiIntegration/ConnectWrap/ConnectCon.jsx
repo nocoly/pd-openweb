@@ -9,6 +9,7 @@ import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 import processAjax from 'src/pages/workflow/api/process';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { checkPermission } from 'src/utils/services/security/permission';
 import ConnectAvator from '../../components/ConnectAvator';
@@ -360,7 +361,7 @@ function ConnectCon(props) {
                       </span>
                       <span className="" style={{ color: 'var(--color-text-tertiary)' }}>
                         {_l('安装于')}
-                        {connectData.createdDate}
+                        {formatProjectDate(connectData.createdDate, currentProjectId, { timeFormat: 'HH:mm:ss' })}
                       </span>
                     </React.Fragment>
                   ) : (
@@ -384,7 +385,9 @@ function ConnectCon(props) {
                       </div>
                       <span className="" style={{ color: 'var(--color-text-tertiary)' }}>
                         {!connectData.lastModifiedDate ? _l('创建于') : _l('更新于')}
-                        {connectData.lastModifiedDate ? connectData.lastModifiedDate : connectData.createdDate}
+                        {formatProjectDate(connectData.lastModifiedDate || connectData.createdDate, currentProjectId, {
+                          timeFormat: 'HH:mm:ss',
+                        })}
                       </span>
                     </React.Fragment>
                   )}
@@ -427,6 +430,7 @@ function ConnectCon(props) {
 
                       return (
                         <li
+                          key={o.tab}
                           className={cx('Hand', { isCur: tab === o.tab, disble: !nodeInfo.startEventId })}
                           onClick={() => {
                             if (!nodeInfo.startEventId) {

@@ -3,11 +3,21 @@ import { getEmptyImage } from 'react-dnd-html5-backend-latest';
 import { useDrag } from 'react-dnd-latest';
 import cx from 'classnames';
 import { Icon } from 'ming-ui';
-import { Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import { getNextOpenMoreKey, ITEM_TYPE } from './constants';
 import { renderCustomBtnStyleIcon } from './icon';
 
-function ActionItemRow({ btn, editBtn, deleteBtn, handleCopy, toggleEnable, disable, openMoreKey, setOpenMoreKey }) {
+function ActionItemRow({
+  openConfirm,
+  btn,
+  editBtn,
+  deleteBtn,
+  handleCopy,
+  toggleEnable,
+  disable,
+  openMoreKey,
+  setOpenMoreKey,
+}) {
   const { name = '', icon = '', color = '', btnId = '', iconUrl, isAllView, status } = btn;
   const isDisabled = status === 0;
   const moreKey = `btn:${btnId}`;
@@ -30,7 +40,7 @@ function ActionItemRow({ btn, editBtn, deleteBtn, handleCopy, toggleEnable, disa
       icon: <Icon icon="copy" className="Font16 textSecondary" />,
       label: _l('复制'),
       onClick: () => {
-        Modal.confirm({
+        openConfirm({
           title: <span className="WordBreak Block">{_l('复制自定义动作“%0”', name)}</span>,
           content: _l('将复制该自定义动作及其对应工作流，复制后的工作流与原工作流配置一致'),
           onOk: () => {
@@ -111,6 +121,7 @@ function ActionItemRow({ btn, editBtn, deleteBtn, handleCopy, toggleEnable, disa
 }
 
 export function DraggableBtnRow({
+  openConfirm,
   btn,
   segmentIndex,
   idIndex,
@@ -156,6 +167,7 @@ export function DraggableBtnRow({
   return (
     <div ref={attachRowRef} className="customBtnGroupedDragRow" style={{ opacity: isDragging ? 0 : 1 }}>
       <ActionItemRow
+        openConfirm={openConfirm}
         btn={btn}
         editBtn={editBtn}
         deleteBtn={deleteBtn}

@@ -4,11 +4,11 @@ import cx from 'classnames';
 import _, { get } from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { Divider, Dropdown } from 'ming-ui/antd-components';
+import { Divider, Dropdown, Flex } from 'ming-ui/antd-components';
 import { getFieldsData, maskValue } from 'src/utils/domain/account/profile';
 import DepartmentFullName from './DepartmentFullName';
 
-const NoProjectCardInfoData = [
+const getNoProjectCardInfoData = () => [
   { id: 'companyName', text: _l('组织') },
   { id: 'profession', text: _l('职位') },
   { id: 'mobilePhone', text: _l('手机') },
@@ -42,6 +42,20 @@ const UserProjectInfoWrap = styled.div`
   }
   .personalDepartment {
     min-width: 0;
+  }
+  .responsibilityInfo {
+    width: 100%;
+    min-width: 0;
+    line-height: 30px;
+    .textSecondary {
+      flex-shrink: 0;
+    }
+  }
+  .responsibilityValue {
+    flex: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .maskIcon {
     display: inline-block;
@@ -81,7 +95,7 @@ export default function UserBaseProfile(props) {
     updateUserInfo,
     onContentLoaded,
   } = props;
-  const { isPrivateEmail, isPrivateMobile, cardSetList = [] } = userInfo;
+  const { isPrivateEmail, isPrivateMobile, cardSetList } = userInfo;
   const [{ popupVisible, currentUserProject, cardInfoData }, setState] = useSetState({
     popupVisible: false,
     currentUserProject: props.currentUserProject || {},
@@ -98,7 +112,7 @@ export default function UserBaseProfile(props) {
       currentUserProject: props.currentUserProject,
       cardInfoData: getFieldsData(isCard, isCard ? cardSetList : _.get(props.currentUserProject, 'personalSetList')),
     });
-  }, [props.currentUserProject]);
+  }, [props.currentUserProject, cardSetList, isCard, setState]);
 
   const getFilterDisplayData = data => {
     return data.filter(item => {
@@ -115,6 +129,10 @@ export default function UserBaseProfile(props) {
       ); // 个人账户-账户与隐私 设置手机号/邮箱仅自己可见时用户卡片不显示手机/邮箱信息
     });
   };
+
+  const displayData = getFilterDisplayData(noProject ? getNoProjectCardInfoData() : cardInfoData).filter(
+    item => !isCard || item.typeId !== 9,
+  );
 
   return (
     <UserProjectInfoWrap className={className} $rowNum={rowNum}>
@@ -150,11 +168,7 @@ export default function UserBaseProfile(props) {
             <span className="bold mBottom10">{currentUserProject.companyName || _l('个人资料')}</span>
           )}
           {currentUserProject.useMultiJobs && (
-            <div
-              className={cx('multipleJobs', {
-                noBorder: !getFilterDisplayData(noProject ? NoProjectCardInfoData : cardInfoData).length,
-              })}
-            >
+            <div className={cx('multipleJobs', { noBorder: !displayData.length })}>
               {currentUserProject.departmentJobInfos.map((item, index) => (
                 <div key={index} className="mTop8">
                   <div className="flexRow alignItemsCenter LineHeight30">
@@ -203,7 +217,18 @@ export default function UserBaseProfile(props) {
         </React.Fragment>
       )}
       <div className={`infoWrap ${infoWrapClassName}`}>
-        {getFilterDisplayData(noProject ? NoProjectCardInfoData : cardInfoData).map(item => {
+        {displayData.map(item => {
+          if (item.typeId === 9) {
+            return (
+              <Flex key={item.id} className="responsibilityInfo">
+                <div className="textSecondary">{item.text}：</div>
+                <div className={cx('responsibilityValue', { textDisabled: !currentUserProject.workDuty })}>
+                  {currentUserProject.workDuty || _l('未填写')}
+                </div>
+              </Flex>
+            );
+          }
+
           const fieldValue = _.includes(['currentDepartmentFullName', 'currentDepartmentName'], item.id)
             ? !!userInfo.departmentInfos.length
             : _.includes(['currentJobTitleName'], item.id) && currentUserProject.projectId

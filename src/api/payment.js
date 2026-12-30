@@ -22,6 +22,7 @@ export default {
   * @param {string} args.merchantNo 商户号
   * @param {boolean} args.atOnce 立即支付
   * @param {string} args.backUrlForTicket 商家小票返回地址
+  * @param {string} args.stripeReturnUrl Stripe 托管付款结束后的 HTTP(S) 返回地址，正金额 Stripe 建单必填，成功与取消共用。
   * @param {Object} options 配置参数
   * @param {Boolean} options.silent 是否禁止错误弹层
   * @returns {Promise<Boolean, ErrorModel>}
@@ -40,6 +41,7 @@ export default {
    * @param {string} args.merchantNo 商户号
    * @param {boolean} args.atOnce 立即支付
    * @param {string} args.backUrlForTicket 商家小票返回地址
+   * @param {string} args.stripeReturnUrl Stripe 托管付款结束后的 HTTP(S) 返回地址，正金额 Stripe 建单必填，成功与取消共用。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}
@@ -140,6 +142,41 @@ export default {
     return mdyAPI('Payment', 'GetPayOrderForRowDetail', args, options);
   },
   /**
+   * 取得与当前组织和操作人绑定的 Stripe OAuth 地址。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 目标组织，必须通过商户管理权限校验。
+   * @param {string} args.shortName 商户简称。
+   * @param {string} args.merchantNo 重新连接时的本地商户号，新建时为空。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  getStripeConnectAuthorizationUrl: function (args, options = {}) {
+    return mdyAPI('Payment', 'GetStripeConnectAuthorizationUrl', args, options);
+  },
+  /**
+   * 取得订单的 Stripe 托管支付链接，不接收金额及币种覆盖。
+   * @param {Object} args 请求参数
+   * @param {string} args.orderId 订单ID
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  stripePay: function (args, options = {}) {
+    return mdyAPI('Payment', 'StripePay', args, options);
+  },
+  /**
+   * 核实渠道真实结果，结果展示以服务端订单为准。
+   * @param {Object} args 请求参数
+   * @param {string} args.orderId 订单ID
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  queryStripePayOrder: function (args, options = {}) {
+    return mdyAPI('Payment', 'QueryStripePayOrder', args, options);
+  },
+  /**
    * 获取商户信息
    * @param {Object} args 请求参数
    * @param {string} args.merchantId 交易商户id
@@ -235,6 +272,7 @@ export default {
    * @param {Object} args 请求参数
    * @param {string} args.merchantNo
    * @param {string} args.lakalaMerchantNo
+   * @param {string} args.lakalaTerminalNo
    * @param {string} args.name
    * @param {string} args.projectId
    * @param {string} args.accountId
@@ -258,6 +296,7 @@ export default {
    * @param {string} args.merchantNo
    * @param {string} args.projectId
    * @param {string} args.lakalaMerchantNo
+   * @param {string} args.lakalaTerminalNo
    * @param {} args.merchantPaymentChannel
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
@@ -294,7 +333,8 @@ export default {
   /**
    * 组织后台 取消订单
    * @param {Object} args 请求参数
-   * @param {string} args.orderId 订单ID
+   * @param {string} args.projectId 当前组织 Id。
+   * @param {string} args.orderId 待取消的订单 Id。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}

@@ -93,7 +93,7 @@ function PublicWorksheetConfig(props) {
 
   if (_.isEmpty(worksheetInfo)) {
     return (
-      <div class="publicWorksheetEnablePanel">
+      <div className="publicWorksheetEnablePanel">
         <div
           style={{
             padding: 10,
@@ -131,7 +131,7 @@ function PublicWorksheetConfig(props) {
   }
 
   return (
-    <div class="publicWorksheetEnablePanel">
+    <div className="publicWorksheetEnablePanel">
       <div className="flexRow alignItemsCenter">
         <h1 className="flex">{_l('公开表单')}</h1>
         <Switch
@@ -154,7 +154,7 @@ function PublicWorksheetConfig(props) {
       {enabled && (
         <React.Fragment>
           {isDisplayPromptText(worksheetSettings) && (
-            <div className="promptText mTop16">{renderLimitInfo(worksheetSettings)}</div>
+            <div className="promptText mTop16">{renderLimitInfo(worksheetSettings, projectId)}</div>
           )}
           <ShareUrl
             copyShowText
@@ -167,7 +167,7 @@ function PublicWorksheetConfig(props) {
                 tip: _l('打开'),
                 icon: 'launch',
                 onClick: () => {
-                  window.open(`${shareUrl}${window.isMDClient ? '?isMDClient=true' : ''}`);
+                  window.open(shareUrl);
                 },
               },
             ]}

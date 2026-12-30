@@ -169,7 +169,7 @@ export default class AutoLinkage extends Component {
     return (
       <Fragment>
         <div
-          className="entranceWrap flexRow valignWrapper pointer pLeft10 mBottom10"
+          className="entranceWrap flexRow valignWrapper pointer pLeft10"
           onClick={() => this.setState({ modalVisible: true })}
         >
           {this.renderState()}

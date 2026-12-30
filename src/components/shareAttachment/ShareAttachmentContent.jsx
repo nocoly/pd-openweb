@@ -4,14 +4,18 @@ import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Button, Divider, Input, Popover, Select, Switch } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import useCreateCalendar from 'src/components/createCalendar/useCreateCalendar';
 import useCreateTask from 'src/components/createTask/useCreateTask';
+import { useFolderSelectDialog } from 'src/components/kc/folderSelectDialog/folderSelectDialog';
+import { useCreateFeed } from 'src/pages/feed/components/createFeed/load';
 import { formatFileSize } from 'src/utils/core/file';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { _getChatList, _getMyTaskList, createNewChat, createNewTask } from './ajax';
 import { ATTACHMENT_TYPE, SEND_TO_TYPE } from './enum';
+import { useMobileShareDialog } from './toMobile';
 import './style.less';
 
 const SHARE_TARGETS = [
@@ -61,6 +65,7 @@ const INITIAL_UI_STATE = {
   footerVisible: false,
   sendToOtherVisible: false,
   shareSettingsVisible: false,
+  sharing: false,
   targetListVisible: false,
 };
 
@@ -100,7 +105,7 @@ const getFileIconClass = ({ attachmentType, ext, folderShared, isKcFolder }) => 
   return getClassNameByExt(`.${ext}`);
 };
 
-const getDestinationConfig = (type, openCreateTask) => {
+const getDestinationConfig = (type, openCreateTask, openDialogSelectUser) => {
   if (type === SEND_TO_TYPE.TASK) {
     return {
       create: () => createNewTask(openCreateTask),
@@ -112,7 +117,7 @@ const getDestinationConfig = (type, openCreateTask) => {
   }
 
   return {
-    create: createNewChat,
+    create: () => createNewChat(openDialogSelectUser),
     createLabel: _l('创建新聊天'),
     fetch: _getChatList,
     getLabel: item => item.name,
@@ -122,7 +127,11 @@ const getDestinationConfig = (type, openCreateTask) => {
 
 function DestinationSelect({ onChange, type }) {
   const { open: openCreateTask, holder: createTaskHolder } = useCreateTask();
-  const config = React.useMemo(() => getDestinationConfig(type, openCreateTask), [openCreateTask, type]);
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+  const config = React.useMemo(
+    () => getDestinationConfig(type, openCreateTask, openDialogSelectUser),
+    [openCreateTask, openDialogSelectUser, type],
+  );
   const [loading, setLoading] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
   const [options, setOptions] = React.useState([]);
@@ -239,6 +248,7 @@ function DestinationSelect({ onChange, type }) {
   return (
     <>
       {createTaskHolder}
+      {dialogSelectUserHolder}
       <Select
         className="shareAttachmentDestinationSelect"
         classNames={{ popup: { root: 'shareAttachmentDestinationPopup' } }}
@@ -397,6 +407,9 @@ export const ShareAttachmentContent = React.forwardRef(function ShareAttachmentC
   ref,
 ) {
   const { open: openCalendar, holder: createCalendarHolder } = useCreateCalendar();
+  const { open: openCreateFeed, holder: createFeedHolder } = useCreateFeed();
+  const { open: openFolderSelectDialog, holder: folderSelectDialogHolder } = useFolderSelectDialog();
+  const { open: openMobileShareDialog, holder: mobileShareDialogHolder } = useMobileShareDialog();
   const [allowDownload, setAllowDownload] = React.useState(true);
   const [allowDownloadDisabled, setAllowDownloadDisabled] = React.useState(false);
   const [description, setDescription] = React.useState('');
@@ -419,6 +432,9 @@ export const ShareAttachmentContent = React.forwardRef(function ShareAttachmentC
     () => ({
       getFormData: () => ({ allowDownload, description: description.trim(), fileName }),
       openCalendar,
+      openCreateFeed,
+      openFolderSelectDialog,
+      openMobileShareDialog,
       setAllowDownload,
       setAllowDownloadDisabled,
       setCopyLinkVisible,
@@ -430,7 +446,7 @@ export const ShareAttachmentContent = React.forwardRef(function ShareAttachmentC
       setShareUrl: value => setShareUrl(value || ''),
       updateUiState: value => setUiState(current => ({ ...current, ...value })),
     }),
-    [allowDownload, description, fileName, openCalendar],
+    [allowDownload, description, fileName, openCalendar, openCreateFeed, openFolderSelectDialog, openMobileShareDialog],
   );
 
   React.useEffect(() => {
@@ -475,6 +491,9 @@ export const ShareAttachmentContent = React.forwardRef(function ShareAttachmentC
       })}
     >
       {createCalendarHolder}
+      {createFeedHolder}
+      {folderSelectDialogHolder}
+      {mobileShareDialogHolder}
       <div className="filePreview">
         {showImagePreview ? (
           <div className="thumbnailCon">
@@ -621,8 +640,8 @@ export const ShareAttachmentContent = React.forwardRef(function ShareAttachmentC
           <Button className="textTertiary" color="default" variant="text" onClick={onCancel}>
             {_l('取消')}
           </Button>
-          <Button type="primary" onClick={onShare}>
-            {_l('分享')}
+          <Button type="primary" disabled={uiState.sharing} loading={uiState.sharing} onClick={onShare}>
+            {uiState.sharing ? _l('分享中...') : _l('分享')}
           </Button>
         </div>
       )}

@@ -3,14 +3,15 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { UserHead } from 'ming-ui';
 import { Select } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { getTabTypeBySelectUser } from 'src/utils/domain/control/controlSelection';
 import { FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
 
 const USER_SELECT_STYLES = { root: { '--hap-select-multi-item-height': '28px' } };
 
-export default class Users extends Component {
+class Users extends Component {
   static propTypes = {
     disabled: PropTypes.bool,
     projectId: PropTypes.string,
@@ -51,7 +52,7 @@ export default class Users extends Component {
     );
   }
   selectUser(title, projectId, options, callback) {
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       title,
       sourceId: 0,
       fromType: 0,
@@ -226,3 +227,5 @@ export default class Users extends Component {
     );
   }
 }
+
+export default withOpeners(Users, { openDialogSelectUser: useDialogSelectUser });

@@ -12,6 +12,7 @@ import {
   getGunterScrollerHeight,
   getGunterVisibleRange,
   getVisibleGunterGroups,
+  GUNTER_ROW_HEIGHT,
   isSameGunterVisibleRange,
 } from 'worksheet/views/GunterView/virtual';
 import GroupItem from '../GroupItem';
@@ -19,7 +20,8 @@ import GroupItem from '../GroupItem';
 const isGunterExport = location.href.includes('gunterExport');
 const defaultTitleWidth = 200;
 const defaultFieldWidth = 180;
-const operateWidth = 32;
+const operateWidth = 22;
+const recordPadding = 20;
 const dayCountWidth = 80;
 const getColumnWidth = (widthConfig, index, defaultWidth) => Number(widthConfig[index]) || defaultWidth;
 const getDirectoryContentWidth = (widthConfig = {}, viewConfig = {}) => {
@@ -30,6 +32,7 @@ const getDirectoryContentWidth = (widthConfig = {}, viewConfig = {}) => {
     return total + getColumnWidth(widthConfig, index + 1, defaultFieldWidth);
   }, 0);
   return (
+    recordPadding +
     operateWidth +
     getColumnWidth(widthConfig, 0, defaultTitleWidth) +
     displayControlsWidth +
@@ -42,7 +45,7 @@ const GroupingTotalWrapper = styled.div`
   height: 100%;
   pointer-events: none;
   .item {
-    height: 32px;
+    height: ${GUNTER_ROW_HEIGHT}px;
     justify-content: flex-end;
     padding-right: 20px;
     position: absolute;
@@ -87,6 +90,12 @@ let GroupWrap = class GroupWrap extends Component {
   }
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
+      if (this.props.width !== prevProps.width && this.props.groupingScroll) {
+        this.props.groupingScroll.refresh();
+        this.handleUpdateWidth();
+        this.updateScrollState();
+      }
+
       if (this.props.loading !== prevProps.loading || !_.isEqual(this.props.widthConfig, prevProps.widthConfig)) {
         setTimeout(() => {
           this.props.groupingScroll && this.props.groupingScroll.refresh();
@@ -161,9 +170,9 @@ let GroupWrap = class GroupWrap extends Component {
       <GroupingTotalWrapper className="Relative">
         {grouping.map((item, index) => (
           <div
-            key={index} // style={{ top: index ? (grouping[index - 1].openCount * 32) : 0 }}
+            key={index}
             style={{
-              top: index ? (item.openCount - (item.subVisible ? item.rows.length : 0) - 1) * 32 : 0,
+              top: index ? (item.openCount - (item.subVisible ? item.rows.length : 0) - 1) * GUNTER_ROW_HEIGHT : 0,
             }}
             className="valignWrapper item textTertiary"
           >

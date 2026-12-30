@@ -212,6 +212,8 @@ export default class CC extends Component {
           appList={data.appList}
           selectNodeId={data.selectNodeId}
           selectNodeObj={data.selectNodeObj}
+          sandboxAppId={data.appId}
+          sandboxAppType={data.appType}
           onChange={sId => this.getNodeDetail(this.props, sId)}
         />
 

@@ -6,7 +6,6 @@ import { telIsValidNumber } from 'ming-ui/components/PhoneNumberInput/util';
 import execValueFunction from 'src/pages/widgetConfig/widgetSetting/components/FunctionEditorDialog/Func/exec';
 import { WFSTATUS_OPTIONS } from 'src/pages/worksheet/components/WorksheetRecordLog/enum.js';
 import { accMul } from 'src/utils/core/arithmetic';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
 import { calcDate } from 'src/utils/core/date';
 import { formatColumnToText } from 'src/utils/domain/control/controlValue';
 import { compareWithTime, getDatePickerConfigs, getShowFormat } from 'src/utils/domain/control/date';
@@ -18,6 +17,7 @@ import { isRelateRecordTableControl } from 'src/utils/domain/control/type';
 import { checkCellIsEmpty } from 'src/utils/domain/control/value';
 import { transferValue } from 'src/utils/domain/control/value';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { RELATE_RECORD_SHOW_TYPE } from 'src/utils/domain/worksheet/constants';
 import { dateConvertToServerZone, dateServerZoneToAppZone } from 'src/utils/platform/runtime/timeZone';
 import { getEmbedValue } from 'src/utils/services/app/embed';
@@ -1237,7 +1237,7 @@ export const onValidator = ({ item, data, masterData, ignoreRequired, verifyAllC
  */
 
 //判断所有业务规则是否满足条件
-export const checkAllValueAvailable = (rules = [], data = [], recordId, from) => {
+export const checkAllValueAvailable = (rules = [], data = [], recordId, from, options) => {
   let errors = [];
   const { errorRules = [] } = getAvailableFilters(rules, data, recordId);
 
@@ -1245,7 +1245,7 @@ export const checkAllValueAvailable = (rules = [], data = [], recordId, from) =>
     errorRules.forEach(rule => {
       rule.ruleItems.forEach(item => {
         if (rule.checkType !== 2) {
-          const { isAvailable } = checkValueAvailable(rule, data, recordId, from);
+          const { isAvailable } = checkValueAvailable(rule, data, recordId, from, options);
           isAvailable && errors.push({ errorMessage: item.message, ignoreErrorMessage: rule.checkType === 3 });
         }
       });

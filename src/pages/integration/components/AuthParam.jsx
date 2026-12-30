@@ -4,6 +4,7 @@ import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import { Icon, LoadDiv, Support } from 'ming-ui';
+import { Button } from 'ming-ui/antd-components';
 import flowNodeAjax from 'src/pages/workflow/api/flowNode';
 import { renderValue } from 'src/pages/integration/apiIntegration/util';
 import Detail from 'src/pages/workflow/WorkflowSettings/Detail';
@@ -122,8 +123,12 @@ function AuthParam(props) {
     }
 
     return (
-      <div
-        className="btn Hand"
+      <Button
+        color="primary"
+        shape="round"
+        size="small"
+        variant="outlined"
+        wide
         onClick={() => {
           setState({
             showEdit: true,
@@ -131,7 +136,7 @@ function AuthParam(props) {
         }}
       >
         {str}
-      </div>
+      </Button>
     );
   };
 
@@ -232,7 +237,7 @@ function AuthParam(props) {
         </div>
       )}
       {['authorization_back'].includes(key) && (
-        <div class="flexRow mLeft20 mRight20 mBottom20">
+        <div className="flexRow mLeft20 mRight20 mBottom20">
           <div className="urlForCopy flex ellipsis">{node.sendContent}</div>
           <span
             className="copyBtn mLeft8 Hand"

@@ -2,10 +2,10 @@ import React, { Component, Fragment } from 'react';
 import { List } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Icon, LoadDiv, MobileSearch, ScrollView } from 'ming-ui';
+import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Switch } from 'ming-ui/antd-components';
-import { MobilePersonalInfo, PopupWrapper } from 'ming-ui/antd-mobile-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
+import { MobilePersonalInfo, PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentAjax from 'src/api/department';
 import externalPortalAjax from 'src/api/externalPortal';
 import personalStyleAjax from 'src/api/personalStyle';
@@ -428,9 +428,7 @@ export default class SelectUser extends Component {
   renderSearch() {
     const { type } = this.props;
 
-    return (
-      <MobileSearch placeholder={type === 'user' ? _l('搜索人员') : _l('搜索部门')} onSearch={this.handleSearch} />
-    );
+    return <SearchBar placeholder={type === 'user' ? _l('搜索人员') : _l('搜索部门')} onSearch={this.handleSearch} />;
   }
 
   onlyShowJoinDepartment = checked => {
@@ -1004,4 +1002,6 @@ export default class SelectUser extends Component {
   }
 }
 
-export const selectUser = props => functionWrap(SelectUser, { ...props });
+export function useSelectUser() {
+  return useFunctionWrapComponent(SelectUser);
+}

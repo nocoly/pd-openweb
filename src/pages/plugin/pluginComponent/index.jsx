@@ -6,12 +6,13 @@ import bg from 'staticfiles/images/plugin_bg.png';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView, SearchInput, Support, SvgIcon } from 'ming-ui';
 import { Select, Switch, Tooltip } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { FEATURE_PERMISSION, hasFeaturePermission, hasPermission } from 'src/utils/services/security/permission';
 import {
   API_EXTENDS,
@@ -185,6 +186,8 @@ const NoDataWrapper = styled.div`
 let getListRequest = null;
 
 export default function PluginComponent(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { currentProjectId, myPermissions = [], pluginType = PLUGIN_TYPE.VIEW } = props;
   const hasManagePluginAuth = hasPermission(myPermissions, PERMISSION_ENUM.MANAGE_PLUGINS);
   const hasDevelopPluginAuth = hasFeaturePermission(currentProjectId, FEATURE_PERMISSION.PLUGIN);
@@ -370,9 +373,9 @@ export default function PluginComponent(props) {
         title: currentTab === 'myPlugin' ? _l('创建时间') : _l('最近操作'),
         render: item => {
           return currentTab === 'myPlugin' ? (
-            <div>{item.createTime ? createTimeSpan(item.createTime) : ''}</div>
+            <div>{item.createTime ? formatProjectTimeSpan(item.createTime, currentProjectId) : ''}</div>
           ) : (
-            <div>{getPluginOperateText(item.recentOperation)}</div>
+            <div>{getPluginOperateText(item.recentOperation, currentProjectId)}</div>
           );
         },
       },
@@ -403,164 +406,168 @@ export default function PluginComponent(props) {
   };
 
   return (
-    <ScrollView onScrollEnd={onScrollEnd}>
-      {importPluginHolder}
-      <Wrapper>
-        <div className="headerWrapper">
-          <div className="headerContent">
-            <h3 className="Bold Font24">{pluginConstants[pluginType].headerTitle}</h3>
-            <p className="Font15 flexRow alignItemsCenter">
-              {pluginConstants[pluginType].headerDescription}
-              {pluginType === PLUGIN_TYPE.VIEW && (
-                <Support
-                  type={3}
-                  href={pluginConstants[pluginType].supportLink}
-                  text={_l('开发文档')}
-                  className="mLeft4 Font15"
-                />
-              )}
-            </p>
-          </div>
-        </div>
+    <>
+      {buriedUpgradeVersionHolder}
 
-        {hasDevelopPluginAuth && (
-          <div className="navTab">
-            <ul>
-              {tabList.map((item, index) => {
-                return (
-                  <li
-                    key={index}
-                    className={cx({ isCur: item.value === currentTab })}
-                    onClick={() => {
-                      if (currentTab === item.value) {
-                        return;
-                      }
-
-                      safeLocalStorageSetItem(`viewPluginTab`, item.value);
-                      onSearch.cancel();
-                      setSearchValue('');
-                      setCurrentTab(item.value);
-                      setFetchState({ loading: true, pageIndex: 1, keyWords: '', state: 2 });
-                    }}
-                  >
-                    <a>{item.value === 'myPlugin' ? pluginConstants[pluginType].myTabText : item.text}</a>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-
-        <div className="contentWrapper">
-          <div className="contentHeader">
-            <div className="flexRow ">
-              <SearchInput
-                className="searchInput"
-                placeholder={currentTab === 'myPlugin' ? _l('搜索插件') : _l('搜索插件 / 开发者')}
-                value={searchValue}
-                onChange={handleSearchChange}
-              />
-              {currentTab === 'project' && (
-                <Select
-                  className="filterDropdown"
-                  placeholder={_l('启用状态')}
-                  value={fetchState.state}
-                  options={enableOptionList}
-                  onChange={state => setFetchState({ state, loading: true, pageIndex: 1 })}
-                />
-              )}
+      <ScrollView onScrollEnd={onScrollEnd}>
+        {importPluginHolder}
+        <Wrapper>
+          <div className="headerWrapper">
+            <div className="headerContent">
+              <h3 className="Bold Font24">{pluginConstants[pluginType].headerTitle}</h3>
+              <p className="Font15 flexRow alignItemsCenter">
+                {pluginConstants[pluginType].headerDescription}
+                {pluginType === PLUGIN_TYPE.VIEW && (
+                  <Support
+                    type={3}
+                    href={pluginConstants[pluginType].supportLink}
+                    text={_l('开发文档')}
+                    className="mLeft4 Font15"
+                  />
+                )}
+              </p>
             </div>
-
-            {!(currentTab === 'project' && !hasManagePluginAuth) && (
-              <div className="headerBtn" onClick={onCreateOrImport}>
-                <span className="bold">{currentTab === 'myPlugin' ? _l('制作插件') : _l('+ 导入')}</span>
-              </div>
-            )}
           </div>
 
-          <PluginListBox>
-            <div className="headTr">
-              {getColumns().map((item, index) => {
-                return (
-                  <div key={index} className={`${item.dataIndex}`}>
-                    {item.renderTitle ? item.renderTitle() : item.title}
-                  </div>
-                );
-              })}
-            </div>
-          </PluginListBox>
-
-          {fetchState.pageIndex === 1 && fetchState.loading ? (
-            <LoadDiv className="mTop10" />
-          ) : (
-            <PluginListBox>
-              {pluginList && pluginList.length > 0 ? (
-                pluginList.map((pluginItem, i) => {
+          {hasDevelopPluginAuth && (
+            <div className="navTab">
+              <ul>
+                {tabList.map((item, index) => {
                   return (
-                    <div
-                      key={i}
-                      className={cx('dataItem', { isActive: pluginConfig.pluginId === pluginItem.id })}
+                    <li
+                      key={index}
+                      className={cx({ isCur: item.value === currentTab })}
                       onClick={() => {
-                        setPluginConfig({
-                          visible: true,
-                          configType:
-                            currentTab === 'myPlugin' && pluginType === PLUGIN_TYPE.VIEW
-                              ? pluginConfigType.debugEnv
-                              : pluginConfigType.publishHistory,
-                          pluginId: pluginItem.id,
-                        });
+                        if (currentTab === item.value) {
+                          return;
+                        }
+
+                        safeLocalStorageSetItem(`viewPluginTab`, item.value);
+                        onSearch.cancel();
+                        setSearchValue('');
+                        setCurrentTab(item.value);
+                        setFetchState({ loading: true, pageIndex: 1, keyWords: '', state: 2 });
                       }}
                     >
-                      {getColumns().map((item, j) => {
-                        return (
-                          <div key={`${i}-${j}`} className={`${item.dataIndex}`}>
-                            {item.render ? item.render(pluginItem) : pluginItem[item.dataIndex]}
-                          </div>
-                        );
-                      })}
-                    </div>
+                      <a>{item.value === 'myPlugin' ? pluginConstants[pluginType].myTabText : item.text}</a>
+                    </li>
                   );
-                })
-              ) : (
-                <NoDataWrapper>
-                  <span className="iconCon InlineBlock TxtCenter ">
-                    <i className="icon-extension Font64 TxtMiddle" />
-                  </span>
-                  <p className="textTertiary mTop20 mBottom0">
-                    {fetchState.keyWords ? _l('暂无搜索结果') : _l('暂无数据')}
-                  </p>
-                </NoDataWrapper>
-              )}
-            </PluginListBox>
+                })}
+              </ul>
+            </div>
           )}
 
-          {pluginConfig.visible && (
-            <PluginConfig
-              {...props}
-              pluginType={pluginType}
-              hasManagePluginAuth={hasManagePluginAuth}
-              projectId={currentProjectId}
-              belongType={currentTab}
-              pluginId={pluginConfig.pluginId}
-              configType={pluginConfig.configType}
-              onClose={() => setPluginConfig({ visible: false })}
-              onUpdateSuccess={(id, updateObj) => {
-                const newPluginList = pluginList.map(item => {
-                  return item.id === id ? { ...item, ...updateObj } : item;
-                });
-                setPluginList(newPluginList);
-              }}
-              onClickAway={() => setPluginConfig({ visible: false })}
-              onClickAwayExceptions={[
-                '.hap-modal-wrap',
-                '.hap-select-dropdown',
-                '.selectIconWrap',
-                '.hap-picker-dropdown',
-              ]}
-            />
-          )}
-        </div>
-      </Wrapper>
-    </ScrollView>
+          <div className="contentWrapper">
+            <div className="contentHeader">
+              <div className="flexRow ">
+                <SearchInput
+                  className="searchInput"
+                  placeholder={currentTab === 'myPlugin' ? _l('搜索插件') : _l('搜索插件 / 开发者')}
+                  value={searchValue}
+                  onChange={handleSearchChange}
+                />
+                {currentTab === 'project' && (
+                  <Select
+                    className="filterDropdown"
+                    placeholder={_l('启用状态')}
+                    value={fetchState.state}
+                    options={enableOptionList}
+                    onChange={state => setFetchState({ state, loading: true, pageIndex: 1 })}
+                  />
+                )}
+              </div>
+
+              {!(currentTab === 'project' && !hasManagePluginAuth) && (
+                <div className="headerBtn" onClick={onCreateOrImport}>
+                  <span className="bold">{currentTab === 'myPlugin' ? _l('制作插件') : _l('+ 导入')}</span>
+                </div>
+              )}
+            </div>
+
+            <PluginListBox>
+              <div className="headTr">
+                {getColumns().map((item, index) => {
+                  return (
+                    <div key={index} className={`${item.dataIndex}`}>
+                      {item.renderTitle ? item.renderTitle() : item.title}
+                    </div>
+                  );
+                })}
+              </div>
+            </PluginListBox>
+
+            {fetchState.pageIndex === 1 && fetchState.loading ? (
+              <LoadDiv className="mTop10" />
+            ) : (
+              <PluginListBox>
+                {pluginList && pluginList.length > 0 ? (
+                  pluginList.map((pluginItem, i) => {
+                    return (
+                      <div
+                        key={i}
+                        className={cx('dataItem', { isActive: pluginConfig.pluginId === pluginItem.id })}
+                        onClick={() => {
+                          setPluginConfig({
+                            visible: true,
+                            configType:
+                              currentTab === 'myPlugin' && pluginType === PLUGIN_TYPE.VIEW
+                                ? pluginConfigType.debugEnv
+                                : pluginConfigType.publishHistory,
+                            pluginId: pluginItem.id,
+                          });
+                        }}
+                      >
+                        {getColumns().map((item, j) => {
+                          return (
+                            <div key={`${i}-${j}`} className={`${item.dataIndex}`}>
+                              {item.render ? item.render(pluginItem) : pluginItem[item.dataIndex]}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <NoDataWrapper>
+                    <span className="iconCon InlineBlock TxtCenter ">
+                      <i className="icon-extension Font64 TxtMiddle" />
+                    </span>
+                    <p className="textTertiary mTop20 mBottom0">
+                      {fetchState.keyWords ? _l('暂无搜索结果') : _l('暂无数据')}
+                    </p>
+                  </NoDataWrapper>
+                )}
+              </PluginListBox>
+            )}
+
+            {pluginConfig.visible && (
+              <PluginConfig
+                {...props}
+                pluginType={pluginType}
+                hasManagePluginAuth={hasManagePluginAuth}
+                projectId={currentProjectId}
+                belongType={currentTab}
+                pluginId={pluginConfig.pluginId}
+                configType={pluginConfig.configType}
+                onClose={() => setPluginConfig({ visible: false })}
+                onUpdateSuccess={(id, updateObj) => {
+                  const newPluginList = pluginList.map(item => {
+                    return item.id === id ? { ...item, ...updateObj } : item;
+                  });
+                  setPluginList(newPluginList);
+                }}
+                onClickAway={() => setPluginConfig({ visible: false })}
+                onClickAwayExceptions={[
+                  '.hap-modal-wrap',
+                  '.hap-select-dropdown',
+                  '.selectIconWrap',
+                  '.hap-picker-dropdown',
+                ]}
+              />
+            )}
+          </div>
+        </Wrapper>
+      </ScrollView>
+    </>
   );
 }

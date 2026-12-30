@@ -2,7 +2,8 @@ import React from 'react';
 import DocumentTitle from 'react-document-title';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import loginAjax from 'src/api/login';
 import WrapBg from 'src/pages/AuthService/components/Bg.jsx';
 import ChangeLang from 'src/pages/AuthService/components/ChangeLang';
@@ -17,7 +18,7 @@ import { TwofactorVerifyCodeActionResult } from '../login/config';
 import { TwofactorType } from './config';
 import Twofactor from './twofactorCon';
 
-export default class TwofactorContainer extends React.Component {
+class TwofactorContainer extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -238,7 +239,7 @@ export default class TwofactorContainer extends React.Component {
     };
 
     if (shouldUseCaptcha) {
-      new captcha(callback, onCancel);
+      this.props.openCaptcha({ callback, onCancel });
     } else {
       callback();
     }
@@ -310,3 +311,5 @@ export default class TwofactorContainer extends React.Component {
     );
   }
 }
+
+export default withOpeners(TwofactorContainer, { openCaptcha: useCaptcha });

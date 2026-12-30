@@ -2,6 +2,7 @@ import React, { forwardRef, Fragment, useEffect, useImperativeHandle, useRef, us
 import styled from 'styled-components';
 import { Icon, LoadDiv, SortableList } from 'ming-ui';
 import { Modal, Radio } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import accountSettingAjax from 'src/api/accountSetting';
 import addressBookAjax from 'src/api/addressBook';
 import userAjax from 'src/api/user';
@@ -68,7 +69,7 @@ const MODAL_STYLES = {
 };
 
 const ManageOftenUserContent = forwardRef(function ManageOftenUserContent(props, ref) {
-  const { userOptions, onOk = () => {}, dialogSelectUser } = props;
+  const { userOptions, onOk = () => {}, openDialogSelectUser } = props;
 
   const [type, setType] = useState(0);
   const [clearFlag, setClearFlag] = useState(false);
@@ -104,7 +105,7 @@ const ManageOftenUserContent = forwardRef(function ManageOftenUserContent(props,
   };
 
   const onAdd = () => {
-    dialogSelectUser({
+    openDialogSelectUser({
       SelectUserSettings: {
         projectId: userOptions.projectId,
         filterAccountIds: [md.global.Account.accountId],
@@ -217,7 +218,7 @@ const ManageOftenUserContent = forwardRef(function ManageOftenUserContent(props,
   );
 });
 
-function ManageOftenUserDialog(props) {
+export function ManageOftenUserDialog(props) {
   const { visible, onClose = () => {}, ...contentProps } = props;
   const contentRef = useRef(null);
 
@@ -241,17 +242,6 @@ function ManageOftenUserDialog(props) {
 
 export default ManageOftenUserDialog;
 
-export const openManageOftenUserDialog = props => {
-  const contentRef = React.createRef();
-
-  return Modal.info({
-    content: <ManageOftenUserContent ref={contentRef} {...props} />,
-    okCancel: true,
-    okText: _l('保存'),
-    onCancel: props.onClose,
-    onOk: () => contentRef.current?.onSave(),
-    styles: MODAL_STYLES,
-    title: _l('管理最常协作人员'),
-    width: 640,
-  });
-};
+export function useManageOftenUserDialog() {
+  return useFunctionWrapComponent(ManageOftenUserDialog);
+}

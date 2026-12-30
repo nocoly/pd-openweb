@@ -11,6 +11,7 @@ export default class ChecklistOperator extends Component {
     add: PropTypes.func,
     remove: PropTypes.func,
     replace: PropTypes.func,
+    move: PropTypes.func,
   };
 
   render() {
@@ -21,11 +22,20 @@ export default class ChecklistOperator extends Component {
             {_l('添加下属')}
           </li>
         ) : null}
+        <li
+          className="hoverBgColorPrimaryDark Hand"
+          onClick={() => {
+            this.props.toggleList();
+            this.props.move();
+          }}
+        >
+          {_l('移动')}
+        </li>
         <li className="hoverBgColorPrimaryDark Hand" onClick={() => this.props.replace()}>
-          {_l('替换成员')}
+          {_l('替换')}
         </li>
         <li className="hoverBgColorPrimaryDark Hand" onClick={() => this.props.remove()}>
-          {_l('移出成员')}
+          {_l('移除')}
         </li>
       </ClickAwayable>
     );

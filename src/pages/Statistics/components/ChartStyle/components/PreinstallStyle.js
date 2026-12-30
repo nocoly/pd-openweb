@@ -101,7 +101,7 @@ const PreinstallStyle = props => {
       : styles.find(item => Object.keys(item.config).every(key => pivotTableStyle[key] === item.config[key]))?.value;
 
   return (
-    <div className="mBottom16">
+    <div>
       <div className="mBottom10">{_l('预设样式')}</div>
       <Segmented
         block

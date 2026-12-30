@@ -3,6 +3,7 @@ import _ from 'lodash';
 import { Icon, Support } from 'ming-ui';
 import { Input, Modal, Switch } from 'ming-ui/antd-components';
 import smsAjax from 'src/api/sms';
+import AdminConfirmScope from 'src/pages/Admin/components/AdminConfirmScope';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { encrypt } from 'src/utils/services/security/encryption';
 import Config from '../../../config';
@@ -128,9 +129,9 @@ export default function Twilio(props) {
       .then(() => onRemoveSuccess?.())
       .catch(_requestError => alertIfNotUnauthorized(_requestError, _l('删除失败'), 2));
 
-  const handleSwitchChange = checked =>
+  const handleSwitchChange = (checked, openConfirm) =>
     checked &&
-    Modal.confirm({
+    openConfirm({
       title: _l('确认关闭服务?'),
       content: _l('关闭后,将立即停止该服务的使用,已配置的相关功能将无法继续生效。如需恢复,需重新确认配置。'),
       okText: _l('确认'),
@@ -157,15 +158,19 @@ export default function Twilio(props) {
       footerLeftElement={
         twilioInfo ? (
           <div className="flexRow alignItemsCenter">
-            <Switch
-              checked
-              size="small"
-              onClick={(checked, event) => {
-                event.stopPropagation();
-                return handleSwitchChange(!checked, event);
-              }}
-              className="mRight8"
-            />
+            <AdminConfirmScope>
+              {openConfirm => (
+                <Switch
+                  checked
+                  size="small"
+                  onClick={(checked, event) => {
+                    event.stopPropagation();
+                    return handleSwitchChange(!checked, openConfirm);
+                  }}
+                  className="mRight8"
+                />
+              )}
+            </AdminConfirmScope>
             <span className="Font14 Green">{_l('已连接')}</span>
           </div>
         ) : null

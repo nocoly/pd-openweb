@@ -3,7 +3,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv, SvgIcon, VerifyPasswordInput } from 'ming-ui';
 import { Checkbox, Input, Modal, Radio, Switch } from 'ming-ui/antd-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import { VIEW_DISPLAY_TYPE, VIEW_TYPE_ICON } from 'src/utils/domain/worksheet/constants';
 import { getTranslateInfo } from 'src/utils/services/app';
@@ -69,7 +70,7 @@ const AUTH = [
   { text: _l('新增'), key: 'canAdd' },
 ];
 
-export default props => {
+const SecretKey = props => {
   const { appId = '', appKey, getAuthorizes = () => {}, onClose = () => {} } = props;
   const nameInputRef = useRef(null);
   const [status, setStatus] = useState(props.status || 1);
@@ -134,7 +135,7 @@ export default props => {
       }
     }
 
-    verifyPassword({
+    props.openVerifyPassword({
       password: password || '',
       success: () => {
         setSubmitting(true);
@@ -167,8 +168,8 @@ export default props => {
           const isExpand = expandKeys.includes(sheet.sheetId);
 
           return (
-            <React.Fragment>
-              <div className="dataItem" key={sheet.sheetId}>
+            <React.Fragment key={sheet.sheetId}>
+              <div className="dataItem">
                 <div
                   className="name"
                   onClick={() => {
@@ -364,3 +365,5 @@ export default props => {
     </DialogWrap>
   );
 };
+
+export default withOpeners(SecretKey, { openVerifyPassword: useVerifyPassword });

@@ -1,11 +1,16 @@
 import React, { Component, Fragment } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import PropTypes from 'prop-types';
 import { CityPicker } from 'ming-ui';
 import { Checkbox, DatePicker, Select, TimePicker, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectDept, dialogSelectOrgRole, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { getCurrentProject } from 'src/utils/services/project';
 import { CONDITION_TYPE, DATE_LIST, FORMAT_TEXT } from '../../../enum';
 import {
   checkConditionAllowEmpty,
@@ -28,7 +33,67 @@ const DATE_TIME_PICKER_CONFIG = {
 };
 const DATE_PICKER_SUFFIX_ICON = <i className="icon-bellSchedule Font14 textSecondary" />;
 
-export default class Condition extends Component {
+// 动态字段的可选类型由判断方式决定，只在相同契约的判断组内复用。
+const DYNAMIC_CONDITION_GROUPS = [
+  ['1', '2'],
+  ['3', '4'],
+  ['9', '10'],
+  ['33', '34', '43'],
+  ['35', '36'],
+  ['48', '49'],
+  ['100', '101'],
+];
+
+function getSwitchedConditionValues(item, conditionId) {
+  const { filedTypeId, enumDefault, conditionId: previousId, conditionValues } = item;
+  const count = getConditionNumber(conditionId);
+  if (!count || !getConditionNumber(previousId) || !Array.isArray(conditionValues)) return [];
+
+  const isNumeric = id =>
+    [6, 8, 31].includes(filedTypeId) ||
+    (filedTypeId === 38 && enumDefault === 1) ||
+    (filedTypeId === 28 && ['11', '12', '13', '14', '15', '16'].includes(id));
+  const isDate = [15, 16].includes(filedTypeId);
+  const isRangeValue = isNumeric(conditionId) || isDate || filedTypeId === 46;
+
+  // 等级的选项对象与数值、关联记录的标题与记录引用不能互换。
+  if (isNumeric(previousId) !== isNumeric(conditionId)) return [];
+  if (filedTypeId === 29 && ['3', '4'].includes(previousId) !== ['3', '4'].includes(conditionId)) return [];
+
+  const hasDynamicValue = conditionValues.some(value => value && value.controlId);
+
+  if (
+    hasDynamicValue &&
+    previousId !== conditionId &&
+    [9, 10, 11, 26, 27, 29, 48, 10000001].includes(filedTypeId) &&
+    !DYNAMIC_CONDITION_GROUPS.some(group => group.includes(previousId) && group.includes(conditionId))
+  ) {
+    return [];
+  }
+
+  // 单选保留第一项；转成多选时，原单值自然保留在第一项。
+  const isSingle =
+    ['9', '10'].includes(conditionId) &&
+    ([9, 11].includes(filedTypeId) || ([26, 27, 48, 10000001].includes(filedTypeId) && enumDefault === 0));
+  if (isSingle) return conditionValues.slice(0, 1);
+
+  const values = isRangeValue ? conditionValues.slice(0, count) : conditionValues;
+
+  if (isDate && count === 2) {
+    // 范围输入只接受指定日期；兼容旧数据 type=null 的指定日期格式。
+    return values
+      .map(value => {
+        if (!value || value.controlId || value.type === 20) return value;
+        if (value.type === null && String(value.value || '').length > 2) return value;
+        return '';
+      })
+      .filter((value, index, list) => value || index < list.length - 1);
+  }
+
+  return values;
+}
+
+class Condition extends Component {
   static propTypes = {
     processId: PropTypes.string,
     selectNodeId: PropTypes.string,
@@ -569,6 +634,8 @@ export default class Condition extends Component {
               className="flowDropdown flowDropdownMoreSelect flex clearBorderRadius"
               mode="tags"
               open={false}
+              placeholder={_l('请输入')}
+              suffixIcon={null}
               value={values}
               searchValue={tagSearchValue}
               disabled={_.includes(['9', '10', '33', '34', '43'], item.conditionId) && filedTypeId === 29}
@@ -718,6 +785,11 @@ export default class Condition extends Component {
         formatString = formatString.split(' ')[0];
       }
 
+      const dateFormat = getCurrentProject(this.props.projectId).dateFormat;
+      const displayFormat = dateFormat
+        ? formatString.replace('YYYY-MM-DD', dateFormat.replace(/#EN#$/, ''))
+        : formatString;
+
       DATE_LIST.forEach((item, i) => {
         if (i % 3 === 0) {
           dateList.push([item]);
@@ -786,7 +858,8 @@ export default class Condition extends Component {
                 <DatePicker
                   allowClear={false}
                   className="triggerConditionDatePicker"
-                  format={formatString}
+                  format={displayFormat}
+                  locale={dateFormat?.includes('#EN#') ? en_US : undefined}
                   inputReadOnly
                   needConfirm
                   picker={DATE_PICKER_MODE[showType] || 'date'}
@@ -816,7 +889,8 @@ export default class Condition extends Component {
                 <DatePicker
                   allowClear={false}
                   className="triggerConditionDatePicker"
-                  format={formatString}
+                  format={displayFormat}
+                  locale={dateFormat?.includes('#EN#') ? en_US : undefined}
                   inputReadOnly
                   needConfirm
                   picker={DATE_PICKER_MODE[showType] || 'date'}
@@ -845,7 +919,8 @@ export default class Condition extends Component {
                   <DatePicker
                     allowClear={false}
                     className="triggerConditionDatePicker"
-                    format={formatString}
+                    format={displayFormat}
+                    locale={dateFormat?.includes('#EN#') ? en_US : undefined}
                     inputReadOnly
                     needConfirm
                     picker={DATE_PICKER_MODE[showType] || 'date'}
@@ -1073,7 +1148,7 @@ export default class Condition extends Component {
    * 成员选择
    */
   selectUser(evt, users, i, j, unique) {
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       title: _l('选择人员'),
       SelectUserSettings: {
         filterResigned: false,
@@ -1095,7 +1170,7 @@ export default class Condition extends Component {
    * 部门选择
    */
   selectDepartment(oldDepartments, i, j, unique) {
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId: this.props.projectId,
       selectedDepartment: [],
       unique,
@@ -1115,7 +1190,7 @@ export default class Condition extends Component {
    * 组织角色选择
    */
   selectRole(oldRoles, i, j, unique) {
-    dialogSelectOrgRole({
+    this.props.openDialogSelectOrgRole({
       projectId: this.props.projectId,
       unique,
       onSave: roles => {
@@ -1234,8 +1309,8 @@ export default class Condition extends Component {
     const data = _.cloneDeep(this.props.data);
     const { updateSource } = this.props;
 
+    data[i][j].conditionValues = getSwitchedConditionValues(data[i][j], conditionId);
     data[i][j].conditionId = conditionId;
-    data[i][j].conditionValues = [];
     updateSource(data);
   };
 
@@ -1417,3 +1492,9 @@ export default class Condition extends Component {
     );
   }
 }
+
+export default withOpeners(Condition, {
+  openDialogSelectDept: useDialogSelectDept,
+  openDialogSelectOrgRole: useDialogSelectOrgRole,
+  openDialogSelectUser: useDialogSelectUser,
+});

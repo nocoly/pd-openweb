@@ -16,7 +16,7 @@ const AI_MODEL_MODAL_STYLES = {
     margin: 0,
   },
   body: { display: 'flex' },
-  container: { padding: 0, height: 500 },
+  container: { padding: 0, height: 640 },
   footer: {
     borderTop: '1px solid var(--color-border-primary)',
     padding: 16,
@@ -160,6 +160,13 @@ const ContentBox = styled.div`
       margin-left: 2px;
     }
   }
+  .modelCapabilityList {
+    flex-wrap: wrap;
+    gap: 8px;
+    .listItem {
+      margin-right: 0;
+    }
+  }
   .tokenLimitGrid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -186,14 +193,18 @@ const MODEL_CAPABILITY = {
   TOOL_CALLING: 2,
   TEXT_INPUT: 3,
   REASONING: 4,
+  FILE_INPUT: 5,
+  WEB_SEARCH: 6,
 };
 
-const MODEL_CAPABILITY_OPTIONS = [
-  { label: _l('文本输入'), value: MODEL_CAPABILITY.TEXT_INPUT, icon: 'text_bold2' },
-  { label: _l('图片输入'), value: MODEL_CAPABILITY.IMAGE_INPUT, icon: 'image' },
-  { label: _l('工具调用'), value: MODEL_CAPABILITY.TOOL_CALLING, icon: 'design-services' },
-  { label: _l('推理'), value: MODEL_CAPABILITY.REASONING, icon: 'Thinking' },
-];
+const getModelCapabilityOptions = () => ({
+  [MODEL_CAPABILITY.IMAGE_INPUT]: { label: _l('图片输入'), icon: 'image' },
+  [MODEL_CAPABILITY.TOOL_CALLING]: { label: _l('工具调用'), icon: 'design-services' },
+  [MODEL_CAPABILITY.TEXT_INPUT]: { label: _l('文本输入'), icon: 'text_bold2' },
+  [MODEL_CAPABILITY.REASONING]: { label: _l('推理'), icon: 'Thinking' },
+  [MODEL_CAPABILITY.FILE_INPUT]: { label: _l('文件输入'), icon: 'upload_file' },
+  [MODEL_CAPABILITY.WEB_SEARCH]: { label: _l('联网搜索'), icon: 'language' },
+});
 
 const MODEL_TOKEN_FIELD_CONFIGS = [
   { field: 'maxContextTokens', label: _l('最大上下文') },
@@ -418,6 +429,7 @@ class SelectAIModelDialog extends Component {
     const model = list.find(o => o.developer.id === selectVendor).models.find(o => o.id === selectModel);
     const modelTokenDisplayItems = getModelTokenDisplayItems(model);
     const modelPriceItems = MODEL_PRICE_FIELDS.filter(item => Number(getModelPriceValue(model, item.field)) > 0);
+    const capabilityOptions = getModelCapabilityOptions();
 
     return (
       <ContentBox className="flex pLeft16 pRight16 blue">
@@ -451,12 +463,13 @@ class SelectAIModelDialog extends Component {
         )}
 
         <div className="textSecondary bold Font12 mTop15">{_l('能力')}</div>
-        <div className="mTop10 flexRow">
-          {MODEL_CAPABILITY_OPTIONS.map(capability => {
-            if (!_.includes(model.caps, capability.value)) return null;
+        <div className="mTop10 flexRow modelCapabilityList">
+          {(Array.isArray(model.caps) ? model.caps : []).map(value => {
+            const capability = capabilityOptions[value];
+            if (!capability) return null;
 
             return (
-              <div key={capability.value} className="listItem">
+              <div key={value} className="listItem">
                 <i className={`icon-${capability.icon} Font14 mRight3 textSecondary`} />
                 {capability.label}
               </div>

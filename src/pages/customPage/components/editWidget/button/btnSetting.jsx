@@ -374,6 +374,8 @@ function BtnSetting(props) {
 
     // 打开视图
     if (action === 2) {
+      const isViewMissing = viewId && !sheetLoading && !views.some(view => view.value === viewId);
+
       return (
         <Fragment>
           <div className="settingItem">
@@ -394,6 +396,7 @@ function BtnSetting(props) {
               disabled={!value}
               value={viewId || undefined}
               options={views}
+              labelRender={({ label }) => (isViewMissing ? _l('视图不存在或者已删除') : label)}
               onChange={value => setBtnSetting({ ...btnSetting, viewId: value })}
               style={{ width: '100%', background: 'var(--color-background-primary)' }}
               placeholder={_l('选择视图')}

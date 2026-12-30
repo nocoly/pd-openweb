@@ -4,6 +4,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { isFormulaResultAsSubtotal } from 'src/utils/domain/control/dynamicValue';
 import { getIconByType } from 'src/utils/domain/control/metadata';
 import { canAgg, canChooseForParent, formatControls, getCanSelectControls, isIn, sourceIsMax } from '../util';
@@ -70,6 +71,8 @@ const WrapCon = styled.div`
 `;
 
 function ChooseControl(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const inputRef = useRef(null);
   const { title, onChange, parentName, showNext, controlId, hasFormat } = props;
   const [{ keywords }, setState] = useSetState({ keywords: '' });
@@ -103,7 +106,7 @@ function ChooseControl(props) {
           <i className="icon-search textTertiary" />
           <input
             value={keywords}
-            autofocus
+            autoFocus
             ref={inputRef}
             onChange={e => setState({ keywords: e.target.value })}
             placeholder={_l('搜索字段')}
@@ -125,6 +128,7 @@ function ChooseControl(props) {
               const hs = controlId === o.controlId;
               return (
                 <div
+                  key={o.controlId}
                   className={cx('itemControl flexRow alignItemsCenter', {
                     hs,
                     disable: disable && ![29, 34, 35].includes(o.type),
@@ -132,7 +136,7 @@ function ChooseControl(props) {
                   })}
                   onClick={() => {
                     if (isFull) {
-                      sourceIsMax(_.get(props, 'flowData.projectId'));
+                      sourceIsMax(_.get(props, 'flowData.projectId'), buriedUpgradeVersionDialog);
                       return;
                     }
 
@@ -186,7 +190,12 @@ function ChooseControl(props) {
     );
   };
 
-  return <Wrap className="flexColumn">{renderDrop()}</Wrap>;
+  return (
+    <Wrap className="flexColumn">
+      {buriedUpgradeVersionHolder}
+      {renderDrop()}
+    </Wrap>
+  );
 }
 
 export default function ChooseControls(props) {

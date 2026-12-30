@@ -26,10 +26,11 @@ const CODE_FAULTRATE_OPTIONS = ['7%', '15%', '25%', '30%'].map(value => ({ value
 
 const CAN_AS_DATA_SOURCE_CONTROL = [2, 3, 4, 5, 7, 32, 33];
 
-function BarCodeContent({ data, onChange, allControls, from, subListData }) {
+function BarCodeContent({ data, onChange, allControls = [], from, subListData, capabilities }) {
   const { enumDefault, enumDefault2, dataSource } = data;
   const { width, faultrate } = getAdvanceSetting(data);
   const [tempWidth, setTempWidth] = useState(width);
+  const has = capability => !capabilities || capabilities.includes(capability);
 
   const filterControls = allControls
     .filter(
@@ -44,76 +45,86 @@ function BarCodeContent({ data, onChange, allControls, from, subListData }) {
 
   return (
     <Fragment>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('类型')}</div>
-        <Radio.Group
-          size="middle"
-          value={enumDefault}
-          options={(CODE_DISPLAY_OPTION || []).map(({ text, ...option }) => ({ ...option, label: text }))}
-          onChange={event => {
-            const value = event.target.value;
+      {has('barcodeType') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('类型')}</div>
+          <Radio.Group
+            size="middle"
+            value={enumDefault}
+            options={(CODE_DISPLAY_OPTION || []).map(({ text, ...option }) => ({ ...option, label: text }))}
+            onChange={event => {
+              const value = event.target.value;
 
-            if (value === 1) {
-              onChange({
-                enumDefault: value,
-                enumDefault2: 0,
-                dataSource: '',
-              });
-            } else {
-              onChange({
-                ...handleAdvancedSettingChange(data, {
-                  faultrate: '30%',
-                }),
-                enumDefault: value,
-                enumDefault2: 0,
-                dataSource: '',
-              });
-            }
-          }}
-        />
-        <div className="textTertiary mTop10">
-          {enumDefault === 1
-            ? _l('编码方式：code128，仅支持数字、字母、符号，最大包含128个字符')
-            : _l('编码方式：QR-code，可支持汉字，最大包含250个字')}
-        </div>
-      </SettingItem>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('数据源')}</div>
-        {enumDefault === 2 && (
-          <Select
-            className="w100"
-            options={
-              from === 'subList' && _.get(subListData, 'advancedSetting.detailworksheettype') === '2'
-                ? CODE_DATA_OPTION.filter(c => c.value !== 1)
-                : CODE_DATA_OPTION
-            }
-            value={enumDefault2 || undefined}
-            onChange={value => onChange({ enumDefault2: value, dataSource: value === 1 ? '' : dataSource })}
+              if (value === 1) {
+                onChange(
+                  {
+                    enumDefault: value,
+                    enumDefault2: 0,
+                    dataSource: '',
+                  },
+                  'barcodeType',
+                );
+              } else {
+                onChange(
+                  {
+                    ...handleAdvancedSettingChange(data, {
+                      faultrate: '30%',
+                    }),
+                    enumDefault: value,
+                    enumDefault2: 0,
+                    dataSource: '',
+                  },
+                  'barcodeType',
+                );
+              }
+            }}
           />
-        )}
-        {(enumDefault === 1 || (enumDefault === 2 && enumDefault2 === 3)) && (
-          <Select
-            className="w100 mTop10"
-            showPopupSearch
-            optionFilterProp="label"
-            options={dataSourceOptions}
-            value={dataSourceValue || undefined}
-            placeholder={_l('请选择字段')}
-            status={dataSourceDeleted ? 'error' : undefined}
-            labelRender={({ label }) =>
-              dataSourceDeleted ? <span className="textError">{_l('字段已删除')}</span> : label
-            }
-            optionRender={({ data: item }) => (
-              <div className="flexRow alignItemsCenter">
-                <i className={`icon-${item.icon} Font16 textTertiary mRight8`} />
-                <span className="overflow_ellipsis">{item.label}</span>
-              </div>
-            )}
-            onChange={value => onChange({ dataSource: `$${value}$` })}
-          />
-        )}
-      </SettingItem>
-      {enumDefault === 2 && (
+          <div className="textTertiary mTop10">
+            {enumDefault === 1
+              ? _l('编码方式：code128，仅支持数字、字母、符号，最大包含128个字符')
+              : _l('编码方式：QR-code，可支持汉字，最大包含250个字')}
+          </div>
+        </SettingItem>
+      )}
+      {has('barcodeSource') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('数据源')}</div>
+          {enumDefault === 2 && (
+            <Select
+              className="w100"
+              options={
+                from === 'subList' && _.get(subListData, 'advancedSetting.detailworksheettype') === '2'
+                  ? CODE_DATA_OPTION.filter(c => c.value !== 1)
+                  : CODE_DATA_OPTION
+              }
+              value={enumDefault2 || undefined}
+              onChange={value => onChange({ enumDefault2: value, dataSource: value === 1 ? '' : dataSource })}
+            />
+          )}
+          {(enumDefault === 1 || (enumDefault === 2 && enumDefault2 === 3)) && (
+            <Select
+              className="w100 mTop10"
+              showPopupSearch
+              optionFilterProp="label"
+              options={dataSourceOptions}
+              value={dataSourceValue || undefined}
+              placeholder={_l('请选择字段')}
+              status={dataSourceDeleted ? 'error' : undefined}
+              labelRender={({ label }) =>
+                dataSourceDeleted ? <span className="textError">{_l('字段已删除')}</span> : label
+              }
+              optionRender={({ data: item }) => (
+                <div className="flexRow alignItemsCenter">
+                  <i className={`icon-${item.icon} Font16 textTertiary mRight8`} />
+                  <span className="overflow_ellipsis">{item.label}</span>
+                </div>
+              )}
+              onChange={value => onChange({ dataSource: `$${value}$` })}
+            />
+          )}
+        </SettingItem>
+      )}
+      {has('barcodeFaultRate') && enumDefault === 2 && (
         <SettingItem>
           <div className="settingItemTitle">
             {_l('容错率')}
@@ -138,30 +149,32 @@ function BarCodeContent({ data, onChange, allControls, from, subListData }) {
           />
         </SettingItem>
       )}
-      <SettingItem>
-        <div className="settingItemTitle">{_l('最大宽')}</div>
-        <div className="labelWrap flexCenter">
-          <Input
-            value={tempWidth}
-            style={{ width: 100, marginRight: '10px' }}
-            onChange={e => {
-              const value = e.target.value.trim();
-              setTempWidth(value.replace(/[^\d]/g, ''));
-            }}
-            onBlur={e => {
-              let value = e.target.value.trim();
+      {has('barcodeWidth') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('最大宽')}</div>
+          <div className="labelWrap flexCenter">
+            <Input
+              value={tempWidth}
+              style={{ width: 100, marginRight: '10px' }}
+              onChange={e => {
+                const value = e.target.value.trim();
+                setTempWidth(value.replace(/[^\d]/g, ''));
+              }}
+              onBlur={e => {
+                let value = e.target.value.trim();
 
-              if (!value) {
-                value = width || 160;
-              }
+                if (!value) {
+                  value = width || 160;
+                }
 
-              setTempWidth(value);
-              onChange(handleAdvancedSettingChange(data, { width: value }));
-            }}
-          />
-          <span>px</span>
-        </div>
-      </SettingItem>
+                setTempWidth(value);
+                onChange(handleAdvancedSettingChange(data, { width: value }), 'barcodeWidth');
+              }}
+            />
+            <span>px</span>
+          </div>
+        </SettingItem>
+      )}
     </Fragment>
   );
 }

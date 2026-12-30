@@ -1,7 +1,11 @@
 import React from 'react';
 import cx from 'classnames';
 import PropTypes from 'prop-types';
-import { Avatar, UserCard } from 'ming-ui';
+import { UserCard } from 'ming-ui';
+import { Avatar } from 'ming-ui/antd-components';
+
+// 避免行内头像受父级行高影响，在固定尺寸容器内向下偏移。
+const avatarStyle = { display: 'flex' };
 
 /**
  * 用户头像，带 hover 的层
@@ -76,7 +80,7 @@ export default class UserHead extends React.Component {
           }
         }}
       >
-        <Avatar size={size} src={imgSrc || ''} />
+        <Avatar size={size} src={imgSrc || ''} style={avatarStyle} />
       </div>
     );
 

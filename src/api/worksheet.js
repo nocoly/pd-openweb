@@ -313,7 +313,7 @@ export default {
     return mdyAPI('Worksheet', 'GetRowByID', args, options);
   },
   /**
-   * 获取 附件详情
+   * 获取当前账号或有效分享能力可访问的附件详情。
    * @param {Object} args 请求参数
    * @param {string} args.attachmentShareId 附件分享Id
    * @param {} args.getType
@@ -325,7 +325,7 @@ export default {
     return mdyAPI('Worksheet', 'GetAttachmentDetail', args, options);
   },
   /**
-   * 获取附件列表
+   * 获取当前账号或有效分享能力可访问的记录附件列表。
    * @param {Object} args 请求参数
    * @param {string} args.worksheetId 工作表id
    * @param {string} args.rowId 行id
@@ -350,7 +350,7 @@ export default {
     return mdyAPI('Worksheet', 'GetAttachmentList', args, options);
   },
   /**
-   * 获取 附件分享Id
+   * 获取或创建当前附件的分享标识。
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用Id
    * @param {string} args.viewId 视图Id
@@ -811,7 +811,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -859,7 +858,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -907,7 +905,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -957,7 +954,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -1707,18 +1703,6 @@ export default {
     return mdyAPI('Worksheet', 'OperationControlTemplate', args, options);
   },
   /**
-   * 获取工作表字段智能建议
-   * @param {Object} args 请求参数
-   * @param {string} args.prompt 提示词
-   * @param {} args.lang
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
-  getAiFieldRecommendation: function (args, options = {}) {
-    return mdyAPI('Worksheet', 'GetAiFieldRecommendation', args, options);
-  },
-  /**
    * 批量获取表控件
    * @param {Object} args 请求参数
    * @param {string} args.worksheetId 工作表id
@@ -1984,7 +1968,7 @@ export default {
     return mdyAPI('Worksheet', 'GetPrintDetailList', args, options);
   },
   /**
-   * 获取 表单组件
+   * 获取当前账号或有效分享能力可访问的表单组件配置。
    * @param {Object} args 请求参数
    * @param {string} args.worksheetId 工作表Id
    * @param {Object} options 配置参数
@@ -2329,7 +2313,7 @@ export default {
     return mdyAPI('Worksheet', 'RemoveRowIndex', args, options);
   },
   /**
-   * 获取链接行记录
+   * 获取填写链接详情，通过链接有效期及必要的密码校验后，按配置期限签发或续签凭证。
    * @param {Object} args 请求参数
    * @param {string} args.ticket 验证码返票据
    * @param {string} args.randStr 票据随机字符串
@@ -2415,6 +2399,7 @@ export default {
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用管理员
    * @param {string} args.worksheetId 工作表id
+   * @param {string} args.relationWorksheetId 关联表id
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}
@@ -2801,6 +2786,29 @@ remark:待识别文件url ，图片的 Url 地址。要求图片经Base64编码�
     return mdyAPI('Worksheet', 'DownImportByAttachmentsLog', args, options);
   },
   /**
+  * 获取 批量导出附件 错误报告（错误报告页 /ExportAttachmentsErrorPage/{randomKey} 使用）。
+导出人本人或应用管理员可看；失败原因已按当前语言翻译。
+  * @param {Object} args 请求参数
+  * @param {string} args.randomKey
+  * @param {Object} options 配置参数
+  * @param {Boolean} options.silent 是否禁止错误弹层
+  * @returns {Promise<Boolean, ErrorModel>}
+  **/
+  getExportAttachmentsLog: function (args, options = {}) {
+    return mdyAPI('Worksheet', 'GetExportAttachmentsLog', args, options);
+  },
+  /**
+   * 下载 批量导出附件 错误报告（txt），权限口径同 M:MD.Web.Ajax.Controller.WorksheetController.GetExportAttachmentsLog(MD.Entity.GetExportAttachmentsLogRequest)。
+   * @param {Object} args 请求参数
+   * @param {string} args.randomKey
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  downExportAttachmentsLog: function (args, options = {}) {
+    return mdyAPI('Worksheet', 'DownExportAttachmentsLog', args, options);
+  },
+  /**
    * 更新附件排序
    * @param {Object} args 请求参数
    * @param {string} args.worksheetId 表id
@@ -2877,6 +2885,85 @@ remark:待识别文件url ，图片的 Url 地址。要求图片经Base64编码�
    **/
   saveExportConfig: function (args, options = {}) {
     return mdyAPI('Worksheet', 'SaveExportConfig', args, options);
+  },
+  /**
+  * 获取工作表导入模板列表及&#34;仅允许模板导入&#34;开关。
+应用管理员/开发者/运营者返回全部模板（含停用），普通用户只返回启用模板；每个模板附带一小时有效的模板文件下载链接。
+  * @param {Object} args 请求参数
+  * @param {string} args.worksheetId 工作表 Id。
+  * @param {Object} options 配置参数
+  * @param {Boolean} options.silent 是否禁止错误弹层
+  * @returns {Promise<Boolean, ErrorModel>}
+  **/
+  getImportTemplates: function (args, options = {}) {
+    return mdyAPI('Worksheet', 'GetImportTemplates', args, options);
+  },
+  /**
+   * 新增或更新导入模板（Id 为空表示新增）。每张工作表最多 20 个模板，模板文件不超过 5MB，同表名称唯一。
+   * @param {Object} args 请求参数
+   * @param {string} args.worksheetId 工作表 Id。
+   * @param {string} args.appId 应用 Id，用于管理员权限校验。
+   * @param {string} args.id 模板 Id；为空表示新增。
+   * @param {string} args.name 模板名称，同一工作表内唯一。
+   * @param {string} args.fileKey 模板文件对象存储 key（上传类型 ImportTemplate 返回的 key）。
+   * @param {string} args.fileName 模板文件原始文件名。
+   * @param {integer} args.fileSize 模板文件大小（字节），不超过 5MB。
+   * @param {integer} args.sheetNumber 导入 sheet 索引（0-based）。
+   * @param {string} args.sheetName 导入 sheet 名称。
+   * @param {integer} args.titleNumber 表头行（0-based）。
+   * @param {array} args.headers 表头快照（预览接口返回的表头行各列文本，按列顺序）。
+   * @param {array} args.cellConfigs 列映射。
+   * @param {} args.repeatConfig
+   * @param {boolean} args.tigger 是否触发工作流。
+   * @param {array} args.errorSkip 跳过错误数据配置。
+   * @param {boolean} args.allowEditMapping 是否允许普通用户修改字段映射。
+   * @param {boolean} args.allowEditConfig 是否允许普通用户修改导入配置。
+   * @param {boolean} args.enabled 是否启用，默认启用。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  saveImportTemplate: function (args, options = {}) {
+    return mdyAPI('Worksheet', 'SaveImportTemplate', args, options);
+  },
+  /**
+   * 删除导入模板；开启&#34;仅允许模板导入&#34;时不能删除最后一个启用模板。
+   * @param {Object} args 请求参数
+   * @param {string} args.worksheetId 工作表 Id。
+   * @param {string} args.appId 应用 Id，用于管理员权限校验（须与工作表归属一致）。
+   * @param {string} args.templateId 模板 Id。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  deleteImportTemplate: function (args, options = {}) {
+    return mdyAPI('Worksheet', 'DeleteImportTemplate', args, options);
+  },
+  /**
+   * 按给定顺序重排导入模板。
+   * @param {Object} args 请求参数
+   * @param {string} args.worksheetId 工作表 Id。
+   * @param {string} args.appId 应用 Id，用于管理员权限校验。
+   * @param {array} args.templateIds 按目标顺序排列的模板 Id，必须全部属于该工作表。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  sortImportTemplates: function (args, options = {}) {
+    return mdyAPI('Worksheet', 'SortImportTemplates', args, options);
+  },
+  /**
+   * 设置&#34;仅允许模板导入&#34;开关；开启时须至少已有一个启用模板。
+   * @param {Object} args 请求参数
+   * @param {string} args.worksheetId 工作表 Id。
+   * @param {string} args.appId 应用 Id，用于管理员权限校验。
+   * @param {boolean} args.onlyTemplateImport 是否仅允许模板导入；开启时须至少有一个启用模板。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  setOnlyTemplateImport: function (args, options = {}) {
+    return mdyAPI('Worksheet', 'SetOnlyTemplateImport', args, options);
   },
   /**
    * 获取工作表币种类型

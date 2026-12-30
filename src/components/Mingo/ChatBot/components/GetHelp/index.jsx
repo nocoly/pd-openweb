@@ -1,8 +1,8 @@
 import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { Popup } from 'antd-mobile';
 import styled from 'styled-components';
-import { LoadDiv, Textarea, UserName } from 'ming-ui';
-import { Button, Modal } from 'ming-ui/antd-components';
+import { LoadDiv, UserName } from 'ming-ui';
+import { Button, Checkbox, Input, Modal } from 'ming-ui/antd-components';
 import { MobilePersonalInfo } from 'ming-ui/antd-mobile-components';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import chatbotApi from 'src/pages/workflow/apiV2/chatbot';
@@ -17,14 +17,17 @@ const PopupWrapper = styled.div`
   }
 `;
 
-const textInfo = {
-  1: { title: _l('反馈'), desc: _l('描述使用过程中遇到的问题，反馈通知给流程拥有者'), okText: _l('发送') },
+const MOBILE_TEXTAREA_STYLE = { minHeight: 370, maxHeight: 370 };
+const DESKTOP_TEXTAREA_STYLE = { minHeight: 110, maxHeight: 200 };
+
+const getTextInfo = () => ({
+  1: { title: _l('反馈'), desc: _l('请描述遇到的问题，反馈将通知对话机器人设计者'), okText: _l('发送') },
   2: {
     title: _l('反馈给平台'),
     desc: _l('描述使用过程中遇到的问题，提交反馈至平台，会自动收集提问、AI 回答、工具请求参数，不会收集具体业务数据。'),
     okText: _l('提交'),
   },
-};
+});
 
 function GetHelp(props) {
   const { onClose, type = 1, chatbotId, messageId, instanceId, flowNodeId } = props; //type: 1: 用户反馈 2: 管理员反馈
@@ -32,31 +35,53 @@ function GetHelp(props) {
   const [owner, setOwner] = useState({});
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [feedbackToPlatform, setFeedbackToPlatform] = useState(true);
   const [personalInfoVisible, setPersonalInfoVisible] = useState(false);
   const isMobile = browserIsMobile();
   const textareaRef = useRef();
+  const textInfo = getTextInfo();
+  const showPlatformFeedback = type === 1 && window.platformENV.isPlatform && !window.platformENV.isLocal;
+  const platformFeedbackCheckbox = showPlatformFeedback ? (
+    <Checkbox checked={feedbackToPlatform} onChange={event => setFeedbackToPlatform(event.target.checked)}>
+      {_l('反馈给平台')}
+    </Checkbox>
+  ) : null;
 
   useEffect(() => {
-    onInit();
-  }, []);
+    let focusTimer;
+    let mounted = true;
 
-  const onInit = async () => {
-    if (type === 1) {
-      const res = await chatbotApi.getOwner({ chatbotId });
-      res && setOwner(res);
-      setLoading(false);
-    }
+    const init = async () => {
+      if (type === 1) {
+        const res = await chatbotApi.getOwner({ chatbotId });
+        if (!mounted) return;
 
-    setTimeout(() => {
-      textareaRef?.current?.focus();
-    }, 100);
-  };
+        res && setOwner(res);
+        setLoading(false);
+      }
+
+      focusTimer = setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 100);
+    };
+
+    init();
+
+    return () => {
+      mounted = false;
+      clearTimeout(focusTimer);
+    };
+  }, [chatbotId, type]);
 
   const onSubmit = () => {
     setSubmitting(true);
     const opinion = content.trim();
     chatbotApi
-      .feedback(type === 1 ? { chatbotId, messageId, opinion } : { chatbotId, instanceId, flowNodeId, opinion })
+      .feedback(
+        type === 1
+          ? { chatbotId, messageId, opinion, feedbackToPlatform: !!showPlatformFeedback && feedbackToPlatform }
+          : { chatbotId, instanceId, flowNodeId, opinion },
+      )
       .then(res => {
         setSubmitting(false);
         if (res) {
@@ -96,12 +121,13 @@ function GetHelp(props) {
             />
           )}
         </div>
-        <Textarea
-          {...(isMobile ? { minHeight: 370, maxHeight: 370 } : { minHeight: 110, maxHeight: 200 })}
+        <Input.TextArea
+          autoSize
+          ref={textareaRef}
+          style={isMobile ? MOBILE_TEXTAREA_STYLE : DESKTOP_TEXTAREA_STYLE}
           placeholder={_l('请输入描述')}
           value={content}
-          onChange={value => setContent(value)}
-          manualRef={con => (textareaRef.current = con)}
+          onChange={event => setContent(event.target.value)}
         />
       </Fragment>
     );
@@ -112,6 +138,7 @@ function GetHelp(props) {
       <PopupWrapper>
         <div className="Font17 bold mTop8 mBottom12">{textInfo[type].title}</div>
         {renderContent()}
+        {showPlatformFeedback && <div className="mTop20">{platformFeedbackCheckbox}</div>}
         <div className="footerBtns">
           <Button color="primary" variant="link" shape="round" className="flex" onClick={onClose}>
             {_l('取消')}
@@ -142,6 +169,7 @@ function GetHelp(props) {
       okDisabled={!content.trim()}
       confirmLoading={submitting}
       onOk={onSubmit}
+      footerLeftElement={platformFeedbackCheckbox}
     >
       {renderContent()}
     </Modal>

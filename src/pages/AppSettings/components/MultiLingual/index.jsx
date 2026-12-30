@@ -15,6 +15,8 @@ const keys = {
   ja: 'jaName',
   th: 'thName',
   ms: 'msName',
+  es: 'esName',
+  ko: 'koName',
 };
 
 export default function MultiLingual(props) {

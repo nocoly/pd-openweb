@@ -13,9 +13,6 @@ import { filterHidedControls } from 'src/utils/domain/control/sort';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { NORMAL_SYSTEM_FIELDS_SORT, WORKFLOW_SYSTEM_FIELDS_SORT } from 'src/utils/domain/worksheet/view';
 
-const Wrap = styled.div`
-  height: 100%;
-`;
 const SysSortColumn = styled.div`
   .workSheetChangeColumn {
     .searchBar,
@@ -32,15 +29,10 @@ const SysSortColumn = styled.div`
 `;
 // 显示列
 export default class Show extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = {
-      height: document.documentElement.clientHeight - 323,
-    };
-  }
+  state = {};
+
   componentDidMount() {
     this.initState(this.props);
-    $(window).on('resize', this.getHeight);
   }
 
   componentDidUpdate(prevProps) {
@@ -52,26 +44,16 @@ export default class Show extends React.Component {
       }
     }
   }
-  componentWillUnmount() {
-    $(window).off('resize', this.getHeight);
-  }
   initState = props => {
     const { view } = props;
     const { customdisplay = '0' } = getAdvanceSetting(view);
     const { showControls = [] } = view;
     this.setState({
-      height: document.documentElement.clientHeight - 323,
       customShowControls: getAdvanceSetting(view, 'customShowControls') || showControls || [],
       showControls: view.showControls || [],
       customdisplay: customdisplay === '1' ? '1' : '0', // 是否配置自定义显示列
     });
   };
-  getHeight = () => {
-    this.setState({
-      height: document.documentElement.clientHeight - 323,
-    });
-  };
-
   onChange = type => {
     const { updateCurrentView, view, columns, appId } = this.props;
     const { customShowControls, showControls } = this.state;
@@ -148,7 +130,7 @@ export default class Show extends React.Component {
     }
   };
   render() {
-    const { height, customdisplay, showControls = [] } = this.state;
+    const { customdisplay, showControls = [] } = this.state;
     const { columns = [], view, sheetSwitchPermit } = this.props;
     const { controls = [] } = view;
     //是否显示系统字段
@@ -178,8 +160,8 @@ export default class Show extends React.Component {
       : filteredColumns.filter(c => !_.includes(WORKFLOW_SYSTEM_FIELDS_SORT, c.controlId));
 
     return (
-      <Wrap className="flexRow commonConfigItem w100 mTop15 hideColumns flexColumn">
-        <div className="">
+      <div className="commonConfigItem w100 mTop15 hideColumns flexColumn flex minHeight0">
+        <div className="flexShrink0">
           <Radio
             className=""
             checked={customdisplay === '0'}
@@ -191,7 +173,7 @@ export default class Show extends React.Component {
             {_l('与表单字段保持一致（显示前50个）')}
           </Radio>
         </div>
-        <div className="mTop15 mBottom20">
+        <div className="mTop15 mBottom20 flexShrink0">
           <Radio
             className=""
             checked={customdisplay === '1'}
@@ -208,7 +190,6 @@ export default class Show extends React.Component {
             layout={2}
             placeholder={_l('搜索字段')}
             noempty={false} //不需要至少显示一列
-            maxHeight={height}
             showControls={showControlsForSortControl}
             columns={customizeColumns}
             controlsSorts={showControlsForSortControl}
@@ -220,8 +201,8 @@ export default class Show extends React.Component {
             disabled={this.props.saveViewSetLoading}
           />
         ) : (
-          <SysSortColumn>
-            <div className="commonConfigItem Font13 bold">{_l('显示系统字段')}</div>
+          <SysSortColumn className="flexColumn flex minHeight0">
+            <div className="commonConfigItem Font13 bold flexShrink0">{_l('显示系统字段')}</div>
             <SortColumns
               layout={2}
               noempty={false} //不需要至少显示一列
@@ -229,7 +210,6 @@ export default class Show extends React.Component {
               dragable={false} //不可排序
               columns={sysControlsColumnsForSort}
               controlsSorts={syssort}
-              maxHeight={height}
               onChange={({ newShowControls, newControlSorts }) => {
                 this.onChangeColumns({ newShowControls, newControlSorts });
               }}
@@ -238,7 +218,7 @@ export default class Show extends React.Component {
             />
           </SysSortColumn>
         )}
-      </Wrap>
+      </div>
     );
   }
 }

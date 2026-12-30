@@ -23,8 +23,20 @@ let boardPromiseViewIds = [];
 
 const wrappedGetFilterRows = wrapAjax(worksheetAjax.getFilterRows);
 
-function getQuickFilterForRequest({ quickFilter = [], view = {}, controls = [], chartId }) {
-  if (!_.isEmpty(quickFilter) || chartId || _.get(view, 'advancedSetting.clicksearch') === '1') {
+function getQuickFilterForRequest({
+  quickFilter = [],
+  quickFilterWithDefault = [],
+  view = {},
+  controls = [],
+  chartId,
+}) {
+  // 默认条件已初始化后，空 quickFilter 表示用户清空了筛选，不能再次套用配置默认值。
+  if (
+    !_.isEmpty(quickFilter) ||
+    !_.isEmpty(quickFilterWithDefault) ||
+    chartId ||
+    _.get(view, 'advancedSetting.clicksearch') === '1'
+  ) {
     return quickFilter;
   }
 
@@ -104,7 +116,7 @@ export function updateBoardViewRecord(data) {
 }
 
 const getBoardViewPara = (sheet = {}, view) => {
-  const { base, controls, navGroupFilters = [], quickFilter = [] } = sheet;
+  const { base, controls, navGroupFilters = [], quickFilter = [], quickFilterWithDefault = [] } = sheet;
   const { viewId, appId, chartId, type } = base;
   view = view || getCurrentView(sheet);
   const { worksheetId, viewControl } = view;
@@ -120,7 +132,13 @@ const getBoardViewPara = (sheet = {}, view) => {
     relationWorksheetId = selectControl.dataSource;
   }
 
-  const quickFilterForRequest = getQuickFilterForRequest({ quickFilter, view, controls, chartId });
+  const quickFilterForRequest = getQuickFilterForRequest({
+    quickFilter,
+    quickFilterWithDefault,
+    view,
+    controls,
+    chartId,
+  });
   let para = {
     type,
     appId,

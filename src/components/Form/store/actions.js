@@ -1,7 +1,6 @@
 ﻿import React from 'react';
 import { Dialog as MobileDialog } from 'antd-mobile';
 import _, { isEmpty } from 'lodash';
-import { Modal } from 'ming-ui/antd-components';
 import sheetAjax from 'src/api/worksheet';
 import { getSubListErrorOfStore } from 'src/pages/worksheet/components/ChildTable/utils';
 import { getExpandWidgetIdsMap } from 'src/utils/domain/control/editorLayout';
@@ -24,6 +23,8 @@ const cloneErrorItems = (items = []) => (_.isArray(items) ? items : []).map(item
 
 const removeUniqueErrorItem = (items = [], controlId) =>
   items.filter(item => !(item && item.controlId === controlId && item.errorType === FORM_ERROR_TYPE.UNIQUE));
+
+const isNewRecordForm = ({ from, recordId, isDraft }) => from === FROM.NEWRECORD && !recordId && !isDraft;
 
 const scrollToErrorControl = (worksheetId, controlId, getFormContainer) => {
   if (!worksheetId || !controlId || typeof document === 'undefined') return;
@@ -133,6 +134,7 @@ export const getFilterDataByRuleAction = (
     updateControlIds: updateRuleControlIds,
     currentRuleControlIds,
     ruleDependencyIndex,
+    useInitializedChildTableRows: isNewRecordForm(props),
     disabledRuleSet,
     ignoreHideControl,
     checkRuleValidator: (controlId, errorType, errorMessage, rule) => {
@@ -306,29 +308,33 @@ export const updateErrorStateAction = (dispatch, { getState, isShow, controlId }
 /**
  * 提交错误信息弹层
  */
-export const errorDialog = errors => {
+export const errorDialog = (errors, modal) => {
   const isMobile = browserIsMobile();
 
   if (isMobile) {
     MobileDialog.alert({
       content: (
         <div>
-          {errors.map(item => (
-            <div className="textSecondary mBottom6 WordBreak">{item}</div>
+          {errors.map((item, index) => (
+            <div className="textSecondary mBottom6 WordBreak" key={`${item}-${index}`}>
+              {item}
+            </div>
           ))}
         </div>
       ),
       confirmText: _l('取消'),
     });
   } else {
-    Modal.confirm({
+    modal.confirm({
       className: 'ruleErrorMsgDialog',
       title: <span className="Font17 Red">{_l('错误提示')}</span>,
       styles: { body: { paddingTop: 16 } },
       content: (
         <div>
-          {errors.map(item => (
-            <div className="textSecondary mBottom6 WordBreak">{item}</div>
+          {errors.map((item, index) => (
+            <div className="textSecondary mBottom6 WordBreak" key={`${item}-${index}`}>
+              {item}
+            </div>
           ))}
         </div>
       ),
@@ -365,7 +371,9 @@ export const getSubmitDataAction = (
   // 保存时必走，防止无字段变更判断错误
   const errors =
     updateControlIds.length || !recordId || submitBegin || verifyAllControls
-      ? checkAllValueAvailable(rules, ruleList, recordId, from)
+      ? checkAllValueAvailable(rules, ruleList, recordId, from, {
+          useInitializedChildTableRows: isNewRecordForm(props),
+        })
       : [];
 
   // checkAll等校验执行完过滤系统字段
@@ -497,6 +505,7 @@ export const submitFormDataAction = (
     getControlRefs,
     getFormContainer,
     newErrorDialog,
+    modal,
   },
 ) => {
   if (!dataFormat) return;
@@ -586,7 +595,7 @@ export const submitFormDataAction = (
 
       // 后端校验隐藏字段报错
       if (hideControlErrors.length > 0) {
-        errorDialog(hideControlErrors);
+        errorDialog(hideControlErrors, modal);
       }
 
       updateErrorItemsAction(dispatch, serviceError);
@@ -678,7 +687,7 @@ export const handleChangeAction = (
  */
 export const triggerCustomEventAction = (
   dispatch,
-  { params, props, getState, dataFormat, updateRenderData, handleChange },
+  { params, props, getState, dataFormat, updateRenderData, handleChange, openFormLink, openUpgradeVersionDialog },
 ) => {
   const { systemControlData = [], handleEventPermission = () => {}, from, tabControlProp = {} } = props;
   const { searchConfig = [], renderData = [] } = getState();
@@ -686,6 +695,8 @@ export const triggerCustomEventAction = (
 
   const customProps = {
     ...params,
+    openFormLink,
+    openUpgradeVersionDialog,
     ..._.pick(props, ['from', 'recordId', 'projectId', 'worksheetId', 'appId', 'isRecordLock']),
     isDraft: props.isDraft || from === FROM.DRAFT,
     formData: mergeFormDataWidthSystem(dataFormat.getDataSource(), replaceData), // 合并系统字段和最新变更字段值

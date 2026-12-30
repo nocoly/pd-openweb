@@ -13,6 +13,7 @@ import worksheetAjax from 'src/api/worksheet';
 import { handleAddWidgets } from 'src/pages/widgetConfig/internal/editorData';
 import { notInsetSectionTab } from 'src/utils/domain/control/capabilities';
 import { formatSearchConfigs } from 'src/utils/domain/control/filters';
+import { getPathById } from 'src/utils/domain/control/layout';
 import { checkWidgetMaxNumErr, getWidgetInfo } from 'src/utils/domain/control/metadata';
 import { WIDGET_GROUP_TYPE } from 'src/utils/domain/control/widget';
 import { enumWidgetType } from 'src/utils/domain/control/widgetTypes';
@@ -577,6 +578,7 @@ const getTemplateControls = item => _.get(item, 'controls') || [];
 const getTemplateControlCount = item => item.controlCount || getTemplateControls(item).length;
 
 function List(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const containerRef = useRef(false);
   const {
     globalSheetInfo = {},
@@ -664,9 +666,29 @@ function List(props) {
         }
       }
 
+      const sectionId = para.mode
+        ? para.sectionId || ''
+        : (activeWidget.type === 52 ? activeWidget.controlId : activeWidget.sectionId) || '';
+
+      const templateSectionIds = controls.filter(control => control.type === 52).map(control => control.controlId);
+      const templateControls = controls.map(control => ({
+        ...control,
+        sectionId: notInsetSectionTab(control)
+          ? ''
+          : templateSectionIds.includes(control.sectionId)
+            ? control.sectionId
+            : sectionId,
+      }));
+
+      // 点击标签页时，以最后一个子字段作为起点，避免批量添加反复回到分界处。
+      if (!para.mode && activeWidget.type === 52 && templateControls.every(control => !notInsetSectionTab(control))) {
+        const lastChild = _.last(_.flatten(props.widgets).filter(control => control.sectionId === sectionId));
+        para = { ...para, activePath: getPathById(props.widgets, (lastChild || activeWidget).controlId) };
+      }
+
       const activeWidgetByPath = Array.isArray(para.activePath) ? _.get(props.widgets, para.activePath) : undefined;
       handleAddWidgets(
-        controls,
+        templateControls,
         _.omit(para, 'mode'),
         activeWidgetByPath ? { ...props, activeWidget: activeWidgetByPath } : props,
       );
@@ -680,6 +702,7 @@ function List(props) {
     props.openCreateTemplateDialog({
       globalSheetInfo,
       setConfig,
+      setBatchActive: props.setBatchActive,
       templateInfo: {
         ...item,
         type: Number(
@@ -692,7 +715,7 @@ function List(props) {
   };
 
   const handleDeleteTemplate = item => {
-    Modal.confirm({
+    modal.confirm({
       title: <span className="textError">{_l('确定要删除此字段模板？')}</span>,
       content: _l('删除字段模板后，使用该模板的字段不会被删除。'),
       okButtonProps: {
@@ -914,6 +937,7 @@ function List(props) {
         }
       }}
     >
+      {contextHolder}
       <ListItemLayer {..._.pick(props, ['listPanelVisible', 'setPanelVisible'])} containerRef={containerRef} />
       <ScrollView>
         <div className={cx('groupList', { isTemplateTab: activeWidgetTab === 2 })}>

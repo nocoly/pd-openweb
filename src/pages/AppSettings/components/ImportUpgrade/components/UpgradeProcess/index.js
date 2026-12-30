@@ -3,6 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { LoadDiv, QiniuUpload, Support, SvgIcon } from 'ming-ui';
 import { Button, Checkbox, Modal, Radio, Steps, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import importActiveImg from 'src/pages/Admin/app/appManagement/img/import_active.png';
 import importDisabledImg from 'src/pages/Admin/app/appManagement/img/import_disabled.png';
@@ -31,7 +32,7 @@ const CHECKBOX_STYLES = { label: { paddingInlineEnd: 0 } };
 
 export const detailTypeList = UPGRADE_DETAIL_TYPE_LIST.map(v => v.type);
 export const upgradeTypeList = UPGARADE_TYPE_LIST.map(v => v.type);
-export default class UpgradeProcess extends Component {
+class UpgradeProcess extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -701,6 +702,7 @@ export default class UpgradeProcess extends Component {
 
             return (
               <UpgradeItemWrap
+                key={type}
                 modelType={modelType}
                 isWorksheetDetail={false}
                 itleClassName="Font15"
@@ -777,7 +779,7 @@ export default class UpgradeProcess extends Component {
   };
 
   clickBack = () => {
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('退出导入升级'),
       content: _l('当前进程不会被保存'),
       okText: _l('退出'),
@@ -924,3 +926,10 @@ export default class UpgradeProcess extends Component {
     );
   }
 }
+
+function useUpgradeConfirm() {
+  const [modal, holder] = Modal.useModal();
+  return { open: modal.confirm, holder };
+}
+
+export default withOpeners(UpgradeProcess, { openConfirm: useUpgradeConfirm });

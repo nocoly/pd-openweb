@@ -76,6 +76,7 @@ export default function BatchEditRecord(props) {
     viewId,
     view = { controls: [] },
     recordId,
+    relationMaster,
     selectedRows,
     allWorksheetIsSelected,
     searchArgs,
@@ -202,6 +203,7 @@ export default function BatchEditRecord(props) {
       appId,
       viewId,
       worksheetId,
+      relationMaster,
       needUpdateControls: needUpdateControls.map(c => omit(c, 'editType', 'sourceValue')),
       selectedRows,
       allWorksheetIsSelected,
@@ -229,7 +231,7 @@ export default function BatchEditRecord(props) {
       },
       setIsUpdating,
     });
-  }, [selectedControls, refCache, worksheetInfo]);
+  }, [selectedControls, refCache, worksheetInfo, relationMaster]);
   useEffect(() => {
     if (activeControl) {
       setSelectedControls(prev => [

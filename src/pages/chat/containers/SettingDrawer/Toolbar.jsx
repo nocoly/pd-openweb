@@ -2,6 +2,7 @@ import React from 'react';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Checkbox, Select, Switch, Tooltip } from 'ming-ui/antd-components';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import mingoLogo from '../ChatList/Mingo/images/mingo.png';
 
 const Mingo = styled.div`
@@ -41,22 +42,24 @@ export default props => {
         <Icon icon="chat-line" className="Font22 textSecondary mLeft10" />
         <span className="mLeft5 mRight10">{_l('消息')}</span>
       </div>
-      <div className="flexRow alignItemsCenter widthMaxContent mBottom15">
-        <Switch
-          checked={isOpenSearch}
-          onClick={(checked, event) => {
-            event.stopPropagation();
-            handleSureSettings('isOpenSearch', !!checked ? 1 : 0, () => {
-              handleChangeAccountSettings({
-                isOpenSearch: !!checked,
+      {!isSandboxEnvironment() && (
+        <div className="flexRow alignItemsCenter widthMaxContent mBottom15">
+          <Switch
+            checked={isOpenSearch}
+            onClick={(checked, event) => {
+              event.stopPropagation();
+              handleSureSettings('isOpenSearch', !!checked ? 1 : 0, () => {
+                handleChangeAccountSettings({
+                  isOpenSearch: !!checked,
+                });
               });
-            });
-          }}
-        />
-        <Icon icon="search" className="Font22 textSecondary mLeft10" />
-        <span className="mLeft5 mRight10">{_l('超级搜索')}</span>
-      </div>
-      {!md.global.SysSettings.hideAIBasicFun && (
+            }}
+          />
+          <Icon icon="search" className="Font22 textSecondary mLeft10" />
+          <span className="mLeft5 mRight10">{_l('超级搜索')}</span>
+        </div>
+      )}
+      {!isSandboxEnvironment() && !md.global.SysSettings.hideAIBasicFun && (
         <div className="flexRow alignItemsCenter mBottom15">
           <Switch
             checked={isOpenMingoAI}

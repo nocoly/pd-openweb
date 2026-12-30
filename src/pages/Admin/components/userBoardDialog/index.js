@@ -1,9 +1,10 @@
 import React, { Component } from 'react';
 import _ from 'lodash';
 import moment from 'moment';
-import { UserHead, VerifyPasswordConfirm } from 'ming-ui';
-import { Checkbox, Modal } from 'ming-ui/antd-components';
-import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
+import { UserHead } from 'ming-ui';
+import { Checkbox, Flex, Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import useFunctionWrapComponent, { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import userController from 'src/api/user';
 import { getCurrentProject } from 'src/utils/services/project';
 import { downloadFile } from '../../util';
@@ -40,12 +41,13 @@ class UserBoardDialog extends Component {
       return alert(_l('请选择要导出的用户'), 2);
     }
 
-    this.props.onCancel();
-    VerifyPasswordConfirm.confirm({
+    this.props.openVerifyPasswordConfirm({
       allowNoVerify: false,
       isRequired: false,
       closeImageValidation: false,
       onOk: () => {
+        // 安全验证挂在批量导出弹层下，验证成功后才能关闭父弹层。
+        this.props.onCancel();
         var url = `${md.global.Config.AjaxApiUrl}download/exportProjectUserList`;
         let projectName = getCurrentProject(projectId, true).companyName || '';
         let date = moment().format('YYYYMMDDHHmmss');
@@ -87,7 +89,7 @@ class UserBoardDialog extends Component {
         <div className="userBoard pTop5 pBottom5">
           <div className="Font14 mBottom8">{_l('用户列表： 已选择 %0 个用户', selected.length)}</div>
           <div className="tableBox">
-            <table className="w100 usersTable" cellspacing="0">
+            <table className="w100 usersTable" cellSpacing="0">
               <thead>
                 <tr>
                   <th className="checkBox">
@@ -100,11 +102,11 @@ class UserBoardDialog extends Component {
                       }}
                     />
                   </th>
-                  <th width="20%">{_l('姓名/职位')}</th>
-                  <th width="15%">{_l('部门')}</th>
+                  <th width="23%">{_l('姓名/职位')}</th>
+                  <th width="19%">{_l('部门')}</th>
                   <th width="15%">{_l('工作地点')}</th>
                   <th>{_l('工作电话/手机')}</th>
-                  <th>{_l('邮箱')}</th>
+                  <th width="17%">{_l('邮箱')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -126,31 +128,28 @@ class UserBoardDialog extends Component {
                         />
                       </td>
                       <td>
-                        <table class="w100" style={{ tableLayout: 'fixed' }}>
-                          <tr>
-                            <td width="38px">
-                              <UserHead
-                                className="circle mRight8"
-                                user={{
-                                  userHead: avatar,
-                                  accountId: accountId,
-                                }}
-                                size={36}
-                                projectId={this.props.projectId}
-                              />
-                            </td>
-                            <td>
-                              <div className="name" title={fullname}>
-                                {fullname}
-
-                                {isDepartmentChargeUser && <span class="icon-ic-head Font16 mLeft5 chargeIcon"></span>}
-                              </div>
-                              <div className="job" title={user.job}>
-                                {user.job}
-                              </div>
-                            </td>
-                          </tr>
-                        </table>
+                        <Flex className="userIdentity" align="center" gap={8}>
+                          <UserHead
+                            className="circle"
+                            user={{
+                              userHead: avatar,
+                              accountId: accountId,
+                            }}
+                            size={36}
+                            projectId={this.props.projectId}
+                          />
+                          <div className="userInfo">
+                            <div className="name" title={fullname}>
+                              {fullname}
+                              {isDepartmentChargeUser && (
+                                <span className="icon-ic-head Font16 mLeft5 chargeIcon"></span>
+                              )}
+                            </div>
+                            <div className="job" title={user.job}>
+                              {user.job}
+                            </div>
+                          </div>
+                        </Flex>
                       </td>
 
                       <td>
@@ -168,7 +167,9 @@ class UserBoardDialog extends Component {
                       </td>
                       <td>
                         <div>
-                          <span>{user.contactPhone}</span>
+                          <span className="phone" title={user.contactPhone}>
+                            {user.contactPhone}
+                          </span>
                         </div>
                         <div>
                           {user.isPrivateMobile ? (
@@ -176,7 +177,9 @@ class UserBoardDialog extends Component {
                               *********
                             </span>
                           ) : user.mobilePhone ? (
-                            <span>{user.mobilePhone}</span>
+                            <span className="phone" title={user.mobilePhone}>
+                              {user.mobilePhone}
+                            </span>
                           ) : (
                             ''
                           )}
@@ -207,6 +210,10 @@ class UserBoardDialog extends Component {
   }
 }
 
+const UserBoardDialogWithOpeners = withOpeners(UserBoardDialog, {
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
+});
+
 export function useUserBoardDialog() {
-  return useFunctionWrapComponent(UserBoardDialog);
+  return useFunctionWrapComponent(UserBoardDialogWithOpeners);
 }

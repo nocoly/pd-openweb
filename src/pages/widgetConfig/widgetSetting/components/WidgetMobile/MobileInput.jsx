@@ -1,12 +1,13 @@
-import React, { Fragment, useEffect } from 'react';
+import React, { Fragment, useEffect, useRef } from 'react';
 import _ from 'lodash';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
 import { handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { updateConfig } from 'src/utils/domain/control/editorSetting';
 import { SettingItem } from '../../../styled';
+import { getBatchCheckboxStatus } from '../../batch';
 import SheetDealDataType from '../SheetDealDataType';
 
-const SCAN_CODE_CONFIG = [
+const getScanCodeConfig = () => [
   {
     text: _l('允许扫描条形码'),
     value: '1',
@@ -17,13 +18,40 @@ const SCAN_CODE_CONFIG = [
   },
 ];
 
-export default ({ data, onChange }) => {
+export default ({ data, onChange, batchActive = [], batchMode }) => {
   let { strDefault, advancedSetting = {} } = data;
   strDefault = strDefault || '00';
   const { scantype, dismanual = 0, getinput, getsave } = advancedSetting;
   const [disableAlbum] = strDefault.split('');
+  const scanCodeConfig = getScanCodeConfig();
+  const scanEnabledStatus = getBatchCheckboxStatus({
+    data,
+    batchActive,
+    batchMode,
+    isChecked: control => _.includes(['0', '1', '2'], _.get(control, 'advancedSetting.scantype')),
+  });
+  const dismanualStatus = getBatchCheckboxStatus({
+    data,
+    batchActive,
+    batchMode,
+    isChecked: control => _.get(control, 'advancedSetting.dismanual') === '1',
+  });
+  const disableAlbumStatus = getBatchCheckboxStatus({
+    data,
+    batchActive,
+    batchMode,
+    isChecked: control => (control.strDefault || '00')[0] === '1',
+  });
+  const normalizedControlId = useRef();
+  const hasNormalizedControl = useRef(false);
 
   useEffect(() => {
+    if (batchMode) return;
+    if (hasNormalizedControl.current && normalizedControlId.current === data.controlId) return;
+
+    hasNormalizedControl.current = true;
+    normalizedControlId.current = data.controlId;
+
     if (!_.includes(['0', '1', '2'], scantype)) {
       onChange({
         ...(dismanual || getinput || getsave
@@ -32,7 +60,7 @@ export default ({ data, onChange }) => {
         ...(data.strDefault ? { strDefault: updateConfig({ config: strDefault, value: 0, index: 0 }) } : {}),
       });
     }
-  }, [data.controlId]);
+  }, [batchMode, data, dismanual, getinput, getsave, onChange, scantype, strDefault]);
 
   return (
     <Fragment>
@@ -46,16 +74,23 @@ export default ({ data, onChange }) => {
             <i className="icon-help textTertiary Font16 pointer"></i>
           </Tooltip>
         </div>
-        {SCAN_CODE_CONFIG.map(i => {
+        {scanCodeConfig.map(i => {
+          const status = getBatchCheckboxStatus({
+            data,
+            batchActive,
+            batchMode,
+            isChecked: control => _.includes(['0', i.value], _.get(control, 'advancedSetting.scantype')),
+          });
           return (
-            <div className="labelWrap">
+            <div className="labelWrap" key={i.value}>
               <Checkbox
-                checked={_.includes(['0', i.value], scantype)}
+                checked={batchMode ? status.checked : _.includes(['0', i.value], scantype)}
+                indeterminate={status.indeterminate}
                 onChange={event => {
                   const checked = !event.target.checked;
                   let newScanType;
                   const filterValue = _.get(
-                    _.find(SCAN_CODE_CONFIG, o => o.value !== i.value),
+                    _.find(scanCodeConfig, o => o.value !== i.value),
                     'value',
                   );
 
@@ -65,16 +100,38 @@ export default ({ data, onChange }) => {
                     newScanType = scantype ? '0' : i.value;
                   }
 
-                  onChange({
-                    ...handleAdvancedSettingChange(data, {
-                      scantype: newScanType,
-                    }),
-                    strDefault: updateConfig({
-                      config: strDefault,
-                      value: +!checked,
-                      index: 1,
-                    }),
-                  });
+                  onChange(
+                    {
+                      ...handleAdvancedSettingChange(data, {
+                        scantype: newScanType,
+                      }),
+                      strDefault: updateConfig({
+                        config: strDefault,
+                        value: +!checked,
+                        index: 1,
+                      }),
+                    },
+                    {
+                      sourceData: {
+                        ...handleAdvancedSettingChange(data, {
+                          scantype: event.target.checked ? filterValue : i.value,
+                        }),
+                        strDefault: updateConfig({
+                          config: strDefault,
+                          value: +checked,
+                          index: 1,
+                        }),
+                      },
+                      batchPatch: {
+                        type: 'enumFlags',
+                        key: `scanType:${i.value}`,
+                        path: ['advancedSetting', 'scantype'],
+                        flag: i.value === '1' ? 'first' : 'second',
+                        values: { none: '', first: '1', second: '2', both: '0' },
+                        checked: event.target.checked,
+                      },
+                    },
+                  );
                 }}
                 size="small"
               >
@@ -84,19 +141,25 @@ export default ({ data, onChange }) => {
           );
         })}
       </SettingItem>
-      {_.includes(['0', '1', '2'], scantype) && (
+      {scanEnabledStatus.checked && (
         <SettingItem>
           <div className="settingItemTitle" style={{ fontWeight: 'normal' }}>
             {_l('选项')}
           </div>
           <div className="labelWrap">
             <Checkbox
-              checked={dismanual === '1'}
+              checked={batchMode ? dismanualStatus.checked : dismanual === '1'}
+              indeterminate={dismanualStatus.indeterminate}
               onChange={event =>
                 onChange(
                   handleAdvancedSettingChange(data, {
                     dismanual: String(+event.target.checked),
                   }),
+                  {
+                    sourceData: handleAdvancedSettingChange(data, {
+                      dismanual: String(+!event.target.checked),
+                    }),
+                  },
                 )
               }
               size="small"
@@ -106,22 +169,35 @@ export default ({ data, onChange }) => {
           </div>
           <div className="labelWrap">
             <Checkbox
-              checked={disableAlbum === '1'}
+              checked={batchMode ? disableAlbumStatus.checked : disableAlbum === '1'}
+              indeterminate={disableAlbumStatus.indeterminate}
               onChange={event =>
-                onChange({
-                  strDefault: updateConfig({
-                    config: strDefault,
-                    value: +event.target.checked,
-                    index: 0,
-                  }),
-                })
+                onChange(
+                  {
+                    strDefault: updateConfig({
+                      config: strDefault,
+                      value: +event.target.checked,
+                      index: 0,
+                    }),
+                  },
+                  {
+                    sourceData: {
+                      ...data,
+                      strDefault: updateConfig({
+                        config: strDefault,
+                        value: +!event.target.checked,
+                        index: 0,
+                      }),
+                    },
+                  },
+                )
               }
               size="small"
             >
               {_l('禁用相册')}
             </Checkbox>
           </div>
-          <SheetDealDataType data={data} onChange={onChange} />
+          <SheetDealDataType data={data} batchActive={batchActive} batchMode={batchMode} onChange={onChange} />
         </SettingItem>
       )}
     </Fragment>

@@ -253,6 +253,8 @@ export default class Search extends Component {
               appList={data.flowNodeAppDtos}
               selectNodeId={data.selectNodeId}
               selectNodeObj={data.selectNodeObj}
+              sandboxAppId={data.appId}
+              sandboxAppType={data.appType}
               onChange={selectNodeId => this.getNodeDetail(this.props, { selectNodeId })}
             />
             {this.renderFieldAndRule()}
@@ -621,6 +623,7 @@ export default class Search extends Component {
 
     return (
       <FilterAndSort
+        multipleSort={data.actionId === ACTION_ID.WORKSHEET_FIND}
         key={cacheKey}
         companyId={this.props.companyId}
         relationId={this.props.relationId}
@@ -638,7 +641,7 @@ export default class Search extends Component {
         sortText={
           _.includes([ACTION_ID.RECORD_UPDATE, ACTION_ID.RECORD_DELETE], data.actionId)
             ? _l('当查找到多个数据时，将按照以下排序规则获得第一条数据。')
-            : _l('当查找到多个数据时，将按照以下排序规则获得第一条数据。如果未设置规则，返回最近更新的一条数据')
+            : _l('当查找到多条数据时，按以下排序规则获取第一条数据。未设置排序规则时，返回最近创建的一条数据。')
         }
         filterEncryptCondition={_.includes(
           [ACTION_ID.WORKSHEET_FIND, ACTION_ID.RECORD_UPDATE, ACTION_ID.RECORD_DELETE],

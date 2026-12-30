@@ -45,6 +45,9 @@ function pickControl(control = {}) {
 function formatFormData(formData) {
   const result = {};
   formData.forEach(item => {
+    // 填写同表关联记录时，追加的源记录字段不能覆盖弹窗中正在编辑的字段。
+    if (item.fromMaster && Object.prototype.hasOwnProperty.call(result, item.controlId)) return;
+
     result[item.controlId] = pickControl(item);
   });
   return result;
@@ -172,7 +175,7 @@ export default function FreeFieldRunner({
           /\/+$/,
           '',
         )}/freefield?id=${iframeId}&type=${type}`}
-        frameborder="0"
+        frameBorder="0"
         style={{ width: '100%' }}
       ></iframe>
       {loadingForMask && <div className="loading" />}

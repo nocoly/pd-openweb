@@ -176,7 +176,7 @@ function APITable(props) {
                   >
                     {keys.map(o => {
                       return (
-                        <div className={`${o.key}`}>
+                        <div key={o.key} className={`${o.key}`}>
                           {o.render
                             ? o.render(item, selectedList, handleSelect, props.isCheckAll, props.notCheck)
                             : item[o.key]}

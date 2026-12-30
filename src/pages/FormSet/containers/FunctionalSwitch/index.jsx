@@ -29,6 +29,7 @@ const RANGE_POPOVER_ALIGN = { points: ['tr', 'tr'] };
 // "roleType": 0 //角色类型   0=所有人 100=管理员
 
 function FunctionalSwitch(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const { worksheetId, worksheetInfo } = props;
   const { views = [], projectId, appId } = worksheetInfo;
   const [show, setShow] = useState(false);
@@ -189,7 +190,7 @@ function FunctionalSwitch(props) {
           }
 
           if ([20, 30].includes(o.type) && o.state) {
-            return Modal.confirm({
+            return modal.confirm({
               title: <span className="Red">{_l('关闭%0', listConfigStr[o.type])}</span>,
               content: _l('关闭后，已经分享的链接将会失效无法访问'),
               onOk: () => {
@@ -250,6 +251,7 @@ function FunctionalSwitch(props) {
 
   return (
     <React.Fragment>
+      {contextHolder}
       {info.loading ? (
         <LoadDiv />
       ) : (
@@ -269,7 +271,7 @@ function FunctionalSwitch(props) {
                 ).length;
                 let noStatistics = statisticsNum <= 0;
                 return (
-                  <React.Fragment>
+                  <React.Fragment key={key}>
                     <h6 className="Font13 mTop24 textPrimary Bold">{o.txt}</h6>
                     <ul className="mTop12">
                       {o.list

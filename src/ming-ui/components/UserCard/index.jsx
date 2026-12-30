@@ -10,6 +10,7 @@ import { Popover, Tooltip } from 'ming-ui/antd-components';
 import GroupController from 'src/api/group';
 import UserController from 'src/api/user';
 import { maskValue } from 'src/utils/domain/account/profile';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { CHAT_EVENT } from 'src/utils/domain/chat/events';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { emitter } from 'src/utils/platform/browser/dom';
@@ -384,7 +385,11 @@ class UserCard extends React.Component {
       const portalValues = (data.portalValues || []).filter(l => l.value);
       const flag =
         isPortal || data.status === USER_STATUS.INACTIVE || type !== 1 || md.global.Account.isPortal || notContact;
-      const hideChat = md.global.SysSettings.forbidSuites.includes('6');
+      // OAuth 落地页不初始化 Socket，统一覆盖列表和选人弹窗中的名片入口。
+      const hideChat =
+        md.global.SysSettings.forbidSuites.includes('6') ||
+        isSandboxEnvironment() ||
+        /^\/oauthConfig\/[^/]+\/[^/]+\/?$/i.test(getPathWithoutSubPath(location.pathname));
 
       return (
         <BusinessCardWrap>

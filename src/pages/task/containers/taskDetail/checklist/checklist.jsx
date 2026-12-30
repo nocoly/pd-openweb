@@ -3,15 +3,16 @@ import { DragSource, DropTarget } from 'react-dnd';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
-import { Dropdown, Tooltip } from 'ming-ui/antd-components';
-import Textarea from 'ming-ui/components/Textarea';
+import { Dropdown, Input, Tooltip } from 'ming-ui/antd-components';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
+import SelectOnMountTextArea from '../SelectOnMountTextArea';
 import ChecklistItem from './checklistItem';
 import config from './common/config';
 import DragPreview from './common/dragPreview';
 import EmptyItem from './common/emptyItem';
 
 let root;
+const TEXTAREA_STYLE = { minHeight: 20 };
 
 function getNode(component) {
   return component && component.getNode ? component.getNode() : null;
@@ -96,6 +97,7 @@ let Checklist = class Checklist extends Component {
     this.state = {
       isEditName: false,
       checklistAdd: props.showAddItem,
+      checklistValue: '',
     };
   }
   /**
@@ -185,23 +187,26 @@ let Checklist = class Checklist extends Component {
         evt.preventDefault();
       }
 
-      const name = evt.currentTarget.value.trim();
+      const name = this.state.checklistValue.trim();
 
       if (name) {
         this.props.noDragIndexUpdate(-1);
         this.props.addItems(this.props.data.checkListId, name);
 
         if (evt.keyCode === 13) {
-          $(evt.currentTarget).val('').focus();
+          this.setState({ checklistValue: '' });
+          evt.currentTarget.focus();
         } else {
           this.setState({
             checklistAdd: false,
+            checklistValue: '',
           });
         }
       } else {
         this.props.noDragIndexUpdate(-1);
         this.setState({
           checklistAdd: false,
+          checklistValue: '',
         });
       }
     }
@@ -248,11 +253,11 @@ let Checklist = class Checklist extends Component {
               </span>
             </div>
             {this.state.isEditName ? (
-              <Textarea
-                minHeight={20}
+              <SelectOnMountTextArea
+                autoSize
+                style={TEXTAREA_STYLE}
                 maxLength={100}
                 defaultValue={data.name}
-                isSelect
                 spellCheck={false}
                 onKeyDown={evt => this.checklistNameUpdate(evt)}
                 onBlur={evt => this.checklistNameUpdate(evt)}
@@ -319,10 +324,14 @@ let Checklist = class Checklist extends Component {
               {this.state.checklistAdd && (
                 <div className="taskChecklistAdd flexRow bgColorPrimaryTransparent">
                   <span className="icon-task-status-no checklistItemStatus Font15" />
-                  <Textarea
+                  <Input.TextArea
+                    autoFocus
+                    autoSize
+                    variant="borderless"
                     className="bgColorPrimaryTransparent flex"
-                    minHeight={20}
-                    isFocus
+                    style={TEXTAREA_STYLE}
+                    value={this.state.checklistValue}
+                    onChange={event => this.setState({ checklistValue: event.target.value })}
                     onKeyDown={evt => this.checklistAdd(evt)}
                     onBlur={evt => this.checklistAdd(evt)}
                   />
@@ -337,6 +346,7 @@ let Checklist = class Checklist extends Component {
                   onClick={() => {
                     this.setState({
                       checklistAdd: true,
+                      checklistValue: '',
                     });
                     this.props.noDragIndexUpdate(this.props.index);
                   }}

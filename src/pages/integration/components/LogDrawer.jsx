@@ -4,18 +4,17 @@ import cx from 'classnames';
 import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
-import { ConfigProvider, DatePicker, Drawer, Select } from 'ming-ui/antd-components';
+import { ConfigProvider, Drawer, Select } from 'ming-ui/antd-components';
 import Oauth2Ajax from 'src/pages/workflow/api/oauth2';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import LogDialog from 'src/pages/integration/apiIntegration/ConnectWrap/content/TokenLog/LogDialog';
 import { TableWrap } from 'src/pages/integration/apiIntegration/style';
-
-const isCompleteDateRange = range =>
-  Array.isArray(range) && range.length === 2 && range.every(date => moment.isMoment(date) && date.isValid());
+import LogTimeRangePicker from 'src/pages/integration/components/LogTimeRangePicker';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const Wrap = styled.div`
   background: var(--color-background-primary);
-  padding: 30px 24px;
+  padding: 12px 24px 30px;
   width: 100%;
   max-width: 800px;
   margin: 0 auto;
@@ -123,10 +122,6 @@ const Wrap = styled.div`
       }
     }
   }
-  .filterTimeRange {
-    width: 300px;
-    min-width: 170px;
-  }
   .dropSearchType,
   .statusDropdown {
     width: 94px;
@@ -213,7 +208,11 @@ export default function (props) {
       title: _l('时间'),
       dataIndex: 'createDate',
       render: (text, record) => {
-        return <span className="textTertiary">{record.createdDate}</span>;
+        return (
+          <span className="textTertiary">
+            {formatProjectDate(record.createdDate, props.companyId, { timeFormat: 'HH:mm:ss' })}
+          </span>
+        );
       },
     },
     {
@@ -320,10 +319,10 @@ export default function (props) {
       styles={{ body: { padding: 0 } }}
     >
       <Wrap className="213 h100">
-        <div className="flexRow mTop12">
+        <div className="flexRow">
           <Select
             value={status}
-            className="statusDropdown mLeft10 Width200"
+            className="statusDropdown Width200"
             onChange={value => {
               if (status !== value) {
                 setState({
@@ -348,24 +347,20 @@ export default function (props) {
               },
             ]}
           />
-          <DatePicker.RangePicker
-            allowClear
-            className="filterTimeRange mLeft10"
-            disabledDate={current => current && current.isBefore(moment().subtract(6, 'months'), 'day')}
-            format="YYYY/MM/DD HH:mm"
-            inputReadOnly
-            needConfirm
-            placeholder={[_l('开始时间'), _l('结束时间')]}
-            showNow={false}
-            showTime={{ format: 'HH:mm' }}
-            value={isCompleteDateRange(time) ? time : null}
-            onChange={range => {
-              setState({ time: isCompleteDateRange(range) ? range : ['', ''], pageIndex: 1, isAll: false });
-            }}
+          <LogTimeRangePicker
+            projectId={props.companyId}
+            value={time}
+            onChange={time => setState({ time, pageIndex: 1, isAll: false })}
           />
         </div>
         {renderCon()}
-        {show && <LogDialog logInfo={list.find(o => o.id === id) || {}} onCancel={() => setState({ show: false })} />}
+        {show && (
+          <LogDialog
+            projectId={props.companyId}
+            logInfo={list.find(o => o.id === id) || {}}
+            onCancel={() => setState({ show: false })}
+          />
+        )}
       </Wrap>
     </Drawer>
   );

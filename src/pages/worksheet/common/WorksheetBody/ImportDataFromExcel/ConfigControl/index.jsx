@@ -4,11 +4,13 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import filterXSS from 'xss';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
-import { Button, Checkbox, Modal, Notification, Popover, Select, Tooltip } from 'ming-ui/antd-components';
+import { Button, Checkbox, Flex, Input, Modal, Popover, Select, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import sheetAjax from 'src/api/worksheet';
+import { useWorksheetConfirm } from 'worksheet/hooks/useWorksheetConfirm';
 import { getIconByType } from 'src/utils/domain/control/metadata';
 import { ALL_SYS } from 'src/utils/domain/control/widget';
-import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
+import { isUnauthorizedError } from 'src/utils/services/request/error';
 import { replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
 import DropDownItem from './DropDownItem';
 import './index.less';
@@ -25,29 +27,36 @@ const handleEnumText = {
   2: _l('覆盖'),
   3: _l('仅更新'),
 };
-export default class ConfigControl extends Component {
+class ConfigControl extends Component {
   static propTypes = {
     appId: PropTypes.string,
     worksheetId: PropTypes.string,
     isFromRelateRecord: PropTypes.bool,
     onSave: PropTypes.func,
     onCancel: PropTypes.func,
+    onError: PropTypes.func,
     onReset: PropTypes.func,
+    token: PropTypes.string,
     selectRow: PropTypes.object,
     onPrevious: PropTypes.func,
     importSheetInfo: PropTypes.object,
-    token: PropTypes.string,
     filePath: PropTypes.string,
+    fileName: PropTypes.string,
+    fileId: PropTypes.string,
     fileKey: PropTypes.string,
     isCharge: PropTypes.bool,
     hideControlIds: PropTypes.array,
     extendOptions: PropTypes.object,
+    template: PropTypes.object,
+    templateSaving: PropTypes.bool,
+    onTemplateSave: PropTypes.func,
   };
 
   constructor(props) {
     super(props);
     this.state = {
       loading: true, // 获取控件信息
+      importing: false,
       worksheetControls: [], // 工作表控件
       workSheetProjectId: '', // 工作表所属网络id
       controlMapping: [], // 工作表控件映射 controlId: columnNumber
@@ -69,6 +78,9 @@ export default class ConfigControl extends Component {
       showStar: [], // 依据字段无映射时星号
       errorSkip: [], // 跳过错误数据
       showErrorSkip: false,
+      templateName: props.template?.name || props.fileName?.replace(/\.[^.]+$/, '').slice(0, 50) || '',
+      allowEditMapping: props.template?.allowEditMapping ?? false,
+      allowEditConfig: props.template?.allowEditConfig ?? false,
       // 用户匹配字段
       userControls: [
         {
@@ -154,7 +166,7 @@ export default class ConfigControl extends Component {
       // 支持把记录ID作为映射
       controls.unshift({ ...recordObj, text: recordObj.label });
 
-      // 把标题作为关联字段默认映射
+      // 已有模板仅回显保存值，普通导入和新建模板才自动匹配关联字段。
       for (const control of worksheetControls.filter(item => item.dataSource == worksheetId)) {
         const mapping = controlMapping.find(item => item.ControlId == control.controlId);
         if (!mapping) continue;
@@ -163,7 +175,7 @@ export default class ConfigControl extends Component {
 
         if (sourceControlId) {
           control.sourceConfig = sourceControlId;
-        } else {
+        } else if (!this.props.template) {
           // 模糊匹配映射字段
           const arr = (mapping.ColumnName || '').split('-');
           const suffix = arr[arr.length - 1].toLowerCase();
@@ -200,7 +212,7 @@ export default class ConfigControl extends Component {
    * 处理init数据
    */
   async disposeInitSource(data) {
-    const { isCharge, appId, worksheetId, selectRow, isFromRelateRecord } = this.props;
+    const { isCharge, appId, worksheetId, selectRow, isFromRelateRecord, template } = this.props;
     const { relateSource, userControls, departmentControls } = this.state;
     const controlMapping = [];
     const relateArr = [];
@@ -231,10 +243,11 @@ export default class ConfigControl extends Component {
       const exact = [],
         like = [],
         relations = [];
-      let matchId = _.includes([26, 27], type) ? 'name' : '';
+      let matchId = !template && _.includes([26, 27], type) ? 'name' : '';
 
-      for (const cell of selectRow.cells) {
-        const { value } = cell;
+      // 已有模板只回填保存的映射，未配置的字段保持未映射。
+      for (const cell of template ? [] : selectRow.cells) {
+        const value = cell.value == null ? '' : String(cell.value);
 
         // 成员、部门字段默认匹配
         const isExternal = type === 26 && advancedSetting && advancedSetting.usertype == '2';
@@ -322,17 +335,34 @@ export default class ConfigControl extends Component {
       accountId: md.global.Account.accountId,
     };
 
-    const configData = await window.mdyAPI('', '', requestData, {
-      ajaxOptions: {
-        type: 'GET',
-        url: `${md.global.Config.WorksheetDownUrl}/ExportExcel/GetConfig`,
-      },
-      customParseResponse: true,
-    });
+    const configData = template
+      ? {
+          resultCode: 1,
+          data: {
+            errorSkip: template.errorSkip || [],
+            edited: !template.allowEditConfig,
+            tigger: !!template.tigger,
+            repeatConfig: _.cloneDeep(template.repeatConfig),
+            configs: _.cloneDeep(template.cellConfigs || []),
+          },
+        }
+      : await window.mdyAPI('', '', requestData, {
+          ajaxOptions: {
+            type: 'GET',
+            url: `${md.global.Config.WorksheetDownUrl}/ExportExcel/GetConfig`,
+          },
+          customParseResponse: true,
+        });
 
     // 获取先前保存的导入配置
     let configObjState = {
-      errorSkip: configData.data.errorSkip,
+      errorSkip:
+        this.props.onTemplateSave || template
+          ? Array.from({ length: 8 }, (_, index) => ({
+              key: index + 1,
+              value: !!configData.data.errorSkip?.find(item => item.key === index + 1)?.value,
+            }))
+          : configData.data.errorSkip,
       edited: configData.data.edited,
     };
 
@@ -342,7 +372,7 @@ export default class ConfigControl extends Component {
 
       configObjState = Object.assign({}, configObjState, {
         tigger,
-        repeatRecord: !isFromRelateRecord && repeatConfig.controlIds?.length ? true : false,
+        repeatRecord: !!((template || !isFromRelateRecord) && repeatConfig.controlIds?.length),
         showStar: repeatConfig.controlIds || [],
       });
 
@@ -350,21 +380,38 @@ export default class ConfigControl extends Component {
         const editItem = _.find(configs, configItem => configItem.controlId === item.ControlId) || {};
 
         if (editItem.controlId) {
+          if (template) {
+            item.ColumnNum = editItem.columnNum + 1;
+            item.ColumnName = editItem.columnName || selectRow.cells[editItem.columnNum]?.value || '';
+            if (editItem.orderNumber != null) item.orderNumber = editItem.orderNumber;
+          }
+
           // 关联表字段
-          item.sourceConfig = editItem.sourceConfig;
+          item.sourceConfig = editItem.sourceConfig || item.sourceConfig;
 
           // 选项字段
           item.isAddOption = editItem.isAddOption;
 
           const control = data.template.controls.find(control => control.controlId == item.ControlId);
-          if (control && _.includes([29, 35], control.type)) control.sourceConfig = editItem.sourceConfig.controlId;
+
+          if (template && control) {
+            control.columnNum = item.ColumnNum;
+            control.columnName = item.ColumnName;
+          }
+
+          if (control && _.includes([29, 35], control.type)) control.sourceConfig = editItem.sourceConfig?.controlId;
 
           // 成员、部门字段默认匹配映射字段
           const { type, advancedSetting } = item;
           const isExternal = type === 26 && advancedSetting && advancedSetting.usertype == '2';
 
-          if (_.includes([26, 27], type) && !isExternal && editItem.sourceConfig.controlId) {
+          if (_.includes([26, 27], type) && !isExternal && editItem.sourceConfig?.controlId) {
             item.matchId = editItem.sourceConfig.controlId;
+            if (control && _.includes([26, 27], control.type)) control.matchId = item.matchId;
+          }
+
+          if (template && editItem.matchId) {
+            item.matchId = editItem.matchId;
             if (control && _.includes([26, 27], control.type)) control.matchId = item.matchId;
           }
         }
@@ -376,7 +423,7 @@ export default class ConfigControl extends Component {
           .filter(item => _.includes(repeatConfig.controlIds, item.controlId))
           .map(item => item.controlName)
           .join('、'),
-        handleEnum: repeatConfig.handleEnum,
+        handleEnum: repeatConfig.handleEnum || 1,
       };
     }
 
@@ -464,7 +511,6 @@ export default class ConfigControl extends Component {
    * 开始导入
    */
   beginImport = controlMappingFilter => {
-    if (this.request) return;
     (async () => {
       const { isCharge } = this.props;
       const { tigger, repeatConfig, repeatRecord, worksheetControls, edited, controlMapping, relateSource } =
@@ -544,7 +590,7 @@ export default class ConfigControl extends Component {
         }</span>`;
       }
 
-      Modal.confirm({
+      this.props.openConfirm({
         title: _l('数据导入确认'),
         content: (
           <div className="Font14">
@@ -613,6 +659,8 @@ export default class ConfigControl extends Component {
     const {
       token,
       filePath,
+      fileName,
+      fileId,
       fileKey,
       worksheetId,
       appId,
@@ -620,6 +668,7 @@ export default class ConfigControl extends Component {
       importSheetInfo,
       onSave,
       onCancel,
+      onError,
       onReset,
       extendOptions,
     } = this.props;
@@ -644,10 +693,15 @@ export default class ConfigControl extends Component {
       });
     }
 
+    this.request = true;
+    this.setState({ importing: true });
+
     const requestData = {
       ...extendOptions,
       token,
       filePath,
+      fileName,
+      fileId,
       workSheetId: worksheetId,
       appId,
       accountId: md.global.Account.accountId,
@@ -659,10 +713,10 @@ export default class ConfigControl extends Component {
       repeatConfig: repeatRecord ? repeatConfig : null,
       tigger,
       errorSkip,
+      ...(this.props.template ? { templateId: this.props.template.id } : {}),
     };
 
-    this.request = true;
-    this.setState({ importing: true });
+    let succeeded = false;
 
     try {
       onSave(fileKey);
@@ -671,33 +725,112 @@ export default class ConfigControl extends Component {
         customParseResponse: true,
       });
 
-      if (result?.status !== 1) {
-        Notification.close(fileKey);
+      if (result?.status === 2 && result.message === 'NoPermission' && onReset) {
+        if (onError) onError('');
         alert(_l('导入失败，请稍后重试'), 2);
-        if (result?.status === 2 && result.message === 'NoPermission') {
-          onReset?.();
-        }
-
+        onReset();
         return;
       }
 
-      onCancel();
+      if (result?.status !== 1 && result?.resultCode !== 1) {
+        throw new Error(result?.message || result?.exception || _l('导入失败，请稍后重试'));
+      }
+
+      succeeded = true;
     } catch (error) {
-      Notification.close(fileKey);
-      alertIfNotUnauthorized(error, _l('导入失败，请稍后重试'), 2);
+      const message = isUnauthorizedError(error)
+        ? ''
+        : error?.data?.message || error?.data?.exception || error?.message || _l('导入失败，请稍后重试');
+      if (onError) onError(message);
+      else if (message) alert(message, 2);
     } finally {
       this.request = false;
       this.setState({ importing: false });
     }
+
+    if (succeeded) onCancel();
+  };
+
+  saveTemplate = async () => {
+    const { template, fileName, fileKey, fileSize, selectRow, importSheetInfo, worksheetId, appId, onTemplateSave } =
+      this.props;
+    const {
+      templateName,
+      controlMapping,
+      repeatRecord,
+      repeatConfig,
+      tigger,
+      errorSkip,
+      allowEditMapping,
+      allowEditConfig,
+    } = this.state;
+
+    if (!templateName.trim()) {
+      alert(_l('请输入模板名称'), 2);
+      return;
+    }
+
+    const cellConfigs = controlMapping
+      .filter(item => item.ColumnNum)
+      .map(item => ({
+        columnNum: item.ColumnNum - 1,
+        columnName: item.ColumnName,
+        controlId: item.ControlId,
+        sourceConfig: item.sourceConfig,
+        matchId: item.matchId,
+        isAddOption: !!item.isAddOption,
+        ...(item.orderNumber != null ? { orderNumber: item.orderNumber } : {}),
+      }));
+
+    if (
+      repeatRecord &&
+      repeatConfig.controlIds.includes(recordObj.value) &&
+      this.hasRecordId.columnNumber !== undefined
+    ) {
+      cellConfigs.push({
+        columnNum: this.hasRecordId.columnNumber,
+        columnName: recordObj.label,
+        controlId: recordObj.value,
+      });
+    }
+
+    if (!cellConfigs.length) {
+      alert(_l('请至少设置一个字段映射'), 2);
+      return;
+    }
+
+    const headers = [...selectRow.cells].sort((a, b) => a.columnNumber - b.columnNumber).map(item => item.value);
+    await onTemplateSave({
+      worksheetId,
+      appId,
+      id: template?.id || '',
+      name: templateName.trim(),
+      fileKey: fileKey || template?.fileKey,
+      fileName: fileName || template?.fileName,
+      fileSize: fileSize || template?.fileSize,
+      sheetNumber: importSheetInfo.sheetNumber,
+      sheetName: importSheetInfo.sheetName,
+      titleNumber: selectRow.rowNumber,
+      headers,
+      cellConfigs,
+      repeatConfig: repeatRecord ? repeatConfig : null,
+      tigger,
+      errorSkip,
+      allowEditMapping,
+      allowEditConfig,
+      enabled: template?.enabled ?? true,
+    });
   };
 
   /**
    * 保存配置
    */
   saveConfig = () => {
+    if (this.props.template && !this.props.onTemplateSave) return;
+
     const { worksheetId } = this.props;
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('保存导入配置'),
       content: (
         <div className="Font14">
@@ -784,8 +917,18 @@ export default class ConfigControl extends Component {
    */
   renderFooter() {
     const { onPrevious, isCharge, isFromRelateRecord } = this.props;
-    const { repeatRecord, tigger, repeatConfig, fieldsList, controlMapping, edited, errorSkip, showErrorSkip } =
-      this.state;
+    const {
+      repeatRecord,
+      tigger,
+      repeatConfig,
+      fieldsList,
+      controlMapping,
+      edited,
+      errorSkip,
+      showErrorSkip,
+      allowEditMapping,
+      allowEditConfig,
+    } = this.state;
     const controlMappingFilter = controlMapping.filter(item => item.ColumnNum) || [];
     const skipSize = errorSkip.filter(item => item.value).length;
     const list = [
@@ -803,183 +946,179 @@ export default class ConfigControl extends Component {
       7: { text: _l('人员'), desc: _l('未匹配或匹配到多个') },
       8: { text: _l('关联记录'), desc: _l('未匹配或匹配到多个') },
     };
-    return (
-      <div className="flexRow mTop16">
-        <div>
-          <div className="flexRow minHeight36" style={{ alignItems: 'center' }}>
-            {(!repeatRecord && !isCharge && edited) || isFromRelateRecord ? null : (
+    const isTemplateEditor = !!this.props.onTemplateSave;
+    const isTemplateImport = !!this.props.template && !isTemplateEditor;
+    const submitting = isTemplateEditor ? !!this.props.templateSaving : this.state.importing;
+    const configDisabled = isTemplateImport
+      ? !this.props.template.allowEditConfig
+      : !isTemplateEditor && !isCharge && edited;
+    const configControls = (
+      <div>
+        <div className="flexRow minHeight36" style={{ alignItems: 'center' }}>
+          {(!this.props.template && !isTemplateEditor && !repeatRecord && !isCharge && edited) ||
+          (isFromRelateRecord && !isTemplateImport) ? null : (
+            <Checkbox
+              checked={repeatRecord}
+              disabled={configDisabled}
+              onChange={event => {
+                const checked = !event.target.checked;
+
+                if (fieldsList.length) {
+                  this.setState({
+                    repeatRecord: !checked,
+                    showStar: !checked ? repeatConfig.controlIds : [],
+                  });
+                } else {
+                  alert(_l('不存在有效的依据字段'), 2);
+                }
+              }}
+            >
+              {_l('识别重复记录')}
+            </Checkbox>
+          )}
+
+          {repeatRecord && (
+            <Fragment>
+              <Select
+                className="mLeft8"
+                style={{ width: 100 }}
+                placement="topLeft"
+                popupMatchSelectWidth={180}
+                options={list}
+                value={repeatConfig.handleEnum}
+                disabled={configDisabled}
+                onChange={handleEnum =>
+                  this.setState({ repeatConfig: Object.assign({}, repeatConfig, { handleEnum }) })
+                }
+              />
+              <div className="mLeft8 textPrimary">{_l('依据字段')}</div>
+
+              <Select
+                className="mLeft8"
+                style={{ width: 240 }}
+                mode="multiple"
+                value={repeatConfig.controlIds}
+                options={fieldsList}
+                disabled={configDisabled}
+                placement="topLeft"
+                placeholder={_l('请选择')}
+                notFoundContent={_l('暂无可选字段')}
+                showPopupSearch
+                optionFilterProp="label"
+                maxCount={5}
+                maxTagCount="responsive"
+                labelRender={({ value }) =>
+                  _.find(fieldsList, item => item.value === value)?.label || _l('无权限或已删除')
+                }
+                onChange={controlIds => {
+                  this.setState({
+                    repeatConfig: Object.assign({}, repeatConfig, {
+                      controlIds,
+                      controlName: fieldsList
+                        .filter(item => _.includes(controlIds, item.value))
+                        .map(o => o.label)
+                        .join('、'),
+                    }),
+                    showStar: controlIds,
+                  });
+                }}
+              />
+
+              <Tooltip
+                title={_l(
+                  '支持的字段类型：文本、电话、邮箱、证件、自动编号、记录ID、成员(单选)。选择多个字段时需同时匹配("且"关系)，最多支持5个字段',
+                )}
+              >
+                <i className="icon-help textTertiary Font16 mLeft8 LineHeight36" />
+              </Tooltip>
+            </Fragment>
+          )}
+        </div>
+        <div className="flexRow minHeight36" style={{ alignItems: 'center' }}>
+          {this.props.template || isTemplateEditor || skipSize || isCharge || !edited ? (
+            <Fragment>
               <Checkbox
-                checked={repeatRecord}
-                disabled={!isCharge && edited}
+                disabled={configDisabled}
+                checked={!!skipSize}
                 onChange={event => {
                   const checked = !event.target.checked;
-
-                  if (fieldsList.length) {
-                    this.setState({
-                      repeatRecord: !checked,
-                      showStar: !checked ? repeatConfig.controlIds : [],
-                    });
-                  } else {
-                    alert(_l('不存在有效的依据字段'), 2);
-                  }
+                  return this.setState({
+                    errorSkip: errorSkip.map(item => ({ ...item, value: !checked })),
+                  });
                 }}
               >
-                {_l('识别重复记录')}
+                {_l('跳过错误数据')}
               </Checkbox>
-            )}
-
-            {repeatRecord && (
-              <Fragment>
-                <Select
-                  className="mLeft8"
-                  style={{ width: 100 }}
+              <Tooltip
+                title={
+                  <span>{_l('未勾选时，对于错误的数据仅跳过错误字段，其他字段仍然导入。勾选后将跳过整行数据。')}</span>
+                }
+              >
+                <i className="icon-help textTertiary Font16 mLeft5" />
+              </Tooltip>
+              {!!skipSize && (
+                <Popover
+                  open={showErrorSkip}
+                  trigger="click"
                   placement="topLeft"
-                  popupMatchSelectWidth={180}
-                  options={list}
-                  value={repeatConfig.handleEnum}
-                  disabled={!isCharge && edited}
-                  onChange={handleEnum =>
-                    this.setState({ repeatConfig: Object.assign({}, repeatConfig, { handleEnum }) })
-                  }
-                />
-                <div className="mLeft8 textPrimary">{_l('依据字段')}</div>
-
-                <Select
-                  className="mLeft8"
-                  style={{ width: 240 }}
-                  mode="multiple"
-                  value={repeatConfig.controlIds}
-                  options={fieldsList}
-                  disabled={!isCharge && edited}
-                  placement="topLeft"
-                  placeholder={_l('请选择')}
-                  notFoundContent={_l('暂无可选字段')}
-                  showPopupSearch
-                  optionFilterProp="label"
-                  maxCount={5}
-                  maxTagCount="responsive"
-                  labelRender={({ value }) =>
-                    _.find(fieldsList, item => item.value === value)?.label || _l('无权限或已删除')
-                  }
-                  onChange={controlIds => {
-                    this.setState({
-                      repeatConfig: Object.assign({}, repeatConfig, {
-                        controlIds,
-                        controlName: fieldsList
-                          .filter(item => _.includes(controlIds, item.value))
-                          .map(o => o.label)
-                          .join('、'),
-                      }),
-                      showStar: controlIds,
-                    });
+                  styles={ERROR_SKIP_POPOVER_STYLES}
+                  onOpenChange={open => {
+                    if (!open || !configDisabled) {
+                      this.setState({ showErrorSkip: open });
+                    }
                   }}
-                />
-
-                <Tooltip
-                  title={_l(
-                    '支持的字段类型：文本、电话、邮箱、证件、自动编号、记录ID、成员(单选)。选择多个字段时需同时匹配("且"关系)，最多支持5个字段',
-                  )}
-                >
-                  <i className="icon-help textTertiary Font16 mLeft8 LineHeight36" />
-                </Tooltip>
-              </Fragment>
-            )}
-          </div>
-          <div className="flexRow minHeight36" style={{ alignItems: 'center' }}>
-            {!skipSize && !isCharge && edited ? null : (
-              <Fragment>
-                <Checkbox
-                  disabled={!isCharge && edited}
-                  checked={!!skipSize}
-                  onChange={event => {
-                    const checked = !event.target.checked;
-                    return this.setState({
-                      errorSkip: errorSkip.map(item => {
-                        item.value = !checked;
-                        return item;
-                      }),
-                    });
-                  }}
-                >
-                  {_l('跳过错误数据')}
-                </Checkbox>
-                <Tooltip
-                  title={
-                    <span>
-                      {_l('未勾选时，对于错误的数据仅跳过错误字段，其他字段仍然导入。勾选后将跳过整行数据。')}
-                    </span>
-                  }
-                >
-                  <i className="icon-help textTertiary Font16 mLeft5" />
-                </Tooltip>
-                {!!skipSize && (
-                  <Popover
-                    open={showErrorSkip}
-                    trigger="click"
-                    placement="topLeft"
-                    styles={ERROR_SKIP_POPOVER_STYLES}
-                    onOpenChange={open => {
-                      if (!open || isCharge || !edited) {
-                        this.setState({ showErrorSkip: open });
-                      }
-                    }}
-                    content={
-                      <div>
-                        <div className="Font14 bold">{_l('设置')}</div>
-                        <div className="mTop5">{_l('当数据中存在以下所选错误时，将放弃此行数据导入')}</div>
-                        <div className="flexRow mTop10" style={{ alignItems: 'center' }}>
+                  content={
+                    <div>
+                      <div className="Font14 bold">{_l('设置')}</div>
+                      <div className="mTop5">{_l('当数据中存在以下所选错误时，将放弃此行数据导入')}</div>
+                      <div className="flexRow mTop10" style={{ alignItems: 'center' }}>
+                        <Checkbox
+                          disabled={configDisabled}
+                          checked={!!skipSize}
+                          indeterminate={!!skipSize && skipSize !== errorSkip.length}
+                          onChange={event => {
+                            const checked = !event.target.checked;
+                            return this.setState({
+                              errorSkip: errorSkip.map(item => ({ ...item, value: !checked })),
+                            });
+                          }}
+                        >
+                          {_l('全选') + `（${skipSize}/${errorSkip.length}）`}
+                        </Checkbox>
+                      </div>
+                      {errorSkip.map(o => (
+                        <div key={o.key} className="flexRow mTop10" style={{ alignItems: 'center' }}>
                           <Checkbox
-                            checked={!!skipSize}
-                            indeterminate={!!skipSize && skipSize !== errorSkip.length}
+                            disabled={configDisabled}
+                            checked={o.value}
                             onChange={event => {
                               const checked = !event.target.checked;
                               return this.setState({
-                                errorSkip: errorSkip.map(item => {
-                                  item.value = !checked;
-                                  return item;
-                                }),
+                                errorSkip: errorSkip.map(item =>
+                                  item.key === o.key ? { ...item, value: !checked } : item,
+                                ),
                               });
                             }}
                           >
-                            {_l('全选') + `（${skipSize}/${errorSkip.length}）`}
+                            {ERROR_SKIP[o.key].text}
                           </Checkbox>
+                          <div className="mLeft20 textTertiary">{ERROR_SKIP[o.key].desc}</div>
                         </div>
-                        {errorSkip.map(o => (
-                          <div key={o.key} className="flexRow mTop10" style={{ alignItems: 'center' }}>
-                            <Checkbox
-                              checked={o.value}
-                              onChange={event => {
-                                const checked = !event.target.checked;
-                                return this.setState({
-                                  errorSkip: errorSkip.map(item => {
-                                    if (item.key === o.key) {
-                                      item.value = !checked;
-                                    }
-
-                                    return item;
-                                  }),
-                                });
-                              }}
-                            >
-                              {ERROR_SKIP[o.key].text}
-                            </Checkbox>
-                            <div className="mLeft20 textTertiary">{ERROR_SKIP[o.key].desc}</div>
-                          </div>
-                        ))}
-                      </div>
-                    }
-                  >
-                    <div className="mLeft5 colorPrimary hoverColorPrimaryDark pointer">
-                      {skipSize === errorSkip.length ? _l('全部') : `(${skipSize}/${errorSkip.length})`}
+                      ))}
                     </div>
-                  </Popover>
-                )}
-              </Fragment>
-            )}
-            {!tigger && !isCharge && edited ? null : (
+                  }
+                >
+                  <div className="mLeft5 colorPrimary hoverColorPrimaryDark pointer">
+                    {skipSize === errorSkip.length ? _l('全部') : `(${skipSize}/${errorSkip.length})`}
+                  </div>
+                </Popover>
+              )}
+            </Fragment>
+          ) : null}
+          {this.props.template || isTemplateEditor || tigger || isCharge || !edited ? (
+            <Flex align="center" gap={20} className={!skipSize && !isCharge && edited ? '' : 'mLeft20'}>
               <Checkbox
-                className={!skipSize && !isCharge && edited ? '' : 'mLeft20'}
-                disabled={!isCharge && edited}
+                disabled={configDisabled}
                 checked={tigger}
                 onChange={event =>
                   this.setState({
@@ -989,42 +1128,61 @@ export default class ConfigControl extends Component {
               >
                 {_l('触发工作流')}
               </Checkbox>
-            )}
+              {isTemplateEditor && (
+                <Checkbox
+                  checked={!allowEditMapping && !allowEditConfig}
+                  onChange={event =>
+                    this.setState({ allowEditMapping: !event.target.checked, allowEditConfig: !event.target.checked })
+                  }
+                >
+                  {_l('不允许用户修改默认配置')}
+                </Checkbox>
+              )}
+            </Flex>
+          ) : null}
 
-            {isCharge && (
-              <span
-                className="Hand colorPrimary hoverColorPrimaryLight mLeft20"
-                style={{ height: 18 }}
-                onClick={() => this.saveConfig()}
-              >
-                {_l('保存导入配置')}
-              </span>
-            )}
-          </div>
+          {isCharge && !isTemplateEditor && !isTemplateImport && (
+            <span
+              className="Hand colorPrimary hoverColorPrimaryLight mLeft20"
+              style={{ height: 18 }}
+              onClick={() => this.saveConfig()}
+            >
+              {_l('保存导入配置')}
+            </span>
+          )}
         </div>
+      </div>
+    );
+    const importButtons = (
+      <div className="flexRow">
+        {!(isTemplateEditor && this.props.template?.id) && (
+          <Button color="default" variant="filled" className="mRight16" disabled={submitting} onClick={onPrevious}>
+            {_l('上一步')}
+          </Button>
+        )}
+        <Button
+          type="primary"
+          loading={submitting}
+          disabled={!controlMappingFilter.length}
+          onClick={() => (isTemplateEditor ? this.saveTemplate() : this.beginImport(controlMappingFilter))}
+        >
+          {isTemplateEditor ? _l('保存') : isTemplateImport ? _l('导入') : _l('开始导入')}
+        </Button>
+      </div>
+    );
 
+    return isTemplateImport ? (
+      <Flex vertical justify="space-between" className="h100">
+        {configControls}
+        <Flex justify="end">{importButtons}</Flex>
+      </Flex>
+    ) : (
+      <div className="flexRow mTop16">
+        {configControls}
         <div className="flex" />
         <div className="flexColumn">
           <div className="flex" />
-          <div className="flexRow">
-            <Button
-              color="default"
-              variant="filled"
-              className="mRight16"
-              disabled={this.state.importing}
-              onClick={onPrevious}
-            >
-              {_l('上一步')}
-            </Button>
-            <Button
-              type="primary"
-              loading={this.state.importing}
-              disabled={!controlMappingFilter.length}
-              onClick={() => this.beginImport(controlMappingFilter)}
-            >
-              {_l('开始导入')}
-            </Button>
-          </div>
+          {importButtons}
         </div>
       </div>
     );
@@ -1095,7 +1253,8 @@ export default class ConfigControl extends Component {
       const defaultItem = controls.find(item => item.attribute == 1) || {};
       const currentSourceConfig =
         (_.find(controlMapping, o => o.ControlId === controlItem.controlId) || {}).sourceConfig || {};
-      const currentMatchControlId = currentSourceConfig.controlId || defaultItem.value;
+      const currentMatchControlId =
+        currentSourceConfig.controlId || (this.props.template ? undefined : defaultItem.value);
       return (
         <div className="flexRow relateBox">
           <Icon className="Font16 textTertiary" icon={getIconByType(controlItem.type)} />
@@ -1162,7 +1321,7 @@ export default class ConfigControl extends Component {
   }
 
   render() {
-    const { onCancel, isCharge } = this.props;
+    const { onCancel, isCharge, template, onTemplateSave } = this.props;
     const {
       dropDownData,
       controlMapping,
@@ -1173,8 +1332,30 @@ export default class ConfigControl extends Component {
       userControls,
       departmentControls,
       relateSource,
+      templateName,
     } = this.state;
-    const isHiddenConfig = edited && !isCharge;
+
+    if (template && !onTemplateSave) {
+      return (
+        <Modal
+          rootClassName="workConfigControl"
+          open
+          mask={{ closable: false }}
+          keyboard
+          width={960}
+          styles={{ container: { height: 560 } }}
+          title={_l('数据导入 - 导入配置')}
+          footer={null}
+          onCancel={onCancel}
+        >
+          {loading ? <LoadDiv className="mTop32" /> : this.renderFooter()}
+        </Modal>
+      );
+    }
+
+    const isHiddenConfig = !!template && !isCharge ? !template.allowEditConfig : edited && !isCharge;
+    const mappingLocked = !!template && !isCharge && !template.allowEditMapping;
+    const isHiddenMappingOptions = template ? mappingLocked : isHiddenConfig;
     return (
       <Modal
         rootClassName="workConfigControl"
@@ -1183,11 +1364,35 @@ export default class ConfigControl extends Component {
         keyboard
         width={960}
         styles={{ container: { height: 560 } }}
-        title={_l('数据导入 - 建立映射（3/3）')}
+        title={
+          onTemplateSave ? (
+            <Flex vertical gap={4}>
+              <span>{template?.id ? _l('编辑导入模板') : _l('设置模板映射和导入配置')}</span>
+              <span className="Font12 Normal textTertiary">{_l('用户使用模板导入时，将按照设置的映射方案导入')}</span>
+            </Flex>
+          ) : (
+            _l('数据导入 - 建立映射（3/3）')
+          )
+        }
         footer={null}
         onCancel={onCancel}
       >
         <div className="flexColumn h100">
+          {!!onTemplateSave && (
+            <Flex align="center" gap={12} className="templateNameRow">
+              <Flex component="label" htmlFor="importTemplateName" align="center" gap={4}>
+                <span className="colorError Red">*</span>
+                <span>{_l('模板名称')}</span>
+              </Flex>
+              <Input
+                id="importTemplateName"
+                className="templateNameInput"
+                value={templateName}
+                maxLength={50}
+                onChange={event => this.setState({ templateName: event.target.value })}
+              />
+            </Flex>
+          )}
           <div className="workConfigControlBox flex flexColumn">
             <div className="flexRow bold">
               <div className="flex">{_l('Excel列')}</div>
@@ -1221,6 +1426,7 @@ export default class ConfigControl extends Component {
                               key={index}
                               listWidth={390}
                               dropDownData={dropDownData}
+                              disabled={mappingLocked}
                               value={_.find(controlMapping, item => item.ControlId === controlItem.controlId).ColumnNum}
                               onChange={value => {
                                 // 字段类别
@@ -1242,7 +1448,7 @@ export default class ConfigControl extends Component {
                                 // 匹配人员、部门字段
                                 const isExternal = type == 26 && advancedSetting && advancedSetting.usertype == '2';
 
-                                if (_.includes([26, 27], type) && !isExternal && !isHiddenConfig) {
+                                if (_.includes([26, 27], type) && !isExternal && !isHiddenMappingOptions) {
                                   const userControl = userControls
                                     .concat(departmentControls)
                                     .find(item => item.text.toLowerCase() == dataItemName);
@@ -1258,7 +1464,7 @@ export default class ConfigControl extends Component {
                                   _.includes([29, 35], type) &&
                                   control.sourceConfig &&
                                   control.sourceConfig.worksheetId &&
-                                  !isHiddenConfig
+                                  !isHiddenMappingOptions
                                 ) {
                                   const relationControls =
                                     (relateSource[control.sourceConfig.worksheetId] || {}).controls || [];
@@ -1316,7 +1522,7 @@ export default class ConfigControl extends Component {
                               </span>
 
                               {/** 单选框 */}
-                              {[9, 10, 11].includes(controlItem.type) && !isHiddenConfig && (
+                              {[9, 10, 11].includes(controlItem.type) && !isHiddenMappingOptions && (
                                 <Fragment>
                                   <Tooltip
                                     title={_l('勾选后，当匹配不到已有选项时会添加为新的选项。未勾选时，则导入为空')}
@@ -1355,7 +1561,7 @@ export default class ConfigControl extends Component {
                             </div>
                           ) : (
                             // 关联字段
-                            this.renderRelateWorksheet(controlItem, isHiddenConfig)
+                            this.renderRelateWorksheet(controlItem, isHiddenMappingOptions)
                           )}
                         </div>
                       </div>
@@ -1371,3 +1577,5 @@ export default class ConfigControl extends Component {
     );
   }
 }
+
+export default withOpeners(ConfigControl, { openConfirm: useWorksheetConfirm });

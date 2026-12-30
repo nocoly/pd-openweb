@@ -4,6 +4,8 @@ import { SYS } from 'src/utils/domain/control/widget';
 import { sortDataByCustomItems } from 'src/utils/domain/worksheet/groupSort';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { PERIOD_TYPE, PERIODS } from './config';
+import { getRecordPlanTime } from './planTime';
+import { isPlanMode } from './timeMode';
 
 /**
  * 修改当前视图配置
@@ -468,14 +470,27 @@ export const isWeekEndDay = (date, type, viewConfig) => {
 /**
  * 获取一组记录里最早和最晚的时间
  */
-export const getRowsTime = rows => {
+export const getRowsTime = (rows, viewConfig) => {
   const f = t => (t ? moment(t).valueOf() : 0);
   const d = t => moment(t).format('YYYY-MM-DD');
-  const data = rows.filter(
-    item => (item.dragBeforeStartTime || item.startTime) && (item.dragBeforeEndTime || item.endTime),
-  );
-  const startTimes = data.map(item => f(item.dragBeforeStartTime || item.startTime)).filter(item => item);
-  const endTimes = data.map(item => f(item.dragBeforeEndTime || item.endTime)).filter(item => item);
+  const data = rows.map(item => {
+    if (viewConfig && isPlanMode(viewConfig)) {
+      const range = getRecordPlanTime(item, viewConfig, true);
+
+      if (item[viewConfig.milepost] === '1') {
+        const time = range?.startTime || range?.endTime;
+        return { startTime: time, endTime: time };
+      }
+
+      return { startTime: range?.startTime || range?.endTime, endTime: range?.endTime || range?.startTime };
+    }
+
+    const startTime = item.dragBeforeStartTime || item.startTime;
+    const endTime = item.dragBeforeEndTime || item.endTime;
+    return { startTime: startTime || endTime, endTime: endTime || startTime };
+  });
+  const startTimes = data.map(item => f(item.startTime)).filter(item => item);
+  const endTimes = data.map(item => f(item.endTime)).filter(item => item);
   const startTime = startTimes.length ? d(Math.min.apply(null, startTimes)) : undefined;
   const endTime = endTimes.length ? d(Math.max.apply(null, endTimes)) : undefined;
   return {
@@ -487,100 +502,172 @@ export const getRowsTime = rows => {
 /**
  * 绘制时间块
  */
-const calculateTimeBlock = (item, periodList, viewConfig) => {
+const createTimeBlockCalculator = (periodList, viewConfig) => {
   const { minDayWidth, onlyWorkDay, periodType, dayOff, milepost } = viewConfig;
-  // const startTime = item.groupId ? (item.dragStartTime || item.startTime) : item.startTime;
-  // const endTime = item.groupId ? (item.dragEndTime || item.endTime) : item.endTime;
-  const startTime = item.dragStartTime || item.startTime;
-  const endTime = item.dragEndTime || item.endTime;
   const minStartTime = periodList[0].time;
-  const maxEndTime = periodList[periodList.length - 1].time;
-  const isMilepost = item[milepost] === '1';
+  const minStart = moment(minStartTime);
+  const maxEnd = moment(periodList[periodList.length - 1].time);
+  // 日期范围切换时，共用日期解析、工作日计数和坐标，避免逐条重复计算。
+  const dates = new Map();
+  const workDayCounts = new Map();
+  const positions = new Map();
+  const blocks = new Map();
 
-  if (_.isEmpty(startTime) || _.isEmpty(endTime) || moment(startTime).isAfter(endTime)) {
-    return {
-      left: 0,
-      width: 0,
-    };
-  }
+  const getDate = time => {
+    if (!dates.has(time)) dates.set(time, moment(time));
+    return dates.get(time);
+  };
 
-  if (moment(startTime).isSameOrAfter(maxEndTime)) {
-    return {
-      right: 0,
-      width: 0,
-    };
-  }
+  const getWorkDayCount = date => {
+    if (!workDayCounts.has(date)) workDayCounts.set(date, getWeekDayCount(minStartTime, date, dayOff));
+    return workDayCounts.get(date);
+  };
 
-  if (moment(minStartTime).isSameOrAfter(endTime)) {
-    return {
-      left: 0,
-      width: 0,
-    };
-  }
-
-  let startLeft = 0;
-  let endLeft = 0;
-
-  if (moment(startTime).isSameOrAfter(minStartTime)) {
+  const getPosition = (time, isEnd, isMilepost) => {
+    const key = `${time}/${isEnd}/${isMilepost}`;
+    if (positions.has(key)) return positions.get(key);
+    const date = getDate(time);
     const dayCount = onlyWorkDay
-      ? getWeekDayCount(minStartTime, moment(startTime).add(-1, 'd').format('YYYY-MM-DD'), dayOff)
-      : moment(startTime).diff(moment(minStartTime), 'd');
-    startLeft = dayCount * minDayWidth;
-    if (
-      periodType === PERIOD_TYPE.day &&
-      (onlyWorkDay ? !dayOff.includes(moment(startTime).days()) : true) &&
-      !isMilepost
-    ) {
-      startLeft = startLeft + timeToPercentage(startTime, minDayWidth);
+      ? getWorkDayCount(isEnd ? date.format('YYYY-MM-DD') : date.clone().subtract(1, 'd').format('YYYY-MM-DD'))
+      : date.diff(minStart, 'd') + (isEnd ? 1 : 0);
+    let position = dayCount * minDayWidth;
+
+    if (periodType === PERIOD_TYPE.day && (!onlyWorkDay || !dayOff.includes(date.days())) && !isMilepost) {
+      const hoursWidth = timeToPercentage(time, minDayWidth);
+      position += isEnd ? (hoursWidth ? hoursWidth - minDayWidth : 0) : hoursWidth;
     }
-  }
 
-  if (moment(endTime).isSameOrAfter(minStartTime)) {
-    const dayCount = onlyWorkDay
-      ? getWeekDayCount(minStartTime, endTime, dayOff)
-      : moment(endTime).diff(moment(minStartTime), 'd') + 1;
-    endLeft = dayCount * minDayWidth;
-    if (
-      periodType === PERIOD_TYPE.day &&
-      (onlyWorkDay ? !dayOff.includes(moment(endTime).days()) : true) &&
-      !isMilepost
-    ) {
-      const endHoursWidth = timeToPercentage(endTime, minDayWidth);
+    positions.set(key, position);
+    return position;
+  };
 
-      if (endHoursWidth) {
-        endLeft = endLeft + endHoursWidth - minDayWidth;
+  return item => {
+    let startTime = item.dragStartTime || item.startTime;
+    let endTime = item.dragEndTime || item.endTime;
+    const isSingleTime = !!startTime !== !!endTime;
+    const isMilepost = item[milepost] === '1';
+
+    // 单端日期仅用于绘制一天，不补齐记录字段，保留计划偏差的真实状态。
+    if (isSingleTime) startTime = endTime = getDate(startTime || endTime).format('YYYY-MM-DD');
+    const key = `${startTime}/${endTime}/${isSingleTime}/${isMilepost}`;
+    if (blocks.has(key)) return blocks.get(key);
+    let block;
+
+    if (_.isEmpty(startTime) || _.isEmpty(endTime)) {
+      block = { left: 0, width: 0 };
+    } else {
+      const start = getDate(startTime);
+      const end = getDate(endTime);
+
+      if (start.isAfter(end)) {
+        block = { left: 0, width: 0 };
+      } else if (start.isSameOrAfter(maxEnd)) {
+        block = { right: 0, width: 0 };
+      } else if (minStart.isAfter(end) || (!isSingleTime && minStart.isSame(end))) {
+        block = { left: 0, width: 0 };
+      } else {
+        const left = start.isSameOrAfter(minStart) ? getPosition(startTime, false, isMilepost) : 0;
+        const right = end.isSameOrAfter(minStart) ? getPosition(endTime, true, isMilepost) : 0;
+        block = { left, width: right - left };
       }
     }
-  }
 
-  return {
-    left: startLeft,
-    width: endLeft - startLeft,
+    blocks.set(key, block);
+    return block;
   };
+};
+
+const isSameTimeBlock = (previous, next) =>
+  previous.left === next.left && previous.right === next.right && previous.width === next.width;
+
+const updateTimeBlock = (item, block) => {
+  if (isSameTimeBlock(item, block)) return item;
+  const updated = { ...item, ...block };
+  if (!('left' in block)) delete updated.left;
+  if (!('right' in block)) delete updated.right;
+  return updated;
 };
 
 /**
  * 计算分组时间块的位置和宽度
  */
 export const groupingTimeBlock = (grouping, periodList, viewConfig) => {
-  if (_.isEmpty(periodList)) return grouping;
-  return grouping.map(item => {
-    const data = calculateTimeBlock(item, periodList, viewConfig);
-    const itemWithoutBlock = _.omit(item, ['left', 'right', 'rows']);
-    const newRows = item.rows.map(row => {
-      const rowWithoutBlock = _.omit(row, ['left', 'right']);
-      const data = calculateTimeBlock(row, periodList, viewConfig);
-      return {
-        ...rowWithoutBlock,
-        ...data,
-      };
-    });
+  const planMode = isPlanMode(viewConfig);
+  if (_.isEmpty(periodList) && !planMode && !grouping.some(group => group.rows.some(row => row.chartTime)))
+    return grouping;
+  const calculateTimeBlock = _.isEmpty(periodList)
+    ? () => ({ left: 0, width: 0 })
+    : createTimeBlockCalculator(periodList, viewConfig);
+  const planRanges = new Map();
+  const chartRanges = new Map();
 
-    return {
-      ...itemWithoutBlock,
-      rows: newRows,
-      ...data,
-    };
+  const getPlanRange = row => {
+    if (!viewConfig.enablePlanTime) return null;
+    const start = row[viewConfig.planStartControl?.controlId];
+    const end = row[viewConfig.planEndControl?.controlId];
+    if (!planRanges.has(start)) planRanges.set(start, new Map());
+    const ranges = planRanges.get(start);
+    if (!ranges.has(end)) ranges.set(end, getRecordPlanTime(row, viewConfig, planMode));
+    return ranges.get(end);
+  };
+
+  const getChartRange = (row, planRange) => {
+    if (!planMode) return null;
+    const milestone = row[viewConfig.milepost] === '1';
+    if (!chartRanges.has(planRange)) chartRanges.set(planRange, new Map());
+    const ranges = chartRanges.get(planRange);
+
+    if (!ranges.has(milestone)) {
+      ranges.set(
+        milestone,
+        _.pick(
+          formatRecordTime(
+            { ...planRange, [viewConfig.milepost]: row[viewConfig.milepost] },
+            {
+              startId: 'startTime',
+              endId: 'endTime',
+              milepost: viewConfig.milepost,
+            },
+          ),
+          ['startTime', 'endTime', 'diff'],
+        ),
+      );
+    }
+
+    const range = ranges.get(milestone);
+    // 新建记录的临时行需要保留，才能在隐藏未排期时输入标题。
+    return row.rowid?.startsWith('createrowid-') ? { ...range, diff: 1 } : range;
+  };
+
+  return grouping.map(item => {
+    const newRows = item.rows.map(row => {
+      const planRange = getPlanRange(row);
+      let chartTime = getChartRange(row, planRange);
+      if (_.isEqual(row.chartTime, chartTime)) chartTime = row.chartTime;
+      const data = calculateTimeBlock(chartTime ? { ...row, ...chartTime } : row);
+      let planTime = !planMode && planRange ? { ...planRange, ...calculateTimeBlock(planRange) } : null;
+
+      if (
+        planTime &&
+        row.planTime &&
+        row.planTime.startTime === planTime.startTime &&
+        row.planTime.endTime === planTime.endTime &&
+        isSameTimeBlock(row.planTime, planTime)
+      ) {
+        planTime = row.planTime;
+      }
+
+      const updated = updateTimeBlock(row, data);
+      return updated.planTime === planTime && updated.chartTime === chartTime
+        ? updated
+        : { ...updated, planTime, chartTime };
+    });
+    const rows = newRows.every((row, index) => row === item.rows[index]) ? item.rows : newRows;
+    const chartRangeChanged = newRows.some((row, index) => row.chartTime !== item.rows[index].chartTime);
+    const range = chartRangeChanged ? getRowsTime(newRows.map(row => row.chartTime || row)) : item;
+    const group = item.startTime === range.startTime && item.endTime === range.endTime ? item : { ...item, ...range };
+    const updated = updateTimeBlock(group, calculateTimeBlock(group));
+    return rows === item.rows ? updated : { ...updated, rows };
   });
 };
 
@@ -633,7 +720,7 @@ export const formatRecordTime = (row, { startId, endId, milepost }) => {
     ...row,
     startTime,
     endTime,
-    diff: endTime && startTime ? moment(endTime).diff(moment(startTime), 'd') + 1 : 0,
+    diff: endTime && startTime ? moment(endTime).diff(moment(startTime), 'd') + 1 : startTime || endTime ? 1 : 0,
   };
 };
 
@@ -657,7 +744,9 @@ export const getRecordIndex = (id, grouping, withoutArrangementVisible) => {
 
   for (let i = 0; i < grouping.length; i++) {
     let { groupingIndex } = grouping[i];
-    let rows = grouping[i].rows.filter(item => (withoutArrangementVisible ? true : item.diff > 0));
+    let rows = grouping[i].rows.filter(item =>
+      withoutArrangementVisible ? true : (item.chartTime?.diff ?? item.diff) > 0,
+    );
 
     for (let j = 0; j < rows.length; j++) {
       if (id === rows[j].rowid) {

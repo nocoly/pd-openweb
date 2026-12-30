@@ -3,7 +3,8 @@ import worksheetApi from 'src/api/worksheet';
 import { formatQuickFilter } from 'src/utils/domain/worksheet/filter';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
 
-let detailRowsRequest = null;
+// 同一页面的内嵌详情视图使用独立的 Redux store，各自管理请求。
+const detailRowsRequests = new WeakMap();
 
 export const fetchRows = (pageIndex, keyWords, { keepDetails = false } = {}) => {
   return (dispatch, getState) => {
@@ -11,7 +12,7 @@ export const fetchRows = (pageIndex, keyWords, { keepDetails = false } = {}) => 
     const { appId, viewId, worksheetId } = base;
     let { detailViewRows } = detailView;
 
-    detailRowsRequest?.abort?.();
+    detailRowsRequests.get(dispatch)?.abort?.();
 
     dispatch({ type: 'CHANGE_DETAIL_VIEW_PAGE_INDEX', pageIndex });
     dispatch({ type: 'CHANGE_DETAIL_VIEW_LOADING', loading: true, keepDetails });
@@ -30,18 +31,18 @@ export const fetchRows = (pageIndex, keyWords, { keepDetails = false } = {}) => 
       langType: window.shareState.shareId ? getCurrentLangCode() : undefined,
     };
     const request = worksheetApi.getFilterRows(getFilledRequestParams(args));
-    detailRowsRequest = request;
+    detailRowsRequests.set(dispatch, request);
 
     const finish = () => {
-      if (detailRowsRequest !== request) return;
+      if (detailRowsRequests.get(dispatch) !== request) return;
 
-      detailRowsRequest = null;
+      detailRowsRequests.delete(dispatch);
       dispatch({ type: 'CHANGE_DETAIL_VIEW_LOADING', loading: false });
     };
 
     request
       .then(res => {
-        if (detailRowsRequest !== request) return;
+        if (detailRowsRequests.get(dispatch) !== request) return;
 
         dispatch({
           type: 'CHANGE_DETAIL_VIEW_ROWS',

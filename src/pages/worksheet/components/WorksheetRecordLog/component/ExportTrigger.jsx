@@ -3,7 +3,7 @@ import moment from 'moment';
 import { Icon } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
 import DownloadAjax from 'src/api/download';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
 
@@ -21,6 +21,8 @@ const EXPORT_MENU_ITEMS = [
 ];
 
 export default function ExportTrigger(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { worksheetId, rowId, filters = {}, projectId } = props;
   const [visible, setVisible] = useState(false);
   const featureStatus = getFeatureStatus(projectId, VersionProductType.batchDownloadFiles);
@@ -49,23 +51,27 @@ export default function ExportTrigger(props) {
   };
 
   return (
-    <Dropdown
-      open={visible}
-      onOpenChange={changeVisible}
-      trigger={['click']}
-      placement="bottomRight"
-      menu={{
-        items: EXPORT_MENU_ITEMS,
-        style: { width: 220 },
-        onClick: ({ key }) => onExport(key),
-      }}
-    >
-      <span className="selectDate">
-        <Icon icon="download" />
-        {featureStatus === '2' && (
-          <Icon icon="auto_awesome" className="mLeft8" style={{ color: 'var(--color-warning)' }} />
-        )}
-      </span>
-    </Dropdown>
+    <>
+      {buriedUpgradeVersionHolder}
+
+      <Dropdown
+        open={visible}
+        onOpenChange={changeVisible}
+        trigger={['click']}
+        placement="bottomRight"
+        menu={{
+          items: EXPORT_MENU_ITEMS,
+          style: { width: 220 },
+          onClick: ({ key }) => onExport(key),
+        }}
+      >
+        <span className="selectDate">
+          <Icon icon="download" />
+          {featureStatus === '2' && (
+            <Icon icon="auto_awesome" className="mLeft8" style={{ color: 'var(--color-warning)' }} />
+          )}
+        </span>
+      </Dropdown>
+    </>
   );
 }

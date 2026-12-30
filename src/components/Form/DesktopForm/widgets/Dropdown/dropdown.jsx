@@ -41,7 +41,6 @@ const DropdownComp = props => {
     formItemId,
     recordId,
     flag,
-    isFormDetail,
     createEventHandler = () => {},
   } = props;
 
@@ -49,6 +48,7 @@ const DropdownComp = props => {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState('');
   const selectRef = useRef(null);
+  const keyboardOptionRef = useRef(false);
   const selectStyles = useMemo(() => mergeSelectStyles(selectProps.styles), [selectProps.styles]);
 
   useWidgetEvent(
@@ -127,10 +127,12 @@ const DropdownComp = props => {
   };
 
   const handleSearch = useCallback(keywords => {
+    keyboardOptionRef.current = false;
     setKeywords(keywords.trim());
   }, []);
 
   const handleDropdownVisibleChange = useCallback(open => {
+    keyboardOptionRef.current = false;
     setKeywords('');
     setOpen(open);
     if (!open && selectRef.current) {
@@ -265,8 +267,29 @@ const DropdownComp = props => {
         onChange={handleSelectChange}
         onKeyDown={createEventHandler}
         {...selectProps}
+        onKeyDownCapture={event => {
+          selectProps.onKeyDownCapture?.(event);
+          if (event.target.tagName !== 'INPUT') return;
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            keyboardOptionRef.current = true;
+          } else if (event.key === 'Enter' && (selectProps.open ?? open) && !keyboardOptionRef.current) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+        popupRender={menu => {
+          const popup = selectProps.popupRender ? selectProps.popupRender(menu) : menu;
+          return React.isValidElement(popup)
+            ? React.cloneElement(popup, {
+                onMouseMoveCapture: event => {
+                  popup.props.onMouseMoveCapture?.(event);
+                  keyboardOptionRef.current = false;
+                },
+              })
+            : popup;
+        }}
         styles={selectStyles}
-        variant={isFormDetail ? 'filled' : 'outlined'}
+        variant="outlined"
         options={dropdownOptions}
       />
       <OtherInput {...props} isSelect={true} />
@@ -285,12 +308,11 @@ DropdownComp.propTypes = {
   onChange: PropTypes.func,
   advancedSetting: PropTypes.object,
   hint: PropTypes.string,
-  isFormDetail: PropTypes.bool,
 };
 
 export default memo(DropdownComp, (prevProps, nextProps) => {
   return _.isEqual(
-    _.pick(prevProps, ['value', 'disabled', 'controlId', 'options', 'isFormDetail', 'selectProps']),
-    _.pick(nextProps, ['value', 'disabled', 'controlId', 'options', 'isFormDetail', 'selectProps']),
+    _.pick(prevProps, ['value', 'disabled', 'controlId', 'options', 'selectProps']),
+    _.pick(nextProps, ['value', 'disabled', 'controlId', 'options', 'selectProps']),
   );
 });

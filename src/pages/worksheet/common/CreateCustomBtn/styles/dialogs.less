@@ -1,0 +1,203 @@
+.doubleConfirmDialog {
+  p {
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+    font-size: 13px;
+    color: var(--color-text-title);
+    font-weight: 500;
+  }
+
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 3px;
+    height: 36px;
+    line-height: 36px;
+    padding: 0 12px;
+    resize: none;
+    height: 72px;
+    line-height: 26px;
+    padding: 4px 12px;
+  }
+}
+
+.appointDialog {
+  .Bold500 {
+    font-weight: 500;
+  }
+
+  .hap-radio-wrapper {
+    min-width: 180px;
+    white-space: nowrap;
+  }
+
+  p {
+    margin: 0;
+    padding: 0;
+    line-height: 1;
+  }
+
+  .hap-modal-header {
+    margin-bottom: 14px !important;
+  }
+
+  .hap-modal-body {
+    overflow: initial !important;
+  }
+
+  .appointFiltersList {
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+
+    .valueDef,
+    .defaultOptionsWrap {
+      min-width: 0;
+    }
+
+    .actionListBox {
+      margin: 0 8px;
+    }
+
+    .headerCon {
+      .editAppointFilters,
+      .editAppointFiltersTxt {
+        color: var(--color-primary);
+      }
+    }
+
+    .appointList {
+      // overflow: auto;
+
+      .itemBox {
+        min-height: 36px;
+
+        .editAppointFilters:hover {
+          color: var(--color-error) !important;
+        }
+
+        .widget {
+          padding: 0 8px;
+          background: var(--color-background-secondary);
+          border-radius: 4px;
+        }
+        .isErr {
+          background: var(--color-error-bg);
+          color: var(--color-error);
+          .iconErr {
+            position: absolute;
+            right: 0;
+            top: 10px;
+          }
+        }
+
+        .deleteAppointFilters {
+          color: rgba(0, 0, 0, 0.3);
+          width: 15px;
+          display: inline-block;
+          opacity: 0;
+        }
+
+        &:hover {
+          .deleteAppointFilters {
+            opacity: 1;
+          }
+        }
+      }
+    }
+
+    .contectInput {
+      width: 100%;
+    }
+
+    &.newRecordDefaults {
+      border-top: 0;
+
+      .appointList .itemBox {
+        gap: 8px;
+
+        .controlname {
+          width: 180px;
+        }
+
+        .valueDef {
+          min-width: 0;
+        }
+      }
+
+      .staticOnlyDefaultValue {
+        .staticOnlyUserFieldWrap {
+          width: 100% !important;
+        }
+
+        .staticOnlyUserField {
+          width: 100% !important;
+          margin-right: 0;
+          border-radius: 4px !important;
+        }
+
+        > div {
+          margin-top: 0;
+
+          > div > div:first-child {
+            width: 100% !important;
+            border-radius: 4px !important;
+          }
+        }
+
+        .hap-input,
+        .defaultOptionsWrap {
+          width: 100% !important;
+          margin-right: 0;
+          border-radius: 4px !important;
+        }
+
+        .tagInputarea .tagInputareaIuput,
+        .CityPicker-input-container input,
+        .hap-dropdown-trigger:not(.defaultOptionsWrap) > div:first-child {
+          border-radius: 4px !important;
+        }
+
+        .selectOtherFieldContainer {
+          display: none !important;
+        }
+      }
+    }
+  }
+
+  .noAppointFilter {
+    background: var(--color-background-secondary);
+    border-radius: 4px;
+    padding: 0 17px;
+    box-sizing: border-box;
+    i {
+      vertical-align: -1px;
+    }
+    &:hover {
+      background: var(--color-background-hover);
+    }
+  }
+
+  .contectBox {
+    .titleLeft {
+      width: 83px;
+      padding-right: 1px;
+      flex-shrink: 0;
+    }
+
+    .contectInput {
+      flex: 1;
+
+      .List {
+        width: 100%;
+      }
+    }
+  }
+}
+
+.chooseWidgetDialog {
+  .widgetList {
+    width: 50%;
+    display: inline-block;
+  }
+}

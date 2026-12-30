@@ -1,13 +1,16 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
-import moment from 'moment';
-import { LoadDiv, VerifyPasswordConfirm } from 'ming-ui';
-import { Button, ConfigProvider, Dropdown, Input, Modal, Select, Spin, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectDept } from 'ming-ui/functions';
+import { LoadDiv } from 'ming-ui';
+import { Button, ConfigProvider, Dropdown, Input, Select, Spin, Tooltip } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import groupController from 'src/api/group';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
-import createGroup from 'src/pages/Group/createGroup/load';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
+import { useCreateGroup } from 'src/pages/Group/createGroup/load';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Empty from '../../common/TableEmpty';
 import PaginationWrap from '../../components/PaginationWrap';
 import Config from '../../config';
@@ -24,7 +27,7 @@ const sortFieldTrans = {
   createTime: 0,
 };
 
-export default class GroupsList extends Component {
+class GroupsList extends Component {
   constructor() {
     super();
     this.state = {
@@ -117,7 +120,7 @@ export default class GroupsList extends Component {
         title: _l('创建时间'),
         dataIndex: 'createTime',
         render: text => {
-          return <span>{moment(text).format('YYYY-MM-DD HH:mm:ss')}</span>;
+          return <span>{formatProjectDate(text, Config.projectId, 'HH:mm:ss')}</span>;
         },
         sorter: true,
       },
@@ -240,7 +243,7 @@ export default class GroupsList extends Component {
   handleEditDept(record) {
     const _this = this;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId: Config.projectId,
       unique: true,
       fromAdmin: true,
@@ -251,7 +254,7 @@ export default class GroupsList extends Component {
   }
 
   hanldeDeleteDept(record) {
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('关联部门'),
       content: _l('确认取消关联部门?'),
       onOk: () => {
@@ -263,7 +266,7 @@ export default class GroupsList extends Component {
   handleSetDept(record) {
     const _this = this;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId: Config.projectId,
       fromAdmin: true,
       selectFn: function (data) {
@@ -306,7 +309,7 @@ export default class GroupsList extends Component {
   };
 
   handleOpen(id) {
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('开启群组'),
       content: _l('确认开启所选择的群组?'),
       onOk: () => {
@@ -327,7 +330,7 @@ export default class GroupsList extends Component {
   }
 
   handleClose(id) {
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('是否确认关闭群组？'),
       content: (
         <div>
@@ -337,7 +340,7 @@ export default class GroupsList extends Component {
         </div>
       ),
       onOk: () => {
-        VerifyPasswordConfirm.confirm({
+        this.props.openVerifyPasswordConfirm({
           isRequired: true,
           onOk: () => {
             groupController
@@ -359,12 +362,12 @@ export default class GroupsList extends Component {
   }
 
   handleDissolve(id) {
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('是否确认解散？')}</span>,
       content: _l('群组解散后，将永久删除该群组。不可恢复'),
       okButtonProps: { danger: true },
       onOk: () => {
-        VerifyPasswordConfirm.confirm({
+        this.props.openVerifyPasswordConfirm({
           isRequired: true,
           onOk: () => {
             groupController
@@ -387,7 +390,7 @@ export default class GroupsList extends Component {
 
   handleCreate() {
     const _this = this;
-    createGroup({
+    this.props.openCreateGroup({
       projectId: Config.projectId,
       callback: function () {
         _this.getGroupsList();
@@ -511,3 +514,10 @@ export default class GroupsList extends Component {
     );
   }
 }
+
+export default withOpeners(GroupsList, {
+  openConfirm: useAdminConfirm,
+  openCreateGroup: useCreateGroup,
+  openDialogSelectDept: useDialogSelectDept,
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
+});

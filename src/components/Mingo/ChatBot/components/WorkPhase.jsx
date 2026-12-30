@@ -71,7 +71,13 @@ export default function WorkPhase({ items = [], renderToolCalls, defaultOpen = f
 
             if (child.type === 'text') {
               return child.text && child.text.trim() ? (
-                <ReactRemarkable key={idx} markdown={child.text} appId={appId} isCharge={isCharge} />
+                <ReactRemarkable
+                  key={idx}
+                  markdown={child.text}
+                  workTextPrefix={child.workTextPrefix}
+                  appId={appId}
+                  isCharge={isCharge}
+                />
               ) : null;
             }
 
