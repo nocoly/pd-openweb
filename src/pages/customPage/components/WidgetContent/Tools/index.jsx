@@ -1,4 +1,4 @@
-import React, { Fragment, useRef, useState } from 'react';
+import React, { Fragment, useContext, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
@@ -6,6 +6,7 @@ import { Icon } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import { getEnumType } from 'src/utils/domain/customPage/model';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
+import { WidgetDeleteContext } from '../WidgetDeleteDialogs';
 import CardSetting from './CardSetting';
 import ChangeFontSize from './ChangeFontSize';
 import ContainerSetting from './ContainerSetting';
@@ -164,6 +165,7 @@ const getTools = ({ widget, widgetType, layoutType, reportType, containerCompone
 };
 
 export default function Tools(props) {
+  const { openConfirm, openDeleteReconfirm } = useContext(WidgetDeleteContext);
   const { widget, updateWidget } = props;
   const { layoutType, handleToolClick, titleVisible, allComponents, activeContainerInfo = {} } = props;
   const { reportType } = widget;
@@ -333,7 +335,7 @@ export default function Tools(props) {
     };
 
     if (type === 'del') {
-      return <Delete {...itemProps} />;
+      return <Delete {...itemProps} openConfirm={openConfirm} openDeleteReconfirm={openDeleteReconfirm} />;
     }
 
     if (type === 'changeFontSize') {

@@ -4,11 +4,12 @@ import { useSetState } from 'react-use';
 import cx from 'classnames';
 import moment from 'moment';
 import styled from 'styled-components';
-import { VerifyPasswordConfirm } from 'ming-ui';
 import { Button, Checkbox, Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import appManagementAjax from 'src/api/appManagement';
 import { syncAppDetail } from 'src/pages/PageHeader/redux/action';
 import { navigateTo } from 'src/router/navigation/navigateTo';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const RestoreContentWrap = styled.div`
   p {
@@ -29,6 +30,7 @@ const restoreData = [
 export const RestoreContent = props => {
   const {
     containData,
+    projectId,
     operationDateTime,
     appItemTotal,
     rowTotal,
@@ -82,7 +84,7 @@ export const RestoreContent = props => {
           -{' '}
           {_l(
             '在 %0 之后所有配置相关的更改都将丢失，建议勾选左下角还原前备份当前版本',
-            moment(operationDateTime).format('YYYY-MM-DD'),
+            formatProjectDate(moment(operationDateTime).format('YYYY-MM-DD'), projectId),
           )}
         </p>
       )}
@@ -130,6 +132,7 @@ export const RestoreContent = props => {
 };
 
 function RestoreAppDialog(props) {
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
   const {
     visible,
     appId,
@@ -143,7 +146,7 @@ function RestoreAppDialog(props) {
   const onOk = data => {
     changeRestoreAppVisible();
     const { backupCurrentVersion, containData } = data;
-    VerifyPasswordConfirm.confirm({
+    openVerifyPasswordConfirm({
       onOk: () => {
         let params = {
           projectId,
@@ -166,6 +169,7 @@ function RestoreAppDialog(props) {
 
   return (
     <Fragment>
+      {verifyPasswordConfirmHolder}
       <Modal
         open={visible}
         width={570}
@@ -179,6 +183,7 @@ function RestoreAppDialog(props) {
           validLimit={validLimit}
           currentValid={currentValid}
           {...actCurrentFileInfo}
+          projectId={projectId}
           handleRestore={data => onOk(data)}
           onCancel={changeRestoreAppVisible}
         />

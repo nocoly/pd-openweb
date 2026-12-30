@@ -4,6 +4,18 @@ import account from 'src/api/account';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import './index.less';
 
+const MODAL_STYLES = { body: { overflowY: 'auto' } };
+
+const RESPONSIBILITY_COUNT = {
+  max: 300,
+  show: ({ count, maxLength }) => _l('%0/%1字', count, maxLength),
+};
+
+const RESPONSIBILITY_STYLES = {
+  textarea: { minHeight: 132, padding: '12px 12px 28px', resize: 'none' },
+  count: { bottom: 8, insetInlineEnd: 12 },
+};
+
 const userInfoList = [
   { label: _l('姓名'), key: 'fullname' },
   { label: _l('部门'), key: 'departmentInfos' },
@@ -29,11 +41,12 @@ const renderResult = (userInfo, item) => {
 
 function EditCardInfo({ userInfo, updateData = () => {}, closeDialog = () => {}, visible }) {
   const [contactPhone, setContactPhone] = useState(userInfo.contactPhone);
+  const [workDuty, setWorkDuty] = useState(userInfo.workDuty || '');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = () => {
-    if (!contactPhone) {
-      alert(_l('工作电话不能为空'), 2);
+    if (workDuty && workDuty.length < 10) {
+      alert(_l('工作职责至少输入10字'), 3);
       return;
     }
 
@@ -42,11 +55,12 @@ function EditCardInfo({ userInfo, updateData = () => {}, closeDialog = () => {},
       .editUserCardContactPhone({
         projectId: userInfo.projectId,
         contactPhone,
+        workDuty,
       })
       .then(result => {
         if (result) {
           alert(_l('保存成功'));
-          updateData({ ...userInfo, contactPhone });
+          updateData({ ...userInfo, contactPhone, workDuty });
           closeDialog();
         } else {
           alert(_l('操作失败'), 2);
@@ -64,6 +78,7 @@ function EditCardInfo({ userInfo, updateData = () => {}, closeDialog = () => {},
       open={visible}
       centered
       className="editInfoEnterprise"
+      styles={MODAL_STYLES}
       okText={_l('确认')}
       cancelText={_l('取消')}
       confirmLoading={submitting}
@@ -89,6 +104,16 @@ function EditCardInfo({ userInfo, updateData = () => {}, closeDialog = () => {},
             placeholder={_l('工作电话')}
             value={contactPhone}
             onChange={event => setContactPhone(event.target.value)}
+          />
+          <div className="textSecondary mTop16">{_l('工作职责')}</div>
+          <Input.TextArea
+            className="mTop6 w100"
+            value={workDuty}
+            placeholder={_l('例如：主要负责销售与客户管理，跟进线索转化、销售订单及合同审批流程。')}
+            maxLength={300}
+            count={RESPONSIBILITY_COUNT}
+            styles={RESPONSIBILITY_STYLES}
+            onChange={event => setWorkDuty(event.target.value)}
           />
         </div>
       </div>

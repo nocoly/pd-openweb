@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import qs from 'query-string';
 import { UserCard } from 'ming-ui';
 import { renderCodeHighlight } from 'ming-ui/components/MdMarkdown';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
 import highlightKeywords from 'src/components/comment/utils/highlightKeywords';
@@ -11,7 +12,7 @@ import renderPostMarkdown, {
   ensureMarkdownEngine,
   isMarkdownEngineReady,
 } from 'src/components/comment/utils/renderPostMarkdown';
-import createGroup from 'src/pages/Group/createGroup/load';
+import { useCreateGroup } from 'src/pages/Group/createGroup/load';
 import { sanitizePostMessageHtml } from 'src/utils/core/sanitizeHtml';
 import { copyTextToClipboard } from 'src/utils/platform/browser/clipboard';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -152,7 +153,7 @@ class PostMessage extends React.Component {
       .find('[data-action=createGroup]')
       .on('click', evt => {
         evt.preventDefault();
-        createGroup({
+        this.props.openCreateGroup({
           callback(group) {
             window.location.href = pathCompletion(
               'group/groupValidate?' +
@@ -206,4 +207,4 @@ class PostMessage extends React.Component {
   }
 }
 
-export default PostMessage;
+export default withOpeners(PostMessage, { openCreateGroup: useCreateGroup });

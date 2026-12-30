@@ -5,7 +5,7 @@ import { Icon } from 'ming-ui';
 import webCacheAjax from 'src/api/webCache';
 import sheetAjax from 'src/api/worksheet';
 import { handleSystemPrintRecord } from 'worksheet/common/recordInfo/RecordForm/RecordPrint/recordPrintActions';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -39,12 +39,13 @@ const systemPrint = props => {
  * 模板打印
  */
 const templatePrint = async (props, item) => {
+  const { openBuriedUpgradeVersionDialog } = props;
   const { projectId, data, worksheetId, rowId, viewId, attriData, onClose } = props;
   const { id, name, describe, entityName, allowEditAfterPrint } = item;
   const featureType = getFeatureStatus(projectId, VersionProductType.wordPrintTemplate);
 
   if (describe !== '0' && featureType === '2') {
-    buriedUpgradeVersionDialog(projectId, VersionProductType.wordPrintTemplate);
+    openBuriedUpgradeVersionDialog(projectId, VersionProductType.wordPrintTemplate);
     return;
   }
 
@@ -135,6 +136,7 @@ export const getPrintMenuItem = (props, printList) => {
 };
 
 export default props => {
+  const { open: openBuriedUpgradeVersionDialog, holder: upgradeVersionHolder } = useBuriedUpgradeVersionDialog();
   const { children, data } = props;
   const sourcePrintList = data.printList || EMPTY_PRINT_LIST;
   const printListIds = sourcePrintList.map(item => item.id).join(',');
@@ -173,5 +175,10 @@ export default props => {
     };
   }, [props.rowId, props.worksheetId, requestKey, sourcePrintList]);
 
-  return children(getPrintMenuItem(props, printList));
+  return (
+    <>
+      {upgradeVersionHolder}
+      {children(getPrintMenuItem({ ...props, openBuriedUpgradeVersionDialog }, printList))}
+    </>
+  );
 };

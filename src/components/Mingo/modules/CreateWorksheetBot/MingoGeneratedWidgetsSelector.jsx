@@ -408,15 +408,14 @@ function WidgetList({
           </Checkbox>
         </div>
       </div>
-      {widgets.map((item, i) => {
+      {widgets.map(item => {
         const isExist = !!find(existingControls, { alias: item.code }) || item.aiExist;
         const isRelatedTable = item.type === 'relatedTable' || item.type === 'multiRelated' || item.type === 'related';
         const isDisabled = disabled || isExist;
         return (
-          <Tooltip title={item.description}>
+          <Tooltip key={item.id} title={item.description}>
             <div
               className="widget-item t-flex t-flex-col"
-              key={item.id || `widget-${i}`}
               onClick={() => {
                 if (isDisabled) return;
                 setSelectedWidgetIds(oldState =>

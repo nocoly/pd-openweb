@@ -7,6 +7,7 @@ import moment from 'moment';
 import styled from 'styled-components';
 import { Modal } from 'ming-ui/antd-components';
 import { METHODS_TYPE } from 'src/pages/workflow/WorkflowSettings/enum.js';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const Wrap = styled.div`
   .tabCon {
@@ -48,6 +49,7 @@ export default function LogDialog(props) {
           {[_l('请求参数'), _l('返回值')].map((o, i) => {
             return (
               <li
+                key={i}
                 className={cx('Hand Font15', { isCur: tab === i })}
                 onClick={() => {
                   setState({ tab: i });
@@ -110,7 +112,7 @@ export default function LogDialog(props) {
                   {!_.get(data, 'json.code')
                     ? _l(
                         '请求时间 %0, 耗时 %1 秒',
-                        _.get(props, 'logInfo.createdDate'),
+                        formatProjectDate(logInfo.createdDate, props.projectId, { timeFormat: 'HH:mm:ss' }),
                         !_.get(props, 'logInfo.completeDate')
                           ? ''
                           : moment(_.get(props, 'logInfo.completeDate')).diff(
@@ -120,7 +122,7 @@ export default function LogDialog(props) {
                       )
                     : _l(
                         '请求时间 %0, 状态码 %1，耗时 %2 秒',
-                        _.get(props, 'logInfo.createdDate'),
+                        formatProjectDate(logInfo.createdDate, props.projectId, { timeFormat: 'HH:mm:ss' }),
                         _.get(data, 'json.code'),
                         !_.get(props, 'logInfo.completeDate')
                           ? ''

@@ -23,6 +23,13 @@ const Wrap = styled.div`
     font-weight: 400;
     font-size: 12px;
   }
+  .linkIcon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
   .lineCenter {
     width: 0;
     height: 11px;
@@ -44,6 +51,12 @@ const Wrap = styled.div`
     }
   }
 `;
+
+function FooterIcon({ src }) {
+  const [failed, setFailed] = useState(false);
+
+  return failed ? null : <img className="linkIcon" src={src} alt="" onError={() => setFailed(true)} />;
+}
 
 export default function Footer() {
   const [links, setState] = useState([]);
@@ -76,7 +89,7 @@ export default function Footer() {
           <React.Fragment>
             {links.map((o, i) => {
               return (
-                <React.Fragment>
+                <React.Fragment key={o.linkId || i}>
                   <span
                     className={cx(
                       'linkCon Hand',
@@ -86,6 +99,9 @@ export default function Footer() {
                     )}
                     onClick={() => window.open(o.href)}
                   >
+                    {typeof o.iconUrl === 'string' && o.iconUrl.trim() && (
+                      <FooterIcon key={o.iconUrl} src={o.iconUrl} />
+                    )}
                     {o.name}
                   </span>
                   {i < links.length - 1 && (

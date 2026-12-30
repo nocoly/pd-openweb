@@ -30,7 +30,7 @@ export const RELATION_SEARCH_SHOW_TYPE = {
 };
 
 export const worksheetSwitch = [10, 11, 13, 14, 500, 50, 51]; //工作表相关
-export const viewSwitch = [20, 38, 21, 22, 25, 24, 26, 23, 27, 28, 29]; //视图相关
+export const viewSwitch = [20, 38, 21, 22, 25, 24, 26, 23, 53, 27, 28, 29]; //视图相关
 export const recordSwitch = [30, 52, 36, 39, 37, 35, 32, 33, 34]; //记录相关
 export const approveSwitch = [40, 41]; //审批相关
 export const allSwitchKeys = [
@@ -60,6 +60,7 @@ export const permitList = {
   batchEdit: 24, //	 批量编辑
   copy: 26, //复制
   QrCodeSwitch: 23, // 	 系统默认打印
+  batchPrintTemplate: 53, // 批量操作打印模板
   export: 27, // 	 导出
   delete: 28, // 	 删除
   execute: 29, // 	 执行自定义动作

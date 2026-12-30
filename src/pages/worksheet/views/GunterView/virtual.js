@@ -1,4 +1,4 @@
-export const GUNTER_ROW_HEIGHT = 32;
+export const GUNTER_ROW_HEIGHT = 36;
 export const GUNTER_SCROLL_BOTTOM_MARGIN = 80;
 export const GUNTER_OVERSCAN_ROWS = 3;
 
@@ -38,7 +38,7 @@ export const isSameGunterVisibleRange = (prev = {}, next = {}) => {
 };
 
 const getVisibleRows = (rows = [], withoutArrangementVisible) => {
-  return withoutArrangementVisible ? rows : rows.filter(row => row.diff > 0);
+  return withoutArrangementVisible ? rows : rows.filter(row => (row.chartTime?.diff ?? row.diff) > 0);
 };
 
 export const getVisibleGunterGroups = (grouping = [], visibleRange = {}, withoutArrangementVisible) => {

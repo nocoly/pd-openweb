@@ -4,7 +4,7 @@ import { LoadDiv } from 'ming-ui';
 import { AgentBusProvider } from 'src/components/Agent/agentBus';
 import { fetchSharedSessionMessages } from 'src/components/Agent/agentService';
 import { Conversation } from 'src/components/Agent/ui/Conversation';
-import { extractAsk, getEmbedComponent } from 'src/components/Agent/ui/embed';
+import { EmbedCard, stripDeliveryBlocks, stripDockedBlocks } from 'src/components/Agent/ui/embed';
 import { Message, MessageContent, MessageResponse } from 'src/components/Agent/ui/Message';
 import PlanCard from 'src/components/Agent/ui/PlanCard';
 import WorkPhase from 'src/components/Agent/ui/WorkPhase';
@@ -58,10 +58,8 @@ function ReadonlyPart({ part, role, message }) {
   }
 
   if (part.kind === 'embed') {
-    const Embed = getEmbedComponent(part.suffix);
-
-    // 用 createElement 而非 <Embed/>：动态组件走 JSX 会触发 react-hooks/static-components 告警（与 ChatPanel PartView 一致）
-    return Embed ? React.createElement(Embed, { data: part.data }) : null;
+    // 只读卡片：不提供回传，单张卡片出错不影响整页
+    return <EmbedCard suffix={part.suffix} data={part.data} />;
   }
 
   if (part.kind === 'plan-card') {
@@ -86,8 +84,9 @@ function ReadonlyPart({ part, role, message }) {
     return <PlainUserText>{part.text}</PlainUserText>;
   }
 
-  // assistant 正文：剥掉 mingo_ask 提问围栏（交互卡仅实时对话底部 dock，历史不内联渲染），其余走 markdown
-  const { text } = extractAsk(part.text || '');
+  // assistant 正文：剥掉固定在输入区的卡片围栏（如提问卡，仅实时对话底部 dock，历史不内联渲染），其余走 markdown；
+  // 交付卡片是分享人私有的对象定位（看分享的人未必有权限打开），分享页不展示
+  const text = stripDeliveryBlocks(stripDockedBlocks(part.text || ''));
 
   return text.trim() ? <MessageResponse role={role}>{text}</MessageResponse> : null;
 }

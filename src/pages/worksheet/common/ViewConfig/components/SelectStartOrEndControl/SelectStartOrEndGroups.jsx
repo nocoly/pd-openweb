@@ -156,6 +156,7 @@ export default function SelectStartOrEndGroups(props) {
             <SelectStartOrEnd
               {...props}
               allowClear
+              allowStartClear={false}
               classNames="groupSelectStartOrEnd InlineFlex"
               canAddTimeControl
               i={i}
@@ -287,6 +288,7 @@ export default function SelectStartOrEndGroups(props) {
                 .map(o => {
                   return (
                     <div
+                      key={o.controlId}
                       className="Hand WordBreak overflow_ellipsis"
                       onClick={() => {
                         handleChange({

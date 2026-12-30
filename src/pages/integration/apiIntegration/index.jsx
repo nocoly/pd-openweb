@@ -5,7 +5,7 @@ import bg from 'staticfiles/images/query.png';
 import styled from 'styled-components';
 import { ScrollView, Support } from 'ming-ui';
 import autoSize from 'ming-ui/components/AutoSize';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -74,6 +74,8 @@ const list = [
 ];
 
 function APILibraryCon(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   // 是否启用明道云API库，默认开启
   const { currentProjectId, match = { params: {} }, myPermissions } = props;
 
@@ -118,7 +120,7 @@ function APILibraryCon(props) {
       if (window.MDAPILibrary) {
         renderLibCon();
       } else {
-        loadScript(`https://alifile.mingdaocloud.com/open/js/apilibrary_v7.js?${+new Date()}`, err => {
+        loadScript(`https://alifile.mingdaocloud.com/open/js/apilibrary_v8.js?${+new Date()}`, err => {
           if (!err && window.MDAPILibrary) {
             renderLibCon();
           }
@@ -134,58 +136,62 @@ function APILibraryCon(props) {
   };
 
   return (
-    <ScrollView onScrollEnd={onScrollEnd}>
-      <Wrap>
-        <div className="desCon">
-          <div className="conBox">
-            <h3 className="Bold Font24">{_l('API库')}</h3>
-            <p className="Font15 textSecondary">
-              {_l('连接第三方 API 并保存鉴权认证，在工作表或工作流中调用')}{' '}
-              <Support
-                type={3}
-                href="https://help.mingdao.com/integration/api#connection-certification"
-                text={_l('使用帮助')}
-              />
-            </p>
-          </div>
-        </div>
-        <div className="listCon">
-          <div className="navTab">
-            {!hideIntegrationLibrary && (
-              <ul>
-                {list.map((o, i) => {
-                  return (
-                    <li
-                      key={i}
-                      className={cx({ isCur: o.type === tab })}
-                      onClick={() => {
-                        if (tab === o.type) {
-                          return;
-                        }
+    <>
+      {buriedUpgradeVersionHolder}
 
-                        safeLocalStorageSetItem(`apiLibTab`, o.type);
-                        setTab(o.type);
-                      }}
-                    >
-                      <a className="pLeft18">{o.name}</a>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+      <ScrollView onScrollEnd={onScrollEnd}>
+        <Wrap>
+          <div className="desCon">
+            <div className="conBox">
+              <h3 className="Bold Font24">{_l('API库')}</h3>
+              <p className="Font15 textSecondary">
+                {_l('连接第三方 API 并保存鉴权认证，在工作表或工作流中调用')}{' '}
+                <Support
+                  type={3}
+                  href="https://help.mingdao.com/integration/api#connection-certification"
+                  text={_l('使用帮助')}
+                />
+              </p>
+            </div>
           </div>
-          <div className="Con">
-            <WrapLib>
-              {tab === 'commonLib' ? (
-                <div id="containerApiLib"></div>
-              ) : (
-                <CustomLibrary {...props} loadMore={loadMore} setHasMore={setHasMore} />
+          <div className="listCon">
+            <div className="navTab">
+              {!hideIntegrationLibrary && (
+                <ul>
+                  {list.map((o, i) => {
+                    return (
+                      <li
+                        key={i}
+                        className={cx({ isCur: o.type === tab })}
+                        onClick={() => {
+                          if (tab === o.type) {
+                            return;
+                          }
+
+                          safeLocalStorageSetItem(`apiLibTab`, o.type);
+                          setTab(o.type);
+                        }}
+                      >
+                        <a className="pLeft18">{o.name}</a>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-            </WrapLib>
+            </div>
+            <div className="Con">
+              <WrapLib>
+                {tab === 'commonLib' ? (
+                  <div id="containerApiLib"></div>
+                ) : (
+                  <CustomLibrary {...props} loadMore={loadMore} setHasMore={setHasMore} />
+                )}
+              </WrapLib>
+            </div>
           </div>
-        </div>
-      </Wrap>
-    </ScrollView>
+        </Wrap>
+      </ScrollView>
+    </>
   );
 }
 

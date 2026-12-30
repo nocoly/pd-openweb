@@ -5,10 +5,12 @@ import cx from 'classnames';
 import doT from 'dot';
 import _ from 'lodash';
 import { LoadDiv, UserHead } from 'ming-ui';
-import { Button, Dropdown, Input, Menu, Tooltip } from 'ming-ui/antd-components';
+import { Button, Dropdown, Input, Menu, Tooltip, useDeleteReconfirm } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import CopyFolder from '../../components/copyFolder/copyFolder';
 import FolderTemplate from '../../components/folderTemplate/folderTemplate';
@@ -299,6 +301,10 @@ class TaskNavigation extends Component {
   }
 
   componentDidUpdate(prevProps) {
+    if (this.props.taskRefreshVersion !== prevProps.taskRefreshVersion) {
+      this.getLeftMenu();
+    }
+
     if (prevProps !== this.props) {
       if (this.props.taskConfig.filterUserId !== prevProps.taskConfig.filterUserId) {
         setTimeout(() => {
@@ -1978,6 +1984,8 @@ class TaskNavigation extends Component {
   };
 
   handleFolderSettingsClick = ({ key, domEvent }) => {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     const folderSettings = this.state.folderSettings;
     const folderSettingsTarget = this.folderSettingsTarget;
 
@@ -2047,10 +2055,10 @@ class TaskNavigation extends Component {
         updateFolderArchived(projectId, folderId, !isArchived, archivedCallback);
         break;
       case 'delete':
-        deleteFolder(folderId);
+        deleteFolder(folderId, undefined, this.props.openDeleteReconfirm);
         break;
       case 'exit':
-        exitFolder(folderId);
+        exitFolder(folderId, undefined, this.props.openConfirm);
         break;
     }
   };
@@ -2216,4 +2224,8 @@ class TaskNavigation extends Component {
   }
 }
 
-export default connect(state => state.task)(TaskNavigation);
+export default withOpeners(connect(state => state.task)(TaskNavigation), {
+  openDeleteReconfirm: useDeleteReconfirm,
+  openExpireDialogAsync: useExpireDialogAsync,
+  openConfirm: useTaskConfirm,
+});

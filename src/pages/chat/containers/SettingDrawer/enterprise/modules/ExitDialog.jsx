@@ -1,12 +1,13 @@
 import React, { Component, Fragment } from 'react';
 import { Button, Modal } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import account from 'src/api/account';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { htmlEncodeReg } from 'src/utils/core/string';
 import './index.less';
 
-export default class ExitDialog extends Component {
+class ExitDialog extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -20,9 +21,8 @@ export default class ExitDialog extends Component {
   }
 
   handleSelct() {
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       title: _l('指定管理员'),
-      zIndex: 100,
       showMoreInvite: false,
       SelectUserSettings: {
         projectId: this.props.projectId,
@@ -41,7 +41,7 @@ export default class ExitDialog extends Component {
   }
   toLogout = () => {
     const { projectId, companyName } = this.props;
-    Modal.confirm({
+    this.props.modal.confirm({
       centered: true,
       title: <span className="Font15">{_l('您是组织【%0】超级管理员', companyName)}</span>,
       content: <span className="Font13 textPrimary">{_l('请先注销组织或交接后方可注销。')}</span>,
@@ -138,3 +138,15 @@ export default class ExitDialog extends Component {
     );
   }
 }
+
+const ExitDialogWithOpeners = withOpeners(ExitDialog, { openDialogSelectUser: useDialogSelectUser });
+
+export default React.forwardRef(function ExitDialogWithModal(props, ref) {
+  const [modal, contextHolder] = Modal.useModal();
+  return (
+    <>
+      {contextHolder}
+      <ExitDialogWithOpeners {...props} modal={modal} ref={ref} />
+    </>
+  );
+});

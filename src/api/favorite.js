@@ -47,7 +47,7 @@ export default {
     return mdyAPI('Favorite', 'RemoveFavorite', args, options);
   },
   /**
-   * 批量删除收藏排除创建人
+   * 校验图表管理权限后批量删除收藏，保留指定账号。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织Id
    * @param {string} args.reportId 图表Id

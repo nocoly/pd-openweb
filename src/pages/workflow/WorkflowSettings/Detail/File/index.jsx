@@ -141,6 +141,7 @@ export default class File extends Component {
           appList={data.flowNodeList}
           selectNodeId={data.selectNodeId}
           selectNodeObj={data.selectNodeObj}
+          sandboxAppUrl={data.appId ? `/workflowedit/${data.appId}` : undefined}
           onChange={sId => this.getNodeDetail(this.props, sId)}
         />
 

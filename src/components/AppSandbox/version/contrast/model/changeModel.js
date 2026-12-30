@@ -1,8 +1,8 @@
 import { CHANGE_STATUS } from '../constants';
 
 /**
- * 统一差异语义：默认展示 current 相对 target 的变化；正式环境中 original/current 相关字段含义相反，
- * 调用方通过 reverse 显式交换前后侧。
+ * 统一差异语义：默认展示 target 到 current 的变化；查看指定版本或正式环境预览时，
+ * 调用方通过 reverse 显式交换前后侧，展示当前应用到目标版本的变化。
  */
 export const getContrastSides = (target, current, { reverse = false } = {}) =>
   reverse ? { before: current, after: target } : { before: target, after: current };

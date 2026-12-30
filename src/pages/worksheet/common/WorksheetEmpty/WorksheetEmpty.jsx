@@ -31,14 +31,15 @@ class WorksheetEmpty extends Component {
   }
   handleCreate = (type, args) => {
     const { appId, groupId, createAppItem } = this.props;
-    createAppItem({
+    const request = createAppItem({
       appId,
       groupId,
       type,
       icon: type === 0 ? '1_worksheet' : '1_0_home',
       ...args,
     });
-    this.setState({ createType: '' });
+    if (args.createType !== 2) this.setState({ createType: '' });
+    return request;
   };
 
   renderCreate() {
@@ -143,9 +144,12 @@ class WorksheetEmpty extends Component {
         )}
         {createType ? (
           <CreateNew
+            appId={appId}
+            groupId={groupId}
+            projectId={projectId}
             type={createType}
-            onImportExcel={() => {
-              this.setState({ dialogImportExcel: true });
+            onImportExcel={file => {
+              this.setState({ dialogImportExcel: file });
               this.setState({ createType: '' });
             }}
             onCreate={this.handleCreate}
@@ -155,6 +159,7 @@ class WorksheetEmpty extends Component {
         {dialogImportExcel && (
           <Suspense fallback={null}>
             <LoadableDialogImportExcelCreate
+              initialFile={typeof dialogImportExcel === 'object' ? dialogImportExcel : undefined}
               appId={appId}
               projectId={projectId}
               refreshPage={() =>

@@ -1,9 +1,10 @@
 // 定期备份
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Button, Checkbox, Modal, Popover, Select } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { Days, RegularBackupTabs } from '../enum';
 
 const RegularBackupWrap = styled.div`
@@ -74,13 +75,11 @@ const isSaveDisabled = (backupTask, originalBackupTask) =>
   !backupTask.cycleType ||
   (_.isUndefined(backupTask.cycleValue) && backupTask.cycleType !== 1);
 
-function RegularBackupContent({ originalBackupTask, onChange, onCloseBackupTask }) {
-  const [backupTask, setBackupTask] = useState(originalBackupTask || {});
+function RegularBackupContent({ backupTask, originalBackupTask, onChange, onCloseBackupTask }) {
   const { cycleType, cycleValue, datum = false } = backupTask;
 
   const updateData = data => {
     const nextBackupTask = data.status === 0 ? { status: 0 } : { ...backupTask, ...data };
-    setBackupTask(nextBackupTask);
     onChange(nextBackupTask);
   };
 
@@ -167,13 +166,12 @@ function RegularBackupContent({ originalBackupTask, onChange, onCloseBackupTask 
   );
 }
 
-export default function openRegularBackupModal({ backupTask = {}, editBackupTaskInfo = () => {} }) {
-  const backupTaskRef = { current: backupTask };
-  let modal;
+function RegularBackupDialog({ visible, onClose, backupTask = {}, editBackupTaskInfo = () => {}, openConfirm }) {
+  const [currentBackupTask, setCurrentBackupTask] = useState(backupTask);
 
   const handleCloseBackupTask = currentBackupTask => {
-    modal.destroy();
-    Modal.confirm({
+    onClose();
+    openConfirm({
       title: _l('关闭定期备份'),
       content: _l('系统将不再定期备份您的应用数据'),
       okText: _l('确认关闭'),
@@ -187,15 +185,16 @@ export default function openRegularBackupModal({ backupTask = {}, editBackupTask
   };
 
   const handleSave = () => {
-    const currentBackupTask = backupTaskRef.current;
-    if (isSaveDisabled(currentBackupTask, backupTask)) return false;
+    if (isSaveDisabled(currentBackupTask, backupTask)) return;
 
     if (backupTask.status === 1) {
       editBackupTaskInfo({ ...currentBackupTask, status: 1 });
+      onClose();
       return;
     }
 
-    Modal.confirm({
+    onClose();
+    openConfirm({
       title: _l('开启定期备份'),
       content: _l('备份将于下个周期凌晨时段开始自动执行'),
       okText: _l('立即开启'),
@@ -203,27 +202,40 @@ export default function openRegularBackupModal({ backupTask = {}, editBackupTask
     });
   };
 
-  modal = Modal.confirm({
-    width: 430,
-    title: _l('定期备份'),
-    content: (
+  return (
+    <Modal
+      open={visible}
+      keyboard
+      styles={{ body: { color: 'var(--color-text-secondary)' } }}
+      width={430}
+      title={_l('定期备份')}
+      okText={_l('保存')}
+      okButtonProps={{ disabled: isSaveDisabled(currentBackupTask, backupTask) }}
+      onOk={handleSave}
+      onCancel={onClose}
+    >
       <RegularBackupContent
+        backupTask={currentBackupTask}
         originalBackupTask={backupTask}
-        onChange={currentBackupTask => {
-          backupTaskRef.current = currentBackupTask;
-          modal.update({
-            okButtonProps: {
-              disabled: isSaveDisabled(currentBackupTask, backupTask),
-            },
-          });
-        }}
+        onChange={setCurrentBackupTask}
         onCloseBackupTask={handleCloseBackupTask}
       />
-    ),
-    okText: _l('保存'),
-    okButtonProps: { disabled: true },
-    onOk: handleSave,
-  });
+    </Modal>
+  );
+}
 
-  return modal;
+export function useRegularBackupDialog() {
+  const [modal, contextHolder] = Modal.useModal();
+  const getComponentProps = useCallback(props => ({ ...props, openConfirm: modal.confirm }), [modal]);
+  const { open, holder } = useFunctionWrapComponent(RegularBackupDialog, getComponentProps);
+
+  return {
+    open,
+    holder: (
+      <>
+        {contextHolder}
+        {holder}
+      </>
+    ),
+  };
 }

@@ -98,6 +98,19 @@ const currentInboxList = (state = [], action) => {
   }
 };
 
+// 分页与实时消息可能重叠；保留已有消息上的撤回、未读线及发送状态。
+const mergePageMessages = (current, page, prepend = false) => {
+  const ids = new Set(current.filter(item => item && item.id != null && item.id !== '').map(item => item.id));
+  const added = page.filter(item => {
+    if (!item || item.id == null || item.id === '') return true;
+    if (ids.has(item.id)) return false;
+    ids.add(item.id);
+    return true;
+  });
+  if (!added.length) return current;
+  return prepend ? added.concat(current) : current.concat(added);
+};
+
 /**
  * 消息记录
  * @param {*} state
@@ -110,9 +123,11 @@ const messages = (state = {}, action) => {
     case 'ADD_MESSAGE':
       return Object.assign({}, state, { [action.id]: (state[action.id] || []).concat([action.result]) });
     case 'ADD_PAGE_MESSAGE':
-      return Object.assign({}, state, { [action.id]: action.result.concat(state[action.id]) });
+      return Object.assign({}, state, {
+        [action.id]: mergePageMessages(state[action.id] || [], action.result, true),
+      });
     case 'PUSH_PAGE_MESSAGE':
-      return Object.assign({}, state, { [action.id]: (state[action.id] || []).concat(action.result) });
+      return Object.assign({}, state, { [action.id]: mergePageMessages(state[action.id] || [], action.result) });
     case 'REMOVE_MESSAGE':
       const targetState = state[action.id];
       return targetState

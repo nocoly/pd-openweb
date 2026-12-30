@@ -75,6 +75,7 @@ export default function SelectStaticChartFromSheet({
             );
             return total.concat(curList).concat(curChildList);
           }, [])
+          .filter(sheet => sheet.createType !== 2)
           .map(sheet => ({ text: sheet.workSheetName, value: sheet.workSheetId, type: sheet.type }));
 
         setData({ sheets, reports: [] });

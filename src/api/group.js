@@ -105,7 +105,7 @@ export default {
     return mdyAPI('Group', 'GetGroupUsers', args, options);
   },
   /**
-   * 关键词搜索群组内有效成员
+   * 关键词搜索群组内有效成员，允许群成员或同组织有效成员访问；组织下的隐藏群仅允许群成员访问。
    * @param {Object} args 请求参数
    * @param {string} args.groupId 群id
    * @param {string} args.keywords 关键词

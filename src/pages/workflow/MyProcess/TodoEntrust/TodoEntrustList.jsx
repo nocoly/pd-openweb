@@ -6,6 +6,7 @@ import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
 import { Button, Dropdown, Modal } from 'ming-ui/antd-components';
 import delegationApi from '../../api/delegation';
 import delegationtodoApi from '../../api/delegationtodo';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Card from '../Card';
 import TodoEntrustModal from './TodoEntrustModal';
 import './index.less';
@@ -95,6 +96,7 @@ const isShowStartDate = startDate => {
 };
 
 function TodoEntrustList(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const { visible, delegationList, onUpdate } = props;
   const [modalVisible, setModalVisible] = useState(false);
   const [todoState, setTodoState] = useState({
@@ -240,7 +242,7 @@ function TodoEntrustList(props) {
   };
 
   const onFinishEntrust = item => {
-    Modal.confirm({
+    modal.confirm({
       title: _l('结束委托'),
       content: _l('确定结束该委托吗?'),
       okButtonProps: {
@@ -255,7 +257,7 @@ function TodoEntrustList(props) {
           endDate: item.endDate,
           trustee: item.trustee.accountId,
         };
-        delegationApi.update(params).then(res => {
+        return delegationApi.update(params).then(res => {
           if (res) {
             alert(_l('结束委托成功'));
             onUpdate();
@@ -272,6 +274,7 @@ function TodoEntrustList(props) {
 
   return (
     <Fragment>
+      {contextHolder}
       {visible && (
         <div className="todoEntrustWrapper flexRow">
           {!!delegationList.length && (
@@ -380,13 +383,13 @@ function TodoEntrustList(props) {
                       <div className="rowValue Font13">
                         {isStartDate ? (
                           <React.Fragment>
-                            {moment(item.startDate).format('YYYY-MM-DD HH:mm')}
+                            {formatProjectDate(item.startDate, item.companyId, 'HH:mm')}
                             <span className="textSecondary">{` ~ `}</span>
                           </React.Fragment>
                         ) : (
                           ''
                         )}
-                        {moment(item.endDate).format('YYYY-MM-DD HH:mm')}
+                        {formatProjectDate(item.endDate, item.companyId, 'HH:mm')}
                       </div>
                     </div>
                     <div className="entrustRow">
@@ -413,6 +416,7 @@ function TodoEntrustList(props) {
                 <Fragment>
                   {todoList.map(item => (
                     <Card
+                      projectId={delegationList.find(entry => entry.id === activeEntrustId)?.companyId}
                       key={item.workId}
                       item={item}
                       type={null}
@@ -442,15 +446,10 @@ function TodoEntrustList(props) {
               )}
             </ScrollView>
           ) : (
-            <div className="contentWrapper flex pAll20">
+            <div className="contentWrapper flex flexColumn pAll20">
               <Fragment>
                 <div className="bold Font20">{_l('我的委托')}</div>
-                <div
-                  className="withoutData flexColumn alignItemsCenter justifyContentCenter textTertiary"
-                  style={{
-                    height: 500,
-                  }}
-                >
+                <div className="withoutData flex flexColumn alignItemsCenter justifyContentCenter textTertiary">
                   <div className="liftIcon flexRow alignItemsCenter justifyContentCenter">
                     <Icon icon="lift" className="Font50 textTertiary" />
                   </div>

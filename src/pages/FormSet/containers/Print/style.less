@@ -41,13 +41,19 @@
 
   .noData {
     flex: 1;
-    margin: 0 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    overflow-y: auto;
+    margin: 0;
     text-align: center;
     color: var(--color-text-tertiary);
-    padding-top: 200px;
     font-size: 15px;
 
     .icon {
+      flex-shrink: 0;
       width: 130px;
       height: 130px;
       margin: 20px auto;

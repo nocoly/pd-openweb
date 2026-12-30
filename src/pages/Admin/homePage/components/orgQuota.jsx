@@ -193,6 +193,7 @@ export default function orgQuota(props) {
 
                     return (
                       <li
+                        key={key}
                         className="Hand"
                         onClick={() => {
                           if (

@@ -2,7 +2,7 @@ import React, { Fragment, useState } from 'react';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Modal, Select, Switch } from 'ming-ui/antd-components';
-import { dialogSelectApp } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import merchantInvoiceApi from 'src/api/merchantInvoice';
 import AuthAppList from 'src/pages/Admin/components/AuthAppList';
@@ -21,6 +21,7 @@ function TaxSetting(props) {
   const [isOpenRemark, setIsOpenRemark] = useState(taxInfo.isOpenRemark);
   const [remarks, setRemarks] = useState(taxInfo.invoiceRemarkTypes || []);
   const [modal, modalContextHolder] = Modal.useModal();
+  const { open: openDialogSelectApp, holder: dialogSelectAppHolder } = useDialogSelectApp();
 
   const SETTING_CONFIG = [
     {
@@ -109,6 +110,7 @@ function TaxSetting(props) {
       onOk={onOk}
     >
       {modalContextHolder}
+      {dialogSelectAppHolder}
       {SETTING_CONFIG.map(item => {
         return (
           <div key={item.key} className={item.key === 'remark' ? 'mBottom24' : ''}>
@@ -151,8 +153,9 @@ function TaxSetting(props) {
                   <div
                     className="colorPrimary Hand"
                     onClick={() => {
-                      dialogSelectApp({
+                      openDialogSelectApp({
                         projectId,
+                        useProjectDateFormat: true,
                         title: _l('添加应用'),
                         onOk: selectedApps => {
                           const newAuthApps = _.uniqBy(authApps.concat(selectedApps), 'appId');
@@ -167,6 +170,7 @@ function TaxSetting(props) {
                   </div>
                 </div>
                 <AuthAppList
+                  projectId={projectId}
                   authApps={authApps}
                   onRemove={id => {
                     setAuthApps(authApps.filter(app => app.appId !== id));

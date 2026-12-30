@@ -6,12 +6,6 @@ export const SANDBOX_LIST_ORDER = {
   ASC: 4,
   DESC: 3,
 };
-const SANDBOX_FEATURE_HOSTNAMES = new Set([
-  'localhost',
-  'web.dev.mingdao.net',
-  'sandbox.mingdao.com',
-  'appsandbox3.mingdao.com',
-]);
 
 function getSelectedSyncCount(entities = []) {
   return entities.reduce((total, entity) => {
@@ -145,12 +139,8 @@ export const isAppSandboxEnabled = sandboxStatus => sandboxStatus === 2;
  */
 export const isSandboxEnvironment = () => Boolean(md.global.Config.IsAppSandbox);
 
-/** 当前部署环境是否开放应用沙盒功能入口。 */
-export const isSandboxFeatureEnvironment = hostname => {
-  const currentHostname = hostname || (typeof window === 'undefined' ? '' : window.location.hostname);
-
-  return SANDBOX_FEATURE_HOSTNAMES.has(currentHostname.toLowerCase());
-};
+/** 沙盒环境中，目标表从未同步（4）或所属应用已关闭沙盒（73）。 */
+export const isAppSandboxNotEnabled = resultCode => isSandboxEnvironment() && (resultCode === 4 || resultCode === 73);
 
 /** 获取对向环境的页面地址。 */
 export const getPeerEnvironmentUrl = path => {

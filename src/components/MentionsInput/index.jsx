@@ -3,13 +3,13 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, PersonalStatus } from 'ming-ui';
 import { Popover } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import categoryApi from 'src/api/category';
 import groupApi from 'src/api/group';
 import personalStyleAjax from 'src/api/personalStyle';
 import userApi from 'src/api/user';
+import { useAddFriends } from 'src/components/addFriends';
 import { AT_ALL_TEXT, SOURCE_TYPE } from 'src/components/comment/config';
 import { htmlEncodeReg } from 'src/utils/core/string';
 import { getCaretPosition, setCaretPosition } from 'src/utils/platform/browser/dom';
@@ -44,6 +44,8 @@ const addressBookSelectConfig = {
 };
 
 const MentionsInput = props => {
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
   const {
     input,
     projectId,
@@ -219,6 +221,7 @@ const MentionsInput = props => {
     input.updateValue = handleValueChange;
     initCallback && initCallback();
     return () => {
+      createRequestId();
       input.removeEventListener('focus', handleValueChange);
       input.removeEventListener('keyup', handleValueChange);
       input.removeEventListener('keydown', handleKeydown);
@@ -241,7 +244,7 @@ const MentionsInput = props => {
 
   const handleSelectUser = () => {
     updateTriggerPopupVisible(false);
-    dialogSelectUser({
+    openDialogSelectUser({
       showMoreInvite: false,
       overlayClosable: false,
       SelectUserSettings: {
@@ -287,8 +290,8 @@ const MentionsInput = props => {
 
     var startCaretPosition = 0;
     if (state.isAt && state.atPos < position) {
-      // 中文问题
-      startCaretPosition = position - (state.currentDataQuery || '').length - 1;
+      // 组合输入期间搜索词不会更新，按触发符位置替换，避免残留未确认的文本。
+      startCaretPosition = state.atPos - 1;
     } else {
       startCaretPosition = position - 1;
     }
@@ -423,13 +426,20 @@ const MentionsInput = props => {
       state.currentType = '@';
       state.currentDataQuery = '';
       debouncedSearch.current && debouncedSearch.current.cancel();
-      _.defer(() => doSearch(''));
+      const requestId = createRequestId();
+      _.defer(() => {
+        if (isLatestRequest(requestId) && state.currentDataQuery === '') doSearch('');
+      });
       return;
     }
 
     if (state.isAt && state.atPos <= startPos) {
-      state.currentDataQuery = currentMessage.substring(state.atPos, startPos);
-      debouncedSearch.current(state.currentDataQuery);
+      const query = currentMessage.substring(state.atPos, startPos);
+      const enteredWord = atLetterArr.includes(state.currentType) && state.currentDataQuery === '' && query.length > 1;
+      state.currentDataQuery = query;
+      debouncedSearch.current(query);
+      // 输入法一次提交整个搜索词时直接查询，逐字键入仍然防抖。
+      if (enteredWord) debouncedSearch.current.flush();
     } else {
       debouncedSearch.current && debouncedSearch.current.cancel();
       updateTriggerPopupVisible(false);
@@ -791,175 +801,173 @@ const MentionsInput = props => {
   };
 
   return (
-    <Popover
-      open={triggerPopupVisible}
-      getPopupContainer={getPopupContainer}
-      placement="topLeft"
-      align={{
-        offset: popupAlignOffset || [0, 0],
-        points: popupAlignPoints || ['bl', 'tl'],
-        overflow: {
-          adjustX: true,
-          adjustY: true,
-        },
-      }}
-      classNames={{ root: 'mentionsTriggerWrap' }}
-      noPadding
-      content={
-        <div
-          ref={popupRef}
-          className="mentionsAutocompleteList"
-          onScroll={handleScroll}
-          style={{ maxHeight: getMaxHeight(), width: getWidth() }}
-        >
-          {accounts.map((item, index) => (
-            <Fragment key={item.id}>
-              {item.atDataIndex === index && (
-                <Fragment>
-                  <div className="divider mTop4 mBottom4" />
-                  <div className="pLeft10 mTop6 Bold textTertiary Font12">{_l('参与者')}</div>
-                </Fragment>
-              )}
-              {item.userIndex === index && (
-                <Fragment>
-                  <div className="divider mTop4 mBottom4" />
-                  <div className="pLeft10 mTop6 Bold textTertiary Font12">{_l('最常协作')}</div>
-                </Fragment>
-              )}
+    <Fragment>
+      {dialogSelectUserHolder}
+      {addFriendsHolder}
+      <Popover
+        open={triggerPopupVisible}
+        getPopupContainer={getPopupContainer}
+        placement="topLeft"
+        align={{
+          offset: popupAlignOffset || [0, 0],
+          points: popupAlignPoints || ['bl', 'tl'],
+          overflow: {
+            adjustX: true,
+            adjustY: true,
+          },
+        }}
+        classNames={{ root: 'mentionsTriggerWrap' }}
+        noPadding
+        content={
+          <div
+            ref={popupRef}
+            className="mentionsAutocompleteList"
+            onScroll={handleScroll}
+            style={{ maxHeight: getMaxHeight(), width: getWidth() }}
+          >
+            {accounts.map((item, index) => (
+              <Fragment key={item.id}>
+                {item.atDataIndex === index && (
+                  <Fragment>
+                    <div className="divider mTop4 mBottom4" />
+                    <div className="pLeft10 mTop6 Bold textTertiary Font12">{_l('参与者')}</div>
+                  </Fragment>
+                )}
+                {item.userIndex === index && (
+                  <Fragment>
+                    <div className="divider mTop4 mBottom4" />
+                    <div className="pLeft10 mTop6 Bold textTertiary Font12">{_l('最常协作')}</div>
+                  </Fragment>
+                )}
+                <div
+                  className={cx('mentionItem', {
+                    active: item.id === activeId,
+                    chatItem: sourceType === SOURCE_TYPE.CHAT,
+                  })}
+                  onClick={() => (item.isAddressBookSelect ? handleSelectUser() : handleAddMention(item))}
+                >
+                  {item.isAddressBookSelect ? (
+                    <div className="avatar addressBookSelect flexColumn alignItemsCenter justifyContentCenter">
+                      <Icon icon="topbar-addressList" className="Font15" />
+                    </div>
+                  ) : (
+                    <img className="avatar" src={item.avatarMiddle || item.avatar} />
+                  )}
+                  <div className="flex mLeft10 overflowHidden">
+                    <div className="flexRow">
+                      <div
+                        className="fullname textPrimary ellipsis"
+                        dangerouslySetInnerHTML={{
+                          __html: item.showFullname || item.fullname,
+                        }}
+                      ></div>
+                      {item.onStatusOption ? (
+                        <PersonalStatus onlyEmoji accountId={item.accountId} onStatusOption={item.onStatusOption} />
+                      ) : null}
+                    </div>
+                    {sourceType !== SOURCE_TYPE.CHAT && (
+                      <div className="textTertiary ellipsis">
+                        {!item.department && !item.job ? (
+                          <Fragment>
+                            {item.profession}
+                            {item.profession && item.companyName && ` | `}
+                            {item.companyName}
+                          </Fragment>
+                        ) : (
+                          <Fragment>
+                            {item.department}
+                            {item.department && item.job && ` | `}
+                            {item.job}
+                          </Fragment>
+                        )}
+                      </div>
+                    )}
+                    {item.isAll && (
+                      <div className="textTertiary ellipsis">
+                        {sourceType === SOURCE_TYPE.WORKSHEETROW
+                          ? _l('所有记录成员与参与讨论的人')
+                          : _l('所有成员与参与讨论的人')}
+                      </div>
+                    )}
+                    {item.id === 'addressBookSelect' && (
+                      <div className="textTertiary ellipsis">{_l('从联系人中选择')}</div>
+                    )}
+                  </div>
+                </div>
+              </Fragment>
+            ))}
+            {!!groups.length && (
+              <Fragment>
+                {!!accounts.length && <div className="divider mTop4 mBottom4" />}
+                <div className="pLeft10 mTop6 Bold textTertiary">{_l('群组')}</div>
+              </Fragment>
+            )}
+            {groups.map(item => (
               <div
                 className={cx('mentionItem', {
-                  active: item.id === activeId,
-                  chatItem: sourceType === SOURCE_TYPE.CHAT,
+                  active: item.groupId === activeId,
                 })}
-                onClick={() => (item.isAddressBookSelect ? handleSelectUser() : handleAddMention(item))}
+                onClick={() => handleAddMention(item)}
+                key={item.groupId}
               >
-                {item.isAddressBookSelect ? (
-                  <div className="avatar addressBookSelect flexColumn alignItemsCenter justifyContentCenter">
-                    <Icon icon="topbar-addressList" className="Font15" />
-                  </div>
-                ) : (
-                  <img className="avatar" src={item.avatarMiddle || item.avatar} />
-                )}
+                <img className="avatar" src={item.avatar} />
                 <div className="flex mLeft10 overflowHidden">
-                  <div className="flexRow">
-                    <div
-                      className="fullname textPrimary ellipsis"
-                      dangerouslySetInnerHTML={{
-                        __html: item.showFullname || item.fullname,
-                      }}
-                    ></div>
-                    {item.onStatusOption ? (
-                      <PersonalStatus onlyEmoji accountId={item.accountId} onStatusOption={item.onStatusOption} />
-                    ) : null}
-                  </div>
-                  {sourceType !== SOURCE_TYPE.CHAT && (
-                    <div className="textTertiary ellipsis">
-                      {!item.department && !item.job ? (
-                        <Fragment>
-                          {item.profession}
-                          {item.profession && item.companyName && ` | `}
-                          {item.companyName}
-                        </Fragment>
-                      ) : (
-                        <Fragment>
-                          {item.department}
-                          {item.department && item.job && ` | `}
-                          {item.job}
-                        </Fragment>
-                      )}
-                    </div>
-                  )}
-                  {item.isAll && (
-                    <div className="textTertiary ellipsis">
-                      {sourceType === SOURCE_TYPE.WORKSHEETROW
-                        ? _l('所有记录成员与参与讨论的人')
-                        : _l('所有成员与参与讨论的人')}
-                    </div>
-                  )}
-                  {item.id === 'addressBookSelect' && (
-                    <div className="textTertiary ellipsis">{_l('从联系人中选择')}</div>
-                  )}
+                  <div
+                    className="fullname textPrimary ellipsis"
+                    dangerouslySetInnerHTML={{ __html: item.showFullname || item.fullname }}
+                  ></div>
+                  <div className="textTertiary ellipsis">{_.get(item, 'project.companyName')}</div>
                 </div>
               </div>
-            </Fragment>
-          ))}
-          {!!groups.length && (
-            <Fragment>
-              {!!accounts.length && <div className="divider mTop4 mBottom4" />}
-              <div className="pLeft10 mTop6 Bold textTertiary">{_l('群组')}</div>
-            </Fragment>
-          )}
-          {groups.map(item => (
-            <div
-              className={cx('mentionItem', {
-                active: item.groupId === activeId,
-              })}
-              onClick={() => handleAddMention(item)}
-              key={item.groupId}
-            >
-              <img className="avatar" src={item.avatar} />
-              <div className="flex mLeft10 overflowHidden">
-                <div
-                  className="fullname textPrimary ellipsis"
-                  dangerouslySetInnerHTML={{ __html: item.showFullname || item.fullname }}
-                ></div>
-                <div className="textTertiary ellipsis">{_.get(item, 'project.companyName')}</div>
-              </div>
-            </div>
-          ))}
-          {!(accounts.length + groups.length + categorys.length) && (
-            <div className="mentionNoData flexColumn alignItemsCenter">
-              {!isCategory && <Icon icon="invite" className="textTertiary" />}
-              <p
-                className="mTop20 textTertiary"
-                dangerouslySetInnerHTML={{
-                  __html:
-                    md.global.Account.isPortal || isCategory
-                      ? _l('没有找到')
-                      : _l(
-                          '没有找到，%0 加入吧!',
-                          `<span class="colorPrimary Hand mLeft3">${_l('邀请更多的同事')}</span>`,
-                        ),
-                }}
-                onClick={() => {
-                  if (isCategory) return;
-                  import('src/components/addFriends').then(func => {
-                    func.default({ fromType: 0 });
+            ))}
+            {!(accounts.length + groups.length + categorys.length) && (
+              <div className="mentionNoData flexColumn alignItemsCenter">
+                {!isCategory && <Icon icon="invite" className="textTertiary" />}
+                <p
+                  className="mTop20 textTertiary"
+                  dangerouslySetInnerHTML={{
+                    __html:
+                      md.global.Account.isPortal || isCategory
+                        ? _l('没有找到')
+                        : _l(
+                            '没有找到，%0 加入吧!',
+                            `<span class="colorPrimary Hand mLeft3">${_l('邀请更多的同事')}</span>`,
+                          ),
+                  }}
+                  onClick={() => {
+                    if (isCategory) return;
+                    openAddFriends({ fromType: 0 });
                     updateTriggerPopupVisible(false);
-                  });
-                }}
-              ></p>
-            </div>
-          )}
-          {categorys.map(item => (
-            <div
-              className={cx('mentionItem categoryItem', { active: item.id === activeId })}
-              onClick={() => handleAddMention(item)}
-              key={item.id}
-            >
-              <div className="flex overflowHidden">
-                <div
-                  className="fullname textPrimary ellipsis"
-                  dangerouslySetInnerHTML={{ __html: item.showFullname || item.value }}
-                ></div>
+                  }}
+                ></p>
               </div>
-            </div>
-          ))}
-        </div>
-      }
-    >
-      <div
-        className="Absolute"
-        style={{ left: rect.left, top: rect.top, height: rect.height, pointerEvents: 'none' }}
-      />
-    </Popover>
+            )}
+            {categorys.map(item => (
+              <div
+                className={cx('mentionItem categoryItem', { active: item.id === activeId })}
+                onClick={() => handleAddMention(item)}
+                key={item.id}
+              >
+                <div className="flex overflowHidden">
+                  <div
+                    className="fullname textPrimary ellipsis"
+                    dangerouslySetInnerHTML={{ __html: item.showFullname || item.value }}
+                  ></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        }
+      >
+        <div
+          className="Absolute"
+          style={{ left: rect.left, top: rect.top, height: rect.height, pointerEvents: 'none' }}
+        />
+      </Popover>
+    </Fragment>
   );
 };
 
 export function useMentionsInput() {
   return useFunctionWrapComponent(MentionsInput);
-}
-
-export default function initMentionsInput(props) {
-  functionWrap(MentionsInput, props);
 }

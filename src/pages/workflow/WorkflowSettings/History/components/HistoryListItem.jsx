@@ -6,6 +6,7 @@ import { Icon } from 'ming-ui';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
 import instanceVersion from '../../../api/instanceVersion';
 import process from '../../../api/process';
+import { getDateToEn } from 'src/utils/domain/control/date';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { FLOW_FAIL_REASON, FLOW_STATUS, STATUS2COLOR } from '../config';
 import HistoryStatus from './HistoryStatus';
@@ -17,6 +18,7 @@ export default ({
   instanceLog = { cause: 40005, nodeName: '', causeMsg: '' },
   debugEvents = [],
   createDate,
+  dateFormat,
   onClick,
   index,
   updateSource,
@@ -94,7 +96,9 @@ export default ({
         {isDelete && _l('已删除')}
       </div>
       <div className="triggerTime textSecondary">
-        {displayedDate.isValid() ? displayedDate.format('YYYY-MM-DD HH:mm:ss') : ''}
+        {displayedDate.isValid()
+          ? getDateToEn(`${(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')} HH:mm:ss`, createDate, dateFormat || '')
+          : ''}
       </div>
 
       <div className="retry">

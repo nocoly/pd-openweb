@@ -1,4 +1,5 @@
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
+import { isComputeEnabled } from 'src/utils/platform/runtime/config';
 
 export const PARENT_PERMISSION_IDS = {
   PAYMENT_AND_INVOICE: 16000,
@@ -16,10 +17,14 @@ const INTEGRATION_PERMISSION_IDS = [
 ];
 const PLUGIN_PERMISSION_IDS = [PARENT_PERMISSION_IDS.PLUGIN, PERMISSION_ENUM.CREATE_PLUGIN_FEATURE];
 
-export const isHiddenPermission = (permissionId, featureType) => {
+export const isHiddenPermission = (permissionId, featureType, computeFeatureType) => {
   const { hidePlugin, hideIntegration, hideAIBasicFun } = md.global.SysSettings;
 
   if (permissionId === PARENT_PERMISSION_IDS.PAYMENT_AND_INVOICE) return !featureType; //支付与开票 无功能指标时不显示
+  if (permissionId === PERMISSION_ENUM.COMPUTE || permissionId === PERMISSION_ENUM.CREATE_COMPUTE_FEATURE) {
+    return !isComputeEnabled() || !computeFeatureType;
+  }
+
   if (permissionId === PERMISSION_ENUM.FINANCE) return !window.platformENV.isPlatform; // 私有部署非平台版无账务
   if (permissionId === PARENT_PERMISSION_IDS.INTEGRATION_AND_PLUGIN) return hideIntegration && hidePlugin;
   if (INTEGRATION_PERMISSION_IDS.includes(permissionId)) return hideIntegration;
@@ -29,13 +34,13 @@ export const isHiddenPermission = (permissionId, featureType) => {
   return false;
 };
 
-export const filterVisiblePermissions = (permissionList = [], featureType) => {
+export const filterVisiblePermissions = (permissionList = [], featureType, computeFeatureType) => {
   return permissionList.reduce((acc, permission) => {
-    if (isHiddenPermission(permission.permissionId, featureType)) {
+    if (isHiddenPermission(permission.permissionId, featureType, computeFeatureType)) {
       return acc;
     }
 
-    const subPermission = filterVisiblePermissions(permission.subPermission || [], featureType);
+    const subPermission = filterVisiblePermissions(permission.subPermission || [], featureType, computeFeatureType);
 
     if ((permission.subPermission || []).length && !subPermission.length) {
       return acc;

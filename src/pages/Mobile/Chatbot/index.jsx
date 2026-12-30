@@ -1,30 +1,63 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SpinLoading } from 'antd-mobile';
 import _ from 'lodash';
-import styled from 'styled-components';
+import styled, { createGlobalStyle } from 'styled-components';
 import { Icon } from 'ming-ui';
 import { PopupWrapper } from 'ming-ui/antd-mobile-components';
 import homeAppApi from 'src/api/homeApp';
 import processApi from 'src/pages/workflow/api/process';
 import DocumentTitle from 'mobile/components/DocumentTitle';
+import { createNavigationConfig } from 'mobile/Mingo/components/Header';
 import WorkflowChatBot from 'src/components/Mingo/modules/WorkflowChatBot';
 import ConversationList from 'src/components/Mingo/modules/WorkflowChatBot/ConversationList';
 import { canEditApp } from 'src/utils/domain/permission/app';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { emitter } from 'src/utils/platform/browser/dom';
+import { compatibleMDJS } from 'src/utils/services/project';
 import AppPermissions from '../components/AppPermissions';
+
+const NAVIGATION_SESSION_ID = 'mobile-chatbot-navigation';
+
+const AppChatbotBackground = createGlobalStyle`
+  html:root,
+  html:root body,
+  html:root #app {
+    background: var(--color-background-primary) !important;
+  }
+`;
 
 const Wrap = styled.div`
   background: var(--color-background-primary);
   .header {
+    justify-content: flex-end;
     padding: 8px 10px;
+
+    .headerAction {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: 16px;
+
+      &:first-child {
+        margin-left: 0;
+      }
+
+      .icon {
+        font-size: 26px;
+      }
+    }
   }
 `;
 
 export const Chatbot = props => {
-  const { match } = props;
-  const { page } = getRequest();
-  const { appId, chatbotId, conversationId } = match.params;
+  const { match, isBottomNavigation = false } = props;
+  const { page, openMode } = getRequest();
+  const isAppTab = !!window.isMingDaoApp && openMode === 'tab';
+  const showPageActions = !window.isMingDaoApp || isBottomNavigation || isAppTab;
+  const { appId, groupId, chatbotId, conversationId } = match.params;
+  const navigationHandlersRef = useRef({});
   const [chatbot, setChatbot] = useState({});
   const [chatbotConfig, setChatbotConfig] = useState({});
   const [loading, setLoading] = useState(true);
@@ -36,11 +69,61 @@ export const Chatbot = props => {
   // 分享会话的可见范围要按应用所属组织提交，移动端没有 appPkg，从应用详情里取
   const projectId = _.get(window, 'appInfo.projectId');
 
-  const navigateToConversation = newConversationId => {
-    const { appId, groupId } = match.params;
-    window.mobileNavigateTo(`/mobile/chatbot/${appId}/${groupId}/${chatbotId}/${newConversationId || ''}`, true);
-    setHistoryVisible(false);
-  };
+  const navigateToConversation = useCallback(
+    newConversationId => {
+      const basePath = isBottomNavigation
+        ? `/mobile/app/${appId}/${groupId}/${chatbotId}`
+        : `/mobile/chatbot/${appId}/${groupId}/${chatbotId}`;
+
+      window.mobileNavigateTo(`${basePath}/${newConversationId || ''}${isAppTab ? '?openMode=tab' : ''}`, true);
+      setHistoryVisible(false);
+    },
+    [appId, chatbotId, groupId, isBottomNavigation, isAppTab],
+  );
+
+  const openHistory = useCallback(() => setHistoryVisible(true), []);
+  const closeHistory = useCallback(() => setHistoryVisible(false), []);
+  const startNewConversation = useCallback(() => {
+    // AI 思考阶段会话 id 可能尚未同步到 URL，单纯跳转到空会话地址不会触发路由更新。
+    // 主动通知对话区中断当前流并重置，确保「新对话」立即生效。
+    emitter.emit('CHATBOT_NEW_CONVERSATION', { chatbotId });
+    navigateToConversation('');
+  }, [chatbotId, navigateToConversation]);
+
+  useEffect(() => {
+    navigationHandlersRef.current = { historyVisible, openHistory, closeHistory, startNewConversation };
+  }, [historyVisible, openHistory, closeHistory, startNewConversation]);
+
+  useEffect(() => {
+    if (showPageActions || loading) return;
+
+    compatibleMDJS('takeOverNavigationBarItems', {
+      sessionId: NAVIGATION_SESSION_ID,
+      ...createNavigationConfig(),
+      onAction: event => {
+        const handlers = navigationHandlersRef.current;
+
+        if (event.slot === 'back') {
+          if (handlers.historyVisible) {
+            handlers.closeHistory();
+            return;
+          }
+
+          compatibleMDJS('back', {});
+          return;
+        }
+
+        if (event.slot === 'right' && event.action === 'tap') {
+          if (event.index === 0) handlers.startNewConversation();
+          if (event.index === 1) handlers.openHistory();
+        }
+      },
+    });
+
+    return () => {
+      compatibleMDJS('handOverNavigationBarItems', { sessionId: NAVIGATION_SESSION_ID });
+    };
+  }, [showPageActions, loading]);
 
   useEffect(() => {
     Promise.all([
@@ -74,28 +157,20 @@ export const Chatbot = props => {
   }
 
   return (
-    <Wrap className="w100 h100 flexColumn">
+    <Wrap className="w100 h100 flexColumn minHeight0">
+      {window.isMingDaoApp && <AppChatbotBackground />}
       {chatbot.workSheetName && <DocumentTitle title={chatbot.workSheetName} />}
-      <div className="flexRow alignItemsCenter justifyContentBetween header">
-        <Icon
-          icon="access_time"
-          className="Font24 textTertiary pRight16"
-          onClick={() => {
-            setHistoryVisible(true);
-          }}
-        />
-        <div
-          onClick={() => {
-            // AI 思考阶段会话 id 可能尚未同步到 URL，单纯跳转到空会话地址不会触发路由更新。
-            // 主动通知对话区中断当前流并重置，确保「新对话」立即生效。
-            emitter.emit('CHATBOT_NEW_CONVERSATION', { chatbotId });
-            navigateToConversation('');
-          }}
-        >
-          <Icon icon="newchat" className="Font24 colorPrimary" />
+      {showPageActions && (
+        <div className="flexRow alignItemsCenter header">
+          <div className="headerAction" onClick={openHistory}>
+            <Icon icon="access_time" className="textTertiary" />
+          </div>
+          <div className="headerAction" onClick={startNewConversation}>
+            <Icon icon="newchat" className="colorPrimary" />
+          </div>
         </div>
-      </div>
-      <div className="flex minHeight0">
+      )}
+      <div className="flex flexColumn minHeight0">
         {conversationUnavailable ? (
           // 会话读不出来时不渲染聊天区：既不给一个「像新对话」的空会话，也不留下能继续提问的输入框
           <div className="flexRow justifyContentCenter alignItemsCenter Font17 textTertiary w100 h100">
@@ -123,7 +198,7 @@ export const Chatbot = props => {
           headerType="withIcon"
           headerTitleAlign="left"
           bodyClassName="heightPopupBody40"
-          onClose={() => setHistoryVisible(false)}
+          onClose={closeHistory}
         >
           <ConversationList
             isMobile

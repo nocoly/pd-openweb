@@ -107,12 +107,31 @@
     position: relative;
     flex: 1;
     min-width: 0;
+
+    .customFormTextarea,
+    .mobileOtherTextarea,
+    .mobileSearchInputComp,
+    .textScanQRCode,
+    .scanButton,
+    .customFormAttachmentBox .triggerTraget,
+    .customFormAttachmentBox .handleBtn,
+    .customFormAttachmentBox .getLocationEle,
+    .operate .operateButton,
+    .operate .addRowByLine,
+    .operate .importFromFile,
+    .operate .addRowByDialog {
+      border-radius: 8px;
+    }
+
+    .ck .ck-content {
+      border-radius: 8px;
+    }
   }
 
   .commonControlStyle {
     background: var(--color-background-primary);
     border: 1px solid var(--color-border-primary);
-    border-radius: 3px;
+    border-radius: 8px;
   }
 
   .customFormControlBox {
@@ -196,6 +215,185 @@
     }
     &::-ms-input-placeholder {
       color: var(--color-text-disabled);
+    }
+  }
+
+  // 默认编辑模式是表单级能力，字段仅声明自己是否属于文本样式类，避免将模式判断下沉到单个控件。
+  &.recordInlineEditMode .recordInlineTextItem {
+    .customFormReadonly {
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      border-color: transparent !important;
+      background: var(--color-background-primary) !important;
+
+      &.readonlyRefresh,
+      &.readonlyCheck {
+        background: var(--color-background-primary) !important;
+      }
+    }
+
+    .customFormItemControl:not(:focus-within) .ck-sticky-panel {
+      display: none !important;
+    }
+
+    .ck .ck-content.ck-blurred {
+      padding-left: 0;
+      padding-right: 0;
+      border: 1px solid transparent !important;
+      border-radius: 0 !important;
+      background: var(--color-background-primary) !important;
+    }
+
+    .ck .ck-content.ck-focused {
+      padding-left: 7.8px;
+      padding-right: 7.8px;
+      border-color: var(--color-primary) !important;
+      border-radius: 8px !important;
+      background: var(--color-background-input) !important;
+    }
+
+    .customFormMobilePhone {
+      > .customFormControlBox {
+        border-color: transparent !important;
+        border-radius: 0;
+        background: var(--color-background-primary) !important;
+
+        &:hover {
+          border-color: transparent !important;
+        }
+      }
+
+      .countryTrigger {
+        padding-left: 0;
+      }
+
+      &.hiddenCountry {
+        .hap-input,
+        .maskPhoneContent {
+          padding-left: 0 !important;
+        }
+      }
+    }
+
+    .textMarkdown {
+      background: transparent !important;
+
+      .vditor {
+        border-color: transparent !important;
+
+        .vditor-reset {
+          padding-left: 0 !important;
+          padding-right: 0 !important;
+          background: var(--color-background-primary) !important;
+        }
+      }
+    }
+
+    .textScanQRCode {
+      border-color: transparent;
+    }
+
+    .clearValueIconSafeArea {
+      > input.customFormControlBox,
+      > textarea.customFormTextarea {
+        padding-right: 30px !important;
+      }
+    }
+
+    .clearValueIcon {
+      right: 0;
+      padding-right: 0;
+      justify-content: flex-end;
+    }
+
+    .customFormTextareaView,
+    .customFormControlInputView {
+      padding-left: 0;
+      padding-right: 0;
+      color: var(--color-text-primary) !important;
+      border-color: transparent !important;
+      background: var(--color-background-primary) !important;
+    }
+
+    textarea.customFormTextarea,
+    input.customFormControlBox {
+      padding-left: 0;
+      padding-right: 0;
+      border: 1px solid transparent;
+      border-radius: 0;
+      background: var(--color-background-primary);
+
+      &:focus {
+        border-color: transparent;
+        background: var(--color-background-primary);
+      }
+    }
+  }
+
+  &.recordInlineEditMode {
+    // Picker 与统一下拉字段共用详情外观，交互逻辑分别由各自组件管理。
+    .recordInlinePickerItem,
+    .recordInlineUnifiedSelectItem {
+      .customFormControlBox:not(.customFormButton) {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        border-color: transparent !important;
+        border-radius: 0;
+        background: var(--color-background-primary) !important;
+
+        &:hover {
+          border-color: transparent !important;
+        }
+      }
+
+      &.recordInlineSelectReadonlyItem .icon-arrow-right-border {
+        display: none;
+      }
+    }
+
+    // 多值选择的箭头固定在右侧，避免随胶囊内容换行。
+    .recordInlineUnifiedSelectItem .customFormControlBox.recordInlineMultiSelect {
+      position: relative;
+      padding-right: 24px !important;
+
+      .recordInlineSelectArrow {
+        position: absolute;
+        top: 50%;
+        right: 0;
+        transform: translateY(-50%);
+      }
+    }
+
+    // 关联记录下拉的扫码入口与无边框字段保持一致，普通编辑态仍沿用原按钮样式。
+    .recordInlineUnifiedSelectItem .scanButton {
+      border-color: transparent;
+    }
+
+    // 查询记录仅在文本/标签形态下隐藏展示容器边框，新增按钮及其他形态保持原样。
+    .recordInlineRelationSearchTextItem .customFormControlCapsuleBox {
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      border-color: transparent;
+    }
+  }
+
+  .recordInlineReadonlyLabel {
+    .controlLabelName {
+      position: relative;
+
+      &::before {
+        content: '\ea87';
+        position: absolute;
+        top: 50%;
+        left: -18px;
+        transform: translateY(-50%);
+        font-family: 'MD_Icon';
+        color: var(--color-text-tertiary);
+        font-size: 13px;
+        font-style: normal;
+        font-weight: normal;
+        -webkit-font-smoothing: antialiased;
+      }
     }
   }
 
@@ -381,6 +579,47 @@
     }
   }
 
+  // 子表、查询记录和关联记录在所有编辑模式下共用新增按钮外观。
+  .mobileFormAddButton {
+    box-sizing: border-box;
+    display: inline-flex !important;
+    flex: none;
+    align-items: center;
+    width: auto;
+    min-width: 0;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 16px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 13px !important;
+    font-weight: bold;
+    cursor: pointer;
+
+    &:not(.disabled):hover {
+      background: var(--color-background-hover);
+    }
+
+    &.disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      background: transparent;
+    }
+
+    .icon,
+    .Icon {
+      margin-right: 5px !important;
+      color: var(--color-text-tertiary);
+    }
+
+    > span {
+      font-size: 13px;
+      font-weight: bold;
+    }
+  }
+
   .cardWrap {
     position: relative;
     width: 100%;
@@ -491,6 +730,15 @@
     border-style: solid;
     border-color: transparent transparent transparent var(--color-error);
     bottom: -11px;
+  }
+}
+
+/* 表单弹层挂载在 body 下，需要与移动端表单容器一起覆盖。 */
+.customMobileFormContainer,
+.mobileModal {
+  .hap-radio-wrapper:hover:not(.hap-radio-wrapper-disabled)
+    .hap-radio:not(.hap-radio-checked):not(.hap-radio-disabled) {
+    border-color: var(--hap-color-border);
   }
 }
 

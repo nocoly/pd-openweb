@@ -291,8 +291,10 @@
   }
   .payMethod {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
+    gap: 16px;
     margin: 24px 0 32px;
     .itemBoxContent {
       align-items: center;
@@ -304,8 +306,11 @@
       font-size: 13px;
       height: 40px;
       justify-content: center;
-      margin-right: 16px;
-      width: 136px;
+      flex-shrink: 0;
+      min-width: 136px;
+      padding: 0 12px;
+      line-height: 20px;
+      white-space: nowrap;
       .otherPayColor {
         color: var(--color-primary);
       }
@@ -330,6 +335,23 @@
     box-shadow: 0 2px 6px 0px rgba(0, 0, 0, 0.15);
     h3 {
       margin: 0;
+    }
+    .payOrderInfo {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 12px;
+      margin: 24px 0 32px;
+      .payOrderLabel {
+        font-size: 13px;
+        line-height: 20px;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .payMethod {
+        justify-content: flex-start;
+        margin: 0;
+      }
     }
     .payMDBtn {
       margin-top: 70px;

@@ -1,6 +1,7 @@
 import React, { Fragment, useState } from 'react';
-import { FunctionWrap, Icon } from 'ming-ui';
+import { Icon } from 'ming-ui';
 import { Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import LinkImg from './image/link.png';
 import './index.less';
 
@@ -26,7 +27,7 @@ const validateUrl = url => {
   return false;
 };
 
-function AddLinkFile(props) {
+export function AddLinkFile(props) {
   const { isEdit, showTitleTip = true, data = {}, callback, onClose } = props;
   const [name, setName] = useState(data.name);
   const [link, setLink] = useState(data.originLinkUrl);
@@ -63,7 +64,7 @@ function AddLinkFile(props) {
 
   return (
     <Modal
-      open
+      open={props.visible}
       className="addLinkFileDialog"
       width={540}
       okText={isEdit ? _l('保存') : _l('创建')}
@@ -121,6 +122,6 @@ function AddLinkFile(props) {
   );
 }
 
-export default props => {
-  FunctionWrap(AddLinkFile, { ...props, onClose: () => {} });
-};
+export function useAddLinkFile() {
+  return useFunctionWrapComponent(AddLinkFile);
+}

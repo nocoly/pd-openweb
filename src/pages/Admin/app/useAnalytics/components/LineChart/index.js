@@ -2,6 +2,7 @@ import React from 'react';
 import _ from 'lodash';
 import moment from 'moment';
 import { formatFileSize } from 'src/utils/core/file';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { formatter } from '../../util';
 
 let g2plotPromise;
@@ -75,7 +76,8 @@ export default class LineChart extends React.Component {
       (!_.isEqual(prevProps.data, this.props.data) ||
         !_.isEqual(prevProps.chartInfo, this.props.chartInfo) ||
         prevProps.currentDimension !== this.props.currentDimension ||
-        prevProps.selectedDate !== this.props.selectedDate)
+        prevProps.selectedDate !== this.props.selectedDate ||
+        prevProps.projectId !== this.props.projectId)
     ) {
       this.renderChart();
     }
@@ -115,7 +117,7 @@ export default class LineChart extends React.Component {
     return totalTxtWidth ? totalTxtWidth + 12 : defaultOffset;
   };
   renderChart = () => {
-    const { chartInfo = {}, currentDimension, selectedDate, data = [] } = this.props;
+    const { chartInfo = {}, currentDimension, selectedDate, data = [], projectId } = this.props;
     const { type, total, total1, total2, subTypeTotal = [], hideLegendValue } = chartInfo;
     const { Line, DualAxes } = this.g2plotComponent || {};
     if (!this.lineChartEle || !Line || !DualAxes) return;
@@ -219,7 +221,7 @@ export default class LineChart extends React.Component {
               const isVirtual = (_.find(items, v => _.get(v, 'data.date') === title) || {}).category === 'virtual';
               if (isVirtual) return null;
 
-              const currentDate = moment(title).format('YYYY/MM/DD');
+              const currentDate = formatProjectDate(title, projectId, { fallbackFormat: 'YYYY/MM/DD' });
               const isWeek = currentDimension === '1w';
               const isMonth = currentDimension === '1M';
               let nextDate = isWeek
@@ -233,11 +235,11 @@ export default class LineChart extends React.Component {
               }
 
               const customTitle = nextDate
-                ? `${currentDate}-${nextDate}${isWeek ? '(' + _l('第%0周', moment(title).week()) + ')' : ''}`
+                ? `${currentDate}-${formatProjectDate(nextDate, projectId, { fallbackFormat: 'YYYY/MM/DD' })}${isWeek ? '(' + _l('第%0周', moment(title).week()) + ')' : ''}`
                 : currentDate;
 
               return `<div class="g2TooltipWrap bgCard">
-              <div class="g2-tooltip-title">${customTitle}</div>
+              <div class="g2-tooltip-title">${_.escape(customTitle)}</div>
               <ul class="g2-tooltip-list">
               ${(function () {
                 return items
@@ -309,7 +311,7 @@ export default class LineChart extends React.Component {
           color: ['#1677ff', '#61DDAA'],
           tooltip: {
             title: date => {
-              const currentDate = moment(date).format('YYYY/MM/DD');
+              const currentDate = formatProjectDate(date, projectId, { fallbackFormat: 'YYYY/MM/DD' });
               const isWeek = currentDimension === '1w';
               const isMonth = currentDimension === '1M';
               let nextDate = isWeek
@@ -323,7 +325,7 @@ export default class LineChart extends React.Component {
               }
 
               return nextDate
-                ? `${currentDate}-${nextDate}${isWeek ? '(' + _l('第%0周', moment(date).week()) + ')' : ''}`
+                ? `${currentDate}-${formatProjectDate(nextDate, projectId, { fallbackFormat: 'YYYY/MM/DD' })}${isWeek ? '(' + _l('第%0周', moment(date).week()) + ')' : ''}`
                 : currentDate;
             },
             formatter: datum => {
@@ -391,7 +393,7 @@ export default class LineChart extends React.Component {
               let unit = currentTotal > 0 ? _.get(items, '[0].data.unit') : total.slice(total.length - 2);
 
               return `<div class="g2TooltipWrap bgCard">
-                <div class="g2-tooltip-title">${title}</div>
+                <div class="g2-tooltip-title">${_.escape(formatProjectDate(title, projectId, {}))}</div>
                 <div class="bold mTop12">${_l('总计：')}${
                   currentTotal > 0 ? formatter(currentTotal.toFixed(2)) + ' ' + unit : 0 + ' ' + unit
                 }</div>

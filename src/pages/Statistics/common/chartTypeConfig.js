@@ -15,8 +15,8 @@ import rippleChartColor from '../assets/progressChart/ripple_chart_color.png';
 /**
  * 图表二级类型
  */
-export const chartType = {
-  [reportTypes.LineChart]: {
+const CHART_TYPE_CONFIG_FACTORIES = {
+  [reportTypes.LineChart]: () => ({
     title: _l('图形'),
     items: [
       {
@@ -32,8 +32,8 @@ export const chartType = {
         value: 2,
       },
     ],
-  },
-  [reportTypes.FunnelChart]: {
+  }),
+  [reportTypes.FunnelChart]: () => ({
     title: _l('方向'),
     items: [
       {
@@ -45,8 +45,8 @@ export const chartType = {
         value: 2,
       },
     ],
-  },
-  [reportTypes.CountryLayer]: {
+  }),
+  [reportTypes.CountryLayer]: () => ({
     title: _l('图形'),
     items: [
       {
@@ -58,8 +58,8 @@ export const chartType = {
         value: 2,
       },
     ],
-  },
-  [reportTypes.PieChart]: {
+  }),
+  [reportTypes.PieChart]: () => ({
     title: _l('图形'),
     items: [
       {
@@ -71,8 +71,8 @@ export const chartType = {
         value: 2,
       },
     ],
-  },
-  [reportTypes.BidirectionalBarChart]: {
+  }),
+  [reportTypes.BidirectionalBarChart]: () => ({
     title: _l('方向'),
     items: [
       {
@@ -84,8 +84,8 @@ export const chartType = {
         value: 2,
       },
     ],
-  },
-  [reportTypes.ScatterChart]: {
+  }),
+  [reportTypes.ScatterChart]: () => ({
     title: _l('图形'),
     items: [
       {
@@ -97,8 +97,8 @@ export const chartType = {
         value: 2,
       },
     ],
-  },
-  [reportTypes.WordCloudChart]: {
+  }),
+  [reportTypes.WordCloudChart]: () => ({
     title: _l('图形'),
     items: [
       {
@@ -110,8 +110,8 @@ export const chartType = {
         value: 2,
       },
     ],
-  },
-  [reportTypes.GaugeChart]: {
+  }),
+  [reportTypes.GaugeChart]: () => ({
     title: _l('图形'),
     items: [
       {
@@ -133,8 +133,8 @@ export const chartType = {
         activeIcon: scaleColor,
       },
     ],
-  },
-  [reportTypes.ProgressChart]: {
+  }),
+  [reportTypes.ProgressChart]: () => ({
     title: _l('图形'),
     items: [
       {
@@ -156,13 +156,17 @@ export const chartType = {
         activeIcon: rippleChartColor,
       },
     ],
-  },
+  }),
 };
+
+export const getChartTypeConfig = reportType => CHART_TYPE_CONFIG_FACTORIES[reportType]?.();
+
+export const hasChartTypeConfig = reportType => Boolean(CHART_TYPE_CONFIG_FACTORIES[reportType]);
 
 /**
  * 漏斗图图形样式
  */
-export const funnelShapeList = [
+export const getFunnelShapeList = () => [
   {
     name: _l('平底'),
     value: 'funnel',
@@ -176,7 +180,7 @@ export const funnelShapeList = [
 /**
  * 漏斗图曲率样式
  */
-export const funnelCurvatureList = [
+export const getFunnelCurvatureList = () => [
   {
     name: _l('平滑'),
     value: 1,

@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { LoadDiv } from 'ming-ui';
-import { Modal, Typography } from 'ming-ui/antd-components';
+import { Icon, LoadDiv } from 'ming-ui';
+import { Modal, Tooltip, Typography } from 'ming-ui/antd-components';
 import DataSyncSettingsModal from 'src/components/AppSandbox/dataSync/DataSyncSettingsModal';
 import { useSandboxProjectAccess } from 'src/components/AppSandbox/hooks/useSandboxAccess';
 import { useSandboxDeployment } from 'src/components/AppSandbox/hooks/useSandboxDeployment';
@@ -9,7 +9,7 @@ import {
   getCloseSandboxAppDescription,
   getSandboxEnableDescription,
 } from 'src/components/AppSandbox/sandboxDescriptions';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import TableEmpty from 'src/pages/Admin/common/TableEmpty';
 import AppTransfer from 'src/pages/Admin/components/AppTransfer';
@@ -24,7 +24,27 @@ const MAX_SANDBOX_APP_COUNT = 20;
 const UNDEPLOYED_DETAIL = { icon: 'icon-worksheet_public', desc: _l('请先部署沙盒环境') };
 const UNSUPPORTED_DETAIL = { icon: 'icon-worksheet_public', desc: _l('当前版本不支持沙盒功能') };
 
+function getSandboxEnableDisabledReason(app) {
+  if (app.isLock) return _l('应用已锁定');
+  if (app.isGoods) return _l('该市场应用不支持开启沙盒');
+  if (app.sourceType === 60 && !app.exported) return _l('该市场应用未开启导出权限，不支持开启沙盒');
+  return '';
+}
+
+const isSandboxEnableDisabled = app => Boolean(getSandboxEnableDisabledReason(app));
+
+function renderSandboxEnableDisabledReason(app) {
+  const reason = getSandboxEnableDisabledReason(app);
+  return reason ? (
+    <Tooltip title={reason}>
+      <Icon icon="info" className="textTertiary" />
+    </Tooltip>
+  ) : null;
+}
+
 export default function AppSandbox({ match }) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const projectId = match?.params?.projectId;
   const sandboxSupported = isSandboxSupportedProject(projectId);
   const { checking: accessChecking, canAccess } = useSandboxProjectAccess(projectId);
@@ -62,6 +82,13 @@ export default function AppSandbox({ match }) {
   };
 
   const confirmOpenSandbox = () => {
+    const disabledApp = selectedApps.find(isSandboxEnableDisabled);
+
+    if (disabledApp) {
+      alert(getSandboxEnableDisabledReason(disabledApp), 3);
+      return;
+    }
+
     if (selectedApps.length > MAX_SANDBOX_APP_COUNT) {
       alert(_l('选择的应用共%0个，已超过上限%1个，请重新选择', selectedApps.length, MAX_SANDBOX_APP_COUNT), 3);
       return;
@@ -107,6 +134,7 @@ export default function AppSandbox({ match }) {
 
   return (
     <>
+      {buriedUpgradeVersionHolder}
       <SandboxPageScroll>
         <SandboxPage className="orgManagementWrap">
           <AdminTitle prefix={_l('沙盒环境 - 应用沙盒')} />
@@ -155,6 +183,8 @@ export default function AppSandbox({ match }) {
             extraRequestParams={AVAILABLE_APP_REQUEST_PARAMS}
             value={selectedApps}
             maxCount={MAX_SANDBOX_APP_COUNT}
+            isAppDisabled={isSandboxEnableDisabled}
+            renderAppExtra={renderSandboxEnableDisabledReason}
             onChange={setSelectedApps}
           />
         )}

@@ -17,7 +17,7 @@ const parsePageSnapshot = value => {
 
 /**
  * 自定义页面名称与图标由 GetPublishContrast 摘要提供。
- * 沙盒环境按 displayName/iconUrl → originalName/originalIconUrl 展示，正式环境交换两侧。
+ * 默认按 displayName/iconUrl → originalName/originalIconUrl 展示，由调用方传入本次对比方向。
  */
 export const getPageBasicInfoRows = (resource, options) => {
   if (!resource) return [];
@@ -67,6 +67,34 @@ const getPageInfoRows = (before, after) => {
   }
 
   return rows;
+};
+
+const parseLinkPageSnapshot = (linkData, desc) => {
+  const { urlTemplate, ...config } = safeParse(linkData) || {};
+
+  return { urlTemplate, config, desc };
+};
+
+/** 链接页面直接比较摘要中的两侧配置，链接地址单独展示前后值。 */
+export const normalizeLinkPageContrastDetail = (resource, options) => {
+  const { before, after } = getContrastSides(
+    parseLinkPageSnapshot(resource.linkData, resource.desc),
+    parseLinkPageSnapshot(resource.originalLinkData, resource.originalDesc),
+    options,
+  );
+  const basicInfo = getPageInfoRows(before, after);
+
+  if (before.urlTemplate !== after.urlTemplate) {
+    basicInfo.push(
+      createChangeRow({
+        id: 'page-link',
+        name: _l('链接'),
+        content: [_l('链接：%0', formatChangedValue(before.urlTemplate, after.urlTemplate))],
+      }),
+    );
+  }
+
+  return { basicInfo, components: [] };
 };
 
 const getComponentTypeName = type => {
@@ -142,7 +170,7 @@ const getComponentSnapshot = (snapshot, component) => ({
 /**
  * 组件按 id 配对：单侧存在为新增或删除；组件本身或通过明确 componentId 关联的布局不同时为更新。
  * reports 的归属关系未在接口文档和当前返回中给出，不在这里推测关联。
- * 沙盒环境中 data 是基线侧、originalData 是当前侧；正式环境由调用方交换两侧。
+ * data 是对比包、originalData 是当前应用；是否交换两侧由调用方传入本次对比方向。
  */
 const getComponentRows = (before, after) => {
   const beforeMap = new Map((before.page.components || []).map(component => [getComponentId(component), component]));

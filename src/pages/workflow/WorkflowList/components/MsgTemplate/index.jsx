@@ -4,6 +4,8 @@ import _ from 'lodash';
 import { func } from 'prop-types';
 import { Icon, ScrollView } from 'ming-ui';
 import { Checkbox, Modal } from 'ming-ui/antd-components';
+import WorkflowConfirmScope from 'src/pages/workflow/components/WorkflowConfirmScope';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import EmptyStatus from '../../components/Empty';
 import './index.less';
 
@@ -82,7 +84,7 @@ export default class MsgTemplate extends Component {
   handleDelete = messageTemplateIds => {
     const { deleteSMSTemplate } = this.props;
     let { data = [] } = this.state;
-    deleteSMSTemplate({
+    return deleteSMSTemplate({
       messageTemplateIds,
     }).then(res => {
       if (res) {
@@ -95,10 +97,10 @@ export default class MsgTemplate extends Component {
     });
   };
 
-  delTemplate = () => {
+  delTemplate = openConfirm => {
     const _this = this;
     const { messageTemplateIds = [] } = this.state;
-    Modal.confirm({
+    openConfirm({
       width: 550,
       title: <span className="textError">{_l('您确认删除模板?')}</span>,
       content: (
@@ -107,9 +109,10 @@ export default class MsgTemplate extends Component {
         </span>
       ),
       onOk: () => {
-        _this.handleDelete(messageTemplateIds);
-        this.setState({
-          messageTemplateIds: [],
+        return _this.handleDelete(messageTemplateIds).then(() => {
+          this.setState({
+            messageTemplateIds: [],
+          });
         });
       },
     });
@@ -121,17 +124,21 @@ export default class MsgTemplate extends Component {
       <div className="workflowMsgTemplateDialogWrap">
         <Modal
           title={
-            <div className="flexRow templateTitle">
-              <div>{_l('短信模版')}</div>
-              {!_.isEmpty(messageTemplateIds) && (
-                <div className="actBox Font13">
-                  <span className="mRight10">{_l('已选择%0个模板', messageTemplateIds.length)}</span>
-                  <span className="del Hand" onClick={this.delTemplate}>
-                    {_l('删除')}
-                  </span>
+            <WorkflowConfirmScope>
+              {openConfirm => (
+                <div className="flexRow templateTitle">
+                  <div>{_l('短信模版')}</div>
+                  {!_.isEmpty(messageTemplateIds) && (
+                    <div className="actBox Font13">
+                      <span className="mRight10">{_l('已选择%0个模板', messageTemplateIds.length)}</span>
+                      <span className="del Hand" onClick={() => this.delTemplate(openConfirm)}>
+                        {_l('删除')}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
+            </WorkflowConfirmScope>
           }
           className="workflowMsgTemplateDialog"
           open
@@ -165,10 +172,10 @@ export default class MsgTemplate extends Component {
                 </div>
               </li>
               <ScrollView className="workflowMsgTemplateScrollView" onScrollEnd={this.handleScroll}>
-                {data.map((template, index) => {
+                {data.map(template => {
                   const { companySignature, messageContent, createDate, type } = template;
                   return (
-                    <li key={index} className="templates">
+                    <li key={template.id} className="templates">
                       <Checkbox
                         disabled={template.status === 0}
                         checked={_.includes(messageTemplateIds, template.id)}
@@ -187,12 +194,17 @@ export default class MsgTemplate extends Component {
                         }}
                       />
                       <div className="content flex">
-                        [{companySignature}] {messageContent}
+                        {companySignature && `[${companySignature}] `}
+                        {messageContent}
                       </div>
                       <div className="type">
                         {type === 2 ? _l('营销推广') : type === 3 ? _l('金融交易') : _l('行业通知')}
                       </div>
-                      <div className="msgTemplateCreateTime">{createDate}</div>
+                      <div className="msgTemplateCreateTime">
+                        {this.props.projectId
+                          ? formatProjectDate(createDate, this.props.projectId, { timeFormat: 'HH:mm:ss' })
+                          : createDate}
+                      </div>
                     </li>
                   );
                 })}

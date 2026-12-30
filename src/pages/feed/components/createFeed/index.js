@@ -1,10 +1,8 @@
 import React from 'react';
 import _ from 'lodash';
-import { Modal } from 'ming-ui/antd-components';
 import postAjax from 'src/api/post';
 import 'src/components/autoTextarea/autoTextarea';
 import { toSyntaxMessage } from 'src/components/comment/utils/markdownMessageSyntax';
-import createShare from 'src/components/createShare/createShare';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import VoteUpdater from '../voteUpdater/voteUpdater';
@@ -241,7 +239,7 @@ export default function createFeed(options) {
                 alert(_l('发布成功'));
               } else {
                 if (MDUpdater.options.createShare) {
-                  createShare({
+                  MDUpdater.options.openCreateShare({
                     linkURL: pathCompletion(`/feeddetail?itemID=${result.post.postID}`),
                     content: _l('动态创建成功'),
                   });
@@ -317,7 +315,7 @@ export default function createFeed(options) {
 
       MDUpdater.handleGroupChange(initialShareGroup);
 
-      MDUpdater.modal = Modal.confirm({
+      MDUpdater.modal = MDUpdater.options.openConfirm({
         afterClose: MDUpdater.destroyRoots,
         onCancel: MDUpdater.destroyRoots,
         wrapClassName: 'easyDialogBoxMDUpdater',

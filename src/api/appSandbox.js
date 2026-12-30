@@ -272,8 +272,8 @@ isPending 为 true 的应用前端应禁选，服务端发布时同样会拦截�
     return mdyAPI('AppSandbox', 'GetEnableRecord', args, options);
   },
   /**
-  * 生产环境按沙盒版本执行覆盖升级；入队后立即返回，
-前端通过 Get 轮询版本状态（已升级即成功）。
+  * 按主站环境执行生产版本升级或沙盒历史版本还原；入队后立即返回，
+生产通过 Get 轮询版本，沙盒通过 GetRestoreTask 轮询本地批次。
   * @param {Object} args 请求参数
   * @param {string} args.appId 应用id
   * @param {string} args.versionId 版本记录唯一标识。
@@ -284,6 +284,18 @@ isPending 为 true 的应用前端应禁选，服务端发布时同样会拦截�
   **/
   upgradeVersion: function (args, options = {}) {
     return mdyAPI('AppSandbox', 'UpgradeVersion', args, options);
+  },
+  /**
+   * 查询沙盒本地还原任务，版本 status=2 不代表本次还原已完成。
+   * @param {Object} args 请求参数
+   * @param {string} args.appId 目标沙盒应用 Id。
+   * @param {string} args.batchId UpgradeVersion 返回的本地还原批次 Id。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  getRestoreTask: function (args, options = {}) {
+    return mdyAPI('AppSandbox', 'GetRestoreTask', args, options);
   },
   /**
   * 获取应用沙盒概要：生产应用当前运行的沙盒版本、升级完成时间与操作人（版本管理页头部）。
@@ -318,6 +330,17 @@ isPending 为 true 的应用前端应禁选，服务端发布时同样会拦截�
    **/
   checkProjectDataExists: function (args, options = {}) {
     return mdyAPI('AppSandbox', 'CheckProjectDataExists', args, options);
+  },
+  /**
+   * 批量检查组织是否存在应用沙盒发布对比基线，不代表当前开启状态。
+   * @param {Object} args 请求参数
+   * @param {array} args.projectIds 组织 Id 集合，最多 200 项；空集合返回空字典，非法 Id 由服务端整批拒绝。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  batchCheckProjectDataExists: function (args, options = {}) {
+    return mdyAPI('AppSandbox', 'BatchCheckProjectDataExists', args, options);
   },
   /**
   * 批量查询应用是否开启过应用沙盒

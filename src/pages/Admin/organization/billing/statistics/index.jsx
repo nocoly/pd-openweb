@@ -1,11 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import moment from 'moment';
-import { Pagination, Segmented, Table } from 'ming-ui/antd-components';
+import { Icon } from 'ming-ui';
+import { Button, Flex, Pagination, Segmented, Table, Tooltip } from 'ming-ui/antd-components';
+import agentAjax from 'src/api/agent';
 import billingAjax from 'src/api/billing';
 import CustomSelectDate from 'src/pages/Admin/components/CustomSelectDate';
 import SearchApp from 'src/pages/Admin/components/SearchApp';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
-import { createDefaultDateInfo, formatBillingDate } from '../config';
+import { getCurrentProject } from 'src/utils/services/project';
+import { createDefaultDateInfo, formatBillingDate, getAIWelfarePointTip } from '../config';
 import BillingChart from './BillingChart';
 import {
   createStackedColumnOptions,
@@ -39,13 +42,20 @@ export default function Statistics({ projectId }) {
   const [dateInfo, setDateInfo] = useState(createDefaultDateInfo);
   const [isDefaultDate, setIsDefaultDate] = useState(true);
   const [selectedGranularity, setSelectedGranularity] = useState('month');
-  const [overviewCards, setOverviewCards] = useState(OVERVIEW_CARD_CONFIG);
+  const [overviewData, setOverviewData] = useState({});
+  const [overviewVisible, setOverviewVisible] = useState(false);
   const [data, setData] = useState(EMPTY_STATISTICS_DATA);
   const [appData, setAppData] = useState(EMPTY_APP_DATA);
   const [appIds, setAppIds] = useState([]);
   const [pageIndex, setPageIndex] = useState(1);
+  const loaders = useRef({});
+  const [overviewLoading, setOverviewLoading] = useState(true);
   const { loading, error, creditDistribution, mingoDistribution, credit, aiModel, creditTotal, aiModelTotal } = data;
   const { appLoading, appError, apps } = appData;
+  const { balance, quota = {}, overview } = overviewData.projectId === projectId ? overviewData : {};
+  const overviewVisibilityLabel = overviewVisible ? _l('隐藏概览数值') : _l('显示概览数值');
+  const aiWelfarePoints = quota.remainingCredits;
+  const refreshing = overviewLoading || loading || appLoading;
   const pageApps = apps.slice((pageIndex - 1) * STATISTICS_PAGE_SIZE, pageIndex * STATISTICS_PAGE_SIZE);
   const appColumns = useMemo(() => getAppColumns(), []);
   const { startDate, endDate } = dateInfo;
@@ -62,39 +72,51 @@ export default function Statistics({ projectId }) {
     [aiModel, endDate, granularity, startDate],
   );
   const columnOptions = useMemo(
-    () => createStackedColumnOptions(granularity, startDate, endDate),
-    [endDate, granularity, startDate],
+    () => createStackedColumnOptions(granularity, startDate, endDate, projectId),
+    [endDate, granularity, startDate, projectId],
   );
 
   // 概览始终统计当前自然月，不随消费分析的日期筛选变化。
   useEffect(() => {
     if (!projectId) return;
 
+    loaders.current.pending = null;
     // effect 清理后忽略过期响应，避免切换组织时旧请求覆盖新状态。
     let cancelled = false;
 
-    // 加载本月消费及累计充值、消费数据。
-    const loadOverview = async () => {
+    // 余额沿用明细页接口，分别处理请求结果，避免一个接口失败遮挡其他概览数据。
+    const loadOverview = async (isReload = false) => {
+      setOverviewLoading(true);
       try {
         const now = moment();
-        const overview = await billingAjax.getCreditPointOverview({
-          projectId,
-          createdFrom: formatBillingDate(now.clone().startOf('month')),
-          createdTo: formatBillingDate(now),
-        });
+        const [overviewResult, balanceResult, quotaResult] = await Promise.allSettled([
+          billingAjax.getCreditPointOverview({
+            projectId,
+            isReload,
+            createdFrom: formatBillingDate(now.clone().startOf('month')),
+            createdTo: formatBillingDate(now),
+          }),
+          billingAjax.getCreditPointBalance({ projectId }),
+          agentAjax.getAgentBillingFreeQuota({ projectId }),
+        ]);
 
         if (cancelled) return;
-        setOverviewCards(
-          OVERVIEW_CARD_CONFIG.map(item => ({
-            ...item,
-            value: overview[item.key],
-          })),
-        );
+
+        setOverviewData(previous => ({
+          ...(previous.projectId === projectId ? previous : {}),
+          projectId,
+          ...(overviewResult.status === 'fulfilled' && overviewResult.value ? { overview: overviewResult.value } : {}),
+          ...(balanceResult.status === 'fulfilled' ? { balance: balanceResult.value?.balance } : {}),
+          ...(quotaResult.status === 'fulfilled' ? { quota: quotaResult.value?.data || {} } : {}),
+        }));
       } catch {
         // 请求失败时保留当前展示，避免瞬时网络问题清空已有数据。
+      } finally {
+        if (!cancelled) setOverviewLoading(false);
       }
     };
 
+    loaders.current.overview = loadOverview;
     loadOverview();
 
     return () => {
@@ -106,16 +128,19 @@ export default function Statistics({ projectId }) {
   useEffect(() => {
     if (!projectId) return;
 
+    // 筛选变化后旧刷新已过期，不再阻止当前范围再次刷新。
+    loaders.current.pending = null;
     // 日期连续切换时只允许最后一次请求更新页面。
     let cancelled = false;
 
     // 请求汇总接口并转换为图表所需的数据结构。
-    const loadStatistics = async () => {
+    const loadStatistics = async (isReload = false) => {
       setData(prev => ({ ...prev, loading: true, error: '' }));
 
       try {
         const summary = await billingAjax.getCreditPointStatisticsSummary({
           projectId,
+          isReload,
           createdFrom: formatBillingDate(startDate),
           createdTo: formatBillingDate(endDate),
         });
@@ -129,6 +154,7 @@ export default function Statistics({ projectId }) {
       }
     };
 
+    loaders.current.statistics = loadStatistics;
     loadStatistics();
 
     return () => {
@@ -140,14 +166,16 @@ export default function Statistics({ projectId }) {
   useEffect(() => {
     if (!projectId) return;
 
+    loaders.current.pending = null;
     let cancelled = false;
 
-    const loadApps = async () => {
+    const loadApps = async (isReload = false) => {
       setAppData(prev => ({ ...prev, appLoading: true, appError: '' }));
 
       try {
         const result = await billingAjax.getApplicationCreditPointStatistics({
           projectId,
+          isReload,
           createdFrom: formatBillingDate(startDate),
           createdTo: formatBillingDate(endDate),
           appIds,
@@ -165,12 +193,29 @@ export default function Statistics({ projectId }) {
       }
     };
 
+    loaders.current.apps = loadApps;
     loadApps();
 
     return () => {
       cancelled = true;
     };
   }, [appIds, endDate, projectId, startDate]);
+
+  // 显式传入刷新参数，并同步锁定本轮请求，避免连续点击重复刷新。
+  const handleRefresh = () => {
+    if (!projectId || refreshing || loaders.current.pending) return;
+
+    const pending = Promise.all([
+      loaders.current.overview(true),
+      loaders.current.statistics(true),
+      loaders.current.apps(true),
+    ]);
+    loaders.current.pending = pending;
+
+    return pending.finally(() => {
+      if (loaders.current.pending === pending) loaders.current.pending = null;
+    });
+  };
 
   // 预设日期按范围语义重置颗粒度，自定义日期保留原有阈值规则。
   const handleDateChange = nextDateInfo => {
@@ -193,16 +238,63 @@ export default function Statistics({ projectId }) {
     setPageIndex(1);
   };
 
+  const renderOverviewValue = value => {
+    if (value == null || value === '-') return '-';
+    return overviewVisible ? formatNumberThousand(value) : <span className="statisticsMaskedValue">*****</span>;
+  };
+
   return (
     <div className="billingStatistics">
       <section className="statisticsSection">
-        <h2>{_l('概览')}</h2>
+        <Flex className="statisticsOverviewHeader" align="center" justify="space-between">
+          <Flex align="center" gap={6}>
+            <h2>{_l('概览')}</h2>
+            <Tooltip title={overviewVisibilityLabel} placement="top">
+              <Button
+                color="default"
+                variant="text"
+                size="small"
+                aria-label={overviewVisibilityLabel}
+                disabled={!projectId}
+                icon={<Icon icon={overviewVisible ? 'eye' : 'eye_off'} className="Font18 textTertiary" />}
+                onClick={() => setOverviewVisible(visible => !visible)}
+              />
+            </Tooltip>
+          </Flex>
+          <Tooltip title={_l('刷新')} placement="top">
+            <Button
+              color="default"
+              variant="text"
+              size="small"
+              aria-label={_l('刷新')}
+              disabled={refreshing || !projectId}
+              icon={<Icon icon="refresh1" className="Font18" />}
+              onClick={handleRefresh}
+            />
+          </Tooltip>
+        </Flex>
         <div className="statisticsCards">
-          {overviewCards.map(item => (
+          <Flex className="statisticsCard" vertical align="center" justify="center">
+            <div className="statisticsCardLabel Bold">{_l('当前剩余')}</div>
+            <Flex className="statisticsBalanceValues" vertical align="center" gap={0}>
+              <Flex className="statisticsCardValue" align="baseline" gap={4}>
+                <span>{renderOverviewValue(balance)}</span>
+                <span className="Font14">{_l('信用点')}</span>
+              </Flex>
+              <Flex align="center" gap={4}>
+                <span className="Font16">{renderOverviewValue(aiWelfarePoints)}</span>
+                <span className="Font14 mLeft2">{_l('AI 福利点')}</span>
+                <Tooltip title={getAIWelfarePointTip()} placement="bottom">
+                  <Icon icon="help" className="Font14 textDisabled hoverColorPrimary" />
+                </Tooltip>
+              </Flex>
+            </Flex>
+          </Flex>
+          {OVERVIEW_CARD_CONFIG.map(item => (
             <div className="statisticsCard" key={item.key}>
               <div className="statisticsCardLabel Bold">{item.label}</div>
               <div className="statisticsCardValue">
-                <span>{item.value === '-' ? item.value : formatNumberThousand(item.value)}</span>
+                <span>{renderOverviewValue(overview?.[item.key])}</span>
                 <span className="Font14 mLeft4">{item.unit}</span>
               </div>
             </div>
@@ -214,6 +306,7 @@ export default function Statistics({ projectId }) {
         <h2>{_l('消费分析')}</h2>
         <div className="statisticsFilterRow flexRow alignItemsCenter justifyContentBetween">
           <CustomSelectDate
+            dateFormat={getCurrentProject(projectId).dateFormat}
             allowClear={!isDefaultDate}
             className="statisticsDateSelect"
             dateInfo={dateInfo}

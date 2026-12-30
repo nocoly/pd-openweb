@@ -5,6 +5,7 @@ import sheetAjax from 'src/api/worksheet';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { replaceAdvancedSettingTranslateInfo, replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
+import { getRelationCandidateParams } from 'src/utils/services/worksheet/access';
 
 export const ERROR_STATUS = {
   NO_PERMISSION: -1,
@@ -46,6 +47,32 @@ function getSearchConfig(control) {
   }
 }
 
+// 快速筛选的搜索设置同时作用于弹窗；普通关联选择沿用原请求参数。
+function getQuickFilterSearchArgs(args, fastSearchControlArgs) {
+  if (!fastSearchControlArgs) return args;
+  const { keyWords, fastFilters, ...requestArgs } = args;
+  return {
+    ...requestArgs,
+    fastFilters: keyWords
+      ? fastFilters.concat({
+          spliceType: 1,
+          isGroup: true,
+          groupFilters: [
+            {
+              controlId: fastSearchControlArgs.controlId,
+              dataType: 2,
+              spliceType: 1,
+              filterType: fastSearchControlArgs.filterType,
+              dateRange: 0,
+              isDynamicsource: false,
+              values: [keyWords],
+            },
+          ],
+        })
+      : fastFilters,
+  };
+}
+
 const LIST_MODE_PAGE_SIZE = 1000;
 
 export default function useRecords(props) {
@@ -59,6 +86,10 @@ export default function useRecords(props) {
     isDraft,
     controlId,
     parentWorksheetId,
+    relationViewId,
+    pageId,
+    filterGroupId,
+    fastSearchControlArgs,
     appId,
     formData,
     ignoreRowIds,
@@ -140,6 +171,7 @@ export default function useRecords(props) {
           'maxValue',
         ]),
       ),
+      ...(pageId || filterGroupId ? { pageId, filterGroupId } : {}),
     };
     let getFilterRowsPromise;
 
@@ -152,7 +184,7 @@ export default function useRecords(props) {
 
     if (parentWorksheetId && controlId && _.get(parentWorksheetId, 'length') === 24) {
       args.relationWorksheetId = parentWorksheetId;
-      args.rowId = recordId;
+      Object.assign(args, getRelationCandidateParams(control, args.getType, recordId));
       args.controlId = controlId;
       if (ignoreRowIds) {
         args.requestParams = {
@@ -168,15 +200,20 @@ export default function useRecords(props) {
       }
     }
 
+    if (relationViewId) {
+      args.relationViewId = relationViewId;
+    }
+
     if (isFunction(get(cache, 'current.request.abort'))) {
       cache.current.request.abort();
     }
 
-    const request = getFilterRowsPromise(args);
+    const request = getFilterRowsPromise(getQuickFilterSearchArgs(args, fastSearchControlArgs));
     cache.current.request = request;
     request
       .then(res => {
         if (res.resultCode === 1) {
+          setError(undefined);
           let filteredRecords = uniqBy(res.data, 'rowid');
           const needSort =
             keyWords &&
@@ -220,12 +257,41 @@ export default function useRecords(props) {
         }
       })
       .catch(err => {
-        setError(err.errorCode);
+        setRecordsLoading(false);
+        setError(err?.errorCode ?? ERROR_STATUS.NO_PERMISSION);
       });
-  }, [pageIndex, pageSize, keyWords, filterControls, ignoreAllFilters, sortControl, quickFilters, clickSearch]);
+  }, [
+    control,
+    recordId,
+    getType,
+    isDraft,
+    pageIndex,
+    pageSize,
+    keyWords,
+    filterControls,
+    ignoreAllFilters,
+    sortControl,
+    quickFilters,
+    clickSearch,
+    pageId,
+    filterGroupId,
+    fastSearchControlArgs,
+  ]);
   useEffect(() => {
     load();
-  }, [pageIndex, pageSize, keyWords, filterControls, ignoreAllFilters, sortControl, quickFilters, clickSearch]);
+  }, [
+    pageIndex,
+    pageSize,
+    keyWords,
+    filterControls,
+    ignoreAllFilters,
+    sortControl,
+    quickFilters,
+    clickSearch,
+    pageId,
+    filterGroupId,
+    fastSearchControlArgs,
+  ]);
 
   const loadMore = useCallback(() => {
     if (!listMode || records.length >= total) return;
@@ -260,11 +326,12 @@ export default function useRecords(props) {
           'maxValue',
         ]),
       ),
+      ...(pageId || filterGroupId ? { pageId, filterGroupId } : {}),
     };
 
     if (parentWorksheetId && controlId && _.get(parentWorksheetId, 'length') === 24) {
       args.relationWorksheetId = parentWorksheetId;
-      args.rowId = recordId;
+      Object.assign(args, getRelationCandidateParams(control, args.getType, recordId));
       args.controlId = controlId;
       if (ignoreRowIds) {
         args.requestParams = { _system_excluderowids: JSON.stringify(ignoreRowIds) };
@@ -278,6 +345,10 @@ export default function useRecords(props) {
       }
     }
 
+    if (relationViewId) {
+      args.relationViewId = relationViewId;
+    }
+
     let getFilterRowsPromise;
 
     if (!window.isPublicWorksheet) {
@@ -288,19 +359,24 @@ export default function useRecords(props) {
     }
 
     setLoadMoreLoading(true);
-    getFilterRowsPromise(args)
+    getFilterRowsPromise(getQuickFilterSearchArgs(args, fastSearchControlArgs))
       .then(res => {
         if (res.resultCode === 1) {
+          setError(undefined);
           let moreRecords = uniqBy(res.data, 'rowid');
           setRecords(prev => [...prev, ...moreRecords]);
           nextPageRef.current = nextPage;
         }
+      })
+      .catch(err => {
+        setError(err?.errorCode ?? ERROR_STATUS.NO_PERMISSION);
       })
       .finally(() => {
         setLoadMoreLoading(false);
         loadMoreInProgressRef.current = false;
       });
   }, [
+    control,
     listMode,
     records.length,
     total,
@@ -313,9 +389,13 @@ export default function useRecords(props) {
     ignoreAllFilters,
     sortControl,
     quickFilters,
+    fastSearchControlArgs,
     getType,
     isDraft,
     parentWorksheetId,
+    relationViewId,
+    pageId,
+    filterGroupId,
     controlId,
     recordId,
     ignoreRowIds,

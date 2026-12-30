@@ -192,6 +192,8 @@ export default class Link extends Component {
           appList={data.appList}
           selectNodeId={data.selectNodeId}
           selectNodeObj={data.selectNodeObj}
+          sandboxAppId={data.appId}
+          sandboxAppType={data.appType}
           onChange={selectNodeId => this.getNodeDetail(this.props, selectNodeId)}
         />
 
@@ -456,6 +458,7 @@ export default class Link extends Component {
               hideTypes={_.includes([1, 3], data.linkType) ? [2, 3] : []}
               readonlyControlTypes={[21, 26, 27, 48]}
               allowExport={data.linkType === 2}
+              hideControlSettings
               updateSource={this.updateSource}
             />
           </Fragment>

@@ -4,7 +4,8 @@ import moment from 'moment';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Segmented, Select, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectDept } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagement from 'src/api/appManagement';
 import attachmentAjax from 'src/api/attachment';
 import projectAjax from 'src/api/project';
@@ -13,6 +14,7 @@ import CustomSelectDate from 'src/pages/Admin/components/CustomSelectDate';
 import { formatValue } from 'src/pages/Admin/homePage/utils.js';
 import { formatFileSize } from 'src/utils/core/file';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
 import { formatChartData, formatter, getDayRangeByDateValue, USE_ANALYTICS_HIDDEN_DATE_VALUES } from '../../util';
 import LineChart from '../LineChart';
 import loadingSvg from '../loading.svg';
@@ -121,7 +123,7 @@ const ChartWrap = styled.div`
   }
 `;
 
-export default class Overview extends Component {
+class Overview extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -408,6 +410,7 @@ export default class Overview extends Component {
           this.renderLoading()
         ) : (
           <LineChart
+            projectId={this.props.projectId}
             data={data}
             isDualAxes={isDualAxes}
             chartInfo={{ ...chartInfo, totalTxtWidth: totalTxtWidthMap[type], hideLegendValue: type === 'workflow' }}
@@ -465,7 +468,7 @@ export default class Overview extends Component {
   handleSelectDepartment = () => {
     const { projectId } = this.props;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       unique: true,
       fromAdmin: true,
@@ -644,6 +647,7 @@ export default class Overview extends Component {
                 />
               )}
               <CustomSelectDate
+                dateFormat={getCurrentProject(this.props.projectId).dateFormat}
                 className="mRight10 width200"
                 hiddenDateValues={USE_ANALYTICS_HIDDEN_DATE_VALUES}
                 dateInfo={dateInfo}
@@ -742,3 +746,5 @@ export default class Overview extends Component {
     );
   }
 }
+
+export default withOpeners(Overview, { openDialogSelectDept: useDialogSelectDept });

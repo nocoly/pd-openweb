@@ -2,20 +2,25 @@ import React, { Component, Fragment } from 'react';
 import { ActionSheet } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
-import { FunctionWrap, Icon, LoadDiv, Qr } from 'ming-ui';
+import { Icon, LoadDiv, Qr } from 'ming-ui';
 import { Button, Modal, Radio } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import paymentAjax from 'src/api/payment';
+import AdminConfirmScope from 'src/pages/Admin/components/AdminConfirmScope';
 import ApplyInvoiceBtn from 'src/pages/invoice/ApplyInvoiceBtn';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import PayErrorIcon from '../components/PayErrorIcon';
 import { getOrderStatusInfo, PAY_CHANNEL, PAY_CHANNEL_TYPE } from '../config';
+import { formatCurrencyAmount, loadCurrencySymbols } from '../currencyAmount';
 import { formatDate } from '../util';
 import './index.less';
 
 const INVOICE_BUTTON_PROPS = { color: 'default', variant: 'outlined' };
 
 export default class PrePayOrder extends Component {
+  confirmRef = React.createRef();
   constructor(props) {
     super(props);
 
@@ -26,6 +31,8 @@ export default class PrePayOrder extends Component {
       orderId: props.orderId,
       activePayChannel: undefined,
       selectedMerchants: [], // 工作表支付配置中选中的商户列表
+      showStripePayConfirm: false,
+      stripeConfirmLoading: false,
     };
     this.conformAction = null;
   }
@@ -39,6 +46,8 @@ export default class PrePayOrder extends Component {
   }
 
   componentWillUnmount() {
+    this.unmounted = true;
+    this.orderPromise = null;
     if (!browserIsMobile()) return;
     window.removeEventListener('popstate', this.handleBack, false);
   }
@@ -55,21 +64,32 @@ export default class PrePayOrder extends Component {
     this.setState({ loading: true });
 
     let selectedMerchants = [];
+    const merchantPromise = paymentAjax.getPaymentSettingSelectedMerchants(
+      { worksheetId, projectId, appId },
+      { silent: true },
+    );
+    this.orderPromise = merchantPromise;
 
     try {
-      selectedMerchants = (
-        await paymentAjax.getPaymentSettingSelectedMerchants({ worksheetId, projectId, appId }, { silent: true })
-      ).filter(item => item.merchantPaymentChannel !== PAY_CHANNEL_TYPE.AGGREGATE);
+      selectedMerchants = (await merchantPromise).filter(
+        item => item.merchantPaymentChannel !== PAY_CHANNEL_TYPE.AGGREGATE,
+      );
     } catch ({ errorCode, errorMessage }) {
+      if (merchantPromise !== this.orderPromise) return;
       this.setState({ orderStatus: errorCode ? errorCode : -1, errorMessage, loading: false });
       return;
     }
 
+    if (merchantPromise !== this.orderPromise) return;
+
     if (selectedMerchants.length > 1 || !payNow) {
       // 多商户 || 未开启立即支付
       const promise = paymentAjax.getPrePayOrder({ worksheetId, rowId, paymentModule }, { silent: true });
+      this.orderPromise = promise;
       promise
-        .then(res => {
+        .then(async res => {
+          await loadCurrencySymbols([res]);
+          if (promise !== this.orderPromise) return;
           const activePayChannel =
             isMobile && selectedMerchants.length
               ? selectedMerchants[0].merchantPaymentChannel
@@ -96,6 +116,7 @@ export default class PrePayOrder extends Component {
           }
         })
         .catch(({ errorCode, errorMessage }) => {
+          if (promise !== this.orderPromise) return;
           this.setState({ orderStatus: errorCode ? errorCode : -1, errorMessage, loading: false });
         });
     } else {
@@ -107,6 +128,8 @@ export default class PrePayOrder extends Component {
 
   // 创建订单
   handlePay = merchants => {
+    if (this.payPending) return;
+
     const {
       worksheetId,
       rowId,
@@ -117,9 +140,18 @@ export default class PrePayOrder extends Component {
       onCancel = () => {},
     } = this.props;
     const { orderInfo = {}, preOrderInfo = {}, selectedMerchants = [], activePayChannel } = this.state;
-    const selectedMerchantNo = (
-      _.find(merchants || selectedMerchants, v => v.merchantPaymentChannel === activePayChannel) || {}
-    ).merchantNo;
+    const merchantList = merchants || selectedMerchants;
+    const selectedMerchant =
+      merchantList.length === 1
+        ? merchantList[0]
+        : _.find(merchantList, item => item.merchantPaymentChannel === activePayChannel);
+    const selectedMerchantNo = selectedMerchant?.merchantNo;
+
+    if (merchantList.length > 1 && !selectedMerchantNo) {
+      alert(_l('请选择支付方式'), 2);
+      return;
+    }
+
     const isMobile = browserIsMobile();
     const backUrlForTicket =
       isMobile && window.isWeiXin && appId && worksheetId && rowId
@@ -128,18 +160,22 @@ export default class PrePayOrder extends Component {
           }mobile/record/${appId}/${worksheetId}/${rowId}`
         : undefined;
 
+    this.payPending = true;
     this.setState({ payLoading: true });
 
-    paymentAjax
+    return paymentAjax
       .createOrder({
         worksheetId,
         rowId,
         paymentModule,
         merchantNo: selectedMerchantNo,
         atOnce: isAtOncePayment,
+        stripeReturnUrl: window.location.href,
         ...(backUrlForTicket ? { backUrlForTicket } : {}),
       })
       .then(res => {
+        if (this.unmounted) return;
+
         if (res && res.orderId) {
           if (preOrderInfo.amount <= 0) {
             this.setState(
@@ -152,6 +188,7 @@ export default class PrePayOrder extends Component {
             onCancel();
             location.href = `${md.global.Config.WebUrl}orderpay/${res.orderId}`;
           } else {
+            this.stripeCheckoutSession = res.stripeCheckoutSession;
             this.setState({ orderId: res.orderId, payLoading: false }, () => this.getData());
           }
 
@@ -161,7 +198,12 @@ export default class PrePayOrder extends Component {
         }
       })
       .catch(({ errorCode, errorMessage }) => {
-        this.setState({ orderStatus: errorCode ? errorCode : -1, errorMessage, loading: false });
+        if (this.unmounted) return;
+        this.setState({ orderStatus: errorCode ? errorCode : -1, errorMessage, loading: false, payLoading: false });
+      })
+      .finally(() => {
+        this.payPending = false;
+        if (!this.unmounted) this.setState({ payLoading: false });
       });
   };
 
@@ -172,9 +214,13 @@ export default class PrePayOrder extends Component {
 
     this.setState({ loading: orderStatus === 4 ? false : true });
 
-    const orderInfo = await paymentAjax.getPayOrder({ orderId: orderId });
+    const promise = paymentAjax.getPayOrder({ orderId: orderId });
+    this.orderPromise = promise;
+    const orderInfo = await promise;
+    await loadCurrencySymbols([orderInfo]);
+    if (promise !== this.orderPromise) return;
     orderInfo.msg = _.includes([7, 8], orderInfo.status) ? _l('订单已取消') : orderInfo.msg;
-    const { status, msg, expireCountdown, amount, expireTime } = orderInfo || {};
+    const { status, msg, expireCountdown, amount, expireTime, merchantPaymentChannel } = orderInfo || {};
 
     if (status !== 0) {
       this.setState({ orderInfo, orderStatus: status, loading: false, errorMessage: msg });
@@ -182,8 +228,100 @@ export default class PrePayOrder extends Component {
     }
 
     this.setState({ orderInfo, loading: false, orderStatus: status, expireCountdown });
-    amount > 0 && this.pollOrderStatus(orderInfo);
+    amount > 0 && merchantPaymentChannel !== PAY_CHANNEL_TYPE.STRIPE && this.pollOrderStatus(orderInfo);
     expireTime !== 0 && amount <= 0 && this.handleCountDown(expireCountdown);
+  };
+
+  // 先打开新页，避免恢复会话的异步请求导致浏览器拦截跳转。
+  handleStripePay = async () => {
+    if (!window.platformENV.isOverseas || window.platformENV.isLocal) return;
+    if (this.stripePayPending || this.state.showStripePayConfirm) return;
+
+    const payWindow = window.open('', '_blank');
+
+    if (!payWindow) {
+      alert(_l('请允许浏览器打开新窗口后重试'), 2);
+      return;
+    }
+
+    payWindow.opener = null;
+    this.stripePayPending = true;
+    this.setState({ payLoading: true });
+
+    try {
+      const session =
+        this.stripeCheckoutSession?.expiresAt * 1000 > Date.now()
+          ? this.stripeCheckoutSession
+          : await paymentAjax.stripePay({ orderId: this.state.orderInfo.orderId }, { silent: true });
+
+      if (this.unmounted || payWindow.closed) {
+        payWindow.close();
+        return;
+      }
+
+      const url = new URL(session.checkoutUrl);
+
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid checkout URL');
+
+      this.stripeCheckoutSession = session;
+      payWindow.location.replace(url.href);
+      this.setState({ showStripePayConfirm: true });
+    } catch (error) {
+      payWindow.close();
+      if (!this.unmounted) alertIfNotUnauthorized(error, error.errorMessage || _l('发起支付失败，请稍后重试'), 2);
+    } finally {
+      this.stripePayPending = false;
+      if (!this.unmounted) this.setState({ payLoading: false });
+    }
+  };
+
+  // 仅以服务端核实的订单状态触发付款后的业务流程。
+  handleStripePayConfirm = async () => {
+    if (!window.platformENV.isOverseas || window.platformENV.isLocal) return;
+    if (this.stripePayPending || !this.state.showStripePayConfirm) return;
+
+    this.stripePayPending = true;
+    this.setState({ stripeConfirmLoading: true });
+
+    try {
+      const orderInfo = await paymentAjax.queryStripePayOrder(
+        { orderId: this.state.orderInfo.orderId },
+        { silent: true },
+      );
+
+      if (this.unmounted) return;
+
+      this.setState({ orderInfo, orderStatus: orderInfo.status, showStripePayConfirm: false });
+
+      if (orderInfo.status !== 1) {
+        alert(_l('尚未支付成功，请确认后重试'), 2);
+        return;
+      }
+
+      const {
+        onUpdateSuccess = () => {},
+        payFinished = () => {},
+        onCancel,
+        paySuccessReturnUrl,
+        notDialog,
+      } = this.props;
+
+      onUpdateSuccess({ orderStatus: 1, onCancel });
+      payFinished({ onCancel, isSuccess: true, amount: orderInfo.amount, orderId: orderInfo.orderId });
+
+      if (paySuccessReturnUrl) {
+        notDialog
+          ? window.parent.postMessage({ type: 'navigate', returnUrl: decodeURIComponent(paySuccessReturnUrl) }, '*')
+          : (location.href = paySuccessReturnUrl);
+      }
+    } catch (error) {
+      if (this.unmounted) return;
+      this.setState({ showStripePayConfirm: false });
+      alertIfNotUnauthorized(error, error.errorMessage || _l('查询支付状态失败，请稍后重试'), 2);
+    } finally {
+      this.stripePayPending = false;
+      if (!this.unmounted) this.setState({ stripeConfirmLoading: false });
+    }
   };
 
   // 无需支付时时效倒计时
@@ -278,38 +416,53 @@ export default class PrePayOrder extends Component {
       expireTime,
       status,
       msg,
+      merchantPaymentChannel,
     } = orderInfo;
+    const isStripe = merchantPaymentChannel === PAY_CHANNEL_TYPE.STRIPE;
+    const lang = getCurrentLang();
+    const langQuery = lang ? `?sys_lang=${encodeURIComponent(lang)}` : '';
     const m = Math.floor((expireCountdown / 60) % 60);
     const s = Math.floor(expireCountdown % 60);
     const timeMsg = m > 0 && s > 0 ? _l('%0分%1秒', m, s) : m > 0 ? _l('%0分', m) : s > 0 ? _l('%0秒', s) : '';
 
     return (
       <div className="orderPayWrap">
-        <div className="Font24 bold mBottom24">{title ? title : amount <= 0 ? _l('确认订单') : _l('扫码支付')}</div>
+        <div className="Font24 bold mBottom24">
+          {isStripe ? _l('确认订单') : title ? title : amount <= 0 ? _l('确认订单') : _l('扫码支付')}
+        </div>
         {description && <div className="Font15 mBottom16">{_l('支付内容：%0', description)}</div>}
         <div className="Font15 mBottom16">{_l('订单编号：%0', orderId)}</div>
         <div className="Font15 mBottom16">{_l('收款方：%0', shortName)}</div>
         <div className="Font15 mBottom16">{_l('下单时间：%0', formatDate(createTime))}</div>
         <div
-          className={cx('orderPayCon flexRow', { 'flexColumn justifyContentCenter alignItemsCenter ': status !== 0 })}
+          className={cx('orderPayCon flexRow', {
+            'flexColumn justifyContentCenter alignItemsCenter ': status !== 0,
+            pBottom25: isStripe,
+          })}
         >
           {status !== 0 ? (
             <Fragment>
               <PayErrorIcon />
-              <div className="Red mTop20 Font17">
+              <div className="Red Font17">
                 {_.includes([50, 70, 73, 74], status) ? _l('未查询到支付内容或付款金额！') : msg}
               </div>
             </Fragment>
           ) : (
             <Fragment>
-              <div className="flex pLeft25 amountWrap">
+              <div className="flex flexColumn justifyContentCenter">
                 <div className="Font15 bold">
                   {_l('应付金额：')}
-                  <span className="amount Font40 colorPrimary">¥{amount <= 0 ? 0 : formatNumberThousand(amount)}</span>
+                  <span className="amount Font40 colorPrimary">
+                    {formatCurrencyAmount(amount <= 0 ? 0 : formatNumberThousand(amount), orderInfo)}
+                  </span>
                 </div>
                 {paymentModule === 5 ? null : expireTime === 0 ? (
                   <div className="Font15">
-                    {amount <= 0 ? _l('订单已生成，请完成确认') : _l('订单已生成，请使用移动设备扫码完成支付')}
+                    {amount <= 0
+                      ? _l('订单已生成，请完成确认')
+                      : isStripe
+                        ? _l('订单已生成，请前往 Stripe 完成支付')
+                        : _l('订单已生成，请使用移动设备扫码完成支付')}
                   </div>
                 ) : m > 0 || s > 0 ? (
                   <div className="Font15">
@@ -323,14 +476,18 @@ export default class PrePayOrder extends Component {
                 <Button type="primary" className="okPay mRight24 mTop106" onClick={this.checkPayOrder}>
                   {_l('确认')}
                 </Button>
-              ) : (
-                <div style={{ paddingTop: 22 }}>
+              ) : isStripe ? null : (
+                <div>
                   <div className="qrCode">
-                    <Qr content={`${md.global.Config.WebUrl}orderpay/${orderId}`} width={140} height={140} />
+                    <Qr
+                      content={`${md.global.Config.WebUrl}orderpay/${orderId}${langQuery}`}
+                      width={140}
+                      height={140}
+                    />
                   </div>
                   <div
                     className="flexRow alignItemsCenter justifyContentCenter mBottom10 mTop6"
-                    style={{ width: 180, margin: '0 auto' }}
+                    style={{ margin: '0 auto' }}
                   >
                     {aliPayStatus === 2 && (
                       <Fragment>
@@ -350,6 +507,13 @@ export default class PrePayOrder extends Component {
             </Fragment>
           )}
         </div>
+        {isStripe && amount > 0 && status === 0 && (
+          <div className="mTop30 flexRow justifyContentCenter">
+            <Button type="primary" loading={this.state.payLoading} onClick={this.handleStripePay}>
+              {_l('前往 Stripe 支付')}
+            </Button>
+          </div>
+        )}
       </div>
     );
   };
@@ -444,7 +608,7 @@ export default class PrePayOrder extends Component {
           ),
         });
       } else {
-        Modal.confirm({
+        this.confirmRef.current?.confirm({
           title: _l('您确定放弃支付？'),
           content: _l('放弃支付后，当前填写的表单数据不会提交'),
           onOk: () => {
@@ -474,10 +638,10 @@ export default class PrePayOrder extends Component {
     const isMobile = browserIsMobile();
     const isAli = navigator.userAgent.toLowerCase().indexOf('alipay') !== -1; // 支付宝环境
     const channels = isAli
-      ? [PAY_CHANNEL_TYPE.ALIPAY, PAY_CHANNEL_TYPE.LAKALA]
+      ? [PAY_CHANNEL_TYPE.ALIPAY, PAY_CHANNEL_TYPE.LAKALA, PAY_CHANNEL_TYPE.STRIPE]
       : window.isWeiXin
-        ? [PAY_CHANNEL_TYPE.WECHAT, PAY_CHANNEL_TYPE.LAKALA]
-        : [PAY_CHANNEL_TYPE.ALIPAY, PAY_CHANNEL_TYPE.WECHAT, PAY_CHANNEL_TYPE.LAKALA];
+        ? [PAY_CHANNEL_TYPE.WECHAT, PAY_CHANNEL_TYPE.LAKALA, PAY_CHANNEL_TYPE.STRIPE]
+        : PAY_CHANNEL.map(item => item.value);
 
     const payChannels = selectedMerchants
       .filter(v => (isMobile ? _.includes(channels, v.merchantPaymentChannel) : true))
@@ -498,6 +662,7 @@ export default class PrePayOrder extends Component {
         width={800}
         onCancel={this.handleConfirmCancelPay}
       >
+        <AdminConfirmScope ref={this.confirmRef} />
         {loading ? (
           <div className={cx('loadingWrap', { notDialog })}>
             <LoadDiv />
@@ -524,7 +689,9 @@ export default class PrePayOrder extends Component {
           <div className="preOrderWrap">
             <div className={cx('bold Font24', { mBottom16: isMobile })}>{description}</div>
             <div className="colorPrimary bold mBottom10 mTop10">
-              <span className="Font50 amount">¥ {amount <= 0 ? 0 : formatNumberThousand(amount)}</span>
+              <span className="Font50 amount">
+                {formatCurrencyAmount(amount <= 0 ? 0 : formatNumberThousand(amount), preOrderInfo)}
+              </span>
             </div>
 
             {payChannels.length > 1 ? (
@@ -536,9 +703,13 @@ export default class PrePayOrder extends Component {
                     <div className="mobilePayChannel flex">
                       {payChannels.map(item => {
                         return (
-                          <div className="mobilePayChannelItem flexCenter">
+                          <div key={item.value} className="mobilePayChannelItem flexCenter">
                             <div className="channelIcon" style={{ backgroundColor: item.iconBgColor }}>
-                              <Icon icon={item.icon} className="Font24" style={{ color: item.iconColor }} />
+                              {item.value === PAY_CHANNEL_TYPE.STRIPE ? (
+                                <span className="bold">S</span>
+                              ) : (
+                                <Icon icon={item.icon} className="Font24" style={{ color: item.iconColor }} />
+                              )}
                             </div>
                             <div className="flex Font15 bold TxtLeft">{item.label}</div>
                             <Radio
@@ -560,13 +731,18 @@ export default class PrePayOrder extends Component {
                     {payChannels.map(item => {
                       return (
                         <div
+                          key={item.value}
                           className={cx('payChannelItem valignWrapper justifyContentCenter Relative Hand', {
                             activePayChannel: activePayChannel === item.value,
                           })}
                           onClick={() => this.setState({ activePayChannel: item.value }, this.handlePay)}
                         >
                           <div className="channelIcon" style={{ backgroundColor: item.iconBgColor }}>
-                            <Icon icon={item.icon} className="Font24" style={{ color: item.iconColor }} />
+                            {item.value === PAY_CHANNEL_TYPE.STRIPE ? (
+                              <span className="bold">S</span>
+                            ) : (
+                              <Icon icon={item.icon} className="Font24" style={{ color: item.iconColor }} />
+                            )}
                           </div>
                           <div>{item.label}</div>
                         </div>
@@ -605,9 +781,28 @@ export default class PrePayOrder extends Component {
             )}
           </div>
         )}
+        <Modal
+          open={this.state.showStripePayConfirm}
+          title={_l('已完成支付？')}
+          width={480}
+          closable={false}
+          mask={{ closable: false }}
+          keyboard={false}
+          footer={
+            <div className="TxtCenter">
+              <Button type="primary" loading={this.state.stripeConfirmLoading} onClick={this.handleStripePayConfirm}>
+                {_l('确定')}
+              </Button>
+            </div>
+          }
+        >
+          <div className="pBottom10">{_l('如果支付过程遇到问题或者支付失败，请及时联系我们')}</div>
+        </Modal>
       </Modal>
     );
   }
 }
 
-export const handlePrePayOrder = props => FunctionWrap(PrePayOrder, { ...props });
+export function usePrePayOrder() {
+  return useFunctionWrapComponent(PrePayOrder);
+}

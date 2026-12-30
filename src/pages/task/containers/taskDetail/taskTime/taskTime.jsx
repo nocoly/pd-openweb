@@ -3,6 +3,8 @@ import { connect } from 'react-redux';
 import cx from 'classnames';
 import moment from 'moment';
 import { DatePicker, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import config, { OPEN_TYPE } from '../../../config/config';
 import { updateCompletedTime, updateTaskActualStartTime, updateTaskStartTimeAndDeadline } from '../../../redux/actions';
 import { afterUpdateTaskDate, afterUpdateTaskDateInfo } from '../../../utils/taskComm';
@@ -338,13 +340,17 @@ class TaskTime extends Component {
       if (moment(time) > moment(data.deadline)) {
         alert(_l('计划开始时间不能晚于计划结束时间'), 2);
       } else if (!moment(time).isSame(moment(data.startTime))) {
-        this.props.dispatch(updateTaskStartTimeAndDeadline(taskId, time, data.deadline, callback));
+        this.props.dispatch(
+          updateTaskStartTimeAndDeadline(taskId, time, data.deadline, callback, this.props.openConfirm),
+        );
       }
     } else {
       if (moment(time) < moment(data.startTime)) {
         alert(_l('计划结束时间不能早于计划开始时间'), 2);
       } else if (!moment(time).isSame(moment(data.deadline))) {
-        this.props.dispatch(updateTaskStartTimeAndDeadline(taskId, data.startTime, time, callback));
+        this.props.dispatch(
+          updateTaskStartTimeAndDeadline(taskId, data.startTime, time, callback, this.props.openConfirm),
+        );
       }
     }
   }
@@ -558,4 +564,4 @@ class TaskTime extends Component {
   }
 }
 
-export default connect(state => state.task)(TaskTime);
+export default withOpeners(connect(state => state.task)(TaskTime), { openConfirm: useTaskConfirm });

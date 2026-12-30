@@ -1,25 +1,32 @@
 import React, { useState } from 'react';
 import cx from 'classnames';
-import localForage from 'localforage';
 import _ from 'lodash';
+import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Modal, Popover, Tooltip } from 'ming-ui/antd-components';
 import accountSettingApi from 'src/api/accountSetting';
-import loginApi from 'src/api/login';
+import { stopRunningSession } from 'src/components/Agent/host';
+import HelpEntry from 'src/components/HelpEntry';
 import { useKeyboardShortcutsDialog } from 'src/pages/chat/components/KeyboardShortcuts';
 import MyStatus from 'src/pages/chat/components/MyStatus';
 import { getHasProjectAdminAuth } from 'src/pages/chat/containers/SettingDrawer/enterprise/modules/enterpriseCardUtils';
 import Avatar from 'src/pages/PageHeader/components/Avatar';
 import { navigateToLogin } from 'src/router/navigation/navigateTo';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
-import { removePssId } from 'src/utils/platform/auth/pssId';
 import { getAccountPersonalUrl, pathCompletion } from 'src/utils/platform/navigation/path';
 import { getAppFeaturesVisible } from 'src/utils/platform/navigation/query';
+import { logoutAccount } from 'src/utils/services/auth/logout';
 import { getCurrentProject } from 'src/utils/services/project';
 import { PopoverWrap, Wrap } from '../ChatList/Avatar/styled';
-import renderHelpPopover from './Help';
 import code from './images/code.jpg';
 import ThemeMode from './ThemeMode';
+
+const HelpTrigger = styled.a`
+  color: inherit;
+  &:hover {
+    color: inherit;
+  }
+`;
 
 const renderLanguagePopover = () => {
   return (
@@ -50,26 +57,28 @@ const renderLanguagePopover = () => {
   );
 };
 
-const logout = () => {
-  window.currentLeave = true;
-  loginApi.loginOut().then(data => {
-    if (data) {
-      localForage.clear();
-      removePssId();
-      window.localStorage.removeItem('LoginCheckList'); // accountId 和 encryptPassword 清理掉
+const logout = () =>
+  logoutAccount({
+    // 在会话凭证失效前终止后台运行中的 Mingo 会话
+    beforeLogout: stopRunningSession,
+    onDefaultRedirect: data => {
       navigateToLogin({ needReturnUrl: false, redirectUrl: _.isObject(data) ? data.redirectUrl : undefined });
-    }
+    },
   });
-};
 
 export default props => {
   const { open: openKeyboardShortcutsDialog, holder: keyboardShortcutsDialogHolder } = useKeyboardShortcutsDialog();
-  const { currentProjectId, onClose, onChangeSettingDrawerVisible, onOpenOrganizationDrawer } = props;
+  const {
+    currentProjectId,
+    onClose,
+    onChangeSettingDrawerVisible,
+    onOpenOrganizationDrawer,
+    onOpenBackendJobs,
+    showSupportChat,
+  } = props;
   const [showDialog, setShowDialog] = useState(false);
-  const [helpPopoverVisible, setHelpPopoverVisible] = useState(false);
   const { Account } = md.global;
-  const { isLocal, isOverseas, isPlatform } = window.platformENV;
-  const { ss, tr } = getAppFeaturesVisible();
+  const { tr } = getAppFeaturesVisible();
   const sandboxEnvironment = isSandboxEnvironment();
   const currentProject = getCurrentProject(currentProjectId);
   const canManageCurrentProject = !!(
@@ -175,6 +184,16 @@ export default props => {
         <div
           className="flexRow alignItemsCenter pointer itemWrap"
           onClick={() => {
+            onOpenBackendJobs?.();
+            onClose();
+          }}
+        >
+          <Icon className="textTertiary Font22" icon="multi_select" />
+          <div className="flex mLeft15">{_l('后台作业')}</div>
+        </div>
+        <div
+          className="flexRow alignItemsCenter pointer itemWrap"
+          onClick={() => {
             onChangeSettingDrawerVisible(true, 'toolbar');
             onClose();
           }}
@@ -203,45 +222,17 @@ export default props => {
           <div className="flex mLeft15">{_l('更多')}</div>
         </div>
         <div className="divider mTop10 mBottom10" />
-        {ss &&
-          !md.global.SysSettings.hideHelpTip &&
-          (isPlatform && !isLocal ? (
-            <Popover
-              arrow={true}
-              title={null}
-              placement="leftTop"
-              align={{ offset: [-5, 0] }}
-              classNames={{ root: 'userConfigPopover' }}
-              noPadding
-              styles={{ body: { padding: '5px 0' } }}
-              open={helpPopoverVisible}
-              onOpenChange={setHelpPopoverVisible}
-              content={renderHelpPopover({ ...props, onCloseHelpPopover: () => setHelpPopoverVisible(false) })}
-            >
-              <div className="flexRow alignItemsCenter pointer itemWrap">
-                <Icon className="textTertiary Font22" icon="help" />
-                <div className="flex mLeft15">{_l('帮助')}</div>
-                <Icon className="textTertiary Font12" icon="arrow-right" />
-              </div>
-            </Popover>
-          ) : (
-            <div
-              className="flexRow alignItemsCenter pointer itemWrap"
-              onClick={() => {
-                const url =
-                  md.global.Config.HelpUrl || (isOverseas ? 'https://help.nocoly.com' : 'https://help.mingdao.com');
-
-                if (window.isMingDaoApp) {
-                  location.href = url;
-                } else {
-                  window.open(url);
-                }
-              }}
-            >
-              <Icon className="textTertiary Font22" icon="help" />
-              <div className="flex mLeft15">{_l('帮助')}</div>
-            </div>
-          ))}
+        <HelpEntry
+          trigger={HelpTrigger}
+          className="flexRow alignItemsCenter pointer itemWrap"
+          placement="leftTop"
+          menuIndicator={<Icon className="textTertiary Font12" icon="arrow-right" aria-hidden="true" />}
+          showSupportChat={showSupportChat}
+          onBeforeSupportChat={onClose}
+        >
+          <Icon className="textTertiary Font22" icon="help" />
+          <div className="flex mLeft15">{_l('帮助')}</div>
+        </HelpEntry>
         <div className="flexRow alignItemsCenter pointer itemWrap" onClick={() => openKeyboardShortcutsDialog()}>
           <Icon className="textTertiary Font22" icon="keyboard" />
           <div className="flex mLeft15">{_l('快捷键')}</div>

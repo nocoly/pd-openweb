@@ -255,7 +255,7 @@ export default function Header({
   // 若计算结束仍无结果（取不到 / 失败），则不显示，避免一直卡在「计算中…」。
   const showEstimate =
     !inBuild && !builtVersionLabel && !generateDisabled && (estimateLoading || estimateCredits != null);
-  const estimateText = estimateLoading ? _l('预估消耗：计算中…') : _l('预估消耗：%0 信用点', estimateCredits);
+  const estimateText = estimateLoading ? _l('预估费用：计算中...') : _l('预估费用：%0信用点', estimateCredits);
 
   return (
     <Wrap $inOverlay={inOverlay}>

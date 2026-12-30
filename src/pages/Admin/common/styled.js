@@ -25,6 +25,9 @@ export const BillInfoWrap = styled.div`
       color: var(--color-primary);
       margin-right: 8px;
     }
+    .balance {
+      margin-inline-start: 8px;
+    }
     .eyeIcon {
       width: 20px;
       height: 20px;

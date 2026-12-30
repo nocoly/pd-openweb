@@ -4,6 +4,7 @@ import { every, isEmpty } from 'lodash';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
+import worksheetAjax from 'src/api/worksheet';
 import { filterButtonBySheetSwitchPermit } from 'worksheet/common/filterButtonBySheetSwitchPermit';
 import useButtonStatusOfRows from 'worksheet/hooks/useButtonStatusOfRows';
 import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
@@ -62,7 +63,6 @@ function CommonBoard(props) {
     setViewConfigVisible,
     filters,
     addRecord,
-    refreshSheet,
     ...rest
   } = props;
 
@@ -162,11 +162,60 @@ function CommonBoard(props) {
     }
   };
 
-  const refresh = useCallback(({ worksheetId }) => {
-    if (worksheetId === props.worksheetId && !document.querySelector('.workSheetRecordInfo')) {
-      refreshSheet(view);
-    }
+  const latestPropsRef = useRef(props);
+
+  useEffect(() => {
+    latestPropsRef.current = props;
   });
+
+  // 记录在视图内且分组字段未变时只原地更新该卡片，避免整板刷新把其它卡片上执行中按钮的点击态一并清掉；
+  // 分组变化、移出视图等需要调整看板结构的情况仍整板刷新。
+  const refresh = useCallback(({ worksheetId, recordId }) => {
+    const latestProps = latestPropsRef.current;
+
+    if (worksheetId !== latestProps.worksheetId || document.querySelector('.workSheetRecordInfo')) return;
+
+    const { view: currentView, boardView: currentBoardView = {} } = latestProps;
+    const { viewControl } = currentView;
+    const lanes = _.flatMap(currentBoardView.boardData, list =>
+      (list.rows || [])
+        .map(row => safeParse(row))
+        .filter(row => row && row.rowid === recordId)
+        .map(row => ({ key: list.key, row })),
+    );
+
+    if (!recordId || !lanes.length) {
+      latestProps.refreshSheet(currentView);
+      return;
+    }
+
+    worksheetAjax
+      .getRowDetail({
+        checkView: true,
+        getType: 1,
+        rowId: recordId,
+        viewId: currentView.viewId,
+        worksheetId,
+      })
+      .then(res => {
+        const newRow = safeParse(res.rowData) || {};
+        const isGroupUnchanged = lanes.every(({ row }) => _.isEqual(row[viewControl], newRow[viewControl]));
+
+        if (res.resultCode !== 1 || !res.isViewData || !isGroupUnchanged) {
+          latestPropsRef.current.refreshSheet(latestPropsRef.current.view);
+          return;
+        }
+
+        lanes.forEach(({ key, row }) => {
+          latestPropsRef.current.updateBoardViewRecord({
+            key,
+            rowId: recordId,
+            item: { ...newRow, ..._.pick(row, ['allowdelete', 'allowedit']) },
+          });
+        });
+      })
+      .catch(() => latestPropsRef.current.refreshSheet(latestPropsRef.current.view));
+  }, []);
 
   const bindEvent = () => {
     const scrollEvent = _.throttle(scrollHorizontal);

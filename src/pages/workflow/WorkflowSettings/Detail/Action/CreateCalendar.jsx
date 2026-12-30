@@ -1,5 +1,6 @@
 import React, { Fragment } from 'react';
 import _ from 'lodash';
+import { getCurrentProject } from 'src/utils/services/project';
 import { ACTION_ID } from '../../enum';
 import { SingleControlValue } from '../components';
 
@@ -27,6 +28,7 @@ export default props => {
             </div>
             <SingleControlValue
               companyId={props.companyId}
+              dateDisplayFormat={getCurrentProject(props.companyId).dateFormat}
               relationId={props.relationId}
               processId={props.processId}
               selectNodeId={props.selectNodeId}

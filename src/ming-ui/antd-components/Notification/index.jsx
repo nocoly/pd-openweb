@@ -2,6 +2,7 @@ import React from 'react';
 import notification from 'antd/es/notification';
 import cx from 'classnames';
 import styled from 'styled-components';
+import useNotificationMotion from './useNotificationMotion';
 import './index.less';
 
 const DefaultBtn = styled.div`
@@ -20,7 +21,7 @@ const DefaultBtn = styled.div`
   }
 `;
 
-const defaultClass = 'mdNotification';
+const defaultClass = 'hap-notification';
 
 const defaultProps = {
   placement: 'bottomLeft',
@@ -39,40 +40,59 @@ function getIconName(type = 'success') {
   );
 }
 
+function NotificationContent({ children, className, observeMotion }) {
+  const ref = useNotificationMotion(observeMotion);
+
+  return (
+    <div ref={ref} className={className} title={typeof children === 'string' ? children : ''}>
+      {children}
+    </div>
+  );
+}
+
+function NotificationIcon({ loading, type, color, observeMotion }) {
+  const ref = useNotificationMotion(observeMotion);
+
+  if (loading) {
+    return (
+      <div ref={ref} className="notificationIconWrap">
+        <i className="icon-loading_button"></i>
+      </div>
+    );
+  }
+
+  return <i ref={ref} className={`${type} icon-${getIconName(type)}`} style={{ color }}></i>;
+}
+
 const getProps = (props, type = 'success') => {
   const { className, btnText, onBtnClick, loading, message, title, description, color, btn, actions, ...rest } = props;
   const notificationTitle = title ?? message;
   const notificationActions =
     actions ?? btn ?? (btnText ? <DefaultBtn onClick={onBtnClick}>{btnText}</DefaultBtn> : undefined);
 
-  const getIcon = () => {
-    if (loading) {
-      return (
-        <div className="notificationIconWrap">
-          <i className="icon-loading_button"></i>
-        </div>
-      );
-    }
-
-    return <i className={`${type} icon-${getIconName(type)}`} style={{ color }}></i>;
-  };
-
   // 如果使用默认样式，传入按钮文字, 否则传入自定义按钮
   return {
     ...defaultProps,
-    icon: getIcon(),
+    icon: (
+      <NotificationIcon
+        loading={loading}
+        type={type}
+        color={color}
+        observeMotion={!notificationTitle && !description}
+      />
+    ),
     style: { borderTopColor: color },
     ...rest,
     actions: notificationActions,
     title: notificationTitle && (
-      <div className="ellipsis" title={typeof notificationTitle === 'string' ? notificationTitle : ''}>
+      <NotificationContent className="ellipsis" observeMotion>
         {notificationTitle}
-      </div>
+      </NotificationContent>
     ),
     description: description && (
-      <div className="notificationDescription" title={typeof description === 'string' ? description : ''}>
+      <NotificationContent className="notificationDescription" observeMotion={!notificationTitle}>
         {description}
-      </div>
+      </NotificationContent>
     ),
     className: cx(defaultClass, type, className),
     closeIcon: <i className="closeNotice icon-close"></i>,

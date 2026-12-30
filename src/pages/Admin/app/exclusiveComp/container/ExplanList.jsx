@@ -2,16 +2,16 @@ import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react
 import { withRouter } from 'react-router-dom';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, UserName } from 'ming-ui';
 import { Button, Dropdown, Tooltip } from 'ming-ui/antd-components';
 import projectAjax from 'src/api/project';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import PurchaseExpandPack from 'src/pages/Admin/components/PurchaseExpandPack.jsx';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectDate, formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import EditNameDialog from '../component/EditNameDialog';
 import Status from '../component/Status';
 import { COMPUTING_INSTANCE_STATUS } from '../config';
@@ -48,6 +48,8 @@ const EmptyWrap = styled.div`
 `;
 
 function ExplanList(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { projectId, refresh } = props;
   const FEATURE_STATUS = getFeatureStatus(projectId, VersionProductType.exclusiveResource);
   const [operateMenuVisible, setOperateMenuVisible] = useState(-1);
@@ -63,7 +65,6 @@ function ExplanList(props) {
     isInit: true,
     loading: true,
     effectiveCount: 0,
-    upgradeVersionDialog: FEATURE_STATUS ? false : true,
   });
   const listRequestIdRef = useRef(0);
 
@@ -136,10 +137,7 @@ function ExplanList(props) {
     }
 
     if (FEATURE_STATUS === '2') {
-      setConfig({
-        ...config,
-        upgradeVersionDialog: true,
-      });
+      buriedUpgradeVersionDialog(projectId, VersionProductType.exclusiveResource);
       return;
     }
 
@@ -262,7 +260,7 @@ function ExplanList(props) {
                   user={{ userName: item.creator.fullname, accountId: item.creator.accountId }}
                 />
                 <span className="mRight5">{_l('创建于')}</span>
-                <span>{item.createDateTime ? createTimeSpan(item.createDateTime) : '_'}</span>
+                <span>{item.createDateTime ? formatProjectTimeSpan(item.createDateTime, projectId) : '_'}</span>
               </Fragment>
             )}
             {[COMPUTING_INSTANCE_STATUS.CreationFailed, COMPUTING_INSTANCE_STATUS.Stopped].includes(item.status) && (
@@ -402,7 +400,7 @@ function ExplanList(props) {
               ) : item.expirationDatetime ? (
                 <Fragment>
                   <span className={item.remainingDays < 1 ? 'textSecondary mRight5' : 'textPrimary mRight5'}>
-                    {moment(item.expirationDatetime).format(_l('YYYY-MM-DD'))}
+                    {formatProjectDate(item.expirationDatetime, projectId)}
                     {_l('到期')}
                   </span>
                   {item.remainingDays < 1 ? (
@@ -435,6 +433,7 @@ function ExplanList(props) {
 
   return (
     <Fragment>
+      {buriedUpgradeVersionHolder}
       {config.loading ? (
         <div className="exclusiveCompContent flex">
           <LoadDiv />
@@ -455,9 +454,6 @@ function ExplanList(props) {
           </ul>
         </div>
       )}
-      {config.upgradeVersionDialog &&
-        FEATURE_STATUS &&
-        buriedUpgradeVersionDialog(projectId, VersionProductType.exclusiveResource)}
       <EditNameDialog
         visible={editNameParam.visible}
         defauleValue={editNameParam.value}

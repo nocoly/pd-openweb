@@ -5,7 +5,7 @@ import { Icon, LoadDiv, UpgradeIcon, UserHead } from 'ming-ui';
 import { Modal, Tooltip } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
 import SearchInput from 'worksheet/components/SearchInput';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { handleAddWidgets, handleMoveWidgets } from 'src/pages/widgetConfig/internal/editorData';
 import { isExceedMaxControlLimit } from 'src/pages/widgetConfig/util/editorSetting';
 import WidgetDetail from 'src/pages/widgetConfig/widgetSetting';
@@ -13,10 +13,23 @@ import { SearchFn } from 'src/utils/domain/control/capabilities';
 import { getDefaultSizeByType } from 'src/utils/domain/control/editorLayout';
 import { checkWidgetMaxNumErr, getWidgetInfo } from 'src/utils/domain/control/metadata';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
-import { getFeatureStatus } from 'src/utils/services/project';
+import { getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import './FieldRecycleBin.less';
 
-export default class FieldRecycleBin extends Component {
+function RecycleBinContent({ renderContent }) {
+  const [modal, contextHolder] = Modal.useModal();
+  const { open, holder } = useBuriedUpgradeVersionDialog();
+  return (
+    <>
+      {contextHolder}
+      {holder}
+      <div className="FieldRecycleBinContent">{renderContent(modal, open)}</div>
+    </>
+  );
+}
+
+class FieldRecycleBin extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -96,8 +109,8 @@ export default class FieldRecycleBin extends Component {
     );
   };
 
-  handleDelete = item => {
-    Modal.confirm({
+  handleDelete = (item, modal) => {
+    modal.confirm({
       width: 440,
       title: (
         <span className="Font17 Red textError">
@@ -115,7 +128,7 @@ export default class FieldRecycleBin extends Component {
     });
   };
 
-  updateStatus = (item, status) => {
+  updateStatus = (item, status, openBuriedUpgradeVersionDialog) => {
     const { filterList, activeWidget = {}, isComplete } = this.state;
     const { globalSheetInfo = {}, allControls } = this.props;
 
@@ -163,7 +176,7 @@ export default class FieldRecycleBin extends Component {
                 activeWidget: parentControl,
               });
             } else {
-              handleAddWidgets(tempData, {}, this.props);
+              handleAddWidgets(tempData, {}, { ...this.props, openBuriedUpgradeVersionDialog });
             }
           }
 
@@ -180,8 +193,10 @@ export default class FieldRecycleBin extends Component {
       });
   };
 
-  renderListItem = item => {
+  renderListItem = (item, modal, openBuriedUpgradeVersionDialog) => {
     const { activeWidget = {}, isAdmin } = this.state;
+    const { globalSheetInfo: { projectId } = {} } = this.props;
+    const dateFormat = getCurrentProject(projectId).dateFormat;
     const { icon, widgetName } = getWidgetInfo(item.type);
     return (
       <div
@@ -204,7 +219,9 @@ export default class FieldRecycleBin extends Component {
           />
           <div className="mLeft8 ellipsis flex">{_.get(item.deleteAccount, 'fullname')}</div>
         </div>
-        <div className="columnWidth textTertiary ellipsis">{item.deleteTime}</div>
+        <div className="columnWidth textTertiary ellipsis">
+          {dateFormat ? formatProjectDate(item.deleteTime, projectId, 'HH:mm:ss', dateFormat) : item.deleteTime}
+        </div>
         {isAdmin && (
           <div className="editOption">
             <Tooltip title={_l('恢复')} placement="bottom">
@@ -213,7 +230,7 @@ export default class FieldRecycleBin extends Component {
                 className="mRight20 textTertiary"
                 onClick={e => {
                   e.stopPropagation();
-                  this.updateStatus(item, 'recover');
+                  this.updateStatus(item, 'recover', openBuriedUpgradeVersionDialog);
                 }}
               />
             </Tooltip>
@@ -223,7 +240,7 @@ export default class FieldRecycleBin extends Component {
                 className="textTertiary"
                 onClick={e => {
                   e.stopPropagation();
-                  this.handleDelete(item, 'delete');
+                  this.handleDelete(item, modal);
                 }}
               />
             </Tooltip>
@@ -233,7 +250,7 @@ export default class FieldRecycleBin extends Component {
     );
   };
 
-  renderContent = () => {
+  renderContent = (modal, openBuriedUpgradeVersionDialog) => {
     const { filterList, loading, isAdmin, activeWidget, keywords } = this.state;
 
     if (loading) {
@@ -261,7 +278,9 @@ export default class FieldRecycleBin extends Component {
             <div className="columnWidth">{_l('删除时间')}</div>
             {isAdmin && <div className="editOption" />}
           </div>
-          <div className="tableContent">{filterList.map(item => this.renderListItem(item))}</div>
+          <div className="tableContent">
+            {filterList.map(item => this.renderListItem(item, modal, openBuriedUpgradeVersionDialog))}
+          </div>
         </div>
         <div className="FieldRecycleBinDetail">
           <WidgetDetail {...this.props} activeWidget={activeWidget} isRecycle={true} />
@@ -271,6 +290,8 @@ export default class FieldRecycleBin extends Component {
   };
 
   render() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { globalSheetInfo: { projectId } = {} } = this.props;
     const { visible } = this.state;
     const isFree =
@@ -281,6 +302,7 @@ export default class FieldRecycleBin extends Component {
     const featureType = getFeatureStatus(projectId, VersionProductType.recycle);
     return (
       <Fragment>
+        {this.props.upgradeVersionHolder}
         <Modal
           open={visible}
           title={<div className="FieldRecycleBinHeader">{this.renderTitle()}</div>}
@@ -290,7 +312,7 @@ export default class FieldRecycleBin extends Component {
           onCancel={() => this.setState({ visible: false })}
           footer={null}
         >
-          <div className="FieldRecycleBinContent">{this.renderContent()}</div>
+          <RecycleBinContent renderContent={this.renderContent} />
         </Modal>
 
         {featureType && (
@@ -314,3 +336,7 @@ export default class FieldRecycleBin extends Component {
     );
   }
 }
+export default React.forwardRef(function FieldRecycleBinWithUpgrade(props, ref) {
+  const { open, holder } = useBuriedUpgradeVersionDialog();
+  return <FieldRecycleBin {...props} ref={ref} openBuriedUpgradeVersionDialog={open} upgradeVersionHolder={holder} />;
+});

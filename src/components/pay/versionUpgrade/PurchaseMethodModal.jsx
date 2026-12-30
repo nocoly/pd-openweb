@@ -1,7 +1,8 @@
 import React from 'react';
 import styled from 'styled-components';
 import { Modal } from 'ming-ui/antd-components';
-import FunctionWrap from 'ming-ui/components/FunctionWrap';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
+import createRoot from 'src/common/theme/createRootWithAntdConfig';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 
 const DialogWrap = styled(Modal)`
@@ -125,4 +126,25 @@ export default function PurchaseMethodModal(props) {
   );
 }
 
-export const purchaseMethodFunc = props => FunctionWrap(PurchaseMethodModal, { ...props });
+export function usePurchaseMethod() {
+  return useFunctionWrapComponent(PurchaseMethodModal);
+}
+
+/**
+ * 仅供没有 React owner 的兼容调用方使用。
+ */
+export function openPurchaseMethodModal(props) {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const close = () => {
+    if (typeof props.onCancel === 'function') {
+      props.onCancel();
+    }
+
+    root.unmount();
+    container.remove();
+  };
+
+  document.body.appendChild(container);
+  root.render(<PurchaseMethodModal {...props} onCancel={close} />);
+}

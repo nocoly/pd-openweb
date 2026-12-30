@@ -114,9 +114,9 @@ function APICard(props) {
           className={cx('StatusTxt mLeft40 Font12', props.item.publishStatus === 1 ? 'colorPrimary' : 'textTertiary')}
         >
           {props?.item?.lastModifiedDate && props?.item?.publishStatus
-            ? `${formatDate(props.item.lastModifiedDate)} ${publishStatus2Text[props.item.publishStatus]}`
+            ? `${formatDate(props.item.lastModifiedDate, props.projectId)} ${publishStatus2Text[props.item.publishStatus]}`
             : props?.item?.createdDate
-              ? `${_l('创建于')} ${formatDate(props.item.createdDate)}`
+              ? `${_l('创建于')} ${formatDate(props.item.createdDate, props.projectId)}`
               : ''}
         </span>
 

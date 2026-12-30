@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import collectAppEmptyPng from 'staticfiles/images/collect_app.png';
@@ -8,7 +8,13 @@ import { Icon, MdLink, SortableList, SvgIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import autoSize from 'ming-ui/components/AutoSize';
 import { navigateTo } from 'src/router/navigation/navigateTo';
-import { getAppItemUrl, getAppNavigateUrl, transferExternalLinkUrl } from 'src/utils/services/appCenter';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
+import {
+  getAppItemUrl,
+  getAppNavigateUrl,
+  openComputePage,
+  transferExternalLinkUrl,
+} from 'src/utils/services/appCenter';
 import { addBehaviorLog } from 'src/utils/services/project';
 import AppStatusComp from '../AppCenter/components/AppStatus';
 import { getAppOrItemColor } from './utils';
@@ -48,7 +54,8 @@ const AppItem = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px;
+  height: 100%;
+  padding: 0 8px;
 
   .appIcon {
     width: 32px;
@@ -142,9 +149,11 @@ const renderListSkeleton = () => {
   });
 };
 
-const RecentOrCollectAppList = forwardRef(props => {
+const EMPTY_APPS = [];
+
+const RecentOrCollectAppList = props => {
   const {
-    apps = [],
+    apps = EMPTY_APPS,
     loading,
     isCollect,
     onAppSorted,
@@ -156,24 +165,21 @@ const RecentOrCollectAppList = forwardRef(props => {
     draggable,
     onMarkApp,
   } = props;
-  const [sortIds, setSortIds] = useState([]);
-  const [blankBlockCount, setBlankBlockCount] = useState(0);
+  const [sortedApps, setSortedApps] = useState(null);
   const listRef = useRef();
   const minWidth = 180;
+  const sortIds = sortedApps?.apps === apps ? sortedApps.ids : apps.map(item => (item.type ? item.itemId : item.id));
+  const columnSize = Math.floor((width - 40) / minWidth);
+  const remainder = columnSize > 0 ? apps.length % columnSize : 0;
+  const blankBlockCount = remainder ? columnSize - remainder : 0;
 
   useEffect(() => {
-    setSortIds(apps.map(item => (item.type ? item.itemId : item.id)));
-  }, [apps]);
-
-  useEffect(() => {
-    const columnSize = Math.floor((width - 40) / minWidth);
-    const number = apps.length % columnSize;
-    setBlankBlockCount(!number ? 0 : columnSize - number);
-
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       setIsOverflow && setIsOverflow(listRef.current && listRef.current.scrollHeight > 116);
     }, 100);
-  }, [apps, listRef.current, width]);
+
+    return () => clearTimeout(timer);
+  }, [apps, width, setIsOverflow, isFold, loading]);
 
   const renderEmpty = () => {
     return (
@@ -214,6 +220,10 @@ const RecentOrCollectAppList = forwardRef(props => {
       e.preventDefault();
 
       onAddBehaviorLog(item); // 浏览应用/应用项埋点
+      if (item.createType === 2 && (!item.type || (item.type === 1 && item.configuration?.openType === '2'))) {
+        return openComputePage({ urlTemplate: item.urlTemplate });
+      }
+
       if (item.createType === 1) {
         //是外部链接应用
         window.open(transferExternalLinkUrl(item.urlTemplate, projectId, item.id));
@@ -252,23 +262,25 @@ const RecentOrCollectAppList = forwardRef(props => {
               )}
             </div>
           </div>
-          <Tooltip title={item.isMarked ? _l('取消收藏') : _l('收藏')} placement="bottom">
-            <div
-              className="markStarIcon stopPropagation"
-              onClick={e => {
-                e.stopPropagation();
-                e.preventDefault();
-                onMarkApp({
-                  projectId,
-                  isMark: !item.isMarked,
-                  appId: item.id,
-                  ..._.pick(item, ['type', 'itemId', 'itemName', 'itemUrl']),
-                });
-              }}
-            >
-              <Icon className="Font16" icon={item.isMarked ? 'task-star' : 'star-hollow'} />
-            </div>
-          </Tooltip>
+          {!isSandboxEnvironment() && (
+            <Tooltip title={item.isMarked ? _l('取消收藏') : _l('收藏')} placement="bottom">
+              <div
+                className="markStarIcon stopPropagation"
+                onClick={e => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  onMarkApp({
+                    projectId,
+                    isMark: !item.isMarked,
+                    appId: item.id,
+                    ..._.pick(item, ['type', 'itemId', 'itemName', 'itemUrl']),
+                  });
+                }}
+              >
+                <Icon className="Font16" icon={item.isMarked ? 'task-star' : 'star-hollow'} />
+              </div>
+            </Tooltip>
+          )}
         </AppItem>
       </MdLink>
     );
@@ -297,7 +309,7 @@ const RecentOrCollectAppList = forwardRef(props => {
               helperClass="collectAppDragItem"
               onSortEnd={newItems => {
                 const newSortIds = newItems.map(app => (app.type ? app.itemId : app.id));
-                setSortIds(newSortIds);
+                setSortedApps({ apps, ids: newSortIds });
                 onAppSorted({ appIds: newSortIds, projectId, sortType: 1 });
               }}
             />
@@ -310,6 +322,6 @@ const RecentOrCollectAppList = forwardRef(props => {
         ))}
     </Wrapper>
   );
-});
+};
 
 export default autoSize(RecentOrCollectAppList);

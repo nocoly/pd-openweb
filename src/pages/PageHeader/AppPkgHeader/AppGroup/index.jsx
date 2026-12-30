@@ -5,7 +5,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { func, oneOf } from 'prop-types';
 import { Icon } from 'ming-ui';
-import { Tooltip } from 'ming-ui/antd-components';
+import { Flex, Tooltip } from 'ming-ui/antd-components';
 import { convertColor } from 'worksheet/common/WorkSheetLeft/WorkSheetItem';
 import { updateAppPkgData, updateIsCharge } from 'worksheet/redux/actions';
 import MyProcessEntry from 'src/pages/PageHeader/components/MyProcessEntry';
@@ -456,19 +456,16 @@ let DecoratedComponent = class DecoratedComponent extends Component {
         ? data.filter(({ name }) => !!name)
         : data.map(item => (item.name ? item : { ...item, name: _l('未命名分组') }));
 
-    const renderContent = ({ count, waitingExamine }, onClick) => {
+    const renderContent = ({ count, waitingExamine, scopeTrigger }, onClick) => {
       return (
         <Tooltip title={_l('流程待办')}>
           <div className="appExtensionItem flexRow alignItemsCenter" onClick={onClick}>
-            <Icon icon="task_alt" className="Font20" />
-            <Fragment>
-              {!!count && (
-                <div className="flexRow alignItemsCenter mLeft6">
-                  <div className="count">{count}</div>
-                </div>
-              )}
+            <Flex align="center" gap={6}>
+              <Icon icon="task_alt" className="Font20" />
+              {!!count && <div className="count">{count}</div>}
               {!!waitingExamine && !count && <div className="weakCount"></div>}
-            </Fragment>
+              {scopeTrigger}
+            </Flex>
           </div>
         </Tooltip>
       );
@@ -583,7 +580,7 @@ let DecoratedComponent = class DecoratedComponent extends Component {
               appPkg.appStatus !== 4 &&
               appStatus !== 300016 && (
                 <div className="appExtensionWrap">
-                  <MyProcessEntry type="appPkg" renderContent={renderContent} />
+                  <MyProcessEntry type="appPkg" appId={appId} renderContent={renderContent} />
                 </div>
               )}
             {_.includes([1, 5], appStatus) && !md.global.Account.isPortal && (

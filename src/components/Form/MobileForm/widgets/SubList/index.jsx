@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useLayoutEffect, useMemo } from 'react';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
+import { useEventCallback } from '../../../core/renderHooks';
 import ChildTable from '../../components/ChildTable';
 
 const formatMasterFormData = formData =>
@@ -43,10 +44,18 @@ export default function SubList(props) {
     formatMasterFormData(_.isFunction(getCurrentFormData) ? getCurrentFormData() : formData);
   const masterFormData = getMasterFormData();
 
-  const debounceChange = _.debounce(onChange, 500);
+  const onChangeEvent = useEventCallback(onChange);
+  const debounceChange = useMemo(() => _.debounce(onChangeEvent, 500), [onChangeEvent]);
+
+  useLayoutEffect(() => () => debounceChange.cancel(), [debounceChange, flag]);
 
   const handleChange = ({ rows, originRows = [], lastAction = {} }, value) => {
-    const onChangeData = lastAction.type === 'UPDATE_ROW' && lastAction.asyncUpdate ? debounceChange : onChange;
+    if (lastAction.type === 'RESET' || lastAction.type === 'RESET_TREE') {
+      debounceChange.cancel();
+      return;
+    }
+
+    const onChangeData = lastAction.type === 'UPDATE_ROW' && lastAction.asyncUpdate ? debounceChange : onChangeEvent;
     const isAdd = !recordId;
 
     if (
@@ -59,7 +68,6 @@ export default function SubList(props) {
           'UPDATE_BASE',
           'UPDATE_CELL_ERRORS',
           'FORCE_SET_OUT_ROWS',
-          'RESET',
           'UPDATE_TREE_TABLE_VIEW_DATA',
           'UPDATED_TREE_NODE_EXPANSION',
           'UPDATE_TREE_TABLE_VIEW_ITEM',

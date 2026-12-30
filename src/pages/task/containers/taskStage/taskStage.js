@@ -1,15 +1,18 @@
-﻿import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment } from 'react';
 import { connect } from 'react-redux';
 import doT from 'dot';
 import _ from 'lodash';
 import { Icon, UserHead } from 'ming-ui';
-import { Button, Modal, Rate } from 'ming-ui/antd-components';
-import { dialogSelectUser, quickSelectUser } from 'ming-ui/functions';
+import { Button, Rate } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { useQuickSelectUser } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
 import 'src/components/autoTextarea/autoTextarea';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
 import TaskDateRangePicker from 'src/pages/task/components/TaskDateRangePicker';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import config from '../../config/config';
 import { updateTaskCharge } from '../../redux/actions';
 import { listLoadingContent } from '../../utils/taskComm';
@@ -63,7 +66,11 @@ class TaskStage extends Component {
       const currentConfig = Object.assign({}, prevProps.taskConfig);
       nextConfig.projectId = '';
       currentConfig.projectId = '';
-      if ((this.props.taskConfig.folderId && !_.isEqual(nextConfig, currentConfig)) || config.isGetData) {
+      if (
+        (this.props.taskConfig.folderId && !_.isEqual(nextConfig, currentConfig)) ||
+        this.props.taskRefreshVersion !== prevProps.taskRefreshVersion ||
+        config.isGetData
+      ) {
         // 解决props未更新问题
         setTimeout(() => {
           this.init();
@@ -187,7 +194,7 @@ class TaskStage extends Component {
                 color="primary"
                 variant="outlined"
                 onClick={() => {
-                  dialogSelectUser({
+                  this.props.openDialogSelectUser({
                     sourceId: folderId,
                     showMoreInvite: false,
                     fromType: 2,
@@ -223,6 +230,8 @@ class TaskStage extends Component {
    * 绑定事件
    */
   bindEvents() {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     const that = this;
     const $taskList = $('#taskList');
 
@@ -355,7 +364,13 @@ class TaskStage extends Component {
             });
 
             import('../batchTask/batchTask').then(batchTask => {
-              batchTask.default.shiftCtrlKey(_this, metaKeyType);
+              batchTask.default.shiftCtrlKey(
+                _this,
+                metaKeyType,
+                that.props.openDialogSelectUser,
+                that.props.openQuickSelectUser,
+                that.props.openBatchConfirm,
+              );
             });
 
             event.stopPropagation();
@@ -629,7 +644,7 @@ class TaskStage extends Component {
         _this.attr({ 'data-id': user.accountId, src: user.avatar }).data('id', user.accountId);
       };
 
-      quickSelectUser(_this[0], {
+      that.props.openQuickSelectUser(_this[0], {
         sourceId: that.props.taskConfig.folderId,
         showMoreInvite: false,
         fromType: 2,
@@ -883,7 +898,7 @@ class TaskStage extends Component {
 
     const { folderId } = this.props.taskConfig;
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('确认删除此看板吗？1')}</span>,
       okButtonProps: { danger: true },
       closable: false,
@@ -1582,7 +1597,7 @@ class TaskStage extends Component {
       this.setStageOwner($li, user[0].accountId, user[0].avatar);
     };
 
-    quickSelectUser($el[0], {
+    this.props.openQuickSelectUser($el[0], {
       sourceId: this.props.taskConfig.folderId,
       showMoreInvite: false,
       fromType: 2,
@@ -1753,4 +1768,9 @@ class TaskStage extends Component {
   }
 }
 
-export default connect(state => state.task)(TaskStage);
+export default withOpeners(connect(state => state.task)(TaskStage), {
+  openExpireDialogAsync: useExpireDialogAsync,
+  openConfirm: useTaskConfirm,
+  openDialogSelectUser: useDialogSelectUser,
+  openQuickSelectUser: useQuickSelectUser,
+});

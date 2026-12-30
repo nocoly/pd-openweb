@@ -157,7 +157,7 @@ export default function BtnRangeDrop(props) {
 
                 return (
                   <div className="flexRow alignItemsCenter mTop10" key={it.viewId}>
-                    <span className="flex viewName">{it.name}</span>
+                    <span className="flex viewName">{it.translate_name ?? it.name}</span>
                     <span
                       className="flex Hand"
                       onClick={() =>

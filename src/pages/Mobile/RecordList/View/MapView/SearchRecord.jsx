@@ -16,7 +16,7 @@ import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getSearchData } from 'src/utils/services/worksheet/view';
 
 const Wrapper = styled.div`
-  border-radius: 4px;
+  border-radius: 24px;
   margin-right: -33px;
   width: 100%;
   position: absolute;
@@ -26,10 +26,7 @@ const Wrapper = styled.div`
   .hap-select-auto-complete {
     z-index: 2;
     width: 100%;
-    box-shadow:
-      0 3px 6px -4px rgb(0 0 0 / 12%),
-      0 6px 16px 0 rgb(0 0 0 / 8%),
-      0 9px 28px 8px rgb(0 0 0 / 5%);
+    box-shadow: var(--shadow-md);
   }
   .hap-select-open .hap-select-selection-search-input {
     border-radius: 4px 4px 0 0;
@@ -48,11 +45,12 @@ const Wrapper = styled.div`
 
 const InputWrapper = styled.div`
   width: 100%;
+  height: var(--map-search-height, 42px);
   box-sizing: border-box;
   padding: 10px 15px;
   background-color: var(--color-background-primary);
   border-bottom: 1px solid var(--color-background-disabled);
-  border-radius: 4px;
+  border-radius: 24px;
   input {
     border: 0;
     padding: 0 0 0 5px;
@@ -96,8 +94,8 @@ const searchResult = (query, queryKey, data) => {
 };
 
 function SearchRecord(props) {
-  const { searchData, controls, view, updateSearchRecord } = props;
-  const data = searchData?.data || [];
+  const { searchData, controls, view, updateSearchRecord, waitingForSearch } = props;
+  const data = useMemo(() => (waitingForSearch ? [] : searchData?.data || []), [waitingForSearch, searchData]);
   const queryKey = searchData?.queryKey;
 
   const titleField = controls?.find(m => m.controlId === queryKey);
@@ -120,7 +118,7 @@ function SearchRecord(props) {
 
   useEffect(() => {
     updateSearchRecord(view, activeRecord);
-  }, [activeRecord]);
+  }, [activeRecord, updateSearchRecord, view]);
 
   const handleSearch = value => {
     if (value) {

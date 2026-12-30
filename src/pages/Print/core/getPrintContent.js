@@ -1,16 +1,19 @@
 import React from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
+import moment from 'moment';
 import { MdMarkdown, RichText } from 'ming-ui';
 import BarCode from 'src/components/Form/DesktopForm/widgets/BarCode';
 import Embed from 'src/components/Form/DesktopForm/widgets/Embed';
 import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import { getBarCodeValue } from 'src/utils/domain/control/barCode';
+import { getShowFormat } from 'src/utils/domain/control/date';
 import { getTitleTextFromRelateControl, renderText as renderCellText } from 'src/utils/domain/control/display';
 import { parseDataSource } from 'src/utils/domain/control/metadata';
 import { getSwitchItemNames } from 'src/utils/domain/control/options';
 import { getCheckAndOther } from 'src/utils/domain/control/value';
 import RegExpValidator from 'src/utils/domain/validation/expression';
+import { getCurrentProject } from 'src/utils/services/project';
 import { USER_CONTROLS } from './config';
 import STYLE_PRINT from './exportWordPrintTemCssString';
 import {
@@ -65,7 +68,13 @@ const renderRecordAttachments = (value, isRelateMultipleSheet, fileStyle = '0') 
                 isRelateMultipleSheet ? pictureAttachments.length : Math.ceil(pictureAttachments.length / 2) * 2,
               ),
             ].map((a, index) => (
-              <div>
+              <div
+                key={
+                  pictureAttachments[index].fileID ||
+                  pictureAttachments[index].fileId ||
+                  pictureAttachments[index].previewUrl
+                }
+              >
                 {pictureAttachments[index] && (
                   <div
                     className="imgCon"
@@ -120,9 +129,9 @@ const renderRecordAttachments = (value, isRelateMultipleSheet, fileStyle = '0') 
               }}
             >
               {[...new Array(Math.ceil(pictureAttachments.length / 2))].map((a, index) => (
-                <tr>
+                <tr key={index}>
                   {[0, 1].map(i => (
-                    <td width="50%" style={{ textAlign: 'center', border: 'none' }}>
+                    <td key={i} width="50%" style={{ textAlign: 'center', border: 'none' }}>
                       {pictureAttachments[index * 2 + i] && (
                         <img
                           style={{
@@ -143,7 +152,7 @@ const renderRecordAttachments = (value, isRelateMultipleSheet, fileStyle = '0') 
       {isRelateMultipleSheet ? (
         <div className="recordAttachmentPictures">
           {otherAttachments.map(item => (
-            <div className="pictureAttachment onlyText">
+            <div key={item.fileID || item.fileId} className="pictureAttachment onlyText">
               <p className="imageAttachmentName ellipsis preWrap"> {item.originalFilename + item.ext} </p>
             </div>
           ))}
@@ -161,6 +170,28 @@ const renderRelationTitleText = value => {
   const personnelNames = getSheetFieldPersonnelNames(value);
 
   return _.isUndefined(personnelNames) ? value : personnelNames;
+};
+
+const normalizePrintFormulaDate = control => {
+  const { value, enumDefault, unit, advancedSetting } = control;
+
+  if (
+    enumDefault !== 2 ||
+    unit !== '1' ||
+    advancedSetting?.timezonetype !== '1' ||
+    typeof value !== 'string' ||
+    !value
+  ) {
+    return value;
+  }
+
+  // 打印接口按字段格式返回日期，可能额外带秒。这里只还原服务端时间，时区由 renderCellText 统一换算。
+  const format = getShowFormat(control);
+  const paddedFormat = format.replace(/\b[MD]\b/g, token => token.repeat(2));
+  const formats = _.uniq([format, paddedFormat]).flatMap(pattern => [`${pattern}:ss`, pattern]);
+  const locale = _.endsWith(advancedSetting.showformat, '#EN#') ? 'en' : moment.locale();
+  const parsed = moment(value, formats, locale, true);
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD HH:mm:ss') : value;
 };
 
 /*
@@ -216,12 +247,16 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
     case 38:
     case 37:
     case 53:
+      if (type === 38) {
+        dataItem.value = normalizePrintFormulaDate(dataItem);
+      }
+
       if (item.noUnit) {
-        return renderCellText(dataItem, { noUnit: item.noUnit }) || placeholderMode;
+        return renderCellText(dataItem, { noUnit: item.noUnit, appId: item.appId }) || placeholderMode;
       }
 
       // let _value = renderCellText(dataItem, { noUnit: !item.showUnit });
-      let _value = renderCellText(dataItem) || placeholderMode;
+      let _value = renderCellText(dataItem, { appId: item.appId }) || placeholderMode;
 
       //带单位
       if (item.showUnit) {
@@ -238,7 +273,12 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
     case 15:
     case 16:
       if (item.isRelateMultipleSheet) {
-        return renderCellText(dataItem, { appId: item.appId }) || placeholderMode;
+        return (
+          renderCellText(dataItem, {
+            appId: item.appId,
+            dateFormat: getCurrentProject(item.projectId).dateFormat,
+          }) || placeholderMode
+        );
       }
 
       // 直接取新接口返回的 value
@@ -323,7 +363,7 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
                     : item.sourceControlType;
 
                 return (
-                  <tr>
+                  <tr key={da.rowid || da.sid}>
                     <td className="listTextDiv">
                       {list.type === 38
                         ? renderCellText(item.controls.find(it => it.attribute === 1)) || placeholderMode
@@ -343,6 +383,7 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
                         const content = getPrintContent(
                           {
                             ...it,
+                            projectId: item.projectId,
                             isRelateMultipleSheet: true,
                             showUnit: true,
                             printOption: false,
@@ -358,7 +399,7 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
                         }
 
                         return (
-                          <div>
+                          <div key={it.controlId}>
                             {it.controlName || _l('未命名')}
                             {' : '}
                             <div className="listRight">
@@ -512,7 +553,7 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
                 const coverData = hasCoverControl ? safeParse(data[coverControlId] || '[]', 'array')[0] : undefined;
 
                 return (
-                  <tr>
+                  <tr key={da.rowid || da.sid}>
                     <td className="listTextDiv">
                       {list.type === 38
                         ? renderCellText(item.controls.find(it => it.attribute === 1))
@@ -532,6 +573,7 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
                         const content = getPrintContent(
                           {
                             ...it,
+                            projectId: item.projectId,
                             isRelateMultipleSheet: true,
                             showUnit: true,
                             printOption: false,
@@ -547,7 +589,7 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
                         }
 
                         return (
-                          <div>
+                          <div key={it.controlId}>
                             {it.controlName || _l('未命名')}
                             {' : '}
                             <div className="listRight">
@@ -777,7 +819,7 @@ const getPrintContent = (item, sourceControlType, valueItem) => {
 
       return renderCellText(dataItem) || placeholderMode;
     default:
-      return renderCellText(dataItem) || placeholderMode;
+      return renderCellText(dataItem, { dateFormat: getCurrentProject(item.projectId).dateFormat }) || placeholderMode;
   }
 };
 

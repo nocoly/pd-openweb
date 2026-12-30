@@ -1,4 +1,5 @@
 import React, { Fragment, useCallback, useEffect } from 'react';
+import { matchPath } from 'react-router-dom';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import _ from 'lodash';
@@ -9,6 +10,7 @@ import Enterprise from 'src/pages/chat/containers/SettingDrawer/enterprise';
 import User from 'src/pages/chat/containers/UserDrawer';
 import * as actions from 'src/pages/chat/redux/actions';
 import Avatar from 'src/pages/PageHeader/components/Avatar';
+import { getPathWithoutSubPath } from 'src/utils/platform/navigation/path';
 
 const AvatarSetting = props => {
   const { appProjectId, embed = false, toolbarConfig, setToolbarConfig, closeSessionPanel } = props;
@@ -29,6 +31,7 @@ const AvatarSetting = props => {
       mingoVisible: false,
       sessionListVisible: false,
       favoriteVisible: false,
+      backendJobsVisible: false,
     });
     setTimeout(closeSessionPanel, 0);
   }, [closeSessionPanel, setToolbarConfig]);
@@ -40,6 +43,7 @@ const AvatarSetting = props => {
         mingoVisible: false,
         sessionListVisible: false,
         favoriteVisible: false,
+        backendJobsVisible: false,
         userDrawerVisible: false,
         settingDrawerVisible: true,
         settingDrawerNavType: navType,
@@ -48,6 +52,19 @@ const AvatarSetting = props => {
     },
     [defaultAuthTab, setToolbarConfig],
   );
+
+  const openBackendJobs = useCallback(() => {
+    setToolbarConfig({
+      organizationDrawerVisible: false,
+      userDrawerVisible: false,
+      settingDrawerVisible: false,
+      mingoVisible: false,
+      sessionListVisible: false,
+      favoriteVisible: false,
+      backendJobsVisible: true,
+    });
+    localStorage.removeItem('toolBarOpenType');
+  }, [setToolbarConfig]);
 
   useEffect(() => {
     window.openOrganizationDrawer = openOrganizationDrawer;
@@ -64,6 +81,21 @@ const AvatarSetting = props => {
     };
   }, [openOrganizationDrawer, openSettingDrawer]);
 
+  useEffect(() => {
+    const history = window.reactRouterHistory;
+    if (embed || !history) return;
+
+    // 由设置抽屉的挂载方处理直达链接，确保抽屉已经可用。
+    const openFromRoute = ({ pathname, hash }) => {
+      if (hash === '#connect-ai' && matchPath(getPathWithoutSubPath(pathname), { path: '/dashboard', exact: true })) {
+        openSettingDrawer({ navType: 'auth', authTab: 'pat' });
+      }
+    };
+
+    openFromRoute(history.location);
+    return history.listen(openFromRoute);
+  }, [embed, openSettingDrawer]);
+
   return (
     <Fragment>
       <div className="flexColumn alignItemsCenter justifyContentCenter mTop8 mBottom8">
@@ -77,6 +109,7 @@ const AvatarSetting = props => {
                 mingoVisible: false,
                 sessionListVisible: false,
                 favoriteVisible: false,
+                backendJobsVisible: false,
               });
               setTimeout(closeSessionPanel, 0);
             }}
@@ -108,6 +141,7 @@ const AvatarSetting = props => {
       >
         <User
           currentProjectId={currentProjectId}
+          showSupportChat={!embed}
           onClose={() => setToolbarConfig({ userDrawerVisible: false })}
           onChangeSettingDrawerVisible={(visible, navType) => {
             if (visible) {
@@ -118,6 +152,7 @@ const AvatarSetting = props => {
             setToolbarConfig({ settingDrawerVisible: false });
           }}
           onOpenOrganizationDrawer={openOrganizationDrawer}
+          onOpenBackendJobs={openBackendJobs}
         />
       </Drawer>
       <Drawer

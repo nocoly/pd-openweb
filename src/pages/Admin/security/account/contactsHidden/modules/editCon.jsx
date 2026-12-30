@@ -4,7 +4,10 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
-import { dialogSelectDept, dialogSelectOrgRole, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { updateRulesByRuleId } from '../actions/action';
 import PeopleAvatar from './peopleAvatar';
 import '../container/index.less';
@@ -43,7 +46,7 @@ class EditCon extends React.Component {
       },
     };
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromAdmin: true,
       showMoreInvite: false,
       SelectUserSettings: SelectUserSettingsForAdd,
@@ -54,7 +57,7 @@ class EditCon extends React.Component {
     const { projectId } = this.props;
     const $this = this;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       unique: false,
       fromAdmin: true,
@@ -68,7 +71,7 @@ class EditCon extends React.Component {
 
   addOrgRoles = type => {
     const { projectId } = this.props;
-    dialogSelectOrgRole({
+    this.props.openDialogSelectOrgRole({
       projectId,
       onSave: roles => {
         this.addDataFn(roles, type, targetType.orgRole);
@@ -269,4 +272,8 @@ const mapStateToProps = state => {
   };
 };
 
-export default connect(mapStateToProps)(EditCon);
+export default withOpeners(connect(mapStateToProps)(EditCon), {
+  openDialogSelectDept: useDialogSelectDept,
+  openDialogSelectOrgRole: useDialogSelectOrgRole,
+  openDialogSelectUser: useDialogSelectUser,
+});

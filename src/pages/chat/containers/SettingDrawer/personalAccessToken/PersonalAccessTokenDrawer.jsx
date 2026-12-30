@@ -1,14 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSetState } from 'react-use';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import _ from 'lodash';
 import moment from 'moment';
 import { LoadDiv } from 'ming-ui';
 import { Button, DatePicker, Drawer, Input, Radio, Select } from 'ming-ui/antd-components';
-import { dialogSelectApp } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
 import openAuthorAjax from 'src/api/openAuthor';
 import ApiScopeList from 'src/pages/Admin/components/ApiScopeList';
 import { SCOPE_LIST } from 'src/pages/Admin/components/ApiScopeList/enum';
 import AuthAppList from 'src/pages/Admin/components/AuthAppList';
+import { getCurrentProjectId } from 'src/pages/globalSearch/utils';
+import { getCurrentProject } from 'src/utils/services/project';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
 const CUSTOM_VALIDITY = 'custom';
@@ -136,7 +139,9 @@ const getDisabledCustomTime = date => {
 };
 
 export default function PersonalAccessTokenDrawer(props) {
+  const { open: openDialogSelectApp, holder: dialogSelectAppHolder } = useDialogSelectApp();
   const { tokenId, visible, onClose, onSuccess = () => {} } = props;
+  const { dateFormat } = getCurrentProject(getCurrentProjectId());
   const isEdit = !!tokenId;
   const projectOptions = (md.global.Account.projects || [])
     .filter(project => project.projectId)
@@ -182,8 +187,10 @@ export default function PersonalAccessTokenDrawer(props) {
   const onSelectApps = () => {
     if (!canSelectSpecifiedApps) return;
 
-    dialogSelectApp({
+    openDialogSelectApp({
       projectId: formData.projectIds[0],
+      useProjectDateFormat: true,
+      timeFormat: 'HH:mm:ss',
       title: _l('选择授权应用'),
       ajaxFun: 'getMyApp',
       ajaxParam: { projectId: formData.projectIds[0] },
@@ -355,7 +362,8 @@ export default function PersonalAccessTokenDrawer(props) {
             inputReadOnly
             open={customDateOpen}
             onOpenChange={setCustomDateOpen}
-            format={DATE_FORMAT}
+            format={`${(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')} HH:mm`}
+            locale={dateFormat?.includes('#EN#') ? en_US : undefined}
             value={formData.customTime ? moment(formData.customTime) : null}
             getPopupContainer={() => document.body}
             disabledDate={date => date && moment(date).isBefore(moment(), 'day')}
@@ -440,7 +448,12 @@ export default function PersonalAccessTokenDrawer(props) {
               {_l('+添加')}
             </span>
           </div>
-          <AuthAppList className="authAppList" authApps={selectedApps} onRemove={onRemoveApp} />
+          <AuthAppList
+            className="authAppList"
+            authApps={selectedApps}
+            projectId={formData.projectIds[0]}
+            onRemove={onRemoveApp}
+          />
         </div>
       )}
     </div>
@@ -482,6 +495,7 @@ export default function PersonalAccessTokenDrawer(props) {
       closeIcon={<i className="icon-close Font18" />}
       footer={footer}
     >
+      {dialogSelectAppHolder}
       {detailLoading ? (
         <div className="h100 flexRow alignItemsCenter justifyContentCenter">
           <LoadDiv />

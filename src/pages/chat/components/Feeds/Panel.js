@@ -3,8 +3,10 @@ import cx from 'classnames';
 import moment from 'moment';
 import { ScrollView } from 'ming-ui';
 import LoadDiv from 'ming-ui/components/LoadDiv';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import * as ajax from '../../utils/ajax';
 import { FeesItem, formatFeeds } from './index';
+import { useFeedDetailDialog } from './useFeedDetailDialog';
 
 const splitFeeds = list => {
   const ranges = {};
@@ -43,7 +45,7 @@ const splitFeeds = list => {
   return list;
 };
 
-export default class FeedsPanel extends Component {
+class FeedsPanel extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -98,7 +100,7 @@ export default class FeedsPanel extends Component {
         <div className="content">
           <ScrollView onScrollEnd={this.handleScrollEnd.bind(this)} className="flex">
             {feeds.map(item => (
-              <FeesItem item={item} key={item.autoID} />
+              <FeesItem item={item} key={item.autoID} openFeedDetailDialog={this.props.openFeedDetailDialog} />
             ))}
             <LoadDiv className={cx({ Hidden: !loading })} size="small" />
           </ScrollView>
@@ -107,3 +109,5 @@ export default class FeedsPanel extends Component {
     );
   }
 }
+
+export default withOpeners(FeedsPanel, { openFeedDetailDialog: useFeedDetailDialog });

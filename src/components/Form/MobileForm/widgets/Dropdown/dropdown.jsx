@@ -7,7 +7,6 @@ import { Icon } from 'ming-ui';
 import { getCheckAndOther } from 'src/utils/domain/control/value';
 import MobileRadio from '../../components/MobileRadio';
 import { CustomOptionCapsule } from '../../style';
-import OtherInput from '../Checkbox/OtherInput';
 
 // 多选下拉 转 单选，可能存在多个选项值
 const OptionsWrap = styled.div`
@@ -54,7 +53,7 @@ const Dropdown = props => {
   );
 
   const renderItem = (item, inPopup = false) => {
-    const content = item.key === 'other' && otherValue && disabled ? otherValue : item.value;
+    const content = item.key === 'other' && otherValue && (disabled || !inPopup) ? otherValue : item.value;
 
     if (enumDefault2 === 1) {
       return (
@@ -80,6 +79,8 @@ const Dropdown = props => {
         delOptions={deletedOptions}
         callback={onChange}
         renderText={item => renderItem(item, true)}
+        otherValue={otherValue}
+        otherHint={advancedSetting.otherhint}
         {...props}
         value={selectedOptions}
       >
@@ -103,7 +104,6 @@ const Dropdown = props => {
           )}
         </div>
       </MobileRadio>
-      {!disabled && <OtherInput {...props} isSelect={true} className="mTop5" />}
     </Fragment>
   );
 };
@@ -121,7 +121,7 @@ Dropdown.propTypes = {
 
 export default memo(Dropdown, (prevProps, nextProps) => {
   return _.isEqual(
-    _.pick(prevProps, ['value', 'disabled', 'controlId', 'options', 'formDisabled']),
-    _.pick(nextProps, ['value', 'disabled', 'controlId', 'options', 'formDisabled']),
+    _.pick(prevProps, ['value', 'disabled', 'controlId', 'options', 'advancedSetting', 'formDisabled']),
+    _.pick(nextProps, ['value', 'disabled', 'controlId', 'options', 'advancedSetting', 'formDisabled']),
   );
 });

@@ -5,10 +5,11 @@ import { isNumberControl } from 'statistics/common/controlUtils';
 import { Count } from './Count';
 
 export default function allCountPanelGenerator(props) {
-  const { key, title, yaxisList, summary, currentReport, changeCurrentReport } = props;
+  const { key, title, yaxisList, summary, summaryTypeName = _l('求和'), currentReport, changeCurrentReport } = props;
   const { displaySetup } = currentReport;
-  const { controlList = [] } = summary;
-  const totalSwitch = summary.all && controlList.length === yaxisList.length;
+  const controlList = summary.controlList ?? [];
+  const totalSwitch = !!(summary.all || controlList.length);
+  const summaryYaxisList = yaxisList.filter(item => isNumberControl(item.controlType) || item.normType !== 7);
   return {
     key,
     label: title,
@@ -30,14 +31,9 @@ export default function allCountPanelGenerator(props) {
                 ...summary,
                 all: checked,
                 controlList: checked
-                  ? yaxisList.map(data => {
-                      return {
-                        controlId: data.controlId,
-                        name: '',
-                        sum: 0,
-                        type: 1,
-                      };
-                    })
+                  ? summaryYaxisList.map(
+                      ({ controlId }) => _.find(controlList, { controlId }) || { controlId, name: '', sum: 0, type: 1 },
+                    )
                   : [],
               },
             },
@@ -48,7 +44,7 @@ export default function allCountPanelGenerator(props) {
     ),
     children: (
       <Fragment>
-        <div className="mBottom16">
+        <div>
           <Checkbox
             className="mBottom10"
             checked={summary.all}
@@ -61,16 +57,19 @@ export default function allCountPanelGenerator(props) {
                 summary: {
                   ...summary,
                   all: event.target.checked,
+                  type: event.target.checked ? summary.type : 1,
+                  name: event.target.checked ? summary.name : _l('总计'),
                 },
               };
               changeCurrentReport(data, true);
             }}
           >
             {_l('全部')}
-            {` (${_l('求和')})`}
+            {` (${summaryTypeName})`}
           </Checkbox>
           <div className="mBottom8">{_l('提示')}</div>
           <Input
+            key={summary.name}
             defaultValue={summary.name || _l('总计')}
             maxLength={20}
             className="w100"
@@ -88,88 +87,86 @@ export default function allCountPanelGenerator(props) {
             }}
           />
         </div>
-        {yaxisList
-          .filter(item => (isNumberControl(item.controlType) ? true : item.normType !== 7))
-          .map(item => {
-            const summaryItem = _.find(controlList, { controlId: item.controlId }) || { type: 1 };
-            return (
-              <Count
-                key={item.controlId}
-                yAxis={item}
-                isCollectMode={true}
-                isCalculateMode={false}
-                extra={
-                  <Checkbox
-                    className="mLeft0 mBottom15"
-                    checked={!!_.find(controlList, { controlId: item.controlId })}
-                    onChange={event => {
-                      const id = item.controlId;
+        {summaryYaxisList.map(item => {
+          const summaryItem = _.find(controlList, { controlId: item.controlId }) || { type: 1 };
+          return (
+            <Count
+              key={item.controlId}
+              yAxis={item}
+              isCollectMode={true}
+              isCalculateMode={false}
+              extra={
+                <Checkbox
+                  className="mLeft0 mTop16 mBottom15"
+                  checked={!!_.find(controlList, { controlId: item.controlId })}
+                  onChange={event => {
+                    const id = item.controlId;
 
-                      if (event.target.checked) {
-                        const data = {
-                          controlId: id,
-                          name: '',
-                          sum: 0,
-                          type: 1,
-                        };
-                        const result = {
-                          summary: {
-                            ...summary,
-                            controlList: controlList.concat(data),
-                          },
+                    if (event.target.checked) {
+                      const data = {
+                        controlId: id,
+                        name: '',
+                        sum: 0,
+                        type: 1,
+                      };
+                      const result = {
+                        summary: {
+                          ...summary,
+                          controlList: controlList.concat(data),
+                        },
+                        displaySetup: {
+                          ...displaySetup,
+                          showTotal: true,
+                        },
+                      };
+                      changeCurrentReport(result, true);
+                    } else {
+                      const newControlList = controlList.filter(item => item.controlId !== id);
+                      changeCurrentReport(
+                        {
                           displaySetup: {
                             ...displaySetup,
-                            showTotal: true,
+                            showTotal: newControlList.length || summary.all ? true : false,
                           },
-                        };
-                        changeCurrentReport(result, true);
-                      } else {
-                        const newControlList = controlList.filter(item => item.controlId !== id);
-                        changeCurrentReport(
-                          {
-                            displaySetup: {
-                              ...displaySetup,
-                              showTotal: newControlList.length || summary.all ? true : false,
-                            },
-                            summary: {
-                              ...summary,
-                              controlList: newControlList,
-                            },
+                          summary: {
+                            ...summary,
+                            controlList: newControlList,
                           },
-                          true,
-                        );
-                      }
-                    }}
-                  >
-                    {item.controlName}
-                  </Checkbox>
-                }
-                summary={summaryItem}
-                onChangeSummary={(data, isRequest = true) => {
-                  const id = item.controlId;
-                  const newControlList = controlList.map(item => {
-                    if (id === item.controlId) {
-                      return {
-                        ...item,
-                        ...data,
-                      };
-                    } else {
-                      return item;
+                        },
+                        true,
+                      );
                     }
-                  });
-                  changeCurrentReport(
-                    {
-                      summary: {
-                        ...summary,
-                        controlList: newControlList,
-                      },
+                  }}
+                >
+                  {item.controlName}
+                </Checkbox>
+              }
+              summary={summaryItem}
+              onChangeSummary={(data, isRequest = true) => {
+                const id = item.controlId;
+                const newControlList = controlList.map(item => {
+                  if (id === item.controlId) {
+                    return {
+                      ...item,
+                      ...data,
+                    };
+                  } else {
+                    return item;
+                  }
+                });
+                changeCurrentReport(
+                  {
+                    summary: {
+                      ...summary,
+                      controlList: newControlList,
                     },
-                    isRequest,
-                  );
-                }}
-              />
-            );
-          })}
+                  },
+                  isRequest,
+                );
+              }}
+            />
+          );
+        })}
       </Fragment>
     ),
   };

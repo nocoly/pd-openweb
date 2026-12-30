@@ -5,7 +5,7 @@ import { Dropdown } from 'ming-ui/antd-components';
 import { useExportAttachment } from 'worksheet/common/ExportAttachment';
 import { useExportSheet } from 'worksheet/common/ExportSheet';
 import IconText from 'worksheet/components/IconText';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { filterHidedControls } from 'src/utils/domain/control/sort';
 import { canEditData } from 'src/utils/domain/permission/app';
@@ -29,6 +29,8 @@ const EXPORT_LIST = [
 ];
 
 export default function ExportList(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const {
     isCharge,
     permissionType,
@@ -135,6 +137,7 @@ export default function ExportList(props) {
 
   return (
     <div>
+      {buriedUpgradeVersionHolder}
       {exportAttachmentHolder}
       {exportSheetHolder}
       <Dropdown

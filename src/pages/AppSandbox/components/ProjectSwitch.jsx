@@ -1,5 +1,4 @@
 import React, { useCallback, useState } from 'react';
-import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon, ScrollView } from 'ming-ui';
@@ -80,7 +79,12 @@ const ProjectName = styled.span`
 const ProjectVersion = styled.span`
   flex: none;
   margin-left: 10px;
-  color: var(--color-text-tertiary);
+  color: ${({ $licenseType }) =>
+    $licenseType === 0
+      ? 'var(--color-success)'
+      : $licenseType === 2
+        ? 'var(--color-warning)'
+        : 'var(--color-text-tertiary)'};
   font-size: 12px;
   font-weight: 400;
 `;
@@ -112,7 +116,9 @@ export default function ProjectSwitch({ currentProject, projects, onChange }) {
       onClick={() => handleSwitchProject(project)}
     >
       <ProjectName>{project.companyName}</ProjectName>
-      {_.get(project, 'version.name') && <ProjectVersion>{_.get(project, 'version.name')}</ProjectVersion>}
+      <ProjectVersion $licenseType={project.licenseType}>
+        {project.licenseType === 0 ? _l('免费版') : project.licenseType === 2 ? _l('试用') : project.version?.name}
+      </ProjectVersion>
     </ProjectOption>
   ));
 

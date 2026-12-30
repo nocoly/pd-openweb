@@ -1,6 +1,5 @@
 // 官网免登录漏斗（详见《官网免登录生成应用-前端对接完整文档》§1-§8）：
 // 匿名版 agent 只能由前端显式点名直达，登录后续建换产品版。
-import { v4 as uuidv4 } from 'uuid';
 import { getUploadError } from 'src/utils/services/file/uploadError';
 import { isRecord, readField, stringValue } from './valueUtils';
 
@@ -19,8 +18,6 @@ const WEB_CACHE_MODULE_TYPE = 3;
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'heic', 'heif'];
 const UPLOAD_TOKEN_VALIDATION_CODES = ['type_not_supported', 'media_type_not_supported', 'size_out_of_range'];
 
-let captchaLoaderPromise;
-
 function agentRequest(args, options) {
   return window.agentAPI(args, {
     ...options,
@@ -30,24 +27,6 @@ function agentRequest(args, options) {
 
 function webCacheRequest(actionName, args, options) {
   return window.mdyAPI('WebCache', actionName, { ...args, moduleType: WEB_CACHE_MODULE_TYPE }, options);
-}
-
-function loadCaptcha() {
-  if (!captchaLoaderPromise) {
-    captchaLoaderPromise = Promise.all([import('src/library/jquery/global'), import('ming-ui/functions/captcha')]).then(
-      ([, module]) => module.default || module,
-    );
-  }
-
-  return captchaLoaderPromise;
-}
-
-async function ensureMingoEntryGlobalMeta() {
-  if (!window.__mingoEntryEnsureGlobalMeta) return;
-  const config = (window.md && window.md.global && window.md.global.Config) || {};
-  if (config.CaptchaAppId && window.TencentCaptcha) return;
-
-  await window.__mingoEntryEnsureGlobalMeta().catch(() => null);
 }
 
 function extOf(name) {
@@ -63,7 +42,7 @@ export function anonAttachmentType(file) {
 
 // §5 验证码（被动式）：先不带票发，命中 403 captcha_required/captcha_failed 时弹腾讯云验证码、带票重发一次。
 // doRequest 接收 captcha 参数对象（{ captchaTicket, captchaRandstr }）拼进请求体。
-export async function withCaptcha(doRequest) {
+export async function withCaptcha(doRequest, openCaptcha) {
   try {
     return await doRequest();
   } catch (err) {
@@ -79,14 +58,13 @@ export async function withCaptcha(doRequest) {
       let ticket;
 
       try {
-        await ensureMingoEntryGlobalMeta();
-        const captcha = await loadCaptcha();
+        if (!openCaptcha) throw new Error('captcha_opener_required');
 
         ticket = await new Promise((resolve, reject) => {
-          captcha(
-            res => (res && res.ret === 0 ? resolve(res) : reject(new Error('captcha_cancelled'))),
-            () => reject(new Error('captcha_cancelled')),
-          );
+          openCaptcha({
+            callback: res => (res && res.ret === 0 ? resolve(res) : reject(new Error('captcha_cancelled'))),
+            onCancel: () => reject(new Error('captcha_cancelled')),
+          });
         });
       } finally {
         if (inIframe) window.parent.postMessage({ type: 'MINGO_CAPTCHA_CLOSE' }, '*');
@@ -230,9 +208,11 @@ function createVoiceError(err) {
 }
 
 // §2 申请匿名会话：后端签发高熵 sessionId（Redis 登记、绑定 agentName、TTL 10min 滑动），存 localStorage 整段复用。
-export async function bootstrapAnonymousSession() {
-  const res = await withCaptcha(extra =>
-    agentRequest({ agentName: ANON_AGENT, ...(extra || {}) }, { url: '/api/agent/session-token', silent: true }),
+export async function bootstrapAnonymousSession(openCaptcha) {
+  const res = await withCaptcha(
+    extra =>
+      agentRequest({ agentName: ANON_AGENT, ...(extra || {}) }, { url: '/api/agent/session-token', silent: true }),
+    openCaptcha,
   );
   const sessionId = stringValue(readField(res, 'sessionId'));
 
@@ -259,24 +239,26 @@ export function getAnonSessionId() {
 }
 
 // 确保有匿名会话：已有直接复用，没有才 bootstrap。
-export async function ensureAnonymousSession() {
-  return getAnonSessionId() || (await bootstrapAnonymousSession());
+export async function ensureAnonymousSession(openCaptcha) {
+  return getAnonSessionId() || (await bootstrapAnonymousSession(openCaptcha));
 }
 
 // 匿名漏斗语音凭证：复用同一个匿名 sessionId，凭证不长期缓存；登录态录音仍走 Recorder 默认 Mingo/GetFederationToken。
-export async function requestAnonymousVoiceToken(sessionId, { onSessionRefresh } = {}) {
+export async function requestAnonymousVoiceToken(sessionId, { onSessionRefresh, openCaptcha } = {}) {
   async function request(sid) {
-    const res = await withCaptcha(extra =>
-      agentRequest(
-        { agentName: ANON_AGENT, sessionId: sid, ...(extra || {}) },
-        { url: '/api/agent/voice-token', silent: true },
-      ),
+    const res = await withCaptcha(
+      extra =>
+        agentRequest(
+          { agentName: ANON_AGENT, sessionId: sid, ...(extra || {}) },
+          { url: '/api/agent/voice-token', silent: true },
+        ),
+      openCaptcha,
     );
 
     return normalizeVoiceTokenResponse(res);
   }
 
-  const sid = sessionId || (await ensureAnonymousSession());
+  const sid = sessionId || (await ensureAnonymousSession(openCaptcha));
 
   try {
     return await request(sid);
@@ -284,7 +266,7 @@ export async function requestAnonymousVoiceToken(sessionId, { onSessionRefresh }
     const { status, code } = getErrorInfo(err);
 
     if (status === 403 && code === 'anon_session_invalid') {
-      const nextSessionId = await bootstrapAnonymousSession();
+      const nextSessionId = await bootstrapAnonymousSession(openCaptcha);
 
       if (nextSessionId && onSessionRefresh) onSessionRefresh(nextSessionId);
       if (nextSessionId) return request(nextSessionId);
@@ -295,15 +277,17 @@ export async function requestAnonymousVoiceToken(sessionId, { onSessionRefresh }
 }
 
 // §3-1 申请批量上传 token（按 sessionId 限流）。files: [{ type, ext, size, fileName }]
-async function requestUploadToken(files, sessionId) {
+async function requestUploadToken(files, sessionId, openCaptcha) {
   let res;
 
   try {
-    res = await withCaptcha(extra =>
-      agentRequest(
-        { agentName: ANON_AGENT, sessionId, files, ...(extra || {}) },
-        { url: '/api/agent/upload-token', silent: true },
-      ),
+    res = await withCaptcha(
+      extra =>
+        agentRequest(
+          { agentName: ANON_AGENT, sessionId, files, ...(extra || {}) },
+          { url: '/api/agent/upload-token', silent: true },
+        ),
+      openCaptcha,
     );
   } catch (err) {
     normalizeUploadTokenError(err);
@@ -336,7 +320,7 @@ async function uploadToQiniu(item, file) {
 
 // §3 完整匿名上传：upload-token → 直传七牛 → 回读 url 组装成 execute 的 attachments[]。
 // 返回值与输入文件按下标对齐；失败项为 null，成功项与登录态 mapAttachmentForRequest 输出同形。
-export async function uploadAnonymousFiles(fileList, sessionId) {
+export async function uploadAnonymousFiles(fileList, sessionId, openCaptcha) {
   const files = Array.from(fileList || []);
 
   if (!files.length) return [];
@@ -346,7 +330,7 @@ export async function uploadAnonymousFiles(fileList, sessionId) {
     size: f.size,
     fileName: f.name,
   }));
-  const tokens = await requestUploadToken(tokenFiles, sessionId);
+  const tokens = await requestUploadToken(tokenFiles, sessionId, openCaptcha);
 
   const results = await Promise.allSettled(
     files.map(async (file, i) => {
@@ -396,16 +380,6 @@ function decodeHtmlEntities(str) {
 
   txt.innerHTML = str;
   return txt.value;
-}
-
-// —— 官网输入框 → HAP 页面 交接（一次性 handoff）——
-// 默认以 uuid 为 key 存入 webCache；已登录直进 /mingo/chat 时可指定 key=sessionId。
-// WebCache 交接类模块要求 key 匹配 ^[A-Za-z0-9_-]{16,256}$，uuid 同时满足长度和字符集。
-export async function setAnonHandoff(data, options = {}) {
-  const key = options.key || uuidv4();
-
-  await webCacheRequest('Add', { key, value: JSON.stringify(data) });
-  return key;
 }
 
 // 用 key 从 webCache 读取：返回 { prompt, attachments, sessionId } 或 null。

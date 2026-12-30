@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const aggTable = {
+var aggTable = {
   /**
    * 获取聚合表预览任务状态
    *
@@ -16,6 +16,23 @@ const aggTable = {
     base.ajaxOptions.url = base.server(options) + 'aggTable/getPreviewTaskStatus';
     base.ajaxOptions.type = 'POST';
     return mdyAPI(controllerName, 'aggTablegetPreviewTaskStatus', JSON.stringify(args), $.extend(base, options));
+  },
+
+  /**
+   * 批量重新发布聚合表同步任务
+   *
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织id
+   * @param {string} args.appId 应用id
+   * @param {array} args.aggTableIds 聚合表id列表
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  batchPublishTask: function (args, options) {
+    base.ajaxOptions.url = base.server(options) + 'aggTable/batchPublishTask';
+    base.ajaxOptions.type = 'POST';
+    return mdyAPI(controllerName, 'aggTablebatchPublishTask', JSON.stringify(args), $.extend(base, options));
   },
 
   /**
@@ -132,6 +149,16 @@ const aggTable = {
    * @param {string} args.appId 应用id
    * @param {string} args.aggTableId 聚合表配置id
    * @param {string} args.name 复制的聚合表名称
+   * @param {array} args.headerNames No comments found.
+   * @param {object} args.trailerFields No comments found.(object)
+   * @param {integer} args.status No comments found.
+   * @param {object} args.locale No comments found.(object)
+   * @param {string} args.characterEncoding No comments found.
+   * @param {boolean} args.committed No comments found.
+   * @param {object} args.writer No comments found.(object)
+   * @param {integer} args.bufferSize No comments found.
+   * @param {string} args.contentType No comments found.
+   * @param {object} args.outputStream No comments found.(object)
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}
@@ -160,7 +187,7 @@ const aggTable = {
   },
 
   /**
-   * 重新同步聚合表前置检查
+   * 重新同步聚合表前置检查,运行的聚合表才能重新同步(前端限制)
    *
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织id

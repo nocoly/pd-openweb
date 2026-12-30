@@ -1,9 +1,10 @@
-﻿import React, { Component } from 'react';
+import React, { Component } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
 import { Modal, Tooltip } from 'ming-ui/antd-components';
 import ajaxRequest from 'src/api/taskCenter';
+import TaskConfirmScope from 'src/pages/task/components/TaskConfirmScope';
 import { errorMessage } from '../../utils/utils';
 import CreateFolder from '../createFolder/createFolder';
 import './less/folderTemplate.less';
@@ -84,15 +85,15 @@ export default class FolderTemplate extends Component {
    * @param  {string} templateId
    * @param  {object} evt
    */
-  delTemplate(templateId, evt) {
+  delTemplate(templateId, evt, openConfirm) {
     evt.stopPropagation();
 
-    Modal.confirm({
+    openConfirm({
       title: <span className="textError">{_l('您确定要删除当前模板吗？')}</span>,
       content: <div>{_l('模板被删除后，将无法恢复')}</div>,
       okText: _l('删除'),
       onOk: () => {
-        ajaxRequest
+        return ajaxRequest
           .removeMyFolderTemplateOne({
             templateId,
           })
@@ -136,91 +137,107 @@ export default class FolderTemplate extends Component {
         footer={null}
         onCancel={this.props.onClose}
       >
-        {templateType.length === 0 ? (
-          <LoadDiv />
-        ) : (
-          <div className="flexRow">
-            {templateType.length > 1 && (
-              <ul className="folderTemplateSidebar">
-                {templateType.map((type, i) => {
-                  return (
-                    <li
-                      className={cx('ellipsis', { colorPrimary: type.templateTypeId === this.state.selectType })}
-                      key={i}
-                      onClick={() => this.getTemplates(type.templateTypeId)}
-                    >
-                      <i className={type.templateTypeIcon} />
-                      {TYPE_NAME[type.templateTypeId]}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+        <TaskConfirmScope>
+          {openConfirm => (
+            <>
+              {templateType.length === 0 ? (
+                <LoadDiv />
+              ) : (
+                <div className="flexRow">
+                  {templateType.length > 1 && (
+                    <ul className="folderTemplateSidebar">
+                      {templateType.map((type, i) => {
+                        return (
+                          <li
+                            className={cx('ellipsis', { colorPrimary: type.templateTypeId === this.state.selectType })}
+                            key={i}
+                            onClick={() => this.getTemplates(type.templateTypeId)}
+                          >
+                            <i className={type.templateTypeIcon} />
+                            {TYPE_NAME[type.templateTypeId]}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
 
-            <ul className="flex folderTemplateList">
-              {templates.length ? undefined : <LoadDiv />}
-              {templates
-                .filter(tpl => tpl.templateId || (!tpl.templateId && this.state.selectType === '0'))
-                .map((tpl, i) => {
-                  return (
-                    <li
-                      className={cx(
-                        'boderRadAll_3',
-                        tpl.templateId === '' ? 'folderTemplateNull colorPrimary borderColorPrimary' : '',
-                      )}
-                      key={i}
-                      style={{ backgroundImage: 'url(' + tpl.icon + ')' }}
-                      onClick={() =>
-                        this.folderTemplateListClick(tpl.templateId, tpl.templateName, tpl.background, tpl.materials)
-                      }
-                    >
-                      <div
-                        className={cx('folderTemplateItem ellipsis', { folderTemplateItemPosition: tpl.templateId })}
-                      >
-                        {tpl.templateId ? undefined : <i className="icon-add_circle" />}
-                        {tpl.templateName}
-                      </div>
+                  <ul className="flex folderTemplateList">
+                    {templates.length ? undefined : <LoadDiv />}
+                    {templates
+                      .filter(tpl => tpl.templateId || (!tpl.templateId && this.state.selectType === '0'))
+                      .map((tpl, i) => {
+                        return (
+                          <li
+                            className={cx(
+                              'boderRadAll_3',
+                              tpl.templateId === '' ? 'folderTemplateNull colorPrimary borderColorPrimary' : '',
+                            )}
+                            key={i}
+                            style={{ backgroundImage: 'url(' + tpl.icon + ')' }}
+                            onClick={() =>
+                              this.folderTemplateListClick(
+                                tpl.templateId,
+                                tpl.templateName,
+                                tpl.background,
+                                tpl.materials,
+                              )
+                            }
+                          >
+                            <div
+                              className={cx('folderTemplateItem ellipsis', {
+                                folderTemplateItemPosition: tpl.templateId,
+                              })}
+                            >
+                              {tpl.templateId ? undefined : <i className="icon-add_circle" />}
+                              {tpl.templateName}
+                            </div>
 
-                      {tpl.templateId ? <div className="folderTemplateBG" /> : undefined}
+                            {tpl.templateId ? <div className="folderTemplateBG" /> : undefined}
 
-                      {tpl.templateId ? (
-                        <div className="folderTemplateDesc">
-                          <div>{tpl.title ? tpl.title : <span className="Font15">{tpl.templateName}</span>}</div>
-                        </div>
-                      ) : undefined}
+                            {tpl.templateId ? (
+                              <div className="folderTemplateDesc">
+                                <div>{tpl.title ? tpl.title : <span className="Font15">{tpl.templateName}</span>}</div>
+                              </div>
+                            ) : undefined}
 
-                      {tpl.templateId ? (
-                        <div className="folderTemplateOperator">
-                          {tpl.isCustom ? (
-                            <Tooltip title={_l('删除模板')}>
-                              <span className="colorPrimary" onClick={evt => this.delTemplate(tpl.templateId, evt)}>
-                                <i className="icon-trash" />
-                              </span>
-                            </Tooltip>
-                          ) : undefined}
-                        </div>
-                      ) : undefined}
-                    </li>
-                  );
-                })}
-            </ul>
-          </div>
-        )}
+                            {tpl.templateId ? (
+                              <div className="folderTemplateOperator">
+                                {tpl.isCustom ? (
+                                  <Tooltip title={_l('删除模板')}>
+                                    <span
+                                      className="colorPrimary"
+                                      onClick={evt => this.delTemplate(tpl.templateId, evt, openConfirm)}
+                                    >
+                                      <i className="icon-trash" />
+                                    </span>
+                                  </Tooltip>
+                                ) : undefined}
+                              </div>
+                            ) : undefined}
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </div>
+              )}
 
-        {this.state.showCreateFolder ? (
-          <CreateFolder
-            mdAppId={this.props.appId}
-            projectId={this.props.projectId}
-            templateId={this.state.templateId}
-            templateName={this.state.templateName}
-            createFolderCallback={this.props.callback}
-            background={this.state.background}
-            materials={this.state.materials}
-            onClose={() => {
-              this.setState({ showCreateFolder: false });
-            }}
-          />
-        ) : undefined}
+              {this.state.showCreateFolder ? (
+                <CreateFolder
+                  mdAppId={this.props.appId}
+                  projectId={this.props.projectId}
+                  templateId={this.state.templateId}
+                  templateName={this.state.templateName}
+                  createFolderCallback={this.props.callback}
+                  background={this.state.background}
+                  materials={this.state.materials}
+                  onClose={() => {
+                    this.setState({ showCreateFolder: false });
+                  }}
+                />
+              ) : undefined}
+            </>
+          )}
+        </TaskConfirmScope>
       </Modal>
     );
   }

@@ -4,8 +4,9 @@ import { TIME_DISPLAY_TYPE } from 'src/utils/domain/control/setting';
 import { SettingItem } from '../../styled';
 
 export default function Text(props) {
-  const { data = {}, onChange } = props;
+  const { data = {}, onChange, capabilities } = props;
   const { unit } = data;
+  if (capabilities && !capabilities.includes('timeType')) return null;
   return (
     <Fragment>
       <SettingItem>
@@ -14,11 +15,7 @@ export default function Text(props) {
           size="middle"
           value={unit}
           options={(TIME_DISPLAY_TYPE || []).map(({ text, ...option }) => ({ ...option, label: text }))}
-          onChange={event =>
-            onChange({
-              unit: event.target.value,
-            })
-          }
+          onChange={event => onChange({ unit: event.target.value }, 'timeType')}
         />
       </SettingItem>
     </Fragment>

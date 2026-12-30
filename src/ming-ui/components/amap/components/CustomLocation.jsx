@@ -89,7 +89,7 @@ export default class CustomLocation extends Component {
           {filterOptions.map(item => {
             const isLatLng = _.includes(['lat', 'lng'], item.key);
             return (
-              <Fragment>
+              <Fragment key={item.key}>
                 <div className="mBottom4 mTop16 bold textSecondary">{item.title}</div>
                 <Input
                   disabled={item.disabled}

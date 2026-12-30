@@ -7,6 +7,7 @@ import styled from 'styled-components';
 import { Button, Modal, Select } from 'ming-ui/antd-components';
 import externalPortalAjax from 'src/api/externalPortal';
 import LoginInfoDialog from 'src/pages/Role/PortalCon/components/LoginInfo';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import * as actions from '../redux/actions';
 
 const Wrap = styled.div`
@@ -44,7 +45,7 @@ const TIME = [
 ]; //颗粒度：最近7天、最近一个月、最近一季度、最近半年、最近一年
 
 function Statistics(props) {
-  const { appId } = props;
+  const { appId, projectId } = props;
   const [show, setShow] = useState(false);
   const [timeType, setTimeType] = useState(props.timeType || 0); //时间段
   const [dataRegister, setData] = useState([]); //注册量
@@ -57,14 +58,15 @@ function Statistics(props) {
     () => ({
       xField: 'date',
       yField: 'value',
+      xAxis: { label: { formatter: value => formatProjectDate(value, projectId) } },
       label: { offsetY: 5, position: 'top' },
       tooltip: {
         fields: ['date', 'value'],
         formatter: datum => {
-          return { name: datum.date, value: datum.value };
+          return { name: formatProjectDate(datum.date, projectId), value: datum.value };
         },
         showTitle: true,
-        title: v => `${moment().format(_l('MM月DD日'))}   ${v}`,
+        title: v => `${moment().format(_l('MM月DD日'))}   ${formatProjectDate(v, projectId)}`,
         showContent: true,
         domStyles: {
           'g2-tooltip': {
@@ -78,7 +80,7 @@ function Statistics(props) {
       },
       interactions: [{ type: 'marker-active' }],
     }),
-    [],
+    [projectId],
   );
   useEffect(() => {
     let isMounted = true;
@@ -206,7 +208,7 @@ function Statistics(props) {
           keyboard
           onCancel={() => setShow(false)}
         >
-          <LoginInfoDialog appId={appId} />
+          <LoginInfoDialog appId={appId} projectId={projectId} />
         </Modal>
       )}
     </Wrap>

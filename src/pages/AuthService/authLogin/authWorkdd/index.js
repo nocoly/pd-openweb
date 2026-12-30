@@ -95,8 +95,9 @@ if (code) {
 
                 if (dd.pc && !isPcSlide) {
                   if (clientWorkingPattern === 1) {
-                    document.body.innerText = window.getStaticLanguageText('已在默认浏览器打开');
                     window.open(dingdingLoginUrl);
+                    const message = '已在默认浏览器打开';
+                    document.body.innerText = window.getStaticLanguageText?.(message) ?? message;
                     window.close();
                     dd.biz.navigation.quit({ message: '' });
                   } else {

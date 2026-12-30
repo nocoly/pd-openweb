@@ -13,7 +13,8 @@ const DetailViewWrap = styled.div`
   &.hideFormHeader {
     .mobileSheetRowRecord {
       .sheetNameWrap,
-      .header {
+      .header:not(.hasRecordStatus),
+      .header > .title .recordTitleText {
         display: none !important;
       }
     }

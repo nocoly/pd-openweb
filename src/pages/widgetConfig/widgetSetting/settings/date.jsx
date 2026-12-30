@@ -1,8 +1,10 @@
-import React, { Fragment, useEffect } from 'react';
+import React, { Fragment, useEffect, useRef } from 'react';
 import _ from 'lodash';
 import { Checkbox, Radio, Select } from 'ming-ui/antd-components';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { getTimeZoneText } from 'src/utils/domain/control/date';
+import { DATE_SHOW_TYPES } from 'src/utils/domain/control/setting';
+import { getCurrentProject } from 'src/utils/services/project';
 import { SettingItem } from '../../styled';
 import { DateHour12, ShowFormat } from '../components/WidgetHighSetting/ControlSetting/DateConfig';
 
@@ -42,18 +44,98 @@ const getTimeZoneDisplay = timeZoneText => {
   ];
 };
 
-export default function Text(props) {
+export function DateTypeSetting({ data, onChange }) {
+  if (data.type === 53) return null;
+
+  return (
+    <SettingItem>
+      <div className="settingItemTitle">{_l('类型')}</div>
+      <Radio.Group
+        size="middle"
+        value={data.type}
+        options={(DISPLAY_OPTIONS || []).map(({ text, ...option }) => ({ ...option, label: text }))}
+        onChange={event => {
+          const value = event.target.value;
+
+          return onChange(
+            {
+              ...handleAdvancedSettingChange(
+                data,
+                value === 15
+                  ? {
+                      showtype: '3',
+                      showtimezone: '0',
+                    }
+                  : {
+                      showtype: '1',
+                    },
+              ),
+              type: value,
+            },
+            'dateType',
+          );
+        }}
+      />
+    </SettingItem>
+  );
+}
+
+export default function Date(props) {
+  const { data, onChange, capabilities } = props;
+
+  if (capabilities) {
+    return (
+      <Fragment>
+        {capabilities.includes('dateType') && <DateTypeSetting data={data} onChange={onChange} />}
+        {capabilities.includes('dateFormat') && (
+          <ShowFormat {...props} onChange={nextData => onChange(nextData, 'dateFormat')} />
+        )}
+      </Fragment>
+    );
+  }
+
+  return <DateSetting {...props} />;
+}
+
+function DateSetting(props) {
   const { data, globalSheetInfo = {}, onChange } = props;
-  const { type, enumDefault2 } = data;
-  const { showtype, timezonetype = '0', showtimezone = '0' } = getAdvanceSetting(data);
+  const { type, enumDefault2, controlId } = data;
+  const { showtype, showformat, timezonetype = '0', showtimezone = '0' } = getAdvanceSetting(data);
+  const latestProps = useRef({ data, onChange });
   const isDate = type === 15 || (type === 53 && enumDefault2 === 15);
   const timeZoneText = `（${getTimeZoneText({ advancedSetting: { ...data.advancedSetting, showtimezone: '1' } }, globalSheetInfo.appId)}）`;
   const appTimeZoneText = `（${getTimeZoneText({ advancedSetting: { ...data.advancedSetting, showtimezone: '1', timezonetype: '1' } }, globalSheetInfo.appId)}）`;
 
   useEffect(() => {
+    latestProps.current = { data, onChange };
+  }, [data, onChange]);
+
+  useEffect(() => {
+    if (!controlId?.includes('-') || showformat || !globalSheetInfo.projectId) return;
+
+    let active = true;
+
+    Promise.resolve(getCurrentProject(globalSheetInfo.projectId))
+      .then(res => {
+        if (!active) return;
+
+        const { data: latestData, onChange: latestOnChange } = latestProps.current;
+        const dateFormat = res?.dateFormat || 'YYYY-MM-DD';
+        const value = DATE_SHOW_TYPES.find(item => item.format === dateFormat)?.value || dateFormat;
+        latestOnChange(handleAdvancedSettingChange(latestData, { showformat: value }));
+      })
+      .catch(_.noop);
+
+    return () => {
+      active = false;
+    };
+  }, [controlId, globalSheetInfo.projectId, showformat]);
+
+  useEffect(() => {
     // 年、年-月类型隐藏星期、时段、分钟间隔
     if (_.includes(['4', '5'], showtype)) {
-      onChange(handleAdvancedSettingChange(data, { allowweek: '', allowtime: '', timeinterval: '' }));
+      const { data: latestData, onChange: latestOnChange } = latestProps.current;
+      latestOnChange(handleAdvancedSettingChange(latestData, { allowweek: '', allowtime: '', timeinterval: '' }));
     }
   }, [showtype]);
 
@@ -93,34 +175,7 @@ export default function Text(props) {
 
   return (
     <Fragment>
-      {type !== 53 && (
-        <SettingItem>
-          <div className="settingItemTitle">{_l('类型')}</div>
-          <Radio.Group
-            size="middle"
-            value={data.type}
-            options={(DISPLAY_OPTIONS || []).map(({ text, ...option }) => ({ ...option, label: text }))}
-            onChange={event => {
-              const value = event.target.value;
-
-              return onChange({
-                ...handleAdvancedSettingChange(
-                  data,
-                  value === 15
-                    ? {
-                        showtype: '3',
-                        showtimezone: '0',
-                      }
-                    : {
-                        showtype: '1',
-                      },
-                ),
-                type: value,
-              });
-            }}
-          />
-        </SettingItem>
-      )}
+      <DateTypeSetting data={data} onChange={onChange} />
       {renderContent()}
       {type === 16 && (
         <Fragment>

@@ -1,7 +1,32 @@
 // 应用内「提问」tab 的推荐问题：组装喂给 app-question-recommender agent 的 user message，
-// 并把 agent 流式回吐的纯文本（每行一个问题）解析成问题列表。
+// 并把 agent 流式回吐的 JSON 问题列表解析成展示数据。
 // 数据源：appInfo（getApp getSection:true 的结果，含 name / description / sections）。
 import { parse as parsePartial } from 'partial-json';
+import { createAgentSessionId, getCompletedText, requestAgentStream } from 'src/components/Agent/agentService';
+
+export async function requestQuestionRecommendations({ appId, projectId, message, forceRefresh, signal }, onQuestions) {
+  let text = '';
+  await requestAgentStream(
+    {
+      sessionId: createAgentSessionId(),
+      agentName: 'app-question-recommender',
+      projectId,
+      message,
+      forceRefresh,
+      context: { language: getCurrentLang(), currentApp: { appId } },
+    },
+    {
+      onEvent: ({ eventName, payload }) => {
+        if (signal.aborted) return;
+        if (eventName === 'text-delta' && payload.delta) text += payload.delta;
+        else if (eventName === 'completed' && !text) text = getCompletedText(payload.data) || '';
+        else return;
+        onQuestions(parseQuestions(text));
+      },
+    },
+    signal,
+  );
+}
 
 // 递归收集应用下所有工作表（type 0），childSection（type 2）下钻。
 // appInfo.sections[].workSheetInfo 项只有 workSheetName，remark 多数不在该结构里，有则带、无则只给 name。

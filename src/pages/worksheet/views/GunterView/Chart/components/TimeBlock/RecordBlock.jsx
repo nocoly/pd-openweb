@@ -1,4 +1,4 @@
-import React, { Component, createRef, Fragment } from 'react';
+import React, { Component, Fragment } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import cx from 'classnames';
@@ -8,16 +8,19 @@ import { Icon } from 'ming-ui';
 import { Popover } from 'ming-ui/antd-components';
 import * as actions from 'worksheet/redux/actions/gunterview';
 import { PERIOD_TYPE } from 'worksheet/views/GunterView/config';
-import { setRecordDragging } from 'worksheet/views/GunterView/scrollState';
+import { getPeriodScrollOffset, setRecordDragging } from 'worksheet/views/GunterView/scrollState';
+import { getTimeBlockConfig, getTimeBlockRow, isPlanMode } from 'worksheet/views/GunterView/timeMode';
 import { percentageToTime, timeToPercentage } from 'worksheet/views/GunterView/util';
 import EditableCard from 'src/pages/worksheet/views/components/EditableCard';
 import { renderText as renderCellText } from 'src/utils/domain/control/display';
 import { sortControlByIds } from 'src/utils/domain/control/sort';
-import { getRecordColorConfig } from 'src/utils/domain/worksheet/record';
-import { browserIsMobile } from 'src/utils/platform/browser/device';
+import { getRecordColorConfig, getRecordLightColor } from 'src/utils/domain/worksheet/record';
 import { renderTitleByViewtitle } from 'src/utils/services/worksheet/view';
+import Milepost, { MILEPOST_SIZE } from './Milepost';
 
-const isMobile = browserIsMobile();
+const RECORD_POPOVER_GAP = 5;
+const DRAG_SCROLL_EDGE = 40;
+const DRAG_SCROLL_SPEED = 600;
 
 const getAssignWorkDays = (value, time, dayOff) => {
   const result = [];
@@ -62,140 +65,67 @@ const getLastWorkEndTime = (time, dayOff) => {
   return current.format('YYYY-MM-DD');
 };
 
+const formatPlanEndTime = (time, viewConfig) => {
+  const date = moment(time);
+  if (!isPlanMode(viewConfig) || date.hour() || date.minute()) return time;
+  // 时间块把 00:00 作为该日结束；拖到次日零点时仍保存前一日，避免多画一天。
+  return viewConfig.onlyWorkDay
+    ? `${getAssignWorkDays(-1, time, viewConfig.dayOff)[0]} 00:00`
+    : date.subtract(1, 'day').format('YYYY-MM-DD HH:mm');
+};
+
 let RowBlock = class RowBlock extends Component {
   constructor(props) {
     super(props);
-    const { base } = props;
     this.state = {
-      tooltipLeft: 0,
-      dragStartTime: null,
-      dragEndTime: null,
+      dragPreview: null,
       currentChangeStartTime: null,
       currentChangeEndTime: null,
       tooltipVisible: false,
+      popoverOffsetY: -RECORD_POPOVER_GAP,
     };
-    this.$ref = createRef(null);
-    this.isScroll = false;
-    this.timer = null;
-    this.gunterChartWrapperEl = document.querySelector(`.gunterView-${base.viewId} .gunterChartWrapper`);
   }
 
   componentDidUpdate(prevProps) {
-    if (prevProps !== this.props) {
-      if (!_.isEqual(this.props.style, prevProps.style)) {
-        this.$ref.current.style.transform = null;
-      }
+    if (this.drag && prevProps.periodList !== this.props.periodList) {
+      // 时间轴会换入新的区间；原点变化不能计入用户拖动的距离。
+      this.drag.periodOffset += getPeriodScrollOffset(prevProps.periodList, this.props.periodList);
+    }
 
-      if (this.props.row.resetTime !== prevProps.row.resetTime) {
-        this.$ref.current.style.transform = null;
-        this.$ref.current.style.left = `${this.props.row.left}px`;
-        this.$ref.current.style.width = `${this.props.row.width}px`;
-      }
+    if (this.drag && this.props.row.resetTime !== prevProps.row.resetTime) {
+      this.cancelDrag();
     }
   }
 
   componentWillUnmount() {
+    if (this.drag) setRecordDragging(false);
     this.removeDocumentDragListeners();
-    setRecordDragging(false);
-    clearInterval(this.timer);
   }
-
-  setDocumentDragListeners = (onMouseMove, onMouseUp) => {
-    this.removeDocumentDragListeners();
-    this.documentDragListeners = { onMouseMove, onMouseUp };
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('mouseup', onMouseUp);
-  };
 
   removeDocumentDragListeners = () => {
-    if (!this.documentDragListeners) return;
-    const { onMouseMove, onMouseUp } = this.documentDragListeners;
-    document.removeEventListener('mousemove', onMouseMove);
-    document.removeEventListener('mouseup', onMouseUp);
-    this.documentDragListeners = null;
+    cancelAnimationFrame(this.scrollFrame);
+    this.scrollFrame = null;
+    document.removeEventListener('mousemove', this.handleDragMouseMove);
+    document.removeEventListener('mouseup', this.handleDragMouseUp);
+    window.removeEventListener('blur', this.cancelDrag);
+    if (this.drag) this.drag.scroll.off('scroll', this.updateDragPreview);
+    this.drag = null;
   };
 
-  openScroll(x, changValue) {
-    const { left, right } = this.gunterChartWrapperEl.getBoundingClientRect();
-    const { chartScroll, viewConfig, row } = this.props;
-    const diff = 30;
-
-    if (x < left + diff) {
-      if (!this.isScroll) {
-        this.isScroll = true;
-        this.timer = setInterval(() => {
-          const { dragStartTime, dragEndTime } = this.state;
-
-          if (!dragStartTime || !dragEndTime) {
-            this.handleChange(changValue);
-          }
-
-          this.handleAutoUpdateTime(-1);
-          chartScroll.scrollTo(chartScroll.x + viewConfig.minDayWidth, 0);
-
-          chartScroll._execEvent('scroll');
-        }, 200);
-      }
-
-      return;
-    }
-
-    if (x > right - diff) {
-      if (!this.isScroll) {
-        this.isScroll = true;
-        this.timer = setInterval(() => {
-          const { dragStartTime, dragEndTime } = this.state;
-
-          if (!dragStartTime || !dragEndTime) {
-            this.handleChange(changValue);
-          }
-
-          this.handleAutoUpdateTime(1);
-          chartScroll.scrollTo(chartScroll.x - viewConfig.minDayWidth, 0);
-
-          chartScroll._execEvent('scroll');
-        }, 200);
-      }
-
-      return;
-    }
-
-    if (this.isScroll) {
-      this.props.updateGroupingRow(
-        {
-          ...row,
-          dragStartTime: null,
-          dragEndTime: null,
-        },
-        row.rowid,
-      );
-      this.closeScroll();
-    }
-  }
-
-  closeScroll() {
-    this.isScroll = false;
+  cancelDrag = () => {
+    this.removeDocumentDragListeners();
+    setRecordDragging(false);
     this.setState({
-      dragStartTime: null,
-      dragEndTime: null,
+      dragPreview: null,
+      tooltipVisible: false,
+      currentChangeStartTime: null,
+      currentChangeEndTime: null,
     });
-    clearInterval(this.timer);
-  }
-
-  handleAutoUpdateTime = value => {
-    const { row } = this.props;
-    const { dragStartTime, dragEndTime } = this.state;
-    this.props.updateRecordDragTime(row, dragStartTime, dragEndTime, value);
   };
-  handleUpdateRecordTime = (start, end) => {
-    const { row, updateRecordTime } = this.props; // if (this.isScroll) {
-    //   this.setState({ dragStartTime: start, dragEndTime: end });
-    // } else {
-    // console.log(row.dragStartTime, row.dragBeforeStartTime, start);
-    // updateRecordTime(row, row.dragStartTime || start, row.dragEndTime || end);
-    // }
 
-    updateRecordTime(row, start, end);
+  handleUpdateRecordTime = (start, end) => {
+    const { row, updateRecordTime } = this.props;
+    updateRecordTime(row, start, end, this.props.viewConfig.timeMode);
   };
 
   handleChange(value) {
@@ -204,10 +134,27 @@ let RowBlock = class RowBlock extends Component {
   }
 
   getAllTime(value) {
-    const { row, viewConfig } = this.props;
+    const row = getTimeBlockRow(this.props.row);
+    const viewConfig = getTimeBlockConfig(this.props.viewConfig);
     const { minDayWidth, onlyWorkDay, periodType, startType, endType, startFormat, endFormat, dayOff } = viewConfig;
     const day = parseInt(value / minDayWidth);
     const isHours = startType === 16 && endType === 16 && periodType === PERIOD_TYPE.day;
+
+    if (!row.startTime || !row.endTime) {
+      const time = row.startTime || row.endTime;
+      if (!time) return [null, null];
+      const date = moment(time);
+
+      if (onlyWorkDay) {
+        const days = getAssignWorkDays(day, time, dayOff);
+        const target = days[days.length - 1];
+        if (target) date.add(moment(target).diff(moment(time).startOf('day'), 'days'), 'days');
+      } else {
+        date.add(day, 'days');
+      }
+
+      return row.startTime ? [date.format(startFormat), null] : [null, date.format(endFormat)];
+    }
 
     if (onlyWorkDay) {
       const isStartDayOff = dayOff.includes(moment(row.startTime).days());
@@ -260,7 +207,7 @@ let RowBlock = class RowBlock extends Component {
         const endTime = moment(endDayTime ? endDayTime : currentEndTime)
           .add(endHours, 'h')
           .format('YYYY-MM-DD HH:mm');
-        return [startTime, endTime];
+        return [startTime, formatPlanEndTime(endTime, viewConfig)];
       } else if ((startType === 16 || endType === 16) && periodType === PERIOD_TYPE.day) {
         if (isStartHour && !isStartDayOff) {
           const [, hour] = row.startTime.split(' ');
@@ -285,7 +232,7 @@ let RowBlock = class RowBlock extends Component {
         const endDayCount = endIsZero ? parseInt(day) + 1 : parseInt(day);
         const startTime = moment(row.startTime).add(startDayCount, 'd').add(hours, 'h').format(startFormat);
         const endTime = moment(row.endTime).add(endDayCount, 'd').add(hours, 'h').format(endFormat);
-        return [startTime, endTime];
+        return [startTime, formatPlanEndTime(endTime, viewConfig)];
       } else {
         const startTime = moment(row.startTime).add(day, 'd').format(startFormat);
         const endTime = moment(row.endTime).add(day, 'd').format(endFormat);
@@ -300,7 +247,8 @@ let RowBlock = class RowBlock extends Component {
   }
 
   getStartTime(value) {
-    const { row, viewConfig } = this.props;
+    const row = getTimeBlockRow(this.props.row);
+    const viewConfig = getTimeBlockConfig(this.props.viewConfig);
     const { minDayWidth, onlyWorkDay, periodType, startType, startFormat, dayOff } = viewConfig;
 
     if (startType === 16 && periodType === PERIOD_TYPE.day) {
@@ -352,7 +300,8 @@ let RowBlock = class RowBlock extends Component {
   }
 
   getEndTime(value) {
-    const { row, viewConfig } = this.props;
+    const row = getTimeBlockRow(this.props.row);
+    const viewConfig = getTimeBlockConfig(this.props.viewConfig);
     const { minDayWidth, onlyWorkDay, periodType, endType, endFormat, dayOff } = viewConfig;
 
     if (endType === 16 && periodType === PERIOD_TYPE.day) {
@@ -379,13 +328,13 @@ let RowBlock = class RowBlock extends Component {
         const endTime = moment(endDayTime ? endDayTime : currentEndTime)
           .add(endHours, 'h')
           .format('YYYY-MM-DD HH:mm');
-        return [null, endTime];
+        return [null, formatPlanEndTime(endTime, viewConfig)];
       } else {
         const day = value / minDayWidth;
         const hours = percentageToTime((day % 1) * 100);
         const dayCount = endIsZero ? parseInt(day) + 1 : parseInt(day);
         const endTime = moment(row.endTime).add(dayCount, 'd').add(hours, 'h').format('YYYY-MM-DD HH:mm');
-        return [null, endTime];
+        return [null, formatPlanEndTime(endTime, viewConfig)];
       }
     }
 
@@ -402,173 +351,153 @@ let RowBlock = class RowBlock extends Component {
   }
 
   formatRemainder(value) {
-    const { viewConfig } = this.props;
+    const viewConfig = getTimeBlockConfig(this.props.viewConfig);
     const { minDayWidth } = viewConfig;
     const diff = value % minDayWidth;
     return value - diff;
   }
 
-  getIsSurpassBoundary(x) {
-    const { left, right } = this.gunterChartWrapperEl.getBoundingClientRect();
+  handleMouseEnter = event => {
+    const { top } = event.currentTarget.getBoundingClientRect();
+    this.setState({ popoverOffsetY: top - event.clientY - RECORD_POPOVER_GAP });
+  };
 
-    if (x > right || x < left) {
-      return true;
-    }
-
-    return false;
-  }
+  startDrag = (event, type) => {
+    const { chartScroll, style } = this.props;
+    if (event.button !== 0 || !chartScroll.wrapper || !chartScroll.enabled) return;
+    event.stopPropagation();
+    event.preventDefault();
+    this.removeDocumentDragListeners();
+    setRecordDragging(true);
+    this.drag = {
+      type,
+      scroll: chartScroll,
+      startX: event.clientX,
+      pointerX: event.clientX,
+      scrollStartX: chartScroll.x,
+      periodOffset: 0,
+      left: style.left,
+      width: style.width,
+      value: 0,
+    };
+    document.addEventListener('mousemove', this.handleDragMouseMove);
+    document.addEventListener('mouseup', this.handleDragMouseUp);
+    window.addEventListener('blur', this.cancelDrag);
+    chartScroll.on('scroll', this.updateDragPreview);
+  };
 
   handleMouseDown = event => {
-    if (event.target.classList.contains('recordTitle')) return;
-    setRecordDragging(true);
-    event.stopPropagation();
-    const { row, viewConfig } = this.props;
-    const { startType, endType, periodType, milepost, minDayWidth } = viewConfig;
-    const isHours = startType === 16 && endType === 16 && periodType === PERIOD_TYPE.day;
-    const isMilepost = row[milepost] === '1';
-    let changValue = null;
-    let { left } = $(this.$ref.current).position();
-    let x = event.clientX - left;
-
-    const handleMouseMove = event => {
-      if (this.getIsSurpassBoundary(event.clientX)) return;
-
-      if (this.isScroll) {
-        left = $(this.$ref.current).position().left - minDayWidth;
-        x = event.clientX - left;
-      } else {
-        const newLeft = event.clientX - x - left;
-        changValue = isHours && !isMilepost ? newLeft : this.formatRemainder(newLeft);
-        const { left: refLeft, width } = this.$ref.current.getBoundingClientRect();
-        const [start, end] = this.getAllTime(changValue);
-        this.setState({
-          tooltipVisible: true,
-          tooltipLeft: event.clientX - refLeft - width / 2,
-          currentChangeStartTime: start,
-          currentChangeEndTime: end,
-        });
-        this.$ref.current.style.transform = `translateX(${changValue}px)`; // this.$ref.current.style.left = `${left + changValue}px`;
-      } // this.openScroll(event.clientX, changValue);
-    };
-
-    const handleMouseUp = () => {
-      try {
-        // this.closeScroll();
-        changValue && this.handleChange(changValue);
-        this.setState({
-          tooltipVisible: false,
-          currentChangeStartTime: null,
-          currentChangeEndTime: null,
-        });
-        setRecordDragging(!!changValue);
-      } finally {
-        this.removeDocumentDragListeners();
-      }
-    };
-
-    this.setDocumentDragListeners(handleMouseMove, handleMouseUp);
+    if (event.target.closest('.recordTitle')) return;
+    this.startDrag(event, 'move');
   };
-  handleMouseDownStart = event => {
-    setRecordDragging(true);
-    event.stopPropagation();
-    const { viewConfig } = this.props;
-    const { minDayWidth, startType, periodType } = viewConfig;
-    const { left, width } = this.props.style;
-    const isHours = startType === 16 && periodType === PERIOD_TYPE.day;
-    const x = event.clientX;
-    let changValue = null;
 
-    const handleMouseMove = event => {
-      const originalLeft = event.clientX - (x - left);
-      const newLeft = isHours ? originalLeft : this.formatRemainder(originalLeft);
-      const newWidth = width + (x - event.clientX) + (originalLeft - newLeft);
+  handleMouseDownStart = event => this.startDrag(event, 'start');
 
-      if (newWidth < (isHours ? 5 : minDayWidth)) {
-        return;
-      }
+  handleMouseDownEnd = event => this.startDrag(event, 'end');
 
-      changValue = newLeft - left;
-      const { left: refLeft } = this.$ref.current.getBoundingClientRect();
-      const [start, end] = this.getStartTime(changValue);
-      this.setState({
-        tooltipVisible: true,
-        tooltipLeft: event.clientX - refLeft - newWidth / 2,
-        currentChangeStartTime: start,
-        currentChangeEndTime: end,
-      });
-      this.$ref.current.style.width = `${newWidth}px`;
-      this.$ref.current.style.left = `${newLeft}px`;
-    };
-
-    const handleMouseUp = () => {
-      try {
-        changValue && this.handleChangeStart(changValue);
-        this.setState({
-          tooltipVisible: false,
-          currentChangeStartTime: null,
-          currentChangeEndTime: null,
-        });
-        setRecordDragging(!!changValue);
-      } finally {
-        this.removeDocumentDragListeners();
-      }
-    };
-
-    this.setDocumentDragListeners(handleMouseMove, handleMouseUp);
+  handleDragMouseMove = event => {
+    if (!this.drag) return;
+    this.drag.pointerX = event.clientX;
+    this.drag.moved = this.drag.moved || event.clientX !== this.drag.startX;
+    this.updateDragPreview();
+    if (this.drag.moved && this.scrollFrame == null) {
+      this.scrollFrame = requestAnimationFrame(this.autoScroll);
+    }
   };
-  handleMouseDownEnd = event => {
-    setRecordDragging(true);
-    event.stopPropagation();
-    const { viewConfig } = this.props;
-    const { minDayWidth, endType, periodType } = viewConfig;
-    const x = event.clientX;
-    const isHours = endType === 16 && periodType === PERIOD_TYPE.day;
-    const { width } = this.props.style;
-    let changValue = null;
 
-    const handleMouseMove = event => {
-      const originalLeft = event.clientX - x + width;
-      const newWidth = isHours ? originalLeft : this.formatRemainder(originalLeft);
+  autoScroll = timestamp => {
+    this.scrollFrame = null;
+    const drag = this.drag;
+    if (!drag || !drag.scroll.enabled) return;
+    const { scroll, pointerX } = drag;
+    const { left, right } = scroll.wrapper.getBoundingClientRect();
+    const edge = Math.min(DRAG_SCROLL_EDGE, (right - left) / 2);
+    const speed =
+      edge <= 0
+        ? 0
+        : pointerX < left + edge
+          ? DRAG_SCROLL_SPEED * Math.min(1, (left + edge - pointerX) / edge)
+          : pointerX > right - edge
+            ? -DRAG_SCROLL_SPEED * Math.min(1, (pointerX - right + edge) / edge)
+            : 0;
 
-      if (newWidth < (isHours ? 5 : minDayWidth)) {
-        return;
-      }
+    if (!speed) {
+      drag.frameTime = null;
+      return;
+    }
 
-      changValue = newWidth - width;
-      const { left } = this.$ref.current.getBoundingClientRect();
-      const [start, end] = this.getEndTime(changValue);
-      this.setState({
-        tooltipVisible: true,
-        tooltipLeft: event.clientX - left - newWidth / 2,
-        currentChangeStartTime: start,
-        currentChangeEndTime: end,
-      });
-      this.$ref.current.style.width = `${newWidth}px`;
-    };
-
-    const handleMouseUp = () => {
-      try {
-        changValue && this.handleChangeEnd(changValue);
-        this.setState({
-          tooltipVisible: false,
-          currentChangeStartTime: null,
-          currentChangeEndTime: null,
-        });
-        setRecordDragging(!!changValue);
-      } finally {
-        this.removeDocumentDragListeners();
-      }
-    };
-
-    this.setDocumentDragListeners(handleMouseMove, handleMouseUp);
+    const elapsed = Math.min(timestamp - (drag.frameTime ?? timestamp - 16), 32);
+    drag.frameTime = timestamp;
+    const x = Math.max(scroll.maxScrollX, Math.min(0, scroll.x + (speed * elapsed) / 1000));
+    scroll.scrollTo(x, scroll.y);
+    scroll._execEvent('scroll');
+    if (this.drag === drag) this.scrollFrame = requestAnimationFrame(this.autoScroll);
   };
-  handleMouseEnter = event => {
-    const { style } = this.props;
-    const el = event.target.classList.contains('recordTitle') ? event.target.parentNode : event.target;
-    const { left } = el.getBoundingClientRect();
+
+  updateDragPreview = () => {
+    const drag = this.drag;
+    if (!drag || !drag.moved) return;
+    const { type, scroll, pointerX, startX, scrollStartX, periodOffset, left, width } = drag;
+    const bounds = scroll.wrapper.getBoundingClientRect();
+    const pointer = Math.max(bounds.left, Math.min(bounds.right, pointerX));
+    const distance = pointer - startX + scrollStartX - scroll.x + periodOffset;
+    const row = getTimeBlockRow(this.props.row);
+    const { startType, endType, periodType, milepost, minDayWidth } = getTimeBlockConfig(this.props.viewConfig);
+    const isHours =
+      periodType === PERIOD_TYPE.day &&
+      (type === 'start'
+        ? startType === 16
+        : type === 'end'
+          ? endType === 16
+          : row.startTime && row.endTime && startType === 16 && endType === 16 && row[milepost] !== '1');
+    let value = isHours ? distance : this.formatRemainder(distance);
+
+    if (type === 'start') {
+      value = isHours ? distance : this.formatRemainder(left + distance) - left;
+      value = Math.min(value, width - (isHours ? 5 : minDayWidth));
+    } else if (type === 'end') {
+      value = isHours ? distance : this.formatRemainder(width + distance) - width;
+      value = Math.max(value, (isHours ? 5 : minDayWidth) - width);
+    }
+
+    drag.value = value;
+    const [start, end] = value
+      ? type === 'start'
+        ? this.getStartTime(value)
+        : type === 'end'
+          ? this.getEndTime(value)
+          : this.getAllTime(value)
+      : [type === 'end' ? null : row.startTime, type === 'start' ? null : row.endTime];
     this.setState({
-      tooltipLeft: event.clientX - left - style.width / 2,
+      dragPreview: {
+        left: left - periodOffset + (type === 'end' ? 0 : value),
+        width: width + (type === 'start' ? -value : type === 'end' ? value : 0),
+      },
+      tooltipVisible: true,
+      currentChangeStartTime: start,
+      currentChangeEndTime: end,
     });
+  };
+
+  handleDragMouseUp = () => {
+    if (!this.drag) return;
+    const { type, value } = this.drag;
+    this.removeDocumentDragListeners();
+    try {
+      if (value) {
+        if (type === 'start') this.handleChangeStart(value);
+        else if (type === 'end') this.handleChangeEnd(value);
+        else this.handleChange(value);
+      }
+    } finally {
+      this.setState({
+        dragPreview: null,
+        tooltipVisible: false,
+        currentChangeStartTime: null,
+        currentChangeEndTime: null,
+      });
+      setRecordDragging(!!value);
+    }
   };
 
   renderPopoverContent() {
@@ -677,19 +606,20 @@ let RowBlock = class RowBlock extends Component {
     );
   }
 
-  renderMilepost(color) {
+  renderPlanArrowOutline(width, missingStart) {
+    const right = Math.max(width, 18) - 1;
+    const points = missingStart
+      ? `10,1 ${right},1 ${right},17 10,17 2,9`
+      : `1,1 ${right - 9},1 ${right - 1},9 ${right - 9},17 1,17`;
     return (
-      <svg viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="28" height="28">
-        <path
-          fill={color}
-          d="M571.733333 153.6l298.666667 298.666667c34.133333 34.133333 34.133333 85.333333 0 119.466666l-298.666667 298.666667c-34.133333 34.133333-85.333333 34.133333-119.466666 0l-298.666667-298.666667c-34.133333-34.133333-34.133333-85.333333 0-119.466666l298.666667-298.666667c34.133333-34.133333 85.333333-34.133333 119.466666 0z"
-        ></path>
+      <svg className="planArrowOutline" width="100%" height="18" aria-hidden="true">
+        <polygon points={points} />
       </svg>
     );
   }
 
   renderTitle() {
-    const { row, controls, viewConfig, base } = this.props;
+    const { row, controls, viewConfig, base, planDeviation } = this.props;
 
     const titleControl = _.find(controls, {
       attribute: 1,
@@ -714,16 +644,29 @@ let RowBlock = class RowBlock extends Component {
             },
           )
         : emptyValue;
-    return <span className="recordTitle overflow_ellipsis">{title || emptyValue}</span>;
+    return planDeviation?.badge ? (
+      <span className="recordTitle recordTitleWithDeviation">
+        <span className="recordTitleText overflow_ellipsis">{title || emptyValue}</span>
+        <span className={cx('planDeviationBadge', planDeviation.tone)}>{planDeviation.badge}</span>
+      </span>
+    ) : (
+      <span className="recordTitle overflow_ellipsis">{title || emptyValue}</span>
+    );
   }
 
   render() {
-    const { tooltipVisible } = this.state;
-    const { row, style, onClick, viewConfig, searchRecordId, disable } = this.props;
-    const { milepost, startDisable, endDisable } = viewConfig;
-    const { tooltipLeft } = this.state;
+    const { tooltipVisible, popoverOffsetY, dragPreview } = this.state;
+    const { style: recordStyle, onClick, searchRecordId, disable, isMobile } = this.props;
+    const style = dragPreview ? { ...recordStyle, ...dragPreview } : recordStyle;
+    // 保留纵向可见行的组件实例，避免时间轴换页时卸载仍在拖动的记录。
+    if (!(style.width > 0)) return null;
+    const row = getTimeBlockRow(this.props.row);
+    const viewConfig = getTimeBlockConfig(this.props.viewConfig);
+    const planMode = isPlanMode(viewConfig);
+    const { milepost, startDisable, endDisable, periodType, minDayWidth } = viewConfig;
     const isMilepost = row[milepost] === '1';
     const dragDisable = disable || startDisable || endDisable;
+    const isSingleTime = !isMilepost && !!row.startTime !== !!row.endTime;
     return (
       <Popover
         arrow={true}
@@ -732,9 +675,11 @@ let RowBlock = class RowBlock extends Component {
         content={this.renderPopoverContent()}
         classNames={{ root: 'gunterPopoverWrap' }}
         noPadding
+        placement="top"
+        alignPoint
         styles={{ container: { maxHeight: 600, overflowY: 'auto' } }}
         align={{
-          offset: [isMilepost ? 15 : tooltipLeft, 0],
+          offset: [0, popoverOffsetY],
         }}
         open={isMobile ? false : tooltipVisible}
         onOpenChange={tooltipVisible => {
@@ -744,15 +689,22 @@ let RowBlock = class RowBlock extends Component {
         }}
       >
         <div
-          ref={this.$ref}
           className={cx(isMilepost ? 'milepostRecordBlock' : 'recordBlock', {
             disable: dragDisable,
+            planMode,
+            missingStart: isSingleTime && !row.startTime,
+            missingEnd: isSingleTime && !row.endTime,
           })}
           style={{
-            backgroundColor: row.color,
+            backgroundColor: isSingleTime || planMode ? 'var(--color-background-primary)' : row.color,
+            '--record-block-color': row.color,
+            '--record-block-background-color': planMode ? getRecordLightColor(row.color) : undefined,
             width: isMilepost ? 0 : style.width,
-            left: style.left,
-            top: isMilepost ? style.top - 7 : style.top,
+            left:
+              isMilepost && periodType === PERIOD_TYPE.day
+                ? style.left + (minDayWidth - MILEPOST_SIZE) / 2
+                : style.left,
+            top: isMilepost ? style.top - 5 : style.top,
           }}
           onMouseDown={dragDisable ? _.noop() : this.handleMouseDown}
           onMouseEnter={this.handleMouseEnter}
@@ -766,8 +718,9 @@ let RowBlock = class RowBlock extends Component {
               icon="forward1"
             />
           )}
-          {isMilepost && this.renderMilepost(row.color)}
-          {!disable && !isMilepost && (
+          {isMilepost && <Milepost color={row.color} />}
+          {planMode && isSingleTime && this.renderPlanArrowOutline(style.width, !row.startTime)}
+          {!disable && !isMilepost && !isSingleTime && (
             <Fragment>
               {!startDisable && (
                 <div
@@ -797,7 +750,7 @@ let RowBlock = class RowBlock extends Component {
 };
 RowBlock = connect(
   state => ({
-    ..._.pick(state.sheet.gunterView, ['searchRecordId', 'viewConfig', 'chartScroll', 'grouping']),
+    ..._.pick(state.sheet.gunterView, ['searchRecordId', 'viewConfig', 'chartScroll', 'grouping', 'periodList']),
     ..._.pick(state.sheet, ['controls', 'base', 'isCharge', 'worksheetInfo', 'views', 'sheetSwitchPermit']),
   }),
   dispatch => bindActionCreators(actions, dispatch),

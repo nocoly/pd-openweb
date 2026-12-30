@@ -78,8 +78,8 @@ export default class OriginalData extends Component {
     const { columnsSorts } = this;
     return (
       <Fragment>
-        <div className="mBottom10 Font13">{_l('显示数据')}</div>
-        <div className="mBottom16">
+        <div className="mTop16 mBottom10 Font13">{_l('显示数据')}</div>
+        <div>
           <Radio.Group onChange={this.handleChange} value={displaySetup.showControlIds.length ? 2 : 1}>
             <Space orientation="vertical">
               <Radio value={1} className="Font13">
@@ -147,7 +147,7 @@ export default class OriginalData extends Component {
     const viewDataType = style.viewDataType || 1;
     return (
       <Fragment>
-        <div className="flexColumn mBottom16">
+        <div className="flexColumn">
           <Radio.Group onChange={this.handleChangeViewDataType} value={viewDataType}>
             <Space orientation="vertical">
               <Radio value={1} className="Font13">

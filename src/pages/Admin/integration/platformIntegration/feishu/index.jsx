@@ -3,9 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, MdLink } from 'ming-ui';
 import { Button, Input, Popover, Switch, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import Ajax from 'src/api/workWeiXin';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import CancelIntegration from '../components/CancelIntegration';
+import { useClearIntegrationDialog } from '../components/ClearISaventergrationModal';
 import EnabledWebProxy from '../components/EnabledWebProxy';
 import EnableScanLogin from '../components/EnableScanLogin';
 import IntegrationSetPassword from '../components/IntegrationSetPassword';
@@ -16,7 +18,7 @@ import { checkClearIntergrationData, integrationFailed } from '../utils';
 import fsImg from './feishuSyncCourse/img/8.png';
 import './style.less';
 
-export default class FeiShu extends React.Component {
+class FeiShu extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -336,6 +338,7 @@ export default class FeiShu extends React.Component {
                       checkClearIntergrationData({
                         projectId: this.props.projectId,
                         onSave: this.editInfo,
+                        openClearIntegrationDialog: this.props.openClearIntegrationDialog,
                       });
                     }}
                   >
@@ -483,3 +486,5 @@ export default class FeiShu extends React.Component {
     );
   }
 }
+
+export default withOpeners(FeiShu, { openClearIntegrationDialog: useClearIntegrationDialog });

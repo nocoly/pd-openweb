@@ -194,7 +194,7 @@ function RoleSelect(props) {
           {!!value.length && (
             <ul className="values mTop11">
               {value.map(roleId => (
-                <li className="Font12 overflow_ellipsis">
+                <li key={roleId} className="Font12 overflow_ellipsis">
                   {(roleList.find(l => l.roleId === roleId) || {}).name}
                   <Icon
                     icon="clear"

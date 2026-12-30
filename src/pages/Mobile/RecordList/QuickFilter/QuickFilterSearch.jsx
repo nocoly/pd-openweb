@@ -70,9 +70,10 @@ export default function QuickFilterSearch(props) {
     canFilter = true,
   } = props;
   const { allowFilter = true } = config;
-  const showSavedFilter = canFilter && !_.get(window, 'shareState.shareId') && base.type !== 'single';
+  const showSavedFilter = canFilter && !_.get(window, 'shareState.shareId') && (base.type !== 'single' || allowFilter);
 
-  const filtersControl = quickFilterWithDefault
+  const supportsQuickFilter = !(String(view.viewType) === '2' && String(view.childType) === '2');
+  const filtersControl = (supportsQuickFilter ? quickFilterWithDefault : [])
     .map(filter => ({
       ...filter,
       control: _.find(sheetControls, c => c.controlId === filter.controlId),
@@ -99,6 +100,7 @@ export default function QuickFilterSearch(props) {
         activeSavedFilter={activeSavedFilter}
         filterControls={props.filterControls}
         canFilter={canFilter}
+        onApplyFilters={props.onApplyFilters}
         onHideSidebar={handleOpenDrawer}
         updateActiveSavedFilter={updateActiveSavedFilter}
       />

@@ -724,6 +724,8 @@ export const getToolName = (name = '') => {
     update_record: _l('更新记录'),
     get_record_pivot_data: _l('汇总'),
     get_record_discussions: _l('获取记录讨论'),
+    get_attachment_details: _l('获取附件内容'),
+    get_history_attachment: _l('获取附件内容'),
     wf_pbp_: _l('封装业务流程'),
     wf_api_: _l('集成API'),
     wf_email_: _l('发送邮件'),

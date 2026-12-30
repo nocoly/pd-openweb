@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import _, { get, isNaN } from 'lodash';
 import qs from 'query-string';
 import { toFixed } from 'src/utils/domain/control/number';
+import { getOptionOriginalValue } from 'src/utils/domain/control/optionSelection';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { formatControlValue } from 'src/utils/functionRuntime/functionLibrary';
 import { functions } from './enum';
@@ -218,7 +219,8 @@ function formatFunctionResult(control, value) {
       const tempValue = (_.isString(result) ? result.split(',') : [].concat(result))
         .map(item => {
           return _.get(
-            _.find(filterOptions, option => option.value === item),
+            // 函数按选项原文计算，同时兼容历史表达式里直接写当前语种译文的用法
+            _.find(filterOptions, option => getOptionOriginalValue(option) === item || option.value === item),
             'key',
           );
         })

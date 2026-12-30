@@ -38,6 +38,7 @@ const PopupCon = styled.div`
 `;
 
 export default function LayoutChangedIcon(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     className,
     style,
@@ -59,11 +60,12 @@ export default function LayoutChangedIcon(props) {
 
   return (
     <ChangeSheetLayout className={className} style={style}>
+      {modalContextHolder}
       {isSheetView ? (
         <i
           className="icon icon-save1"
           onClick={() => {
-            Modal.confirm({
+            confirmModal.confirm({
               width: 480,
               title: _l('你变更了表格样式，是否保存？'),
               content: (

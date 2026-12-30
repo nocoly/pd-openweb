@@ -1,13 +1,14 @@
-﻿import React, { Component } from 'react';
+import React, { Component } from 'react';
 import { Checkbox } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
 import BarCode from 'src/components/Form/MobileForm/widgets/BarCode/index.jsx';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { getCoverStyle } from 'src/pages/worksheet/common/ViewConfig/utils';
 import CellControl from 'src/pages/worksheet/components/CellControls';
 import { isDocument } from 'src/utils/core/file';
@@ -50,7 +51,7 @@ const coverTypes = {
   3: 'rectangle',
 };
 
-export default class RecordCard extends Component {
+class RecordCard extends Component {
   constructor(props) {
     super(props);
     const { data, view } = props;
@@ -158,13 +159,14 @@ export default class RecordCard extends Component {
         index: index || 0,
         files: attachmentsData.map(item => ({ ...item, fileID: item.fileId || item.fileID })),
         filterRegex: [], // 给到生效中的文件名正则, 修改文件名时需要符合正则要求
+        docwatermark: _.get(coverCidControl, 'advancedSetting.docwatermark'),
         checkValueByFilterRegex: () => false,
         worksheetId: view.worksheetId,
         rowId: data.rowid,
         controlId: view.coverCid,
       },
       () => {
-        previewAttachments({
+        this.props.openPreviewAttachments({
           index: index || 0,
           attachments: attachmentsData,
           showThumbnail: true,
@@ -535,3 +537,5 @@ export default class RecordCard extends Component {
     );
   }
 }
+
+export default withOpeners(RecordCard, { openPreviewAttachments: usePreviewAttachments });

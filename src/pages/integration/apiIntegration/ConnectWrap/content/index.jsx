@@ -209,7 +209,14 @@ export default function Info(props) {
           />
         );
       case 3:
-        return <AccountList {...nodeInfo} connectId={connectData.id} hasAuth={connectData.hasAuth} />;
+        return (
+          <AccountList
+            {...nodeInfo}
+            projectId={props.currentProjectId}
+            connectId={connectData.id}
+            hasAuth={connectData.hasAuth}
+          />
+        );
     }
   };
 
@@ -221,7 +228,7 @@ export default function Info(props) {
           <ul className="flexRow mTop30 chooseTypeContent justifyContentCenter">
             {TYPELIST.map(o => {
               return (
-                <li className={'chooseTypeCon'}>
+                <li key={`${o.appType}-${o.actionId}`} className={'chooseTypeCon'}>
                   <Radio
                     className=""
                     checked={authType === o.appType && actionId === o.actionId}

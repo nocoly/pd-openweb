@@ -4,24 +4,36 @@ import { get } from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { BgIconButton, Icon } from 'ming-ui';
-import { Skeleton } from 'ming-ui/antd-components';
+import { Alert, Skeleton } from 'ming-ui/antd-components';
+import computeApps from 'src/pages/compute/api/apps';
 import { useGlobalStore } from 'src/common/providers/GlobalStore';
 import {
   AGENT_ATTACHMENT_MIME_TYPES,
   AGENT_HEADER_EVENT,
-  createAgentSessionId,
-  getCompletedText,
   HELP_AGENT_NAME,
   mapAttachmentForRequest,
-  requestAgentStream,
 } from 'src/components/Agent/agentService';
 import { getCurrentAppId } from 'src/components/Agent/buildContext';
+import { forgetDrawerSession } from 'src/components/Agent/host';
+import {
+  canMentionCompute,
+  COMPUTE_ENTRY_AGENT_NAME,
+  getPromptAgents,
+  queueInitialPrompt,
+  queuePendingMingoTask,
+  selectPromptAgent,
+} from 'src/components/Agent/promptAgents';
+import { navigateToSessionApp, openDrawerHistoryInSessionScope } from 'src/components/Agent/sessionNavigation';
 import { AttachmentTooltip, ProjectSwitch, PromptInput, SessionHistory } from 'src/components/Agent/ui';
+import RevisionSuggestions from 'src/components/Agent/ui/RevisionSuggestions';
 import { HelpComposerBar, openCustomerService } from 'src/components/Agent/ui/TransferHuman';
 import AddedFiles from 'src/components/Mingo/ChatBot/components/AddedFiles';
 import { useDailyBuildSuggestions } from 'src/components/Mingo/ChatBot/components/buildRecommender';
 import { BUILD_SAMPLES, pickRandom, pickRandomSamples } from 'src/components/Mingo/ChatBot/components/buildSamples';
-import { buildRecommenderMessage, parseQuestions } from 'src/components/Mingo/ChatBot/components/questionRecommender';
+import {
+  buildRecommenderMessage,
+  requestQuestionRecommendations,
+} from 'src/components/Mingo/ChatBot/components/questionRecommender';
 import { TRY_TRY_LIST } from 'src/components/Mingo/ChatBot/components/tryTryList';
 import UploadFiles from 'src/components/Mingo/ChatBot/components/UploadFiles';
 import {
@@ -33,24 +45,18 @@ import {
   isProjectMingoEnabled,
 } from 'src/components/Mingo/permission';
 import mingoLogo from 'src/pages/mingo/common/images/mingo-logo.png';
-import { getUserRole } from 'src/utils/domain/permission/app';
-import { canEditApp } from 'src/utils/domain/permission/app';
+import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { formatResponseData } from 'src/utils/platform/file/attachment';
+import { useWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
 import { getCurrentProject } from 'src/utils/services/project';
-import appInfoOptimizationIcon from '../../assets/ai_app_info_optimization.svg';
-import createRecordIcon from '../../assets/ai_create_date.svg';
-import appendDataIcon from '../../assets/ai_padding_data.svg';
 import mingoWelcomeGif from '../../assets/mingoWelcome.gif';
-import worksheetIcon from '../../assets/table_c.svg';
 import { MINGO_TASK_TYPE } from '../enum';
 
 const ATTACHMENT_TOKEN_TYPE = 71;
 const MAX_ATTACHMENTS = 5;
 // PromptInput textarea 与 UploadFiles 共用同一 id：plupload 的 paste_element / drop_element 由此挂载
 const PROMPT_INPUT_ID = 'mingo-welcome-prompt-input';
-// 应用内「提问」tab 推荐问题的 agent 名（纯文本流式输出，每行一个问题）
-const QUESTION_RECOMMENDER_AGENT = 'app-question-recommender';
 const MingoWelcomeWrap = styled.div`
   position: relative;
   flex: 1;
@@ -90,10 +96,11 @@ const MingoWelcomeWrap = styled.div`
     }
   }
   .welcomeGif {
-    /* 横向铺满到容器边：抵消 Wrap 两侧各 24px padding（topBlock 居中对齐，对称溢出贴边） */
-    width: calc(100% + 48px);
-    min-width: 360px;
+    /* 限制动图占位，避免宽面板按原始比例放大后把输入框和推荐项推到下方。 */
+    width: min(360px, calc(100% + 48px));
+    max-height: min(240px, 30vh);
     height: auto;
+    object-fit: contain;
     display: block;
     /* 左右各 50px 渐变蒙版：边缘 80% 遮罩（保留 20% 可见，露出容器主题背景）→ 内部不遮。
        用 mask 而非颜色叠层，dark/light 自动正确（透出的就是当前主题背景，无需写死色值）。 */
@@ -153,7 +160,7 @@ const MingoWelcomeWrap = styled.div`
     display: flex;
     flex-direction: column;
   }
-  /* hover 与左侧 quickAction 统一：整行底色高亮（不再只变文字色） */
+  /* 试一试入口整行底色高亮 */
   .tryItem {
     display: flex;
     align-items: center;
@@ -189,6 +196,21 @@ const MingoWelcomeWrap = styled.div`
     align-items: center;
     justify-content: space-between;
     margin: 40px 0 0;
+    padding-inline-start: 12px;
+    .welcomeRefresh {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--color-text-tertiary);
+      cursor: pointer;
+      &:hover {
+        color: var(--color-link-hover);
+      }
+      &:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+    }
     .icon-refresh1 {
       &:hover {
         color: var(--color-link-hover) !important;
@@ -236,79 +258,7 @@ const MingoWelcomeWrap = styled.div`
     font-size: 13px;
     color: var(--color-text-secondary);
   }
-  .quickActions {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    /* 应用内已移除「为 xx 应用」标签，这里补回与输入框的 40px 间距 */
-    margin-top: 40px;
-  }
-  /* tab 面板内的 quickActions 顶部间距由 welcomeTabs / welcomeTabBody 控制，去掉自带 40px */
-  .welcomeTabBody .quickActions {
-    margin-top: 0;
-  }
-  .quickAction {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    height: 40px;
-    padding: 0;
-    border-radius: 6px;
-    cursor: pointer;
-    color: var(--color-text-primary);
-    font-size: 14px;
-    transition: background 0.2s ease;
-    &:hover {
-      background: var(--color-background-hover);
-    }
-    &.disabled {
-      cursor: not-allowed;
-      color: var(--color-text-disabled);
-      &:hover {
-        background: transparent;
-      }
-    }
-    .qaIcon {
-      width: 28px;
-      height: 28px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      img {
-        width: 22px;
-        height: 22px;
-      }
-    }
-    .qaName {
-      flex: 1;
-    }
-  }
 `;
-
-// 应用内 4 个快捷入口；CREATE_APP_ASSIGNMENT 已移除（新首页输入框就是入口）
-const APP_QUICK_ACTIONS = [
-  {
-    name: _l('创建工作表'),
-    icon: worksheetIcon,
-    type: MINGO_TASK_TYPE.CREATE_WORKSHEET_ASSIGNMENT,
-  },
-  {
-    name: _l('填充示例数据'),
-    icon: appendDataIcon,
-    type: MINGO_TASK_TYPE.CREATE_WORKSHEET_DATA_ASSIGNMENT,
-  },
-  {
-    name: _l('创建记录'),
-    icon: createRecordIcon,
-    type: MINGO_TASK_TYPE.CREATE_RECORD_ASSIGNMENT,
-  },
-  {
-    name: _l('优化名称和图标'),
-    icon: appInfoOptimizationIcon,
-    type: MINGO_TASK_TYPE.APP_INFO_OPTIMIZATION,
-  },
-];
 
 // 非应用内的"试一试"：固定 3 项
 // 1) @ 一个应用开始提问 → 聚焦输入框并呼出 @ 浮层
@@ -325,6 +275,7 @@ function buildTrySamples(helpOnly, { allowDataQuery = true, allowBuild = true } 
       text: (item || {}).text || '',
     }));
   }
+
   return [
     allowDataQuery && {
       type: 'mention',
@@ -343,8 +294,10 @@ function buildTrySamples(helpOnly, { allowDataQuery = true, allowBuild = true } 
 }
 
 // 组织切换下拉：已禁用 MingoAI 的组织置灰并给出原因
-function getProjectDisabledTip(project) {
-  return isProjectMingoEnabled(get(project, 'projectId')) ? '' : getMingoDisabledTip();
+function getProjectDisabledTip(project, computeSelected) {
+  const { projectId } = project;
+  if (!isProjectMingoEnabled(projectId)) return getMingoDisabledTip();
+  return computeSelected && !canMentionCompute(projectId) ? _l('当前组织无法使用 Compute 能力') : '';
 }
 
 // 输入框 placeholder 随组织可用能力变化：关掉数据查询就不再提「提问」，关掉搭建就不再提「搭建」
@@ -352,7 +305,7 @@ function getPromptPlaceholder({ helpMode, inApp, allowDataQuery, allowBuild, all
   if (helpMode) return _l('有什么可以帮助您');
 
   if (inApp) {
-    if (allowDataQuery && allowOtherAssistant) return _l('对当前应用提问或继续搭建');
+    if (allowDataQuery && allowOtherAssistant) return _l('提问或继续搭建');
     if (allowDataQuery) return _l('对当前应用提问');
     if (allowOtherAssistant) return _l('对当前应用继续搭建');
     return _l('有什么可以帮助您');
@@ -363,28 +316,32 @@ function getPromptPlaceholder({ helpMode, inApp, allowDataQuery, allowBuild, all
   if (allowBuild) return _l('开始搭建一个新应用');
   return _l('有什么可以帮助您');
 }
-function checkIsCharge(appInfo) {
-  const { permissionType, isLock } = appInfo;
-  return canEditApp(permissionType, isLock);
-}
+
 export default function MingoWelcome({
   onStartTask = () => {},
   landing = false,
   helpMode = false,
   anonymous = false,
   enableHumanSupport = true,
+  drawerSessionScope,
+  computeEntry,
 }) {
   const {
     store: { appInfo, activeWorksheet },
   } = useGlobalStore();
+  const workspaceEnv = useWorkspaceEnv();
+  const isComputeEntry = Boolean(computeEntry);
+  const editingCompute = Boolean(computeEntry?.editing);
   const [draft, setDraft] = useState('');
+  const [selectedAgent, setSelectedAgent] = useState(isComputeEntry ? COMPUTE_ENTRY_AGENT_NAME : '');
+  const [computeLookup, setComputeLookup] = useState(null);
+  const revisionRef = useRef(null);
+  const [revisionLoading, setRevisionLoading] = useState(false);
   const [draftAttachments, setDraftAttachments] = useState([]);
   const [historyVisible, setHistoryVisible] = useState(false);
-  // 应用内输入框下方两个 tab：'ask' 提问（agent 推荐问题）/ 'build' 搭建（快捷动作）。默认提问（对齐设计稿）
+  // 应用内输入框下方两个 tab：'ask' 推荐问题 / 'build' 搭建推荐。默认提问。
   const [activeTab, setActiveTab] = useState('ask');
-  const [questions, setQuestions] = useState([]);
-  const [questionStatus, setQuestionStatus] = useState('idle'); // idle | loading | done | error
-  const questionAbortRef = useRef(null);
+  const [questionResult, setQuestionResult] = useState(null);
   const promptInputRef = useRef(null);
   // 欢迎动图重播：Mingo 抽屉 destroyOnHidden=false，关闭不销毁、重开不会重渲染，play-once gif 会停在末帧。
   // 用 IntersectionObserver 观察稳定容器，每次重新可见就给 <img> 换 key（重建元素）→ 从头再播一次。
@@ -395,134 +352,175 @@ export default function MingoWelcome({
     const timer = setTimeout(() => promptInputRef.current?.focus(), 0);
     return () => clearTimeout(timer);
   }, []);
-  // 仅当 URL 首段是合法 appId(GUID) 才算在应用下；/app/my、/app/lib 等列表页返回空，避免被误判为在应用下。
-  // getCurrentAppId 内部已用 getPathWithoutSubPath 兼容子路径部署。
-  const appId = getCurrentAppId();
-  const isCharge = appInfo?.id === appId ? checkIsCharge(appInfo) : false;
-  const { isOwner, isAdmin, isRunner, isDeveloper } = getUserRole(appInfo?.permissionType);
-  const isManager = isOwner || isDeveloper || isRunner || isAdmin;
+  const appId = drawerSessionScope ? (drawerSessionScope === 'global' ? '' : drawerSessionScope) : getCurrentAppId();
   const projects = get(md, 'global.Account.projects', []) || [];
+  const appProjectId =
+    (appInfo?.id === appId && appInfo.projectId) || (workspaceEnv.appId === appId && workspaceEnv.projectId);
   const contextProjectId =
-    appInfo?.projectId || localStorage.getItem('currentProjectId') || get(projects, '[0].projectId', '');
+    appProjectId || localStorage.getItem('currentProjectId') || get(projects, '[0].projectId', '');
   // 应用内锁定应用所属组织；非应用内（首页等）默认落到一个仍开放 MingoAI 的组织
-  const initialProjectId = appId ? contextProjectId : getDefaultMingoProjectId(contextProjectId);
+  const initialProjectId =
+    computeEntry?.projectId || (appId ? contextProjectId : getDefaultMingoProjectId(contextProjectId));
   const [selectedProjectId, setSelectedProjectId] = useState(initialProjectId);
-  // 应用内锁定 appInfo.projectId；非应用走用户切换的 selectedProjectId
-  const currentProjectId = appId ? appInfo?.projectId || initialProjectId : selectedProjectId;
+  // 编辑已有 Compute 和应用内入口固定组织，新建 Compute 可沿用通用组织选择。
+  const currentProjectId = editingCompute
+    ? computeEntry.projectId
+    : appId
+      ? appProjectId || initialProjectId
+      : selectedProjectId;
   const currentProjectName = getCurrentProject(currentProjectId).companyName || '';
-  const canSwitchProject = !appId && projects.length > 1;
+  const canSwitchProject = !editingCompute && !appId && projects.length > 1;
   // 当前组织的 MingoAI 能力：搭建应用 / 数据查询与分析 / 应用内其它辅助
   const allowBuild = canBuildAppWithMingo(currentProjectId);
   const allowDataQuery = canQueryDataWithMingo(currentProjectId);
   const allowOtherAssistant = canUseMingoOtherAssistant(currentProjectId);
-  // 副标题统一展示当前组织名（应用内 / 非应用内一致）
-  const sublineText = currentProjectName;
-
-  // 与原逻辑一致：根据 appId / 角色 / activeWorksheet 决定哪些快捷动作可见
-  const hiddenTypes = cx({
-    [MINGO_TASK_TYPE.CREATE_WORKSHEET_ASSIGNMENT]: !appId || !isCharge || !isManager,
-    [MINGO_TASK_TYPE.CREATE_RECORD_ASSIGNMENT]:
-      !appId || !get(activeWorksheet, 'allowAdd') || !get(activeWorksheet, 'template.controls', []).length,
-    [MINGO_TASK_TYPE.CREATE_WORKSHEET_DATA_ASSIGNMENT]:
-      !appId ||
-      !get(activeWorksheet, 'allowAdd') ||
-      !isManager ||
-      !get(activeWorksheet, 'template.controls', []).length,
-    [MINGO_TASK_TYPE.APP_INFO_OPTIMIZATION]: !appId || !isManager,
+  const canReviseApp =
+    appInfo?.id === appId && appInfo?.appStatus !== 20 && canEditApp(appInfo?.permissionType, appInfo?.isLock);
+  const allowRevision = allowOtherAssistant && canReviseApp;
+  const agentOptions = getPromptAgents({
+    appId,
+    projectId: currentProjectId,
+    canReviseApp,
+    canManageData:
+      appInfo?.id === appId && appInfo?.appStatus !== 20 && (canReviseApp || canEditData(appInfo?.permissionType)),
+    worksheet: activeWorksheet,
+    workspaceEnv,
   });
-  const visibleQuickActions =
-    appInfo?.appStatus === 20 ? [] : APP_QUICK_ACTIONS.filter(a => !hiddenTypes.includes(a.type));
+  const requestedAgent = editingCompute ? COMPUTE_ENTRY_AGENT_NAME : selectedAgent;
+  const effectiveAgent = agentOptions.some(option => option.name === requestedAgent) ? requestedAgent : '';
+  const computeSelected = isComputeEntry && requestedAgent === COMPUTE_ENTRY_AGENT_NAME;
+  const computeId = computeEntry?.computeId;
+  const computeAvailable = Boolean(computeSelected && isProjectMingoEnabled(currentProjectId) && effectiveAgent);
+  const computeResult =
+    computeLookup?.projectId === currentProjectId && computeLookup?.computeId === computeId ? computeLookup : null;
+  const currentCompute = computeResult?.data;
+  const computeBlocked = computeSelected && (!computeAvailable || (editingCompute && !currentCompute));
+
+  useEffect(() => {
+    if (!computeAvailable || !editingCompute || !computeId) return undefined;
+    const abortController = new AbortController();
+    const projectId = currentProjectId;
+    const options = { abortController, silent: true, headers: { 'X-HAP-Compute-Org': projectId } };
+
+    async function loadCompute() {
+      try {
+        const target = await computeApps.getAppByIncarnation({ incarnation: computeId }, options);
+        if (!target?.name || target.incarnation !== computeId) throw { status: 404 };
+        const detail = await computeApps.getAppDetails({ app: target.name }, options);
+        if (detail?.incarnation !== computeId) throw { status: 404 };
+        if (abortController.signal.aborted) return;
+        setComputeLookup({
+          projectId,
+          computeId,
+          data: {
+            type: 'compute',
+            id: computeId,
+            projectId,
+            name: detail.displayName || detail.name || target.name,
+            description: detail.description || '',
+          },
+        });
+      } catch (error) {
+        if (abortController.signal.aborted) return;
+        setComputeLookup({ projectId, computeId, status: error?.status || error?.response?.status || 0 });
+      }
+    }
+
+    loadCompute();
+    return () => abortController.abort();
+  }, [computeAvailable, editingCompute, computeId, currentProjectId]);
+
+  const computeError = !computeSelected
+    ? ''
+    : !computeAvailable
+      ? _l('当前组织无法使用 Compute 能力')
+      : editingCompute && (!computeId || computeResult?.status === 404 || computeResult?.status === 403)
+        ? _l('找不到所选 Compute，请确认项目存在且你有访问权限')
+        : computeResult && !currentCompute
+          ? _l('无法读取 Compute，请刷新后重试')
+          : '';
   // 应用内才出现「提问/搭建」tab；appInfo 需已是当前应用的数据（sections 等就绪）才发起推荐。
   // 帮助模式（智能客服）只答帮助中心问题，即使在应用内打开也不走应用上下文形态
   const inApp = !helpMode && !!appId;
   const appReady = appInfo?.id === appId;
+  const questionProjectId = appReady ? appInfo?.projectId : undefined;
+  const questionScope = inApp && appReady && allowDataQuery ? JSON.stringify([appId, questionProjectId]) : '';
+  const currentQuestions = questionScope && questionResult?.scope === questionScope ? questionResult : null;
+  const questions = currentQuestions?.questions || [];
+  const questionStatus = currentQuestions?.status || (questionScope ? 'loading' : 'idle');
   // 组织关掉数据查询 / 应用内其它辅助时，对应的「提问」「搭建」tab 不再出现；
   // activeTab 相应落到仍可用的那个，两个都关掉则整块 tab 区域不渲染
-  const activeTabKey = allowDataQuery ? (allowOtherAssistant ? activeTab : 'ask') : 'build';
-  const tabsVisible = inApp && (allowDataQuery || allowOtherAssistant);
+  const activeTabKey = allowDataQuery ? (allowRevision ? activeTab : 'ask') : 'build';
+  const tabsVisible = inApp && (allowDataQuery || allowRevision);
+  const questionMessage = useMemo(() => buildRecommenderMessage({ appInfo }), [appInfo]);
 
   // 拉取并流式渲染推荐问题：按 appInfo 组 message 调 app-question-recommender，
-  // 累积 text-delta（纯文本、每行一个问题）实时解析成列表；completed 兜底取整段文本。
-  async function loadQuestions({ isReload = false } = {}) {
-    if (!appId) return;
-    questionAbortRef.current?.abort();
-    const controller = new AbortController();
-    questionAbortRef.current = controller;
-    setQuestionStatus('loading');
-    setQuestions([]);
-    const message = buildRecommenderMessage({
-      appInfo,
-    });
-    let acc = '';
-    try {
-      await requestAgentStream(
-        {
-          sessionId: createAgentSessionId(),
-          agentName: QUESTION_RECOMMENDER_AGENT,
-          message,
-          forceRefresh: isReload,
-          // 注入当前语言，让 agent 按用户语言生成推荐
-          context: {
-            language: getCurrentLang(),
-          },
-        },
-        {
-          onEvent: event => {
-            if (controller.signal.aborted) return;
-            if (event.eventName === 'text-delta' && event.payload.delta) {
-              acc += event.payload.delta;
-              setQuestions(parseQuestions(acc));
-            } else if (event.eventName === 'completed' && !acc) {
-              const text = getCompletedText(event.payload.data);
-              if (text) {
-                acc = text;
-                setQuestions(parseQuestions(acc));
-              }
-            }
-          },
-        },
-        controller.signal,
-      );
-      if (!controller.signal.aborted) setQuestionStatus('done');
-    } catch {
-      if (!controller.signal.aborted) setQuestionStatus('error');
-    }
-  }
-
-  // 进入应用 / 切换应用且数据就绪时拉推荐问题（默认 tab 即提问，故进入即加载）；离开或切换时中止上一次流
+  // 累积 text-delta 中的 JSON 问题列表；completed 兜底取整段文本。
+  const [questionRefresh, setQuestionRefresh] = useState(0);
+  const lastQuestionRefresh = useRef(questionRefresh);
   useEffect(() => {
-    if (!inApp || !appReady || !allowDataQuery) {
-      questionAbortRef.current?.abort();
-      setQuestions([]);
-      setQuestionStatus('idle');
-      return;
-    }
-    loadQuestions();
-    return () => questionAbortRef.current?.abort();
-  }, [appId, appReady, allowDataQuery]);
+    if (!questionScope) return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const forceRefresh = lastQuestionRefresh.current !== questionRefresh;
+      lastQuestionRefresh.current = questionRefresh;
+      setQuestionResult({ scope: questionScope, status: 'loading', questions: [] });
+      let questions = [];
+
+      try {
+        await requestQuestionRecommendations(
+          { appId, projectId: questionProjectId, message: questionMessage, forceRefresh, signal: controller.signal },
+          next => {
+            questions = next;
+            if (!controller.signal.aborted)
+              setQuestionResult({ scope: questionScope, status: 'loading', questions: next });
+          },
+        );
+        if (!controller.signal.aborted) setQuestionResult({ scope: questionScope, status: 'done', questions });
+      } catch {
+        if (!controller.signal.aborted) setQuestionResult({ scope: questionScope, status: 'error', questions });
+      }
+    }, 0);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [appId, questionMessage, questionProjectId, questionRefresh, questionScope]);
   function dispatchTask(task) {
     onStartTask(task);
     // Mingo 还未被 pin 时，先把任务暂存到 pendingTask，触发 SET_MINGO_FIXED 让外层固定再继续
     if (!window.mingoFixing) {
-      window.mingoPendingStartTask = task;
+      queuePendingMingoTask(task);
       emitter.emit('SET_MINGO_FIXED');
     }
   }
 
   // 把首条消息（与可选附件、@ 应用）塞给 Agent，由 Agent 在 mount 时自动 submit
-  function startAgentChat(text, attachments, mentions) {
+  function startAgentChat(text, attachments, mentions, agentName = effectiveAgent) {
     const trimmed = (text || '').trim();
     const hasAttachments = Array.isArray(attachments) && attachments.length > 0;
     const hasMentions = Array.isArray(mentions) && mentions.length > 0;
+    const selectedCompute =
+      currentCompute && mentions?.some(mention => mention.type === 'compute' && mention.id === currentCompute.id);
 
     // 必须有正文：仅有附件不发起，避免空 message 进 ChatPanel 被其守卫拦住、首页发了却不发起
-    if (!trimmed) return;
-    window.mingoInitialMessage = trimmed;
-    if (hasAttachments) window.mingoInitialAttachments = attachments;
-    // @ 的应用随首条消息一起交接，供 ChatPanel 拼进 context.mentions（设计稿三场景）
-    if (hasMentions) window.mingoInitialMentions = mentions;
+    if (!trimmed || computeBlocked) return;
+    queueInitialPrompt({
+      message: trimmed,
+      attachments: hasAttachments ? attachments : undefined,
+      mentions: hasMentions ? mentions : undefined,
+      agentName: editingCompute ? effectiveAgent : agentName,
+      newConversation: isComputeEntry,
+      context: computeEntry
+        ? { projectId: currentProjectId, ...(selectedCompute ? { currentPage: currentCompute } : {}) }
+        : undefined,
+    });
     // 帮助模式的首条提问进帮助会话（钉 help-agent），不走通用 Agent 自动路由
-    dispatchTask({ type: helpMode ? MINGO_TASK_TYPE.MINGDAO_HELP_CHAT : MINGO_TASK_TYPE.CREATE_APP_ASSIGNMENT });
+    dispatchTask({
+      type: helpMode ? MINGO_TASK_TYPE.MINGDAO_HELP_CHAT : MINGO_TASK_TYPE.CREATE_APP_ASSIGNMENT,
+      ...(computeEntry ? { projectId: currentProjectId } : {}),
+    });
   }
 
   // 历史对话入口在 Mingo 头部（与关闭按钮同级）渲染，通过全局 emitter 打开本页的历史浮层
@@ -535,38 +533,36 @@ export default function MingoWelcome({
   // 跟随外部组织切换（首页 SwitchProject / SideNav 等 emit CHANGE_CURRENT_PROJECT），保持首页与右侧 Mingo 选中组织一致。
   // 应用内锁定 appInfo.projectId，不跟随。
   useEffect(() => {
-    if (appId) return undefined;
+    if (appId || isComputeEntry) return undefined;
     const onChangeProject = project => {
       const pid = project && project.projectId;
       // 外部切到已禁用 MingoAI 的组织时不跟随，仍停留在可用组织上
       if (pid) setSelectedProjectId(getDefaultMingoProjectId(pid));
     };
+
     emitter.on('CHANGE_CURRENT_PROJECT', onChangeProject);
     return () => emitter.off('CHANGE_CURRENT_PROJECT', onChangeProject);
-  }, [appId]);
+  }, [appId, isComputeEntry]);
 
   // 选择历史会话：把会话 id 交给 Agent，由 Agent 在 mount 时加载并恢复对话
   function handleSelectHistorySession(session) {
     if (!session || !session.sessionId) return;
     setHistoryVisible(false);
-    window.mingoInitialSessionId = session.sessionId;
+    if (openDrawerHistoryInSessionScope(session, drawerSessionScope)) return;
+    queueInitialPrompt({ sessionId: session.sessionId });
+    if (!helpMode && !drawerSessionScope) navigateToSessionApp(session);
     dispatchTask({ type: helpMode ? MINGO_TASK_TYPE.MINGDAO_HELP_CHAT : MINGO_TASK_TYPE.CREATE_APP_ASSIGNMENT });
   }
+
   function handleSubmit(textOverride, mentions) {
     const text = typeof textOverride === 'string' ? textOverride : draft;
     const uploadedAttachments = draftAttachments.filter(f => f.status === 'uploaded').map(mapAttachmentForRequest);
 
     // 必须有正文才能发送：仅有附件（无文本内容）不支持提交，与 ChatPanel 一致
-    if (!text.trim()) return;
+    if (!text.trim() || computeBlocked) return;
     startAgentChat(text, uploadedAttachments, mentions);
     setDraft('');
     setDraftAttachments([]);
-  }
-  function handleQuickAction(action) {
-    if (action.type === MINGO_TASK_TYPE.CREATE_WORKSHEET_ASSIGNMENT) {
-      localStorage.removeItem(`MINGO_CACHE_CREATE_WORKSHEET_BOT_${get(md, 'global.Account.accountId')}`);
-    }
-    dispatchTask(action);
   }
 
   // 非应用内「试一试」个性化搭建推荐：按当前组织画像取 app-build-recommender 的建议。
@@ -606,7 +602,7 @@ export default function MingoWelcome({
           // 抽屉 destroyOnHidden=false，重开不重挂载：每次重新可见时按全局 currentProjectId 兜底纠正选中组织，
           // 修复「应用内打开 Mingo → 侧滑隐藏 → 首页切换组织 → 重开仍显示旧组织」
           //（appId 锁定态下 CHANGE_CURRENT_PROJECT 监听未注册，selectedProjectId 停在挂载初值，故隐藏期间的切换收不到）。
-          if (!appId) {
+          if (!appId && !isComputeEntry) {
             const latest = getDefaultMingoProjectId(localStorage.getItem('currentProjectId'));
             if (latest) setSelectedProjectId(prev => (prev === latest ? prev : latest));
           }
@@ -617,7 +613,7 @@ export default function MingoWelcome({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [appId]);
+  }, [appId, isComputeEntry]);
 
   // 点击"试一试"：第 1 条（mention）聚焦并呼出 @ 浮层；下面两条（搭建示例 / 推荐问题）直接提交消息
   function handleTrySelect(sample) {
@@ -625,8 +621,10 @@ export default function MingoWelcome({
       promptInputRef.current?.insertAt();
       return;
     }
+
     startAgentChat(sample.text);
   }
+
   return (
     <MingoWelcomeWrap className={cx({ landing, helpMode })}>
       <div className="inner">
@@ -640,12 +638,12 @@ export default function MingoWelcome({
           )}
         </div>
 
-        {/* 帮助模式不展示组织名 / 网络切换 */}
-        {helpMode ? null : canSwitchProject ? (
+        {/* 应用内按设计只展示输入框；组织切换仅用于非应用入口。 */}
+        {helpMode || inApp ? null : canSwitchProject ? (
           <ProjectSwitch
             value={currentProjectId}
             onChange={setSelectedProjectId}
-            getDisabledTip={getProjectDisabledTip}
+            getDisabledTip={project => getProjectDisabledTip(project, computeSelected)}
           >
             <div className="subline switchable">
               {currentProjectName}
@@ -653,27 +651,45 @@ export default function MingoWelcome({
             </div>
           </ProjectSwitch>
         ) : (
-          <div className="subline">{sublineText}</div>
+          <div className="subline">{currentProjectName}</div>
         )}
 
         {/* 帮助模式：输入框上方常驻「帮助文档 + 转人工客服」栏；首页尚无会话可分享，转人工直接打开客服窗口。
             对外嵌入的匿名帮助页不提供该栏（enableHumanSupport=false） */}
         {helpMode && enableHumanSupport && <HelpComposerBar onTransfer={openCustomerService} />}
+        {computeError && <Alert type="error" showIcon title={computeError} />}
         <PromptInput
           ref={promptInputRef}
           value={draft}
           projectId={currentProjectId}
+          currentAppId={inApp ? appId : undefined}
+          enableAgentPicker={!editingCompute && !helpMode && !anonymous}
+          disabled={Boolean(computeError)}
+          submitDisabled={computeBlocked}
+          initialMention={currentCompute}
+          footerStart={
+            editingCompute && effectiveAgent ? (
+              <span className="promptAgentTag" style={{ cursor: 'default' }}>
+                <Icon icon="Compute" />
+                <span>{_l('Compute')}</span>
+              </span>
+            ) : null
+          }
+          selectedAgent={effectiveAgent}
+          onAgentChange={name => selectPromptAgent(name, agentOptions, setSelectedAgent)}
+          agentOptions={agentOptions}
           onChange={setDraft}
           onSubmit={handleSubmit}
-          // 帮助模式不提供 @ 应用：隐藏 @ 按钮 + 禁用 @ 浮层，placeholder 也去掉「@应用提问」；
-          // 组织关掉数据查询与分析时同样不提供 @ 应用提问
-          enableMention={!helpMode && allowDataQuery}
+          enableMention={
+            !helpMode && (allowDataQuery || agentOptions.some(option => option.name === COMPUTE_ENTRY_AGENT_NAME))
+          }
+          enableAppMention={allowDataQuery}
           placeholder={getPromptPlaceholder({
             helpMode,
             inApp,
             allowDataQuery,
             allowBuild,
-            allowOtherAssistant,
+            allowOtherAssistant: allowRevision,
           })}
           inputId={PROMPT_INPUT_ID}
           attachments={
@@ -786,7 +802,7 @@ export default function MingoWelcome({
                       {_l('提问')}
                     </div>
                   )}
-                  {allowOtherAssistant && (
+                  {allowRevision && (
                     <div
                       className={cx('welcomeTab', {
                         active: activeTabKey === 'build',
@@ -797,24 +813,29 @@ export default function MingoWelcome({
                     </div>
                   )}
                 </div>
-                {activeTabKey === 'ask' && (
-                  <Icon
-                    icon="refresh1"
-                    className="textTertiary Font18 pointer mLeft10"
-                    onClick={() => {
-                      if (questionStatus === 'loading') return;
-                      loadQuestions({
-                        isReload: true,
-                      });
-                    }}
-                  />
-                )}
+                <button
+                  type="button"
+                  className="welcomeRefresh"
+                  aria-label={_l('换一批')}
+                  title={_l('换一批')}
+                  disabled={activeTabKey === 'ask' ? questionStatus === 'loading' : revisionLoading}
+                  onClick={() => {
+                    if (activeTabKey === 'build') revisionRef.current?.refresh();
+                    else setQuestionRefresh(value => value + 1);
+                  }}
+                >
+                  <Icon icon="refresh1" className="Font18" />
+                </button>
               </div>
               <div className="welcomeTabBody">
                 {activeTabKey === 'ask' ? (
                   <div className="tryList">
-                    {questions.map((q, i) => (
-                      <div className="tryItem questionItem" key={i} onClick={() => startAgentChat(q)}>
+                    {questions.map(q => (
+                      <div
+                        className="tryItem questionItem"
+                        key={q}
+                        onClick={() => startAgentChat(q, undefined, undefined, 'app-query-agent')}
+                      >
                         {q}
                       </div>
                     ))}
@@ -836,20 +857,15 @@ export default function MingoWelcome({
                     )}
                   </div>
                 ) : (
-                  <div className="quickActions">
-                    {visibleQuickActions.length ? (
-                      visibleQuickActions.map(action => (
-                        <div className="quickAction" key={action.type} onMouseDown={() => handleQuickAction(action)}>
-                          <div className="qaIcon">
-                            <img src={action.icon} alt="" />
-                          </div>
-                          <div className="qaName">{action.name}</div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="qEmpty">{_l('暂无可用操作')}</div>
-                    )}
-                  </div>
+                  appReady && (
+                    <RevisionSuggestions
+                      ref={revisionRef}
+                      appInfo={appInfo}
+                      projectId={currentProjectId}
+                      onLoadingChange={setRevisionLoading}
+                      onSelect={text => startAgentChat(text, undefined, undefined, 'app-revision-agent')}
+                    />
+                  )
                 )}
               </div>
             </>
@@ -897,15 +913,25 @@ export default function MingoWelcome({
 
       {historyVisible && (
         <SessionHistory
+          projectId={currentProjectId}
+          drawerSessionScope={drawerSessionScope}
           agentName={helpMode ? HELP_AGENT_NAME : ''}
           onSelect={handleSelectHistorySession}
+          onDeleted={drawerSessionScope ? forgetDrawerSession : undefined}
           onClose={() => setHistoryVisible(false)}
         />
       )}
     </MingoWelcomeWrap>
   );
 }
+
 MingoWelcome.propTypes = {
+  computeEntry: PropTypes.shape({
+    projectId: PropTypes.string,
+    computeId: PropTypes.string,
+    editing: PropTypes.bool,
+  }),
+  drawerSessionScope: PropTypes.string,
   onStartTask: PropTypes.func.isRequired,
   // 落地页模式：静态 logo 替代欢迎动图 + 整体垂直居中
   landing: PropTypes.bool,

@@ -6,6 +6,31 @@ import { getAdvanceSetting } from './advancedSetting';
 import { toFixed } from './number';
 import { DATE_SHOW_TYPES, UNIT_TYPE } from './setting';
 
+export const SYSTEM_DATE_CONTROL_IDS = [
+  'ctime',
+  'utime',
+  'dtime',
+  'partal_regtime',
+  'portal_logintime',
+  'wfctime',
+  'wfrtime',
+  'wfcotime',
+  'wfdtime',
+];
+
+/** 仅为系统日期字段生成组织日期格式的展示配置，不修改原字段或值。 */
+export function withSystemDateFormat(control, dateFormat) {
+  if (!dateFormat || !SYSTEM_DATE_CONTROL_IDS.includes(control?.controlId)) return control;
+
+  return {
+    ...control,
+    advancedSetting: {
+      ...control.advancedSetting,
+      showformat: DATE_SHOW_TYPES.find(item => item.format === dateFormat)?.value || dateFormat,
+    },
+  };
+}
+
 /**
  * 按分钟比较两个 HH:mm 时间值。
  */
@@ -147,16 +172,14 @@ export const getShowFormat = data => {
 export const getDateToEn = (showformat = '', value, originShowFormat = '') => {
   const dealFormat = showformat.replace(/#EN#$/g, '');
   const customLang = showformat.indexOf('EN') > -1;
-  const oldLocale = moment.locale();
   const isCustom = originShowFormat.indexOf('#EN#') > -1;
+  const date = value ? moment(value) : moment();
 
   if (customLang || isCustom) {
-    moment.locale('en');
+    date.locale('en');
   }
 
-  const result = value ? moment(value).format(dealFormat) : moment().format(dealFormat);
-  moment.locale(oldLocale);
-  return result;
+  return date.format(dealFormat);
 };
 
 /**

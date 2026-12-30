@@ -9,14 +9,18 @@ import React, {
   useMemo,
   useReducer,
   useRef,
+  useState,
 } from 'react';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { ConfigProvider, Modal, Tooltip } from 'ming-ui/antd-components';
-import { mobileConfirmPopupFunc } from 'ming-ui/antd-mobile-components';
+import { useMobileConfirmPopup } from 'ming-ui/antd-mobile-components';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import RecordInfoContext from 'src/pages/worksheet/common/recordInfo/RecordInfoContext';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { loadIntegrationSdk } from 'src/utils/platform/browser/integrationSdk';
+import { useFormLinkDialog } from './components/useFormLinkDialog';
 import WidgetsVerifyCode from './components/WidgetsVerifyCode';
 import { FORM_ERROR_TYPE } from './core/config';
 import DataFormat from './core/DataFormat';
@@ -48,6 +52,10 @@ const isMobile = browserIsMobile();
 const LoadableMobileForm = lazy(() => import('./MobileForm'));
 const LoadableDesktopForm = lazy(() => import('./DesktopForm'));
 const Entrance = React.forwardRef((componentProps, ref) => {
+  const [modal, contextHolder] = Modal.useModal();
+  const { open: openUpgradeVersionDialog, holder: upgradeVersionHolder } = useUpgradeVersionDialog();
+  const { open: openFormLink, holder: formLinkHolder } = useFormLinkDialog();
+  const { open: openMobileConfirmPopup, holder: mobileConfirmPopupHolder } = useMobileConfirmPopup();
   const props = _.defaults({}, componentProps, commonDefaultProps);
   const recordInfoContext = useContext(RecordInfoContext);
   const workflowInstanceId = _.get(recordInfoContext, 'recordBaseInfo.instanceId');
@@ -63,14 +71,25 @@ const Entrance = React.forwardRef((componentProps, ref) => {
     () => ({ instanceId: apiQueryInstanceId, workId: apiQueryWorkId, masterData, relationMaster }),
     [apiQueryInstanceId, apiQueryWorkId, masterData, relationMaster],
   );
+  const [childTableLoadingMasks, setChildTableLoadingMasks] = useState(() => new Map());
+  const onChildTableLoadingMaskChange = useCallback((controlId, visible, source) => {
+    setChildTableLoadingMasks(current => {
+      if (current.has(source) === visible) return current;
+      const next = new Map(current);
+      if (visible) next.set(source, controlId);
+      else next.delete(source);
+      return next;
+    });
+  }, []);
+  const childTableLoadingControlIds = useMemo(() => new Set(childTableLoadingMasks.values()), [childTableLoadingMasks]);
   const originalControlProps = props.controlProps;
   const controlProps = useMemo(() => {
-    const nextControlProps = { ...originalControlProps, apiQueryContext };
+    const nextControlProps = { ...originalControlProps, onChildTableLoadingMaskChange, apiQueryContext };
     if (isMobile || !(workflowInstanceId || workflowWorkId)) return nextControlProps;
 
     // 流程实例 ID 传给控件，不能覆盖表单事件隔离使用的 instanceId。
     return { ...nextControlProps, instanceId: workflowInstanceId, workId: workflowWorkId };
-  }, [originalControlProps, workflowInstanceId, workflowWorkId, apiQueryContext]);
+  }, [originalControlProps, onChildTableLoadingMaskChange, workflowInstanceId, workflowWorkId, apiQueryContext]);
   const dataFormat = useRef(null);
   const abortController = useRef(new AbortController());
   const controlRefs = useRef({});
@@ -172,6 +191,7 @@ const Entrance = React.forwardRef((componentProps, ref) => {
   const submitFormData = useCallback(
     options => {
       submitFormDataAction(dispatch, {
+        modal,
         props: propsRef.current,
         getState,
         options,
@@ -183,7 +203,7 @@ const Entrance = React.forwardRef((componentProps, ref) => {
         newErrorDialog: showErrorDialog,
       });
     },
-    [getState, showErrorDialog],
+    [getState, modal, showErrorDialog],
   );
   /**
    * 组件onChange方法
@@ -267,6 +287,8 @@ const Entrance = React.forwardRef((componentProps, ref) => {
   const triggerCustomEvent = useCallback(
     params => {
       triggerCustomEventAction(dispatch, {
+        openFormLink,
+        openUpgradeVersionDialog,
         params: { ...params, apiQueryContext },
         props: propsRef.current,
         getState,
@@ -275,7 +297,7 @@ const Entrance = React.forwardRef((componentProps, ref) => {
         handleChange,
       });
     },
-    [apiQueryContext, getState, handleChange, updateRenderData],
+    [apiQueryContext, getState, handleChange, openFormLink, openUpgradeVersionDialog, updateRenderData],
   );
 
   const checkControlUnique = useCallback(
@@ -448,7 +470,7 @@ const Entrance = React.forwardRef((componentProps, ref) => {
       const uniqueErrors = _.uniqBy(errors, 'errorMessage');
 
       if (isMobile) {
-        mobileConfirmPopupFunc({
+        openMobileConfirmPopup({
           title: _l('表单存在以下错误，请正确填写'),
           cancelText: _l('忽略，继续保存'),
           confirmText: _l('前往修改'),
@@ -488,7 +510,7 @@ const Entrance = React.forwardRef((componentProps, ref) => {
           ),
         });
       } else {
-        Modal.confirm({
+        modal.confirm({
           className: 'newRuleErrorMsgDialog',
           title: <span className="Font17">{_l('表单存在以下错误，请正确填写')}</span>,
           styles: { body: { overflowX: 'hidden' } },
@@ -498,7 +520,7 @@ const Entrance = React.forwardRef((componentProps, ref) => {
             <div>
               {uniqueErrors.map(item => {
                 return (
-                  <div className="errorItem">
+                  <div className="errorItem" key={item.errorMessage}>
                     <Tooltip
                       title={item.ignoreErrorMessage ? _l('非强制校验，可选择忽略') : _l('必须修改正确后才能保存')}
                       placement="bottomLeft"
@@ -536,7 +558,7 @@ const Entrance = React.forwardRef((componentProps, ref) => {
         });
       }
     },
-    [submitFormData],
+    [modal, openMobileConfirmPopup, submitFormData],
   );
 
   const setLoadingInfo = useCallback(
@@ -593,6 +615,11 @@ const Entrance = React.forwardRef((componentProps, ref) => {
       updateConfigLockAction(dispatch, false);
     }
   }, [initSourceAction, state.configLock, state.rules, state.searchConfig]);
+  const { onFormRenderDataChange } = props;
+  useLayoutEffect(() => {
+    onFormRenderDataChange?.(state.renderData);
+  }, [onFormRenderDataChange, state.renderData]);
+
   useEffect(() => {
     if (Object.values(state.loadingItems).every(i => !i) && submitBegin.current) {
       submitFormData();
@@ -663,6 +690,10 @@ const Entrance = React.forwardRef((componentProps, ref) => {
   });
   return (
     <ConfigProvider theme={FORM_THEME}>
+      {contextHolder}
+      {formLinkHolder}
+      {upgradeVersionHolder}
+      {mobileConfirmPopupHolder}
       <div className="h100 w100 formContainer" ref={containerRef}>
         <Suspense fallback={<LoadDiv className="mTop10" />}>
           <Component
@@ -674,6 +705,7 @@ const Entrance = React.forwardRef((componentProps, ref) => {
             uniqueErrorItems={state.uniqueErrorItems}
             rulesLoading={state.rulesLoading}
             loadingItems={state.loadingItems}
+            childTableLoadingControlIds={childTableLoadingControlIds}
             verifyCode={state.verifyCode}
             activeTabControlId={state.activeTabControlId}
             controlRefs={controlRefs}
@@ -694,4 +726,12 @@ const Entrance = React.forwardRef((componentProps, ref) => {
   );
 });
 Entrance.propTypes = { ...commonPropTypes };
-export default Entrance;
+const PreviewScopeContent = Entrance;
+
+export default React.forwardRef(function PreviewScope(props, ref) {
+  return (
+    <PreviewAttachmentsProvider>
+      <PreviewScopeContent {...props} ref={ref} />
+    </PreviewAttachmentsProvider>
+  );
+});

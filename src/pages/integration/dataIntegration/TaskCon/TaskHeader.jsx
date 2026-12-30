@@ -159,6 +159,7 @@ export default function Header(props) {
         {taskTabList.map(o => {
           return (
             <li
+              key={o.type}
               className={cx('Hand Font16', { isCur: tab === o.type })}
               onClick={() => {
                 if (tab === o.type) {

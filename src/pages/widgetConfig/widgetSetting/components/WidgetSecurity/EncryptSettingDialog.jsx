@@ -4,6 +4,7 @@ import _ from 'lodash';
 import { Support } from 'ming-ui';
 import { Modal, Select } from 'ming-ui/antd-components';
 import { SettingItem } from 'src/pages/widgetConfig/styled';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 
 const SELECT_FIELD_NAMES = { label: 'text', value: 'value' };
@@ -24,13 +25,19 @@ export default function EncryptSettingDialog(props) {
 
   const EmptyContent = (
     <span className="textSecondary">
-      {_l('无可用加密规则，请')}
-      <Support
-        type={3}
-        text={_l('前往组织后台')}
-        href={pathCompletion(`/admin/data/${projectId}/isShowEncryptRules`)}
-      />
-      {_l('进行配置')}
+      {isSandboxEnvironment() ? (
+        _l('无可用加密规则')
+      ) : (
+        <>
+          {_l('无可用加密规则，请')}
+          <Support
+            type={3}
+            text={_l('前往组织后台')}
+            href={pathCompletion(`/admin/data/${projectId}/isShowEncryptRules`)}
+          />
+          {_l('进行配置')}
+        </>
+      )}
     </span>
   );
 

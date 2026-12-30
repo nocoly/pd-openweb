@@ -2,11 +2,12 @@ import React, { Component } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Button, Modal } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { INTEGRATION_INFO } from '../../config';
 import SyncDialog from '../SyncDialog';
 
-export default class IntegrationSync extends Component {
+class IntegrationSync extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -110,6 +111,8 @@ export default class IntegrationSync extends Component {
   };
 
   render() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId, step, integrationType, syncDisabled, featureType, featureId } = this.props;
     const {
       loading,
@@ -183,3 +186,4 @@ export default class IntegrationSync extends Component {
     );
   }
 }
+export default withOpeners(IntegrationSync, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });

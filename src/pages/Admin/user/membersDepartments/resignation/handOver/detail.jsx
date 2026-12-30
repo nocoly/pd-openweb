@@ -4,7 +4,8 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { LoadDiv, UserCard, UserHead } from 'ming-ui';
 import { Button, Checkbox, Dropdown } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import TransferController from 'src/api/transfer';
 import { htmlEncodeReg } from 'src/utils/core/string';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -62,8 +63,8 @@ const defaultWorksheetState = {
   currentWorksheetType: 5,
 };
 
-export const callDialogSelectUser = function (projectId, callback = () => {}) {
-  dialogSelectUser({
+export const callDialogSelectUser = function (projectId, callback = () => {}, openDialogSelectUser) {
+  openDialogSelectUser({
     fromAdmin: true,
     SelectUserSettings: {
       projectId: projectId,
@@ -78,7 +79,7 @@ export const callDialogSelectUser = function (projectId, callback = () => {}) {
   });
 };
 
-export default class Detail extends React.Component {
+class Detail extends React.Component {
   static propTypes = {
     user: PropTypes.shape({
       avatar: PropTypes.string,
@@ -106,6 +107,9 @@ export default class Detail extends React.Component {
       showMenuList: false,
     };
   }
+
+  callDialogSelectUser = (projectId, callback) =>
+    callDialogSelectUser(projectId, callback, this.props.openDialogSelectUser);
 
   componentDidMount() {
     this.fetchList();
@@ -147,7 +151,7 @@ export default class Detail extends React.Component {
       return;
     }
 
-    return callDialogSelectUser(projectId, users => {
+    return this.callDialogSelectUser(projectId, users => {
       let promise = null;
 
       if (currentType !== TYPES.OA) {
@@ -187,7 +191,7 @@ export default class Detail extends React.Component {
   transfer(item) {
     const { projectId } = this.props;
     const { currentType, pageIndex } = this.state;
-    callDialogSelectUser(projectId, users => {
+    this.callDialogSelectUser(projectId, users => {
       let promise = null;
 
       // oa 交接
@@ -244,7 +248,7 @@ export default class Detail extends React.Component {
       return alert(_l('请选择要交接的条目'), 2);
     }
 
-    callDialogSelectUser(projectId, users => {
+    this.callDialogSelectUser(projectId, users => {
       let promise = null;
 
       if (currentType === TYPES.OA) {
@@ -742,7 +746,7 @@ export default class Detail extends React.Component {
               type="primary"
               shape="round"
               onClick={() => {
-                callDialogSelectUser(projectId, users => {
+                this.callDialogSelectUser(projectId, users => {
                   TransferController.transferAllOneClick({
                     oldAccountId: this.props.user.accountId,
                     toAccountId: users[0].accountId,
@@ -776,3 +780,5 @@ export default class Detail extends React.Component {
     );
   }
 }
+
+export default withOpeners(Detail, { openDialogSelectUser: useDialogSelectUser });

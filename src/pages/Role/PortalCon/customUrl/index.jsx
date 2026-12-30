@@ -84,7 +84,8 @@ const WrapDetail = styled.div`
   }
 `;
 
-function Setting(props) {
+function SettingContent(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const { show, closeSet, appId } = props;
   const requestPending = useRef(false);
   const [{ customLink, editData, list, roleList }, setState] = useSetState({
@@ -139,16 +140,8 @@ function Setting(props) {
   };
 
   return (
-    <Drawer
-      size={640}
-      onClose={() => closeSet()}
-      mask={{ enabled: true, closable: true }}
-      rootClassName=""
-      placement="right"
-      open={show}
-      closable={false}
-      styles={{ body: { padding: 0 } }}
-    >
+    <>
+      {contextHolder}
       {show ? (
         <Wrap className={'flexColumn h100 Relative'}>
           <div className="header">
@@ -186,7 +179,7 @@ function Setting(props) {
                       type="trash"
                       className="Hand Font18 delete"
                       onClick={() => {
-                        Modal.confirm({
+                        modal.confirm({
                           okButtonProps: {
                             danger: true,
                           },
@@ -368,8 +361,24 @@ function Setting(props) {
           </WrapDetail>
         </Modal>
       )}
-    </Drawer>
+    </>
   );
 }
 
-export default Setting;
+export default function Setting(props) {
+  const { show, closeSet } = props;
+  return (
+    <Drawer
+      size={640}
+      onClose={() => closeSet()}
+      mask={{ enabled: true, closable: true }}
+      rootClassName=""
+      placement="right"
+      open={show}
+      closable={false}
+      styles={{ body: { padding: 0 } }}
+    >
+      <SettingContent {...props} />
+    </Drawer>
+  );
+}

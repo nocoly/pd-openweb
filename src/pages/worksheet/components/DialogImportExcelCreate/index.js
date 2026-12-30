@@ -43,6 +43,9 @@ class DialogImportExcelCreate extends Component {
   }
   componentDidMount() {
     this.props.changeDialogUploadVisible(true);
+    if (this.props.initialFile) {
+      this.fileUploaded(this.props.initialFile);
+    }
   }
   componentWillUnmount() {
     this.props.onCancel();
@@ -467,6 +470,7 @@ class DialogImportExcelCreate extends Component {
     return (
       <Fragment>
         <DialogUpload
+          initialFile={this.props.initialFile}
           visible={dialogUploadVisible}
           onCancel={this.cancelDialogUpload}
           fileUploaded={this.fileUploaded}

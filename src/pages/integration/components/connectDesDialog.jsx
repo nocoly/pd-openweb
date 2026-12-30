@@ -5,6 +5,7 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Input, Modal } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import AvatorInfo from 'src/components/UserInfoComponents/AvatorInfo.jsx';
 
 const Wrap = styled.div`
@@ -84,7 +85,35 @@ const WrapAvatorInfo = styled.div`
 const CONNECT_NAME_MAX_LENGTH = 50;
 const CONNECT_EXPLAIN_MAX_LENGTH = 1000;
 
+function ConnectAvatarDialog({ visible, iconName, onAvatarChange, onClose }) {
+  return (
+    <Modal
+      open={visible}
+      width={980}
+      title={_l('Logo')}
+      footer={null}
+      keyboard
+      wrapClassName="uploadAvatorDialogId_container"
+      onCancel={onClose}
+    >
+      {_l('支持.png、.jpg图片格式，不小于80*80px')}
+      <WrapAvatorInfo>
+        <AvatorInfo
+          editAvatar={onAvatarChange}
+          from="integration"
+          label={_l('点击这里上传图片')}
+          avatar={(iconName || ' ').split('imageView2')[0]}
+          closeDialog={onClose}
+          defaultType
+          cropRadius={100}
+        />
+      </WrapAvatorInfo>
+    </Modal>
+  );
+}
+
 function ConnectDesDia(props) {
+  const { open: openAvatarDialog, holder: avatarDialogHolder } = useFunctionWrapComponent(ConnectAvatarDialog);
   const [{ iconName, name, explain }, setState] = useSetState({
     iconName: _.get(props, ['data', 'iconName']),
     name: _.get(props, ['data', 'name']),
@@ -94,36 +123,15 @@ function ConnectDesDia(props) {
 
   //编辑详细资料
   const handleUploadImg = () => {
-    const modal = Modal.confirm({
-      width: 980,
-      title: 'Logo',
-      footer: null,
-      wrapClassName: 'uploadAvatorDialogId_container',
-      content: (
-        <>
-          {_l('支持.png、.jpg图片格式，不小于80*80px')}
-          <WrapAvatorInfo>
-            <AvatorInfo
-              editAvatar={res => {
-                setState({
-                  iconName: res.url,
-                });
-              }}
-              from="integration"
-              label={_l('点击这里上传图片')}
-              avatar={(iconName || ' ').split('imageView2')[0]}
-              closeDialog={() => modal.destroy()}
-              defaultType
-              cropRadius={100}
-            />
-          </WrapAvatorInfo>
-        </>
-      ),
+    openAvatarDialog({
+      iconName,
+      onAvatarChange: res => setState({ iconName: res.url }),
     });
   };
 
   return (
     <Wrap className="">
+      {avatarDialogHolder}
       <h5 className="textPrimary Font17 Bold">{_l('基础信息设置')}</h5>
       <p className="title pTop3">Logo</p>
       {iconName ? (

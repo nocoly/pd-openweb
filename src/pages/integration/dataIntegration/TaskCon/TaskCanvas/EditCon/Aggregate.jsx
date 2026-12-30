@@ -15,17 +15,22 @@ import { WrapL } from './style';
 
 export default function Aggregate(props) {
   const { onUpdate } = props;
-  const [{ groupFields, info, showChangeName, aggregateFields, preFields, key, item, popupVisible }, setState] =
-    useSetState({
-      groupFields: [],
-      aggregateFields: [],
-      showChangeName: false,
-      info: {},
-      preFields: [],
-      key: '',
-      item: null,
-      popupVisible: false,
-    });
+  const [
+    { groupFields, info, showChangeName, aggregateFields, aggregateFieldKeys, preFields, key, item, popupVisible },
+    setState,
+  ] = useSetState({
+    groupFields: [],
+    aggregateFields: [],
+    aggregateFieldKeys: [],
+    pendingAggregateChanges: [],
+    currentNodeId: null,
+    showChangeName: false,
+    info: {},
+    preFields: [],
+    key: '',
+    item: null,
+    popupVisible: false,
+  });
   useEffect(() => {
     const { list = [], node = {} } = props;
     const preNode = list.filter(o => o.pathIds.length > 0 && o.pathIds[0].toDt.nodeId === node.nodeId)[0];
@@ -36,14 +41,58 @@ export default function Aggregate(props) {
       });
     const { groupFields = [], aggregateFields = [] } = _.get(props.node, ['nodeConfig', 'config']) || {};
     // 汇总统计字段列表，数据结构大部分和fields一样，只新增了一个aggFuncType属性
-    setState({
-      groupFields: groupFields || [],
-      aggregateFields: aggregateFields || [],
-      preFields,
+    setState(previous => {
+      const sameNode = previous.currentNodeId === node.nodeId;
+      const pendingIndex = sameNode
+        ? _.findLastIndex(previous.pendingAggregateChanges, change => _.isEqual(change.fields, aggregateFields || []))
+        : -1;
+      const sameFields = sameNode && _.isEqual(previous.aggregateFields, aggregateFields || []);
+      const matchingChange = previous.pendingAggregateChanges[pendingIndex];
+      // 并发删除相同内容时，不复用无法确定归属的旧行身份。
+      const ambiguousIdentity =
+        matchingChange &&
+        previous.pendingAggregateChanges.some(
+          change => _.isEqual(change.fields, aggregateFields || []) && !_.isEqual(change.keys, matchingChange.keys),
+        );
+
+      return {
+        currentNodeId: node.nodeId,
+        aggregateFieldKeys:
+          matchingChange && !ambiguousIdentity
+            ? matchingChange.keys
+            : sameFields
+              ? previous.aggregateFieldKeys
+              : (aggregateFields || []).map(() => _.uniqueId('aggregate-field-')),
+        pendingAggregateChanges:
+          pendingIndex >= 0
+            ? previous.pendingAggregateChanges.filter((change, index) =>
+                ambiguousIdentity ? !_.isEqual(change.fields, aggregateFields || []) : index !== pendingIndex,
+              )
+            : sameFields
+              ? previous.pendingAggregateChanges
+              : [],
+        groupFields: groupFields || [],
+        aggregateFields: aggregateFields || [],
+        preFields,
+      };
     });
   }, [props]);
 
   const setData = options => {
+    if (options.aggregateFields) {
+      const keys = options.aggregateFields.map((field, index) => {
+        const previousIndex = aggregateFields.indexOf(field);
+        return previousIndex >= 0
+          ? aggregateFieldKeys[previousIndex]
+          : options.aggregateFields.length === aggregateFields.length
+            ? aggregateFieldKeys[index]
+            : _.uniqueId('aggregate-field-');
+      });
+      setState(previous => ({
+        pendingAggregateChanges: previous.pendingAggregateChanges.concat({ fields: options.aggregateFields, keys }),
+      }));
+    }
+
     onUpdate({
       ...props.node,
       nodeConfig: {
@@ -70,7 +119,7 @@ export default function Aggregate(props) {
       <div className="groupCon">
         {groupFields.map((o, item) => {
           return (
-            <span className="itemOp mTop12 flexRow alignItemsCenter">
+            <span key={o.id} className="itemOp mTop12 flexRow alignItemsCenter">
               {!preFields.find(it => it.id === o.id) ? (
                 <React.Fragment>
                   <span className="Red">{_l('字段已删除')}</span>
@@ -161,7 +210,7 @@ export default function Aggregate(props) {
         {aggregateFields.map((o, item) => {
           let str = getAggData(o).text;
           return (
-            <span className="itemOp mTop12">
+            <span key={aggregateFieldKeys[item]} className="itemOp mTop12">
               {!preFields.find(it => it.id === o.id) && !o.isRowsCount ? (
                 <React.Fragment>
                   <span className="Red">{_l('字段已删除')}</span>

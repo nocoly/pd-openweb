@@ -5,17 +5,20 @@ import _ from 'lodash';
 import { Icon, SvgIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import DeletedSourceMessage from 'src/components/AppSandbox/environment/DeletedSourceMessage';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import FilterDialog from 'src/pages/widgetConfig/widgetSetting/components/FilterData/FilterDialog';
 import FilterItemTexts from 'src/pages/widgetConfig/widgetSetting/components/FilterData/FilterItemTexts';
 import SelectWorksheet from 'src/pages/worksheet/components/SelectWorksheet/SelectWorksheet.jsx';
 import { getTranslateInfo } from 'src/utils/services/app';
-import { getSyncLicenseInfo } from 'src/utils/services/project';
+import { getCurrentProject, getSyncLicenseInfo } from 'src/utils/services/project';
 import { DEFAULT_COLORS } from '../config';
 import { getAllSourceList, getNodeInfo } from '../util';
 import { filterForFilterDialog, getSourceMaxCountByVersion, sourceIsMax, updateConfig } from '../util';
 import { WrapSelectCon, WrapWorksheet } from './style';
 
 export default function SourceCon(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { projectId, appId, getWorksheets, onChange, onChangeByInit = () => {} } = props;
   const [{ filterVisible, filterVisibleId, hideIds, isChange }, setState] = useSetState({
     filterVisible: false,
@@ -175,7 +178,7 @@ export default function SourceCon(props) {
           const filters = _.get(o, 'filterConfig.items') || [];
           const canChange = (sourceTablesData.length === 1 || !o.workSheetId) && !o.isRelative;
           return (
-            <React.Fragment>
+            <React.Fragment key={o.isRelative ? `relative-${o.dataSource}` : `worksheet-${o.workSheetId || 'empty'}`}>
               <div className="topCon" onClick={e => e.stopPropagation()} />
               <WrapWorksheet
                 className={cx('Relative hoverBoxShadow', {
@@ -200,6 +203,7 @@ export default function SourceCon(props) {
                   <FilterItemTexts
                     className={'filterConByWorksheet mTop0'}
                     data={{}}
+                    dateDisplayOptions={{ dateFormat: getCurrentProject(projectId).dateFormat }}
                     filters={filters}
                     loading={false}
                     globalSheetInfo={{
@@ -257,7 +261,7 @@ export default function SourceCon(props) {
                   onClick={e => {
                     if (!canAdd) {
                       e.stopPropagation();
-                      sourceIsMax(projectId);
+                      sourceIsMax(projectId, buriedUpgradeVersionDialog);
                       return;
                     }
 
@@ -425,6 +429,7 @@ export default function SourceCon(props) {
 
   return (
     <div>
+      {buriedUpgradeVersionHolder}
       {renderSelectWorksheet()}
       {renderFilterDialog()}
     </div>

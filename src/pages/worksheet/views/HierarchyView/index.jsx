@@ -104,6 +104,7 @@ function Hierarchy(props) {
     recordInfoId,
     navGroupFilters,
     mobileViewType,
+    isPortalBottomNav,
     refreshSheet,
     sheetButtons,
     printList,
@@ -700,10 +701,12 @@ function Hierarchy(props) {
           updateSearchRecord={props.updateSearchRecord}
           view={view}
           mobileViewType={mobileViewType}
+          isPortalBottomNav={isPortalBottomNav}
           hierarchyTopLevelDataCount={hierarchyTopLevelDataCount}
+          customButtons={browserIsMobile() ? props.mobileQuickFilterElement : undefined}
         />
       )}
-      {renderContent()}
+      {browserIsMobile() && props.mobileEmptyState ? props.mobileEmptyState : renderContent()}
       {createRecordVisible && (
         <NewRecord
           showFillNext
@@ -734,6 +737,10 @@ const ConnectedHierarchyView = connect(
     ..._.get(state.sheet, 'hierarchyView'),
     searchData: getSearchData(state.sheet),
     mobileViewType: _.get(state.mobile, ['base', 'type']),
+    isPortalBottomNav:
+      md.global.Account.isPortal &&
+      _.get(state.mobile, ['appDetail', 'detail', 'appNaviStyle']) === 2 &&
+      location.href.includes('mobile/app'),
   }),
   dispatch =>
     bindActionCreators({ ...hierarchyActions, ...viewActions, updateWorksheetControls, updateWorksheetInfo }, dispatch),

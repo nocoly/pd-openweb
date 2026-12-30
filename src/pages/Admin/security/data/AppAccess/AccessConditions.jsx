@@ -38,6 +38,8 @@ export default function AccessConditions(props) {
   const [hearderRule, setHearderRule] = useState([{ index: 0, key: '', value: '' }]);
   const [addressRule, setAdressRule] = useState([]);
   const [clientRule, setDeviceList] = useState([]);
+  const [headerKeys, setHeaderKeys] = useState(() => [_.uniqueId('access-header-')]);
+  const [addressKeys, setAddressKeys] = useState([]);
 
   const addRequestHeader = () => {
     if (hearderRule.length >= 10) {
@@ -46,10 +48,12 @@ export default function AccessConditions(props) {
     }
 
     setHearderRule([...hearderRule, { index: hearderRule.length + 1, key: '', value: '' }]);
+    setHeaderKeys([...headerKeys, _.uniqueId('access-header-')]);
   };
 
   const addDomain = () => {
     setAdressRule([...addressRule, '']);
+    setAddressKeys([...addressKeys, _.uniqueId('access-address-')]);
   };
 
   useEffect(() => {
@@ -72,7 +76,9 @@ export default function AccessConditions(props) {
     setAccessPass(actionRecord.accessPass ? 1 : 0);
     setIpRule(actionRecord.ipRule || []);
     setHearderRule(actionRecord.hearderRule);
+    setHeaderKeys((actionRecord.hearderRule || []).map(() => _.uniqueId('access-header-')));
     setAdressRule(actionRecord.addressRule);
+    setAddressKeys((actionRecord.addressRule || []).map(() => _.uniqueId('access-address-')));
     setDeviceList(actionRecord.clientRule);
   }, [actionRecord]);
 
@@ -116,8 +122,8 @@ export default function AccessConditions(props) {
       case 1:
         return (
           <Fragment>
-            {hearderRule.map(item => (
-              <div className="flexRow alignItemsCenter mBottom8">
+            {hearderRule.map((item, index) => (
+              <div key={headerKeys[index]} className="flexRow alignItemsCenter mBottom8">
                 <Input
                   className="keyInput mRight8"
                   placeholder={_l('Key')}
@@ -136,7 +142,10 @@ export default function AccessConditions(props) {
                 {hearderRule.length > 1 && (
                   <span
                     className="delete mLeft8 Hand"
-                    onClick={() => setHearderRule(hearderRule.filter(v => v.index !== item.index))}
+                    onClick={() => {
+                      setHearderRule(hearderRule.filter(v => v.index !== item.index));
+                      setHeaderKeys(headerKeys.filter((v, i) => hearderRule[i].index !== item.index));
+                    }}
                   >
                     <Icon icon="delete1" />
                   </span>
@@ -153,7 +162,7 @@ export default function AccessConditions(props) {
         return (
           <Fragment>
             {addressRule.map((item, index) => (
-              <div className="flexRow alignItemsCenter mBottom8">
+              <div key={addressKeys[index]} className="flexRow alignItemsCenter mBottom8">
                 <Input
                   className="flex"
                   value={item}
@@ -162,7 +171,10 @@ export default function AccessConditions(props) {
                 {addressRule.length > 1 && (
                   <span
                     className="delete mLeft8 Hand"
-                    onClick={() => setAdressRule(addressRule.filter((v, i) => index !== i))}
+                    onClick={() => {
+                      setAdressRule(addressRule.filter((v, i) => index !== i));
+                      setAddressKeys(addressKeys.filter((v, i) => index !== i));
+                    }}
                   >
                     <Icon icon="delete1" />
                   </span>
@@ -227,6 +239,8 @@ export default function AccessConditions(props) {
             },
           ]);
           setAdressRule(['']);
+          setHeaderKeys([_.uniqueId('access-header-')]);
+          setAddressKeys([_.uniqueId('access-address-')]);
           setDeviceList([]);
         }}
       />

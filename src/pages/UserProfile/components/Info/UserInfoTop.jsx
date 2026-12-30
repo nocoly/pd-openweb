@@ -8,6 +8,7 @@ import useEnlargeImage from 'ming-ui/components/UserCard/EnlargeImage';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import userAjax from 'src/api/user.js';
 import * as actions from 'src/pages/chat/redux/actions';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { getAccountPersonalUrl } from 'src/utils/platform/navigation/path';
 
 const InfoTopWrap = styled.div`
@@ -88,14 +89,16 @@ let InfoTop = class InfoTop extends React.PureComponent {
             </a>
           ) : (
             <React.Fragment>
-              <div className="Left">
-                <a href="javascript:void(0);" className="NoUnderline">
-                  <span className="TxtMiddle icon-replyto Font18 colorPrimaryLight" title={_l('发送私信')} />
-                  <span className="TxtMiddle Font12 colorPrimaryLight pLeft5" onClick={sendMessage}>
-                    {_l('发送私信')}
-                  </span>
-                </a>
-              </div>
+              {!isSandboxEnvironment() && (
+                <div className="Left">
+                  <a href="javascript:void(0);" className="NoUnderline">
+                    <span className="TxtMiddle icon-replyto Font18 colorPrimaryLight" title={_l('发送私信')} />
+                    <span className="TxtMiddle Font12 colorPrimaryLight pLeft5" onClick={sendMessage}>
+                      {_l('发送私信')}
+                    </span>
+                  </a>
+                </div>
+              )}
               <div className="Left">
                 <a href={`mailto:${userInfo.email}`} className="NoUnderline">
                   <span className="mLeft30 TxtMiddle icon-message Font18 colorPrimaryLight" title={_l('发送 E-mail')} />

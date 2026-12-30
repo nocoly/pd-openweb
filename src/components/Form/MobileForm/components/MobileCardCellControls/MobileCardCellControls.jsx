@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import MobileCardCellControl, { getCardCellControl, shouldShowCardMultipleValue } from './MobileCardCellControl';
+import MobileCardCellControl, { getCardCellControl } from './MobileCardCellControl';
 
 const MobileCardCellControlsWrap = styled.div`
   ${props => (props.$colNuber === 2 ? ' display: grid;grid-template-columns: 1fr 1fr;grid-column-gap: 4px;' : '')}
@@ -15,17 +15,18 @@ export default function MobileCardCellControls(props) {
   return (
     <MobileCardCellControlsWrap $colNuber={colNuber} className={className}>
       {controls.map(c => {
+        const control = getCardCellControl(c, !!props.showMultipleValue);
         return (
           <MobileCardCellControl
             {...props}
             cellCellWrapClassName={`pBottom12 ${c.className ? c.className : ''}`}
             key={c.controlId}
-            control={getCardCellControl(c)}
+            control={control}
             inheritCardStyle={inheritCardStyle}
             controlTitleStyle={controlTitleStyle}
             controlValueStyle={controlValueStyle}
-            showMultipleValue={props.showMultipleValue && shouldShowCardMultipleValue(c)}
-            canedit={c.canEdit}
+            expanded={!!props.showMultipleValue}
+            canedit={control.canEdit}
             updateCell={c.updateCell ? data => c.updateCell({ ...data, row }) : undefined}
           />
         );

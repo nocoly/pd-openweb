@@ -2,6 +2,7 @@ import React, { Component, lazy, Suspense } from 'react';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import Steps from 'src/pages/workflow/components/ExecDialog/Steps';
+import { getCurrentFlowNodeIds } from 'src/pages/workflow/components/ExecDialog/utils';
 
 const MobileFlowChart = lazy(() =>
   import('src/pages/workflow/components/FlowChart').then(module => ({ default: module.MobileFlowChart })),
@@ -50,6 +51,8 @@ class WorkflowStepItem extends Component {
               appId={appId}
               processId={processId}
               instanceId={currentWork.instanceId}
+              currentNodeIds={getCurrentFlowNodeIds(instance)}
+              works={works}
               onClose={() => this.setState({ visible: false })}
             />
           </Suspense>

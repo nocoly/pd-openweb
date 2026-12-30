@@ -14,6 +14,7 @@ import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { emitter } from 'src/utils/platform/browser/dom';
 import charts from '../Charts';
+import { getTreemapConfig } from '../Charts/TreemapChart/config';
 import { WithoutData } from '../components/ChartStatus';
 
 const Con = styled.div`
@@ -56,6 +57,28 @@ const Con = styled.div`
     }
   }
 `;
+
+// headerRight 在 SingleView 的 Provider 内渲染，直接订阅其工作表权限。
+const OriginalDataExportButton = connect(state => ({
+  sheetSwitchPermit: state.sheet.sheetSwitchPermit,
+}))(function OriginalDataExportButton({ sheetSwitchPermit, viewId }) {
+  if (!isOpenPermit(permitList.export, sheetSwitchPermit, viewId)) {
+    return null;
+  }
+
+  return (
+    <Icon
+      icon="download"
+      className="Font22 textTertiary pointer mLeft12 hoverHighlight"
+      onClick={() => {
+        emitter.emit('EXPORT_CURRENT_VIEW_AS_EXCEL', {
+          allowExportStatistics: false,
+        });
+      }}
+    />
+  );
+});
+
 let ChartSheet = class ChartSheet extends Component {
   constructor(props) {
     super(props);
@@ -108,6 +131,15 @@ let ChartSheet = class ChartSheet extends Component {
     }
 
     const match = base.match || {};
+
+    if (currentReport.reportType === reportTypes.TreemapChart) {
+      const treemapMatch = match[reportData?.xaxes?.cid || currentReport.xaxes?.cid];
+
+      if (Array.isArray(treemapMatch?.$in) || Array.isArray(treemapMatch?.$nin)) {
+        return getTreemapConfig(currentReport.treemap || reportData?.treemap).otherName.trim() || _l('其他');
+      }
+    }
+
     const { lines = [], columns = [], valueMap = {} } = isPivotTable ? reportData : tableData;
     const linesNames = lines
       .map(item => {
@@ -178,7 +210,6 @@ let ChartSheet = class ChartSheet extends Component {
       viewId,
     });
 
-    const showExport = isOpenPermit(permitList.export, worksheetInfo.switches, viewId);
     return (
       <div className="valignWrapper">
         {base.reportSingleCacheId && <div className="actionDivider" />}
@@ -191,21 +222,9 @@ let ChartSheet = class ChartSheet extends Component {
             />
           </Tooltip>
         )}
-        {appType === 1 &&
-          base.reportSingleCacheId &&
-          !reportSingleCacheLoading &&
-          showExport &&
-          !window.publicAppAuthorization && (
-            <Icon
-              icon="download"
-              className="Font22 textTertiary pointer mLeft12 hoverHighlight"
-              onClick={() => {
-                emitter.emit('EXPORT_CURRENT_VIEW_AS_EXCEL', {
-                  allowExportStatistics: false,
-                });
-              }}
-            />
-          )}
+        {appType === 1 && base.reportSingleCacheId && !reportSingleCacheLoading && !window.publicAppAuthorization && (
+          <OriginalDataExportButton viewId={viewId} />
+        )}
         <Icon
           icon="close"
           className="Font22 textTertiary pointer mLeft12 hoverHighlight"
@@ -233,10 +252,7 @@ let ChartSheet = class ChartSheet extends Component {
     const isPublicShareChart = location.href.includes('public/chart');
     const isPublicSharePage = _.get(window, 'shareState.shareId') || window.shareAuthor;
 
-    if (
-      (_.isEmpty(tableData) && this.isRequestTableData) ||
-      (!_.isEmpty(base.match) && _.isEmpty(base.reportSingleCacheId))
-    ) {
+    if (!base.reportSingleCacheId && ((_.isEmpty(tableData) && this.isRequestTableData) || !_.isEmpty(base.match))) {
       return <LoadDiv />;
     }
 
@@ -251,7 +267,7 @@ let ChartSheet = class ChartSheet extends Component {
           showHeader={true}
           allowOpenRecord={appType === 1}
           appId={base.apkId}
-          worksheetId={worksheetInfo.worksheetId}
+          worksheetId={currentReport.appId || base.sheetId || worksheetInfo.worksheetId}
           viewId={filter.viewId}
           chartId={base.reportSingleCacheId}
           showControlIds={displaySetup.showControlIds}
@@ -267,7 +283,13 @@ let ChartSheet = class ChartSheet extends Component {
         <Fragment>
           {this.renderHeader()}
           <Chart
-            isViewOriginalData={!settingVisible && !isPublicShareChart && !isPublicSharePage}
+            isViewOriginalData={
+              (currentReport.reportType !== reportTypes.SankeyChart ||
+                Boolean(currentReport.displaySetup?.showRowList)) &&
+              !settingVisible &&
+              !isPublicShareChart &&
+              !isPublicSharePage
+            }
             requestOriginalData={this.props.requestOriginalData}
             reportData={tableData}
           />

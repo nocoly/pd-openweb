@@ -24,6 +24,21 @@ const TabCon = styled.div`
   }
   &.fixedTabs {
     z-index: 999;
+    /* 固定页签隐藏时无法测量位置，蓝线直接跟随选中的标签。 */
+    .adm-tabs-tab-line {
+      display: none;
+    }
+    .adm-tabs-tab-active::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: 2px;
+      width: var(--fixed-active-line-width, 30px);
+      height: var(--active-line-height);
+      border-radius: var(--active-line-border-radius);
+      background-color: var(--active-line-color);
+      transform: translateX(-50%);
+    }
     &.top {
       top: 49px;
     }
@@ -147,25 +162,14 @@ const getCount = (control = {}) => {
 
   const data = _.isArray(value) ? value : value ? JSON.parse(value) : [];
 
-  if (_.isArray(data)) return data.length;
+  if (_.isArray(data)) {
+    // 关联字段只保存已加载记录的展示值，页签数量应使用增删后的总数。
+    const count = control.type === 29 ? _.get(data, '0.count') : undefined;
+    return _.isFinite(count) ? count : data.length;
+  }
+
+  if (_.isNumber(data)) return data;
 };
-
-const tabCountCache = new Map();
-
-const StableTabCount = memo(function StableTabCount({ cacheKey, count }) {
-  const cachedCount = tabCountCache.get(cacheKey);
-  const hasCount = !_.isUndefined(count) && count !== null && count !== '';
-
-  useEffect(() => {
-    if (hasCount) {
-      tabCountCache.set(cacheKey, count);
-    }
-  }, [cacheKey, count, hasCount]);
-
-  const displayCount = hasCount ? count : cachedCount;
-
-  return displayCount ? <span className="count bold">{`(${displayCount})`}</span> : null;
-});
 
 function MobileWidgetSection(props) {
   const {
@@ -187,6 +191,7 @@ function MobileWidgetSection(props) {
     errorItemsMap,
     loadMoreRelateCards,
     mobileApprovalRecordInfo = {},
+    renderAsRecordInfo,
     setActiveTabControlId = () => {},
     renderForm = () => {},
     renderVerifyCode,
@@ -298,8 +303,8 @@ function MobileWidgetSection(props) {
                     <TabIcon control={tab} widgetStyle={widgetStyle} activeTabControlId={activeTabControlId} />
                     {tab.controlName}
                   </span>
-                  {_.get(tab, 'advancedSetting.showcount') !== '1' && tab.type === 29 ? (
-                    <StableTabCount cacheKey={`${recordId || ''}:${tab.controlId}`} count={count} />
+                  {_.get(tab, 'advancedSetting.showcount') !== '1' && tab.type === 29 && !!count ? (
+                    <span className="count bold">{`(${count})`}</span>
                   ) : (
                     ''
                   )}
@@ -329,7 +334,12 @@ function MobileWidgetSection(props) {
       return (
         <div className="flex">
           {desc && <div className="mTop16 mBottom16 pLeft20 pRight20 textTertiary">{desc}</div>}
-          <div className="customMobileFormContainer pBottom60 mTop8">
+          <div
+            className={cx('customMobileFormContainer pBottom60 mTop8', {
+              recordInlineEditMode: renderAsRecordInfo,
+            })}
+          >
+            {/* 验证码使用本次渲染的回调。 */}
             {renderForm(activeControl.child, errorItemsMap, renderVerifyCode)}
           </div>
         </div>
@@ -374,7 +384,8 @@ function MobileWidgetSection(props) {
             worksheetId={worksheetId}
             appId={appId}
             from={from}
-            flag={newFlag}
+            // 保存或取消编辑时也要重置关联增删状态，不能只响应页签切换。
+            flag={`${flag}-${newFlag}`}
             recordId={recordId}
             widgetStyle={widgetStyle}
             formData={data}
@@ -384,6 +395,7 @@ function MobileWidgetSection(props) {
               onChange(value, cid, activeControl);
             }}
             loadMoreRelateCards={loadMoreRelateCards}
+            relationEditBlocked={relationActionData.editBlocked}
             relationActionRows={relationActionData.rows}
             relationActionCount={relationActionData.count}
             relationActionControlId={relationActionData.controlId}
@@ -457,6 +469,7 @@ MobileWidgetSection.propTypes = {
   data: PropTypes.array, // formData
   errorItemsMap: PropTypes.object,
   loadMoreRelateCards: PropTypes.bool, // 分页加载关联记录
+  renderAsRecordInfo: PropTypes.bool,
   setActiveTabControlId: PropTypes.func,
   renderForm: PropTypes.func,
   renderVerifyCode: PropTypes.func,

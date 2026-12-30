@@ -1,14 +1,28 @@
-import React, { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  Fragment,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { SortableList } from 'ming-ui';
+import { useMobileConfirmPopup } from 'ming-ui/antd-mobile-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import attachmentApi from 'src/api/attachment';
 import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
 import { openControlAttachmentInNewTab } from 'worksheet/controllers/record';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
+import { useShareAttachment } from 'src/components/shareAttachment/shareAttachment';
 import { isWpsPreview } from 'src/pages/kc/utils';
 import { formatFileSize } from 'src/utils/core/file';
+import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import RegExpValidator from 'src/utils/domain/validation/expression';
@@ -127,18 +141,10 @@ const renderSortableItem = props => {
   return <FileComponent {...props} data={data} {...fileProps} isMobile={isMobile} />;
 };
 
-const SortableListWrap = props => {
-  const {
-    list,
-    className,
-    smallSize,
-    style,
-    ref,
-    isListCard,
-    canDrag,
-    temporaryAttachments = [],
-    ...otherProps
-  } = props;
+const SortableListWrap = forwardRef(function SortableListWrap(props, ref) {
+  const { list, className, smallSize, style, isListCard, canDrag, temporaryAttachments = [], ...otherProps } = props;
+  const containerRef = useRef(null);
+  useImperativeHandle(ref, () => ({ getContainer: () => containerRef.current }), []);
   let waitingAttachments = [];
 
   if (isMobile) {
@@ -159,7 +165,7 @@ const SortableListWrap = props => {
   return (
     <div
       style={style}
-      ref={ref}
+      ref={containerRef}
       className={cx('overflowHidden', { mTop8: !['3'].includes(showType), hide: !list.length })}
     >
       <div className={cx(className, 'attachmentFilesWrap', showTypes[showType], { mobile: isMobile, smallSize })}>
@@ -182,9 +188,11 @@ const SortableListWrap = props => {
       </div>
     </div>
   );
-};
+});
 
 const Files = props => {
+  const { open: openShareAttachment, holder: shareAttachmentHolder } = useShareAttachment();
+  const { open: openDeleteConfirm, holder: deleteConfirmHolder } = useMobileConfirmPopup();
   const {
     className,
     controlId,
@@ -197,11 +205,15 @@ const Files = props => {
     customButton = {},
     workId,
     instanceId,
+    confirmBeforeDelete,
     ...otherProps
   } = props;
-  const { attachmentData, onChangeAttachmentData } = props;
-  const { knowledgeAtts, onChangeKnowledgeAtts } = props;
-  const { attachments, onChangeAttachments, from } = props;
+  const { attachmentData, knowledgeAtts, attachments, from, onChangeAttachmentData, onChangeAttachments } = props;
+  const latestProps = useRef(props);
+
+  useLayoutEffect(() => {
+    latestProps.current = props;
+  });
   const allAttachments = useMemo(() => {
     return sortFiles(
       attachments
@@ -212,10 +224,12 @@ const Files = props => {
   }, [attachments, knowledgeAtts, attachmentData]);
   const [sortAllAttachments, setSortAllAttachments] = useState(allAttachments);
   const [viewMoreVisible, setViewMoreVisible] = useState(false);
-  const [viewMore, setViewMore] = useState(props.viewMore);
+  const [collapsed, setCollapsed] = useState(true);
+  const viewMore = props.viewMore && collapsed;
   const [smallSize, setSmallSize] = useState(false);
   const [wpsEditUrls, setWpsEditUrls] = useState({});
-  const { recordBaseInfo = {}, openPreviewAttachments = previewAttachments } = useContext(RecordInfoContext) || props;
+  const { recordBaseInfo = {} } = useContext(RecordInfoContext) || props;
+  const { openPreviewAttachments } = props;
   const attachmentContext = {
     worksheetId: recordBaseInfo.worksheetId,
     recordId: recordBaseInfo.recordId,
@@ -242,42 +256,44 @@ const Files = props => {
     ) === WIDGETS_TO_API_TYPE_ENUM.SUB_LIST;
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setSortAllAttachments(allAttachments);
+    const frame = requestAnimationFrame(() => setSortAllAttachments(allAttachments));
+    return () => cancelAnimationFrame(frame);
+  }, [allAttachments]);
 
+  useEffect(() => {
+    const filesElement = ref.current?.getContainer()?.querySelector('.attachmentFilesWrap');
+
+    const updateLayout = () => {
       if (isLargeImageCard) {
-        const imageAttachments = allAttachments.filter(filterImageAttachments);
+        const imageAttachments = sortAllAttachments.filter(filterImageAttachments);
+        setViewMoreVisible(!!props.viewMore && imageAttachments.length > showLineCount);
+      } else if (filesElement) {
+        const { clientHeight, clientWidth } = filesElement;
+        setViewMoreVisible(!!props.viewMore && clientHeight > heights[showType] * showLineCount);
 
-        if (props.viewMore && imageAttachments.length > showLineCount) {
-          setViewMoreVisible(true);
+        if (!isMobile && clientWidth && ['1'].includes(showType)) {
+          setSmallSize(clientWidth <= 160);
         }
-      } else {
-        const current = _.get(ref, 'current') || {};
 
-        if (_.isFunction(current.getContainer) && current.getContainer()) {
-          const el = current.getContainer();
-          const { clientHeight, clientWidth } = el.querySelector('.attachmentFilesWrap');
-
-          if (props.viewMore) {
-            setViewMore(true);
-            setViewMoreVisible(clientHeight > el.clientHeight);
-          }
-
-          if (!isMobile && clientWidth && ['1'].includes(showType)) {
-            setSmallSize(clientWidth <= 160);
-          }
-
-          if (!isMobile && clientWidth && ['2', '3'].includes(showType)) {
-            setSmallSize(clientWidth <= 300);
-          }
-        } else {
-          props.viewMore && setViewMore(false);
+        if (!isMobile && clientWidth && ['2', '3'].includes(showType)) {
+          setSmallSize(clientWidth <= 300);
         }
       }
-    });
+    };
 
-    return () => cancelAnimationFrame(frame);
-  }, [allAttachments, flag, isLargeImageCard, props.viewMore, showLineCount, showType]);
+    const frame = requestAnimationFrame(updateLayout);
+    const observer =
+      props.viewMore && !isLargeImageCard && filesElement && window.ResizeObserver
+        ? new ResizeObserver(updateLayout)
+        : null;
+
+    // 列表可能在首次测量后才完成布局，监听内层列表高度以重新判断溢出。
+    observer?.observe(filesElement);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [sortAllAttachments, flag, isLargeImageCard, props.viewMore, showLineCount, showType]);
 
   useEffect(() => {
     return () => {
@@ -287,23 +303,47 @@ const Files = props => {
     };
   });
 
+  const confirmDelete = onDelete => {
+    if (confirmBeforeDelete) {
+      openDeleteConfirm({
+        title: _l('确认删除此附件？'),
+        confirmText: _l('删除'),
+        confirmType: 'delete',
+        closeOnMaskClick: true,
+        closeFnName: 'onConfirm',
+        onConfirm: onDelete,
+      });
+    } else {
+      onDelete();
+    }
+  };
+
   // 删除明道云附件
   const handleDeleteMDFile = data => {
-    const files = attachmentData.filter(item => (item.fileID || item.fileId) !== data.fileID);
-    onChangeAttachmentData(files);
+    confirmDelete(() => {
+      const { attachmentData, onChangeAttachmentData } = latestProps.current;
+      const files = attachmentData.filter(item => (item.fileID || item.fileId) !== data.fileID);
+      onChangeAttachmentData(files);
+    });
   };
 
   // 删除未保存的知识附件
   const handleDeleteKCFile = data => {
-    const files = knowledgeAtts.filter(item => item.refId !== data.refId);
-    onChangeKnowledgeAtts(files);
+    confirmDelete(() => {
+      const { knowledgeAtts, onChangeKnowledgeAtts } = latestProps.current;
+      const files = knowledgeAtts.filter(item => item.refId !== data.refId);
+      onChangeKnowledgeAtts(files);
+    });
   };
 
   // 删除未保存的七牛云附件
   const handleDeleteFile = data => {
-    const files = attachments.filter(item => item.fileID !== data.fileID);
-    onChangeAttachments(files);
-    props.onRemoveFile(_.find(attachments, { fileID: data.fileID }));
+    confirmDelete(() => {
+      const { attachments, onChangeAttachments, onRemoveFile } = latestProps.current;
+      const files = attachments.filter(item => item.fileID !== data.fileID);
+      onChangeAttachments(files);
+      onRemoveFile(_.find(attachments, { fileID: data.fileID }));
+    });
   };
 
   // 重命名未保存的七牛云附件
@@ -366,6 +406,7 @@ const Files = props => {
         index: _.findIndex(attachmentData, { fileID: data.fileID }), // 当前文件序列, 默认为0, 显示files中第一个
         files: attachmentData, // 全部文件列表, H5端直接传给App即可, App做各类型数据兼容
         filterRegex: _.get(advancedSetting, 'filterRegex'), // 给到生效中的文件名正则, 修改文件名时需要符合正则要求
+        docwatermark: _.get(advancedSetting, 'docwatermark'),
         checkValueByFilterRegex: props.checkValueByFilterRegex,
         worksheetId: recordBaseInfo.worksheetId,
         rowId: recordBaseInfo.recordId,
@@ -391,6 +432,7 @@ const Files = props => {
             hideFunctions: hideFunctions,
             fileId: data.fileID,
             ...attachmentEditContext,
+            documentWatermark: getAdvanceSetting(props, 'docwatermark')?.type === 1,
           },
           {
             ...attachmentEditContext,
@@ -424,6 +466,7 @@ const Files = props => {
         index: _.findIndex(res, { id: data.fileID }),
         files: res,
         filterRegex: _.get(props.advancedSetting, 'filterRegex'),
+        docwatermark: _.get(props, 'advancedSetting.docwatermark'),
         checkValueByFilterRegex: props.checkValueByFilterRegex,
         worksheetId: recordBaseInfo.worksheetId,
         rowId: recordBaseInfo.recordId,
@@ -463,6 +506,7 @@ const Files = props => {
           downloadUrl: item.url,
         })),
         filterRegex: _.get(props, 'advancedSetting.filterRegex'),
+        docwatermark: _.get(props, 'advancedSetting.docwatermark'),
         checkValueByFilterRegex: props.checkValueByFilterRegex,
         worksheetId: recordBaseInfo.worksheetId,
         rowId: recordBaseInfo.recordId,
@@ -590,6 +634,8 @@ const Files = props => {
 
   return (
     <Fragment>
+      {shareAttachmentHolder}
+      {deleteConfirmHolder}
       {isListCard && !!sortAllAttachments.length && <ListCardHeader />}
       <SortableListWrap
         ref={ref}
@@ -638,17 +684,19 @@ const Files = props => {
         onOpenControlAttachmentInNewTab={controlId && !isOtherSheet && handleOpenControlAttachmentInNewTab}
         onSortEnd={handleSortEnd}
         onTriggerMore={handleTriggerMore}
+        openShareAttachment={openShareAttachment}
         {...otherProps}
+        removeUploadingFile={file => confirmDelete(() => latestProps.current.removeUploadingFile?.(file))}
       />
 
-      {viewMoreVisible && (
+      {props.viewMore && viewMoreVisible && (
         <Fragment>
           <div
             className={cx(
               'attachmentFilesViewMoreWrap pBottom10 flexRow alignItemsCenter',
               showType === '3' ? 'pTop10' : 'pTop5',
             )}
-            onClick={() => setViewMore(!viewMore)}
+            onClick={() => setCollapsed(!collapsed)}
           >
             <span className="colorPrimary pointer">{viewMore ? _l('查看更多') : _l('收起')}</span>
           </div>
@@ -658,10 +706,12 @@ const Files = props => {
   );
 };
 
-export default Files;
+export default withOpeners(Files, { openPreviewAttachments: usePreviewAttachments });
 
 Files.propTypes = {
   from: PropTypes.number,
   className: PropTypes.string,
   customButton: PropTypes.shape({}),
+  confirmBeforeDelete: PropTypes.bool,
+  removeUploadingFile: PropTypes.func,
 };

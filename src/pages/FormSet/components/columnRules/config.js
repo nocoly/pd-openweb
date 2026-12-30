@@ -2,7 +2,7 @@ import _ from 'lodash';
 import moment from 'moment';
 import { v4 as uuidv4 } from 'uuid';
 import { getUnUniqName } from 'src/utils/core/string';
-import { getDatePickerConfigs } from 'src/utils/domain/control/date';
+import { getDatePickerConfigs, getDateToEn, getShowFormat, withSystemDateFormat } from 'src/utils/domain/control/date';
 import { getIconByType, isCustomWidget } from 'src/utils/domain/control/metadata';
 import { getSwitchItemNames } from 'src/utils/domain/control/options';
 import { isSheetDisplay } from 'src/utils/domain/control/style';
@@ -484,7 +484,7 @@ export function filterDeleteOptions(items, controls = []) {
   });
 }
 
-export const filterText = (key, filterData, control) => {
+export const filterText = (key, filterData, control, dateDisplayOptions) => {
   const { filterType = '' } = filterData;
 
   if (filterType === FILTER_CONDITION_TYPE.ISNULL || filterType === FILTER_CONDITION_TYPE.HASVALUE) {
@@ -501,8 +501,25 @@ export const filterText = (key, filterData, control) => {
 
     case CONTROL_FILTER_WHITELIST.DATE.value:
       const { dateRange, value, dateRangeType } = filterData;
+      const displayControl = withSystemDateFormat(control, dateDisplayOptions?.dateFormat || 'YYYY-MM-DD');
+      const useSystemDateFormat = displayControl !== control;
+      const dateControl = !_.includes(['4', '5'], String(displayControl.advancedSetting?.showtype))
+        ? {
+            ...displayControl,
+            advancedSetting: {
+              ...displayControl.advancedSetting,
+              showtype: String(dateRangeType || displayControl.advancedSetting?.showtype || 3),
+            },
+          }
+        : displayControl;
+      const formatDate = dateValue =>
+        getDateToEn(getShowFormat(dateControl), dateValue, dateControl.advancedSetting?.showformat);
 
       if (!!filterData.minValue && !!filterData.maxValue) {
+        if (useSystemDateFormat) {
+          return `${formatDate(filterData.minValue)} - ${formatDate(filterData.maxValue)}`;
+        }
+
         const { formatMode } = getDatePickerConfigs(control);
         return `${moment(filterData.minValue).format(formatMode)} - ${moment(filterData.maxValue).format(formatMode)}`;
       } else if (_.includes([10, 101, 11, 102], dateRange)) {
@@ -514,7 +531,7 @@ export const filterText = (key, filterData, control) => {
           ) || _l('天');
         return _.isUndefined(value) || value === '' ? '' : `${isFeature ? _l('将来') : _l('过去')}${value}${rangeText}`;
       } else if (dateRange === 18) {
-        return value;
+        return useSystemDateFormat && value && moment(value).isValid() ? formatDate(value) : value;
       } else if (!dateRange) {
         return '';
       } else {
@@ -641,14 +658,28 @@ export const filterDataRelationText = (dynamicSource = [], columns) => {
   return data;
 };
 
-export const filterData = (columns = [], filterItem = [], isSetting, relationControls = [], sourceControlId = '') => {
+export const filterData = (
+  columns = [],
+  filterItem = [],
+  isSetting,
+  relationControls = [],
+  sourceControlId = '',
+  dateDisplayOptions,
+) => {
   columns = columns.concat(DEFAULT_COLUMNS);
   let dataList = [];
   filterItem.forEach(item => {
     if (item.isGroup && item.groupFilters) {
       dataList.push({
         ...item,
-        groupFilters: filterData(columns, item.groupFilters, isSetting, relationControls, sourceControlId),
+        groupFilters: filterData(
+          columns,
+          item.groupFilters,
+          isSetting,
+          relationControls,
+          sourceControlId,
+          dateDisplayOptions,
+        ),
       });
       return;
     }
@@ -683,7 +714,7 @@ export const filterData = (columns = [], filterItem = [], isSetting, relationCon
       const value =
         isSetting && item.dynamicSource && item.dynamicSource.length > 0
           ? filterDataRelationText(item.dynamicSource, columns)
-          : filterText(conditionGroupType, item, control);
+          : filterText(conditionGroupType, item, control, dateDisplayOptions);
       dataList.push({
         id: item.controlId,
         name: isSetting || control.controlName ? control.controlName : control.data.controlName,

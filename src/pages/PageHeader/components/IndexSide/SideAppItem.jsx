@@ -4,7 +4,8 @@ import styled from 'styled-components';
 import { Icon, MdLink, SvgIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import { getAppStatusText } from 'src/utils/domain/app/model';
-import { getAppNavigateUrl, transferExternalLinkUrl } from 'src/utils/services/appCenter';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
+import { getAppNavigateUrl, openComputePage, transferExternalLinkUrl } from 'src/utils/services/appCenter';
 import { addBehaviorLog } from 'src/utils/services/project';
 
 const AppStatus = styled.div`
@@ -52,6 +53,12 @@ function SideAppItem({
       onClick={e => {
         addBehaviorLog('app', id); // 浏览应用埋点
 
+        if (createType === 2) {
+          e.stopPropagation();
+          e.preventDefault();
+          return openComputePage({ urlTemplate });
+        }
+
         if (createType === 1) {
           //应用为外部链接类型
           e.stopPropagation();
@@ -84,18 +91,20 @@ function SideAppItem({
           )}
         </div>
 
-        <div
-          className="markAppWrap"
-          onClick={e => {
-            e.stopPropagation();
-            e.preventDefault();
-            handleMarkApp({ projectId, appId: id, isMark: !isMarked }, e);
-          }}
-        >
-          <Tooltip placement="bottom" title={isMarked ? _l('取消收藏') : _l('收藏')}>
-            <Icon icon={isMarked ? 'task-star' : 'star-hollow'} />
-          </Tooltip>
-        </div>
+        {!isSandboxEnvironment() && (
+          <div
+            className="markAppWrap"
+            onClick={e => {
+              e.stopPropagation();
+              e.preventDefault();
+              handleMarkApp({ projectId, appId: id, isMark: !isMarked }, e);
+            }}
+          >
+            <Tooltip placement="bottom" title={isMarked ? _l('取消收藏') : _l('收藏')}>
+              <Icon icon={isMarked ? 'task-star' : 'star-hollow'} />
+            </Tooltip>
+          </div>
+        )}
       </li>
     </MdLink>
   );

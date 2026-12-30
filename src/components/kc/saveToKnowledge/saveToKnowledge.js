@@ -1,6 +1,5 @@
 ﻿import attachmentAjax from 'src/api/attachment';
 import kc from 'src/api/kc';
-import createShare from 'src/components/createShare/createShare';
 import kcUtil from 'src/pages/kc/util';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 
@@ -38,7 +37,7 @@ SaveToKnowledge.prototype = {
     };
     const createShareFunc = () => {
       if (SK.options.createShare) {
-        createShare({
+        SK.options.openCreateShare({
           linkURL: pathCompletion(
             '/apps/kc/' +
               (path.type === 1

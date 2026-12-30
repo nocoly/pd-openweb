@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const stats = {
+var stats = {
   /**
    * 获取历史统计数据
    *

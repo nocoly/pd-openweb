@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import _ from 'lodash';
-import { dialogSelectApp, dialogSelectWorksheet } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
+import { useDialogSelectWorksheet } from 'ming-ui/functions/dialogSelectWorksheet';
 import dataLimitAjax from 'src/api/dataLimit';
 import workflowDataLimitAjax from 'src/pages/workflow/apiV2/DataLimit';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
@@ -34,6 +35,8 @@ export default function useQuotaActions({
   loadLimits,
   loadAppList,
 }) {
+  const { open: openDialogSelectApp, holder: dialogSelectAppHolder } = useDialogSelectApp();
+  const { open: openDialogSelectWorksheet, holder: dialogSelectWorksheetHolder } = useDialogSelectWorksheet();
   const quickAddSize = useRef();
   // 延迟请求应用候选项，减少连续输入产生的无效接口调用。
   const searchApps = useMemo(
@@ -118,8 +121,13 @@ export default function useQuotaActions({
     };
 
     businessType === 2
-      ? dialogSelectWorksheet({ ...options, title: _l('添加工作表'), onOk: addWorksheets })
-      : dialogSelectApp({ ...options, title: _l('添加应用'), onOk: addApps });
+      ? openDialogSelectWorksheet({ ...options, title: _l('添加工作表'), onOk: addWorksheets })
+      : openDialogSelectApp({
+          ...options,
+          useProjectDateFormat: true,
+          title: _l('添加应用'),
+          onOk: addApps,
+        });
   };
 
   /** 更新单行额度，不修改原始列表引用。 */
@@ -235,6 +243,12 @@ export default function useQuotaActions({
   };
 
   return {
+    dialogHolders: (
+      <React.Fragment>
+        {dialogSelectAppHolder}
+        {dialogSelectWorksheetHolder}
+      </React.Fragment>
+    ),
     searchApps,
     handleSort,
     showAddList,

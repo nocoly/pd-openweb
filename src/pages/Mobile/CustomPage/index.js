@@ -1,15 +1,17 @@
 import React, { Component } from 'react';
-import GridLayout from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import { SpinLoading } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { WaterMark } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import homeAppApi from 'src/api/homeApp';
 import customApi from 'statistics/api/custom';
 import DocumentTitle from 'mobile/components/DocumentTitle';
+import { useModalMessage } from 'mobile/components/socket/modalMessage';
 import workflowPushSoket from 'mobile/components/socket/workflowPushSoket';
+import MobileGridLayout from 'src/pages/customPage/components/MobileGridLayout';
 import { CUSTOM_PAGE_IFRAME_ALLOW, syncThemeConfig } from 'src/pages/customPage/util';
 import { insertPortal } from 'src/pages/customPage/util';
 import store from 'src/redux/configureStore';
@@ -21,6 +23,7 @@ import { getEmbedValue } from 'src/utils/services/app/embed';
 import { compatibleMDJS } from 'src/utils/services/project';
 import AppPermissions from '../components/AppPermissions';
 import Back from '../components/Back';
+import ComputePage from './ComputePage';
 import LinkageBtn from './LinkageBtn';
 import { updateFilterComponents } from './redux/actions';
 import WidgetDisplay from './WidgetDisplay';
@@ -105,6 +108,7 @@ let CustomPage = class CustomPage extends Component {
       apk: {},
       pageComponents: [],
       pageConfig: {},
+      adjustScreen: false,
       pageName: '',
       urlTemplate: '',
     };
@@ -115,7 +119,7 @@ let CustomPage = class CustomPage extends Component {
     this.getPageInfo(this.props);
 
     if (!window.isMingDaoApp) {
-      workflowPushSoket();
+      workflowPushSoket(this.props.openModalMessage);
     }
   }
 
@@ -135,10 +139,10 @@ let CustomPage = class CustomPage extends Component {
     $(window).off('orientationchange');
     if (!window.IM) return;
     IM.socket.off('workflow_push');
-    IM.socket.off('workflow');
   }
 
   getPage(props) {
+    if (this.getComputePage(props)) return;
     const { params } = props.match;
     const { appNaviStyle, appSection = [] } = props;
     let currentNavWorksheetId = localStorage.getItem('currentNavWorksheetId');
@@ -155,6 +159,7 @@ let CustomPage = class CustomPage extends Component {
         pageComponents: newPageComponents,
         loading: false,
         pageName: currentNavWorksheetInfo.name,
+        adjustScreen: !!currentNavWorksheetInfo.adjustScreen,
       });
       store.dispatch(updateFilterComponents(newPageComponents.filter(item => item.value && item.type === 6)));
     } else {
@@ -197,6 +202,7 @@ let CustomPage = class CustomPage extends Component {
             pageComponents: newPageComponents,
             loading: false,
             pageName: result.name,
+            adjustScreen: !!result.adjustScreen,
             pageConfig: replaceColor(syncThemeConfig(result.config || {}), _.get(result.apk, 'iconColor')),
           });
           store.dispatch(updateFilterComponents(newPageComponents.filter(item => item.value && item.type === 6)));
@@ -209,6 +215,7 @@ let CustomPage = class CustomPage extends Component {
   }
 
   getPageInfo(props) {
+    if (this.getComputePage(props)) return;
     const { params } = props.match;
     homeAppApi
       .getPageInfo({
@@ -232,6 +239,16 @@ let CustomPage = class CustomPage extends Component {
     );
   }
 
+  getComputePage(props) {
+    const sections = _.flatMap(props.customPageApp?.sections || [], section => [
+      section,
+      ...(section.childSections || []),
+    ]);
+    return _.flatMap(sections, section => section.workSheetInfo || []).find(
+      item => item.workSheetId === props.match.params.worksheetId && item.type === 1 && item.createType === 2,
+    );
+  }
+
   renderWithoutData() {
     return (
       <div className="flexRow justifyContentCenter alignItemsCenter h100">
@@ -246,7 +263,7 @@ let CustomPage = class CustomPage extends Component {
   }
 
   renderContent() {
-    const { apk, pageConfig } = this.state;
+    const { apk, pageConfig, adjustScreen } = this.state;
     const allPageComponents = this.state.pageComponents;
     const pageComponents = this.state.pageComponents.filter(c => !c.sectionId);
     const { params } = this.props.match;
@@ -257,6 +274,7 @@ let CustomPage = class CustomPage extends Component {
       <div
         style={{
           minHeight: '100%',
+          height: adjustScreen ? '100%' : undefined,
           backgroundColor: pageConfig.pageBgColor,
           '--title-color': bgIsDark ? '#ffffffcc' : '#333',
           '--icon-color': bgIsDark ? '#ffffffcc' : '#9e9e9e',
@@ -268,8 +286,8 @@ let CustomPage = class CustomPage extends Component {
           '--app-primary-color': apk.iconColor,
         }}
       >
-        <GridLayout
-          width={document.documentElement.clientWidth}
+        <MobileGridLayout
+          adjustScreen={adjustScreen}
           className="layout"
           cols={2}
           rowHeight={40}
@@ -312,6 +330,7 @@ let CustomPage = class CustomPage extends Component {
                   }}
                 >
                   <WidgetDisplay
+                    adjustScreen={adjustScreen}
                     pageComponents={allPageComponents}
                     pageConfig={widgetConfig}
                     componentType={componentType}
@@ -332,7 +351,7 @@ let CustomPage = class CustomPage extends Component {
               </LayoutContent>
             );
           })}
-        </GridLayout>
+        </MobileGridLayout>
       </div>
     );
   }
@@ -376,10 +395,11 @@ let CustomPage = class CustomPage extends Component {
   }
 
   render() {
-    const { pageTitle, appNaviStyle } = this.props;
+    const { pageTitle, appNaviStyle, customPageApp, match } = this.props;
     const { pageComponents, loading, pageName, apk, urlTemplate } = this.state;
+    const computePage = this.getComputePage(this.props);
     return (
-      <WaterMark projectId={apk.projectId}>
+      <WaterMark projectId={computePage ? customPageApp.projectId : apk.projectId}>
         <div
           id="componentsWrap"
           className="h100 w100 bgTertiary"
@@ -387,14 +407,26 @@ let CustomPage = class CustomPage extends Component {
             overflowY: 'auto',
           }}
         >
-          <DocumentTitle title={pageTitle || pageName || _l('自定义页面')} />
-          {urlTemplate
-            ? this.renderUrlTemplate()
-            : loading
-              ? this.renderLoading()
-              : pageComponents.length
-                ? this.renderContent()
-                : this.renderWithoutData()}
+          {!computePage && <DocumentTitle title={pageTitle || pageName || _l('自定义页面')} />}
+          {computePage ? (
+            <ComputePage
+              key={computePage.workSheetId}
+              urlTemplate={computePage.urlTemplate}
+              pageTitle={
+                pageTitle ||
+                getTranslateInfo(match.params.appId, null, computePage.workSheetId).name ||
+                computePage.workSheetName
+              }
+            />
+          ) : urlTemplate ? (
+            this.renderUrlTemplate()
+          ) : loading ? (
+            this.renderLoading()
+          ) : pageComponents.length ? (
+            this.renderContent()
+          ) : (
+            this.renderWithoutData()
+          )}
           {!window.isMingDaoApp &&
             !(appNaviStyle === 2 && location.href.includes('mobile/app') && md.global.Account.isPortal) &&
             !_.get(window, 'shareState.shareId') &&
@@ -423,4 +455,4 @@ let CustomPage = class CustomPage extends Component {
   }
 };
 CustomPage = AppPermissions(CustomPage);
-export default CustomPage;
+export default withOpeners(CustomPage, { openModalMessage: useModalMessage });

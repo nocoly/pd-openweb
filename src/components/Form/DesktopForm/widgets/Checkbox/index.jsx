@@ -64,12 +64,12 @@ const CheckboxWidgets = props => {
     width,
     type,
     formItemId,
-    isFormDetail,
     createEventHandler = () => {},
   } = props;
   const [isFocus, setIsFocus] = useState(initialIsFocus);
   const [keywords, setKeywords] = useState('');
   const selectRef = useRef(null);
+  const keyboardOptionRef = useRef(false);
   const checkRef = useRef(null);
   const selectStyles = useMemo(() => mergeSelectStyles(selectProps?.styles), [selectProps?.styles]);
 
@@ -367,7 +367,7 @@ const CheckboxWidgets = props => {
         <Select
           ref={selectRef}
           mode="multiple"
-          variant={isFormDetail ? 'filled' : 'outlined'}
+          variant="outlined"
           classNames={{ popup: { root: dropdownClassName } }}
           className={cx('w100 customAntSelect', { optionDisabled: disabled })}
           disabled={disabled}
@@ -382,9 +382,13 @@ const CheckboxWidgets = props => {
           tagRender={tagRender}
           filterOption={() => true}
           notFoundContent={<span className="textTertiary">{_l('无搜索结果')}</span>}
-          onSearch={keywords => setKeywords(keywords.trim())}
+          onSearch={keywords => {
+            keyboardOptionRef.current = false;
+            setKeywords(keywords.trim());
+          }}
           onKeyDown={createEventHandler}
           onOpenChange={open => {
+            keyboardOptionRef.current = false;
             setKeywords('');
             setIsFocus(!disabled && open);
             !open && selectRef.current.blur();
@@ -421,6 +425,27 @@ const CheckboxWidgets = props => {
             onChange(JSON.stringify(value));
           }}
           {...selectProps}
+          onKeyDownCapture={event => {
+            selectProps?.onKeyDownCapture?.(event);
+            if (event.target.tagName !== 'INPUT') return;
+            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+              keyboardOptionRef.current = true;
+            } else if (event.key === 'Enter' && isFocus && !keyboardOptionRef.current) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
+          popupRender={menu => {
+            const popup = selectProps?.popupRender ? selectProps.popupRender(menu) : menu;
+            return React.isValidElement(popup)
+              ? React.cloneElement(popup, {
+                  onMouseMoveCapture: event => {
+                    popup.props.onMouseMoveCapture?.(event);
+                    keyboardOptionRef.current = false;
+                  },
+                })
+              : popup;
+          }}
           styles={selectStyles}
           options={dropdownOptions}
         />
@@ -536,14 +561,13 @@ CheckboxWidgets.propTypes = {
   onConClick: PropTypes.func,
   width: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   type: PropTypes.number,
-  isFormDetail: PropTypes.bool,
 };
 
 const CheckboxComp = autoSize(CheckboxWidgets, { onlyWidth: true });
 
 export default memo(CheckboxComp, (prevProps, nextProps) => {
   return _.isEqual(
-    _.pick(prevProps, ['value', 'width', 'disabled', 'options', 'isFormDetail', 'isSheet', 'selectProps']),
-    _.pick(nextProps, ['value', 'width', 'disabled', 'options', 'isFormDetail', 'isSheet', 'selectProps']),
+    _.pick(prevProps, ['value', 'width', 'disabled', 'options', 'isSheet', 'selectProps']),
+    _.pick(nextProps, ['value', 'width', 'disabled', 'options', 'isSheet', 'selectProps']),
   );
 });

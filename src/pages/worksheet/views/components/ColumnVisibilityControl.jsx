@@ -48,6 +48,7 @@ function ColumnVisibilityControl(props) {
   const [columnHeadHeight, setColumnHeadHeight] = useState(columnHeadHeightProp || 34);
   const [tableVisibleHeight, setTableVisibleHeight] = useState(0);
   const resizeObserverRef = useRef(null);
+  const pendingViewIdRef = useRef(null);
 
   // 判断对齐方式（rctitlestyle === '1' 表示垂直居中对齐）
   const headTitleCenter = (_.get(view, 'advancedSetting.rctitlestyle') || '0') === '1';
@@ -96,6 +97,10 @@ function ColumnVisibilityControl(props) {
   }, [tableId, columnHeadHeightProp, titlewrap, showControls]);
 
   useEffect(() => {
+    // 保存期间保留当前操作，结束后用服务端配置确认结果或恢复旧值。
+    if (disabled && pendingViewIdRef.current === viewId) return;
+    pendingViewIdRef.current = null;
+
     const { personal_setting = '{}' } = getAdvanceSetting(view);
     const personalSetting = safeParse(personal_setting || '{}');
     const allControlIds = columns.map(c => c.controlId);
@@ -111,7 +116,7 @@ function ColumnVisibilityControl(props) {
 
     setShowControls(showControls);
     setControlsSorts(controlsSorts);
-  }, [view, columns]);
+  }, [view, viewId, columns, disabled]);
 
   const handleVisibleChange = useCallback(newVisible => {
     setVisible(newVisible);
@@ -140,6 +145,7 @@ function ColumnVisibilityControl(props) {
       const controls = allControlIds.filter(id => !newShowControls.includes(id));
       // 按照 newControlSorts 的顺序来设置 showControls
       const sortedShowControls = newControlSorts.filter(id => newShowControls.includes(id));
+      pendingViewIdRef.current = viewId;
       saveView(viewId, {
         controls,
         controlsSorts: newControlSorts,
@@ -158,6 +164,7 @@ function ColumnVisibilityControl(props) {
   const handleReset = useCallback(() => {
     const allControlIds = columns.map(c => c.controlId);
     // 清空 controls 和 controlsSorts，即所有字段都显示，使用默认顺序
+    pendingViewIdRef.current = viewId;
     saveView(viewId, {
       controls: [],
       controlsSorts: [],

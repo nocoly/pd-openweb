@@ -227,6 +227,7 @@ export default function NavShow(props) {
           view={{ advancedSetting }}
           projectId={_.get(filterInfo, 'globalSheetInfo.projectId')}
           appId={_.get(filterInfo, 'globalSheetInfo.appId')}
+          parentWorksheetId={props.parentWorksheetId || _.get(filterInfo, 'globalSheetInfo.worksheetId')}
           controlInfo={data}
           title={_l('设置显示项')}
           advancedSettingKey="navfilters"

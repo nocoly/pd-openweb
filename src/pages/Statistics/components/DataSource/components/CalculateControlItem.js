@@ -5,6 +5,7 @@ import { Icon } from 'ming-ui';
 import { Checkbox, Modal } from 'ming-ui/antd-components';
 
 const SourceBox = ({ item, isActive, onOpenEdit, onDelete, onChangeCheckbox }) => {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const [{ isDragging }, drag] = useDrag({
     item: { type: 'ChartDnd', data: item },
     collect: monitor => ({
@@ -18,7 +19,7 @@ const SourceBox = ({ item, isActive, onOpenEdit, onDelete, onChangeCheckbox }) =
       return;
     }
 
-    Modal.confirm({
+    confirmModal.confirm({
       title: <span className="Red textError">{_l('您确定要删除计算字段“%0” ?', item.controlName)}</span>,
       onOk: () => {
         onDelete(item.controlId);
@@ -28,6 +29,7 @@ const SourceBox = ({ item, isActive, onOpenEdit, onDelete, onChangeCheckbox }) =
 
   return (
     <Fragment>
+      {modalContextHolder}
       <div
         ref={drag}
         role="axisControlItem"

@@ -3,17 +3,20 @@ import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { QiniuUpload, SortableList } from 'ming-ui';
-import { addLinkFile } from 'ming-ui/functions';
+import { useAddLinkFile } from 'ming-ui/functions/addLinkFile';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
 import { openControlAttachmentInNewTab } from 'worksheet/controllers/record';
+import { useCreateShare } from 'src/components/createShare/createShare';
 import { FROM } from 'src/components/Form/core/config';
 import GenScanUploadQr from 'src/components/GenScanUploadQr';
-import selectNode from 'src/components/kc/folderSelectDialog/folderSelectDialog';
+import { useFolderSelectDialog } from 'src/components/kc/folderSelectDialog/folderSelectDialog';
 import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useShareAttachment } from 'src/components/shareAttachment/shareAttachment';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import * as ajax from 'src/pages/kc/common/AttachmentsPreview/ajax';
 import { formatFileSize, getFilesSize } from 'src/utils/core/file';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { formatKcAttachmentData, formatResponseData, formatTemporaryData } from 'src/utils/platform/file/attachment';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -21,12 +24,14 @@ import { checkAccountUploadLimit } from 'src/utils/services/file/upload';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import FileComponent from './File';
 import { usePcCamera } from './PcUpload';
-import { checkFileAvailable, findIndex, findIsId, getAttachmentTotalSize, isValid, openMdDialog } from './utils';
+import useOpenMdDialog from './useOpenMdDialog';
+import { checkFileAvailable, findIndex, findIsId, getAttachmentTotalSize, isValid } from './utils';
 import './index.less';
 
 class UploadFiles extends Component {
   static contextType = RecordInfoContext;
   static propTypes = {
+    hideMore: PropTypes.bool,
     /**
      * 不限制上传的量
      */
@@ -142,6 +147,8 @@ class UploadFiles extends Component {
      */
     maxTotalSize: PropTypes.number,
     openPreviewAttachments: PropTypes.func,
+    openFolderSelectDialog: PropTypes.func,
+    openMdDialog: PropTypes.func,
   };
   static defaultProps = {
     canAddLink: false,
@@ -274,7 +281,9 @@ class UploadFiles extends Component {
   };
 
   onOpenFolderSelectDialog() {
-    selectNode({
+    const { openFolderSelectDialog } = this.props;
+
+    openFolderSelectDialog({
       isFolderNode: 2,
     }).then(result => {
       let { kcAttachmentData, temporaryData, originCount } = this.state;
@@ -370,7 +379,7 @@ class UploadFiles extends Component {
   openLinkDialog() {
     const _this = this;
 
-    addLinkFile({
+    this.props.openAddLinkFile({
       showTitleTip: false,
       callback: link => {
         const { linkName, linkContent } = link;
@@ -749,11 +758,16 @@ class UploadFiles extends Component {
       return (
         <FileComponent
           isUpload={isUpload}
+          hideMore={this.props.hideMore}
           hideDownload={hideDownload}
           style={style}
           key={sortKey}
           index={typeIndex}
           data={data}
+          openAddLinkFile={this.props.openAddLinkFile}
+          openCreateShare={this.props.openCreateShare}
+          openFolderSelectDialog={this.props.openFolderSelectDialog}
+          openShareAttachment={this.props.openShareAttachment}
           onDeleteMDFile={this.onDeleteMDFile.bind(this)}
           onReplaceAttachment={this.onReplaceAttachment.bind(this)}
           onPreview={this.onMDPreview.bind(this)}
@@ -767,11 +781,16 @@ class UploadFiles extends Component {
       return (
         <FileComponent
           isUpload={isUpload}
+          hideMore={this.props.hideMore}
           hideDownload={hideDownload}
           style={style}
           key={sortKey}
           index={typeIndex}
           data={data}
+          openAddLinkFile={this.props.openAddLinkFile}
+          openCreateShare={this.props.openCreateShare}
+          openFolderSelectDialog={this.props.openFolderSelectDialog}
+          openShareAttachment={this.props.openShareAttachment}
           resetFileName={this.resetFileName.bind(this)}
           onDeleteFile={this.onDeleteFile.bind(this)}
           removeUploadingFile={this.removeUploadingFile.bind(this)}
@@ -784,11 +803,16 @@ class UploadFiles extends Component {
     return (
       <FileComponent
         isUpload={isUpload}
+        hideMore={this.props.hideMore}
         hideDownload={hideDownload}
         style={style}
         key={sortKey}
         index={typeIndex}
         data={data}
+        openAddLinkFile={this.props.openAddLinkFile}
+        openCreateShare={this.props.openCreateShare}
+        openFolderSelectDialog={this.props.openFolderSelectDialog}
+        openShareAttachment={this.props.openShareAttachment}
         isDeleteKcFile={this.props.isDeleteKcFile}
         onDeleteKcFile={this.onDeleteKcFile.bind(this)}
         onPreview={this.onKcPreview.bind(this)}
@@ -798,6 +822,8 @@ class UploadFiles extends Component {
     );
   };
   renderQiniuUpload() {
+    const { openUpgradeVersionDialog: upgradeVersionDialog } = this.props;
+
     const _this = this;
     const { maxTotalSize } = this.state;
     const { noTotal, dropPasteElement, from, projectId, appId, worksheetId, advancedSetting, checkValueByFilterRegex } =
@@ -812,7 +838,7 @@ class UploadFiles extends Component {
     };
 
     return (
-      <div onClick={e => e.stopPropagation()}>
+      <div className="flexRow valignWrapper" onClick={e => e.stopPropagation()}>
         <QiniuUpload
           ref={qiniuUploadRef => {
             this.qiniuUploadRef = qiniuUploadRef;
@@ -892,7 +918,7 @@ class UploadFiles extends Component {
               // 判断个人上传流量是否达到上限
               checkAccountUploadLimit(filesSize).then(available => {
                 if (!available) {
-                  openMdDialog();
+                  _this.props.openMdDialog();
                   // 这里是异步的，等这个 available 值拿到后 files 可能已经上传完毕渲染完了，也可能正在上传，这个时候需要把 temporaryData 里面的文件（本次上传的文件）清除掉
                   _this.setState({
                     temporaryData: _this.state.temporaryData.filter(item => !findIsId(item.fileID || item.id, files)),
@@ -1106,6 +1132,7 @@ class UploadFiles extends Component {
             <div className="UploadFiles-entrys">
               {this.renderQiniuUpload()}
               {canAddKnowledge &&
+                !isSandboxEnvironment() &&
                 !md.global.SysSettings.forbidSuites.includes('4') &&
                 md.global.Account.accountId &&
                 md.global.Account.accountId.length === 36 &&
@@ -1209,6 +1236,12 @@ class UploadFiles extends Component {
 }
 
 export default withOpeners(UploadFiles, {
+  openUpgradeVersionDialog: useUpgradeVersionDialog,
+  openFolderSelectDialog: useFolderSelectDialog,
+  openAddLinkFile: useAddLinkFile,
   openPcCamera: usePcCamera,
   openPreviewAttachments: usePreviewAttachments,
+  openCreateShare: useCreateShare,
+  openShareAttachment: useShareAttachment,
+  openMdDialog: useOpenMdDialog,
 });

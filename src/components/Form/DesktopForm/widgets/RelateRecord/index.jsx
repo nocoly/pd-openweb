@@ -4,10 +4,13 @@ import PropTypes from 'prop-types';
 import RelateRecordCards from 'worksheet/components/RelateRecordCards';
 import RelateRecordDropdown from 'worksheet/components/RelateRecordDropdown';
 import RelateRecordTable from 'worksheet/components/RelateRecordTable';
+import DeletedSourceMessage from 'src/components/AppSandbox/environment/DeletedSourceMessage';
 import { ADD_EVENT_ENUM } from 'src/pages/widgetConfig/widgetSetting/components/CustomEvent/config.js';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { controlState } from 'src/utils/domain/control/state';
 import { RELATE_RECORD_SHOW_TYPE } from 'src/utils/domain/worksheet/constants';
 import { formatRecordToRelateRecord, getRelateRecordCountFromValue } from 'src/utils/domain/worksheet/record';
+import { getRelationMaster } from 'src/utils/domain/worksheet/relationMaster';
 import { WidgetEventHelper } from '../../../core/useFormEventManager';
 
 export default class Widgets extends Component {
@@ -223,18 +226,25 @@ export default class Widgets extends Component {
       coverCid,
       relationControls,
       sourceEntityName,
+      sourceControlId,
       advancedSetting,
-      isFormDetail,
       isDraft,
       updateWorksheetControls,
       updateRelateRecordTableCount,
       triggerCustomEvent,
       onChange,
     } = this.props;
+
+    if (isSandboxEnvironment() && dataSource && (!sourceControlId || sourceEntityName === undefined)) {
+      return <DeletedSourceMessage worksheetId={dataSource} />;
+    }
+
     let { showtype = RELATE_RECORD_SHOW_TYPE.LIST } = advancedSetting; // 1 卡片 2 列表 3 下拉
     showtype = parseInt(showtype, 10);
     const controlPermission = controlState({ ...this.props }, from);
     const records = this.getRecordsData();
+    // 关联字段所在的主记录，卡片/下拉打开的记录取数、保存时带上，与关联表格保持一致，供后端按主记录校验权限
+    const relationMaster = getRelationMaster({ recordId, controlId, worksheetId, instanceId, workId });
 
     if (showtype === RELATE_RECORD_SHOW_TYPE.TABLE) {
       return (
@@ -312,6 +322,7 @@ export default class Widgets extends Component {
             from={from}
             instanceId={instanceId}
             workId={workId}
+            relationMaster={relationMaster}
           />
         ) : (
           <RelateRecordDropdown
@@ -333,11 +344,11 @@ export default class Widgets extends Component {
             controlId={controlId}
             controls={relationControls}
             multiple={enumDefault === 2}
-            isFormDetail={isFormDetail}
             coverCid={coverCid}
             showControls={showControls}
             instanceId={instanceId}
             workId={workId}
+            relationMaster={relationMaster}
             allowOpenRecord={advancedSetting.allowlink === '1'}
             showCoverAndControls={advancedSetting.ddset === '1'}
             onChange={records => this.handleChange(records, 'array')}

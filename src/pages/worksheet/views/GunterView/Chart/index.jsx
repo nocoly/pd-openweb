@@ -1,4 +1,4 @@
-import React, { Component, createRef, Fragment, useMemo } from 'react';
+import React, { Component, createRef, useMemo } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import cx from 'classnames';
@@ -10,6 +10,7 @@ import useButtonStatusOfRows from 'worksheet/hooks/useButtonStatusOfRows';
 import * as actions from 'worksheet/redux/actions/gunterview';
 import IScroll from 'worksheet/views/GunterView/components/Iscroll';
 import {
+  getPeriodScrollOffset,
   isGroupingScrollLocked,
   setChartScrollLock,
   setGroupingScrollLock,
@@ -25,6 +26,7 @@ import ToolBar from './components/ToolBar';
 import './index.less';
 
 const isGunterExport = location.href.includes('gunterExport');
+
 class GunterChart extends Component {
   constructor(props) {
     super(props);
@@ -33,6 +35,7 @@ class GunterChart extends Component {
       visibleRange: getGunterVisibleRange(null, props.gunterView.grouping),
     };
     this.$ref = createRef(null);
+    this.isUpdatingPeriods = false;
     this.debounceUpdateVisibleRange = _.debounce(() => this.updateVisibleRange(), 100);
   }
   componentDidMount() {
@@ -50,6 +53,7 @@ class GunterChart extends Component {
       interactiveScrollbars: true,
       probeType: 2,
     });
+
     if (!isGunterExport) {
       setChartScrollLock(true);
       scroll.on('scroll', this.handleScroll);
@@ -63,15 +67,27 @@ class GunterChart extends Component {
         setGroupingScrollLock(true);
       });
     }
+
     if (window.isWindows) {
       window.addEventListener('wheel', this.handleWheel);
     }
+
     this.props.updateChartScroll(scroll);
     this.updateVisibleRange(scroll);
     window.addEventListener('resize', this.debounceUpdateVisibleRange);
   }
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
+      if (this.pendingPeriodShift && this.props.gunterView.periodList !== this.pendingPeriodShift) {
+        const previousPeriods = this.pendingPeriodShift;
+        this.pendingPeriodShift = null;
+        try {
+          this.setScrollValue(getPeriodScrollOffset(previousPeriods, this.props.gunterView.periodList));
+        } finally {
+          this.isUpdatingPeriods = false;
+        }
+      }
+
       if (this.props.gunterView.zoom !== prevProps.gunterView.zoom) {
         window.isZoom = true;
         const { chartScroll, periodList } = this.props.gunterView;
@@ -86,21 +102,36 @@ class GunterChart extends Component {
         }, 0);
         return;
       }
-      if (
-        this.props.gunterView.periodType !== prevProps.gunterView.periodType ||
-        this.props.gunterView.loading !== prevProps.gunterView.loading ||
-        this.props.gunterView.isRefresh !== prevProps.gunterView.isRefresh
-      ) {
-        setTimeout(() => {
-          window.isZoom = true;
-          const { chartScroll } = this.props.gunterView;
-          chartScroll.refresh();
-          chartScroll.scrollTo(isGunterExport ? 0 : chartScroll.maxScrollX / 2, chartScroll.y);
-          chartScroll._execEvent('scroll');
-        }, 0);
+
+      const { loading, periodType, isRefresh, chartScroll } = this.props.gunterView;
+      const previous = prevProps.gunterView;
+
+      if (loading && !previous.loading) {
+        clearTimeout(this.scrollPositionTimer);
+        this.scrollBeforeLoad = this.scrollBeforeLoad || { periodList: previous.periodList, x: chartScroll.x };
+      }
+
+      if (!loading && (previous.loading || periodType !== previous.periodType || isRefresh !== previous.isRefresh)) {
         this.headerEl = null;
         this.timeDotWrapperEl = null;
+        clearTimeout(this.scrollPositionTimer);
+        this.scrollPositionTimer = setTimeout(() => {
+          const scrollBeforeLoad = this.scrollBeforeLoad;
+          this.scrollBeforeLoad = null;
+          window.isZoom = true;
+          chartScroll.refresh();
+          let x = isGunterExport ? 0 : chartScroll.maxScrollX / 2;
+
+          // 仅刷新记录时沿用原位置；主动定位或切换粒度会生成新的时间轴。
+          if (!isGunterExport && scrollBeforeLoad?.periodList === this.props.gunterView.periodList) {
+            x = _.clamp(scrollBeforeLoad.x, chartScroll.maxScrollX, 0);
+          }
+
+          chartScroll.scrollTo(x, chartScroll.y);
+          chartScroll._execEvent('scroll');
+        }, 0);
       }
+
       if (this.props.gunterView.groupingVisible !== prevProps.gunterView.groupingVisible) {
         const { chartScroll, groupingScroll } = this.props.gunterView;
         chartScroll.refresh();
@@ -119,6 +150,7 @@ class GunterChart extends Component {
           }, 0);
         }
       }
+
       if (
         this.props.gunterView.grouping !== prevProps.gunterView.grouping ||
         this.props.gunterView.loading !== prevProps.gunterView.loading
@@ -131,20 +163,25 @@ class GunterChart extends Component {
   }
   componentWillUnmount() {
     const { chartScroll } = this.props.gunterView;
+    clearTimeout(this.scrollPositionTimer);
+
     if (chartScroll) {
       chartScroll.off('scroll', this.handleScroll);
       chartScroll.off('scroll', this.linkageScroll);
       chartScroll.destroy && chartScroll.destroy();
     }
+
     if (window.isWindows) {
       window.removeEventListener('wheel', this.handleWheel);
     }
+
     window.removeEventListener('resize', this.debounceUpdateVisibleRange);
     this.debounceUpdateVisibleRange.cancel && this.debounceUpdateVisibleRange.cancel();
   }
   updateVisibleRange = scroll => {
     const { gunterView } = this.props;
     const visibleRange = getGunterVisibleRange(scroll || gunterView.chartScroll, gunterView.grouping);
+
     if (!isSameGunterVisibleRange(this.state.visibleRange, visibleRange)) {
       this.setState({
         visibleRange,
@@ -153,74 +190,73 @@ class GunterChart extends Component {
   };
   setScrollValue = value => {
     const { chartScroll } = this.props.gunterView;
-    chartScroll.scrollTo(chartScroll.x + value, chartScroll.y);
+    const { x, y } = chartScroll;
+    chartScroll.refresh();
+    chartScroll.scrollTo(Math.max(chartScroll.maxScrollX, Math.min(0, x + value)), y);
     chartScroll._execEvent('scroll');
   };
+  loadMorePeriods = loadPeriods => {
+    // React state 尚未提交时也必须拦住后续滚动事件，避免重复加载和累加位置补偿。
+    this.isUpdatingPeriods = true;
+    this.pendingPeriodShift = this.props.gunterView.periodList;
+    try {
+      if (!loadPeriods()) {
+        this.pendingPeriodShift = null;
+        this.isUpdatingPeriods = false;
+      }
+    } catch (error) {
+      this.pendingPeriodShift = null;
+      this.isUpdatingPeriods = false;
+      throw error;
+    }
+  };
   handleScroll = () => {
-    const { chartScroll, viewConfig, periodList } = this.props.gunterView;
+    const { chartScroll, periodList } = this.props.gunterView;
     const { loading } = this.state;
-    const { periodCount } = viewConfig;
-    const movePeriodCount = periodCount / 2;
     const scrollLeft = Math.abs(chartScroll.x);
     const boundary = (10 / 100) * screen.width;
-    if (!chartScroll.enabled || !periodList.length) {
+
+    if (this.props.gunterView.loading || !chartScroll.enabled || !periodList.length) {
       return;
     }
+
     this.updateVisibleRange(chartScroll);
+    const { viewId } = this.props.base;
+
+    if (!this.headerEl) {
+      this.headerEl = document.querySelector(`.gunterView-${viewId} .gunterChartHeader .headerScroll`);
+    }
+
+    if (!this.timeDotWrapperEl) {
+      this.timeDotWrapperEl = document.querySelector(`.gunterView-${viewId} .gunterChart .timeDotWrapper`);
+    }
+
+    this.headerEl && (this.headerEl.style.transform = `translateX(${chartScroll.x}px)`);
+    this.timeDotWrapperEl && (this.timeDotWrapperEl.style.transform = `translateY(${chartScroll.y}px)`);
+    if (this.isUpdatingPeriods) return;
     if (boundary >= scrollLeft && loading) {
-      this.props.loadLeftPeriodList();
-      this.setState(
-        {
-          loading: false,
-        },
-        () => {
-          const { periodList } = this.props.gunterView;
-          const value = periodList
-            .slice(0, movePeriodCount)
-            .map(item => item.width)
-            .reduce((a, b) => a + b, 0);
-          this.setScrollValue(-value);
-        },
-      );
+      this.loadMorePeriods(this.props.loadLeftPeriodList);
       return;
     }
+
     if (scrollLeft >= chartScroll.scrollerWidth - chartScroll.wrapperWidth - boundary && loading) {
-      this.props.loadRightPeriodList();
-      this.setState(
-        {
-          loading: false,
-        },
-        () => {
-          const { periodList } = this.props.gunterView;
-          const value = periodList
-            .slice(periodList.length - movePeriodCount)
-            .map(item => item.width)
-            .reduce((a, b) => a + b, 0);
-          this.setScrollValue(value);
-        },
-      );
+      this.loadMorePeriods(this.props.loadRightPeriodList);
       return;
     }
+
     if (!loading) {
       this.setState({
         loading: true,
       });
     }
-    const { viewId } = this.props.base;
-    if (!this.headerEl) {
-      this.headerEl = document.querySelector(`.gunterView-${viewId} .gunterChartHeader .headerScroll`);
-    }
-    if (!this.timeDotWrapperEl) {
-      this.timeDotWrapperEl = document.querySelector(`.gunterView-${viewId} .gunterChart .timeDotWrapper`);
-    }
-    this.headerEl && (this.headerEl.style.transform = `translateX(${chartScroll.x}px)`);
-    this.timeDotWrapperEl && (this.timeDotWrapperEl.style.transform = `translateY(${chartScroll.y}px)`);
   };
   linkageScroll = () => {
     const { groupingScroll, chartScroll } = this.props.gunterView;
+
     if (isGroupingScrollLocked()) {
       return;
     }
+
     if (groupingScroll) {
       groupingScroll.scrollTo(groupingScroll.x, chartScroll.y);
       groupingScroll._execEvent('scroll');
@@ -231,6 +267,7 @@ class GunterChart extends Component {
   };
   handleWheel = e => {
     const { chartScroll } = this.props.gunterView;
+
     if (e.shiftKey) {
       if (e.deltaY >= 0) {
         chartScroll.scrollTo(chartScroll.x - 30, chartScroll.y);
@@ -307,11 +344,14 @@ class GunterChart extends Component {
             </div>
           </div>
           {loading && this.renderLoading()}
-          {!loading && (
-            <Fragment>
-              <TimeDot />
-              <ToolBar isMobile={isMobile} />
-            </Fragment>
+          {!loading && <TimeDot />}
+          {isMobile ? (
+            // 查询加载时保留筛选面板，避免卸载后丢失已选条件。
+            <div hidden={loading}>
+              <ToolBar isMobile mobileQuickFilterElement={this.props.mobileQuickFilterElement} />
+            </div>
+          ) : (
+            !loading && <ToolBar isMobile={false} />
           )}
           {!isMobile && (
             <div
@@ -367,6 +407,7 @@ function GunterChartContainer(props) {
   const { buttonsCheckStatus } = useButtonStatusOfRows(worksheetId, allRecordIds, btnIds);
   return <GunterChart {...rest} gunterView={gunterView} base={base} buttonsCheckStatus={buttonsCheckStatus} />;
 }
+
 export default connect(
   state => ({
     gunterView: state.sheet.gunterView,

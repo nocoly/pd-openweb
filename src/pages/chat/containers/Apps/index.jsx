@@ -9,7 +9,7 @@ import { Popover, Tooltip } from 'ming-ui/antd-components';
 import homeAppApi from 'src/api/homeApp';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { emitter } from 'src/utils/platform/browser/dom';
-import { getAppNavigateUrl, transferExternalLinkUrl } from 'src/utils/services/appCenter';
+import { getAppNavigateUrl, openComputePage, transferExternalLinkUrl } from 'src/utils/services/appCenter';
 import { addBehaviorLog, getCurrentProject } from 'src/utils/services/project';
 import * as actions from '../../redux/actions';
 import { PopoverWrap } from '../ChatList/Avatar/styled';
@@ -92,6 +92,10 @@ const Apps = props => {
 
   const handleOpenApp = app => {
     onAddBehaviorLog(app);
+    if (app.createType === 2) {
+      return openComputePage({ urlTemplate: app.urlTemplate });
+    }
+
     if (app.createType === 1) {
       window.open(transferExternalLinkUrl(app.urlTemplate, app.projectId, app.id));
     } else {
@@ -194,6 +198,7 @@ const Apps = props => {
                   >
                     {popoverApps.map(app => (
                       <div
+                        key={app.id}
                         className={cx('itemWrap pointer flexRow alignItemsCenter', { active: appId === app.id })}
                         onClick={() => handleOpenApp(app)}
                       >

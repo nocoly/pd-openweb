@@ -6,25 +6,13 @@ import { v4 as uuidv4, validate } from 'uuid';
 import { Button, Checkbox, Input, Modal, Radio, Select, Tooltip } from 'ming-ui/antd-components';
 import flowNode from '../../../api/flowNode';
 import homeAppAjax from 'src/api/homeApp';
+import { useGenerateJsonDialog } from 'src/pages/workflow/components/useWorkflowJsonDialogs';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { FIELD_TYPE_LIST } from '../../enum';
 import { checkJSON } from '../../utils';
 
 const SELECT_FIELD_NAMES = { label: 'text', value: 'value' };
 const ARRAY_EXAMPLE_TEXTAREA_STYLE = { minHeight: 100, maxHeight: 250, paddingTop: 7, paddingBottom: 7 };
-
-const GenerateJSONBox = styled.textarea`
-  padding: 12px;
-  border-radius: 4px;
-  height: 340px;
-  overflow: auto;
-  width: 100%;
-  border: 1px solid var(--color-border-primary);
-  resize: none;
-  &:focus {
-    border-color: var(--color-primary);
-  }
-`;
 
 const Header = styled.div`
   .w96 {
@@ -88,16 +76,12 @@ const openPage = ({ processId, type }) => {
 };
 
 // 导入生成参数
-const generateJSON = (data, updateSource) => {
-  Modal.confirm({
-    width: 640,
+const generateJSON = (data, updateSource, openGenerateJson) => {
+  openGenerateJson({
     title: _l('从JSON示例生成'),
-    content: <GenerateJSONBox id="generateJSON" />,
     okText: _l('导入'),
-    onOk: () => {
+    onOk: json => {
       return new Promise((resolve, reject) => {
-        const json = document.getElementById('generateJSON').value.trim();
-
         if (checkJSON(json)) {
           flowNode
             .jsonToControls({
@@ -162,7 +146,8 @@ const generateJSON = (data, updateSource) => {
                 controls: newControls,
               });
               resolve();
-            });
+            })
+            .catch(reject);
         } else {
           alert(_l('JSON格式有错误'), 2);
           reject(true);
@@ -175,6 +160,7 @@ const generateJSON = (data, updateSource) => {
 let cacheItem = {};
 
 export default ({ data, updateSource, isIntegration, isPlugin }) => {
+  const { open: openGenerateJson, holder: generateJsonHolder } = useGenerateJsonDialog();
   const [selectControlId, setControlId] = useState('');
 
   const updateControls = (action, value, { controlId, type, dataSource }, isBlur) => {
@@ -430,6 +416,7 @@ export default ({ data, updateSource, isIntegration, isPlugin }) => {
 
   return (
     <Fragment>
+      {generateJsonHolder}
       {!isIntegration && !isPlugin && (
         <div className="flowDetailStartHeader flexColumn BGBlueAsh">
           <div className="flowDetailStartIcon flexRow">
@@ -464,7 +451,10 @@ export default ({ data, updateSource, isIntegration, isPlugin }) => {
             {_l('添加参数')}
           </span>
           {!isPlugin && (
-            <div className="hoverColorPrimary pointer textSecondary" onClick={() => generateJSON(data, updateSource)}>
+            <div
+              className="hoverColorPrimary pointer textSecondary"
+              onClick={() => generateJSON(data, updateSource, openGenerateJson)}
+            >
               <i className="Font14 icon-file_upload" />
               {_l('从JSON示例生成')}
             </div>
@@ -680,7 +670,7 @@ export default ({ data, updateSource, isIntegration, isPlugin }) => {
                   { text: selectItem.type === 9 ? _l('平铺') : _l('开关'), value: '1' },
                 ].map(item => {
                   return (
-                    <div className="mRight20" style={{ width: 200 }}>
+                    <div key={item.value} className="mRight20" style={{ width: 200 }}>
                       <Radio
                         key={item.value}
                         checked={item.value === (_.get(selectItem, 'advancedSetting.showtype') || '0')}
@@ -709,7 +699,7 @@ export default ({ data, updateSource, isIntegration, isPlugin }) => {
                   { text: _l('纵向排列'), value: '1' },
                 ].map(item => {
                   return (
-                    <div className="mRight20" style={{ width: 200 }}>
+                    <div key={item.value} className="mRight20" style={{ width: 200 }}>
                       <Radio
                         key={item.value}
                         checked={item.value === (_.get(selectItem, 'advancedSetting.direction') || '2')}

@@ -3,10 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import filterXSS from 'xss';
-import { getDatePickerConfigs } from 'src/utils/domain/control/date';
+import { getDatePickerConfigs, getDateToEn, getShowFormat, withSystemDateFormat } from 'src/utils/domain/control/date';
 import { renderText as renderCellText } from 'src/utils/domain/control/display';
 import { getControlType, getDateType, getTypeList } from 'src/utils/domain/control/dynamicValue';
 import { checkCellIsEmpty } from 'src/utils/domain/control/value';
+import { getCurrentProject } from 'src/utils/services/project';
 import { DynamicTextWrap, FieldInfo, OptionControl, RelateControl } from '../styled';
 import OtherField from './OtherField';
 
@@ -28,7 +29,21 @@ export default ({ dynamicValue = [], data = {}, ...rest }) => {
 
   return (
     <DynamicTextWrap>
-      {dynamicValue.map(item => {
+      {dynamicValue.map((item, index) => {
+        const renderKey = JSON.stringify([
+          item.rcid,
+          item.cid,
+          item.staticValue,
+          dynamicValue
+            .slice(0, index)
+            .filter(
+              previous =>
+                previous.rcid === item.rcid &&
+                previous.cid === item.cid &&
+                _.isEqual(previous.staticValue, item.staticValue),
+            ).length,
+        ]);
+
         if (!checkCellIsEmpty(item.staticValue)) {
           const type = getControlType(data);
 
@@ -46,7 +61,7 @@ export default ({ dynamicValue = [], data = {}, ...rest }) => {
               }
 
               return (
-                <FieldInfo key={accountId} title={fullname || name}>
+                <FieldInfo key={renderKey} title={fullname || name}>
                   <img className="avatar" src={userSrc} />
                   <div className="name">{fullname || name}</div>
                 </FieldInfo>
@@ -54,10 +69,10 @@ export default ({ dynamicValue = [], data = {}, ...rest }) => {
             }
 
             if (type === 'role') {
-              const { organizeId, organizeName } = value;
+              const { organizeName } = value;
 
               return (
-                <FieldInfo key={organizeId} title={organizeName}>
+                <FieldInfo key={renderKey} title={organizeName}>
                   <div className="departWrap">
                     <i className="icon-group"></i>
                   </div>
@@ -67,9 +82,9 @@ export default ({ dynamicValue = [], data = {}, ...rest }) => {
             }
 
             if (type === 'department') {
-              const { departmentName, departmentId } = value;
+              const { departmentName } = value;
               return (
-                <FieldInfo key={departmentId} title={departmentName}>
+                <FieldInfo key={renderKey} title={departmentName}>
                   <div className="departWrap">
                     <i className="icon-department"></i>
                   </div>
@@ -84,17 +99,33 @@ export default ({ dynamicValue = [], data = {}, ...rest }) => {
 
               if (_.includes(['2', '3'], value)) {
                 text = (_.find(types, type => type.value === value) || {}).text;
+              } else if (type === 'date') {
+                const displayControl = withSystemDateFormat(
+                  data,
+                  getCurrentProject(rest.globalSheetInfo?.projectId).dateFormat || 'YYYY-MM-DD',
+                );
+                text =
+                  displayControl === data
+                    ? moment(value).format(getDatePickerConfigs(data).formatMode)
+                    : getDateToEn(getShowFormat(displayControl), value, displayControl.advancedSetting?.showformat);
               } else {
-                const dateProps = getDatePickerConfigs(data);
-                text = type === 'date' ? moment(value).format(dateProps.formatMode) : value;
+                text = value;
               }
 
-              return <span className="dynamicText breakAll">{text}</span>;
+              return (
+                <span key={renderKey} className="dynamicText breakAll">
+                  {text}
+                </span>
+              );
             }
 
             if (type === 'switch') {
               const text = _.get(_.find(getTypeList(data), ct => ct.id === item.staticValue) || {}, 'text');
-              return <span className="dynamicText breakAll">{text}</span>;
+              return (
+                <span key={renderKey} className="dynamicText breakAll">
+                  {text}
+                </span>
+              );
             }
 
             if (_.includes(['cascader', 'relateSheet'], type)) {
@@ -115,7 +146,7 @@ export default ({ dynamicValue = [], data = {}, ...rest }) => {
               }
 
               return (
-                <RelateControl>
+                <RelateControl key={renderKey}>
                   <i className="icon-link-worksheet" />
                   <span className="overflow_ellipsis">{name}</span>
                 </RelateControl>
@@ -126,6 +157,7 @@ export default ({ dynamicValue = [], data = {}, ...rest }) => {
               const option = _.find(data.options || [], o => o.key === value) || {};
               return (
                 <OptionControl
+                  key={renderKey}
                   className={cx('option pointer overflow_ellipsis mRight6', { isDeleted: _.isEmpty(option) })}
                 >
                   {data.enumDefault2 === 1 && option.color && (
@@ -137,20 +169,34 @@ export default ({ dynamicValue = [], data = {}, ...rest }) => {
             }
 
             if (type === 'area') {
-              return <span className="dynamicText breakAll">{_.get(value, 'name')}</span>;
+              return (
+                <span key={renderKey} className="dynamicText breakAll">
+                  {_.get(value, 'name')}
+                </span>
+              );
             }
 
             if (type === 'richtext') {
-              return <div className="w100 mTop0 mBottom0" dangerouslySetInnerHTML={{ __html: filterXSS(value) }}></div>;
+              return (
+                <div
+                  key={renderKey}
+                  className="w100 mTop0 mBottom0"
+                  dangerouslySetInnerHTML={{ __html: filterXSS(value) }}
+                ></div>
+              );
             }
 
-            return <span className="dynamicText breakAll">{value}</span>;
+            return (
+              <span key={renderKey} className="dynamicText breakAll">
+                {value}
+              </span>
+            );
           } catch (error) {
             console.log(error);
             return null;
           }
         } else {
-          return <OtherField dynamicValue={dynamicValue} data={data} item={item} {...rest} />;
+          return <OtherField key={renderKey} dynamicValue={dynamicValue} data={data} item={item} {...rest} />;
         }
       })}
     </DynamicTextWrap>

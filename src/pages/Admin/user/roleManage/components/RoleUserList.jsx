@@ -4,7 +4,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, UserHead } from 'ming-ui';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectDept } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentController from 'src/api/department';
 import OrganizeAjax from 'src/api/organize';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -38,7 +39,7 @@ class RoleUserList extends Component {
   setDeptRange = item => {
     const { projectId, roleId } = this.props;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       className: 'roleSetDeptRangeDialog',
       title: _l('设置分管部门'),
@@ -109,7 +110,7 @@ class RoleUserList extends Component {
                 <div>
                   {(departmentsPath.find(l => l.accountId === item.accountId) || { departments: [] }).departments.map(
                     l => (
-                      <div>{l.name}</div>
+                      <div key={l.id}>{l.name}</div>
                     ),
                   )}
                 </div>
@@ -313,4 +314,4 @@ class RoleUserList extends Component {
   }
 }
 
-export default RoleUserList;
+export default withOpeners(RoleUserList, { openDialogSelectDept: useDialogSelectDept });

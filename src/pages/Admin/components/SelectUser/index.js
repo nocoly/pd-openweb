@@ -2,7 +2,8 @@ import React, { useRef, useState } from 'react';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Select } from 'ming-ui/antd-components';
-import { dialogSelectExternalUser, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectExternalUser } from 'ming-ui/functions/dialogSelectExternalUser';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 
 const OptionItem = styled.div`
   display: flex;
@@ -34,6 +35,8 @@ function getUserTypeOptions(containExternalUser, containWorkflow) {
 }
 
 export default function SelectUser(props) {
+  const { open: openDialogSelectExternalUser, holder: dialogSelectExternalUserHolder } = useDialogSelectExternalUser();
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
   const {
     projectId,
     appId,
@@ -73,7 +76,7 @@ export default function SelectUser(props) {
 
     selectingRef.current = true;
 
-    dialogSelectUser({
+    openDialogSelectUser({
       fromAdmin: isAdmin,
       onCancel: unlockSelectUser,
       SelectUserSettings: {
@@ -106,38 +109,44 @@ export default function SelectUser(props) {
   }));
 
   return (
-    <Select
-      className={className}
-      value={
-        userType === USER_TYPE_OPTIONS.workflow.value ? userType : userInfo.map(item => item.fullname).join(',') || null
-      }
-      placeholder={placeholder || _l('搜索用户')}
-      allowClear
-      style={style}
-      suffixIcon={<Icon icon="person" className="Font16" />}
-      onChange={value => {
-        if (value) {
-          setUserType(value);
+    <React.Fragment>
+      {dialogSelectExternalUserHolder}
+      {dialogSelectUserHolder}
+      <Select
+        className={className}
+        value={
+          userType === USER_TYPE_OPTIONS.workflow.value
+            ? userType
+            : userInfo.map(item => item.fullname).join(',') || null
+        }
+        placeholder={placeholder || _l('搜索用户')}
+        allowClear
+        style={style}
+        suffixIcon={<Icon icon="person" className="Font16" />}
+        onChange={value => {
+          if (value) {
+            setUserType(value);
 
-          switch (value) {
-            case USER_TYPE_OPTIONS.addressBook.value:
-              handleSelectUser();
-              break;
-            case USER_TYPE_OPTIONS.externalUser.value:
-              dialogSelectExternalUser({ projectId, appId, onOk: updateUserInfo });
-              break;
-            default:
-              changeData([{ accountId: 'user-workflow' }]);
-              break;
+            switch (value) {
+              case USER_TYPE_OPTIONS.addressBook.value:
+                handleSelectUser();
+                break;
+              case USER_TYPE_OPTIONS.externalUser.value:
+                openDialogSelectExternalUser({ projectId, appId, onOk: updateUserInfo });
+                break;
+              default:
+                changeData([{ accountId: 'user-workflow' }]);
+                break;
+            }
+
+            return;
           }
 
-          return;
-        }
-
-        changeData([]);
-        setUserType(null);
-      }}
-      {...(!isUserTypeSelect ? { open: false, onClick: handleSelectUser } : { options: userTypeOptions })}
-    />
+          changeData([]);
+          setUserType(null);
+        }}
+        {...(!isUserTypeSelect ? { open: false, onClick: handleSelectUser } : { options: userTypeOptions })}
+      />
+    </React.Fragment>
   );
 }

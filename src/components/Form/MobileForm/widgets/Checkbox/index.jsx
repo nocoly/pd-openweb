@@ -4,10 +4,10 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Checkbox } from 'ming-ui/antd-components';
+import OtherInput from 'src/components/Form/MobileForm/components/OtherInput';
 import { getCheckAndOther } from 'src/utils/domain/control/value';
 import MobileCheckbox from '../../components/MobileCheckbox';
 import { CustomOptionCapsule } from '../../style';
-import OtherInput from './OtherInput';
 
 const TILE_CHECKBOX_STYLES = {
   label: { paddingInlineStart: 10, paddingInlineEnd: 0 },
@@ -36,13 +36,23 @@ const TileWrap = styled.div`
 `;
 
 const CheckboxWidget = props => {
-  const { enumDefault2, advancedSetting = {}, value, disabled, options = [], controlName, formDisabled, type } = props;
+  const {
+    enumDefault2,
+    advancedSetting = {},
+    value,
+    disabled,
+    options = [],
+    controlName,
+    formDisabled,
+    renderAsRecordInfo,
+    type,
+  } = props;
   const { checktype, direction, allowadd, showselectall, chooseothertype, readonlyshowall } = advancedSetting;
   const { checkIds, otherValue } = getCheckAndOther(value);
-  const isDropDown = checktype === '1';
+  const isDropDown = renderAsRecordInfo || checktype === '1';
 
   const renderListItem = (item, needConnect = false, inPopup = false) => {
-    const content = item.key === 'other' && otherValue && disabled ? otherValue : item.value;
+    const content = item.key === 'other' && otherValue && (disabled || !inPopup) ? otherValue : item.value;
 
     if (enumDefault2 === 1) {
       return (
@@ -202,6 +212,7 @@ const CheckboxWidget = props => {
             callback={onSave}
             renderText={item => renderListItem(item, false, true)}
             otherValue={otherValue}
+            otherHint={advancedSetting.otherhint}
             controlName={controlName}
             showselectall={showselectall}
             chooseothertype={chooseothertype}
@@ -213,17 +224,18 @@ const CheckboxWidget = props => {
                 controlDisabled: formDisabled,
               })}
             >
-              <div className="dropDownContentBox">{renderDropdown(checkIds)}</div>
+              <div className="dropDownContentBox">
+                {checkIds.length ? (
+                  renderDropdown(checkIds)
+                ) : renderAsRecordInfo ? (
+                  <span className="textDisabled">{_l('请选择')}</span>
+                ) : null}
+              </div>
               {(!disabled || !formDisabled) && (
                 <Icon icon="arrow-right-border" className="Font16 textDisabled" style={{ marginRight: -5 }} />
               )}
             </CheckboxWrap>
           </MobileCheckbox>
-          {checkIds.includes('other') && !disabled && (
-            <div className="mTop5">
-              <OtherInput {...props} />
-            </div>
-          )}
         </Fragment>
       ) : (
         <TileWrap
@@ -242,7 +254,7 @@ const CheckboxWidget = props => {
 
 export default memo(CheckboxWidget, (prevProps, nextProps) => {
   return _.isEqual(
-    _.pick(prevProps, ['value', 'width', 'disabled', 'options']),
-    _.pick(nextProps, ['value', 'width', 'disabled', 'options']),
+    _.pick(prevProps, ['value', 'width', 'disabled', 'options', 'advancedSetting', 'renderAsRecordInfo']),
+    _.pick(nextProps, ['value', 'width', 'disabled', 'options', 'advancedSetting', 'renderAsRecordInfo']),
   );
 });

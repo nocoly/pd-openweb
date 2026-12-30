@@ -1,10 +1,12 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Icon, LoadDiv, UpgradeIcon, VerifyPasswordConfirm } from 'ming-ui';
+import { Icon, LoadDiv, UpgradeIcon } from 'ming-ui';
 import { Button, Checkbox, Input, Radio, Select, Switch, Tooltip } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectSettingController from 'src/api/projectSetting';
-import { buriedUpgradeVersionDialog, upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog, useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
@@ -60,7 +62,7 @@ const DATA_INFO = [
     key: 'orgKey',
     label: _l('开放接口'),
     showSetting: false,
-    docLink: `${md.global.Config.OpenApiDocUrl}/organization`,
+    docLink: `${md.global.Config.OpenApiDocUrl.replace(/\/+$/, '')}/docs?version=v2&auth=org`,
     description: _l('此密钥是用于访问系统企业授权开放API接口的凭证'),
   },
   // {
@@ -77,7 +79,7 @@ const AUTH_MAPPING = {
   [DATA_INFO[3].key]: PERMISSION_ENUM.OPEN_INTERFACE,
 };
 
-export default class OtherTool extends Component {
+class OtherTool extends Component {
   constructor() {
     super();
     Config.setPageTitle(_l('集成 - 其他'));
@@ -103,7 +105,7 @@ export default class OtherTool extends Component {
       loading: false,
       isSaveWebProxy: false,
       searchRange: 0,
-      DNGroupList: [{ dn: '', groupName: '' }],
+      DNGroupList: [{ dn: '', groupName: '', renderKey: _.uniqueId('ldap-group-') }],
       effectiveCustomName: 'LDAP',
       ssoCustomName: 'SSO',
       enabledMDLogin: false,
@@ -134,7 +136,7 @@ export default class OtherTool extends Component {
         let dnGroupObj = data.dnGroup || {};
         let DNGroupList = [];
         Object.keys(dnGroupObj).forEach(item => {
-          DNGroupList.push({ dn: item, groupName: dnGroupObj[item] });
+          DNGroupList.push({ dn: item, groupName: dnGroupObj[item], renderKey: _.uniqueId('ldap-group-') });
         });
         if (data) {
           this.setState({
@@ -145,7 +147,9 @@ export default class OtherTool extends Component {
             user: data.user,
             password: data.password,
             domainPath: data.domainPath,
-            DNGroupList: _.isEmpty(DNGroupList) ? [{ dn: '', groupName: '' }] : DNGroupList,
+            DNGroupList: _.isEmpty(DNGroupList)
+              ? [{ dn: '', groupName: '', renderKey: _.uniqueId('ldap-group-') }]
+              : DNGroupList,
             searchRange: data.searchRange || 0,
             enableSSL: data.enableSSL,
             searchFilter: data.searchFilter || '',
@@ -168,7 +172,12 @@ export default class OtherTool extends Component {
             mustJob: data.mustJob,
             mustWorkphone: data.mustWorkphone,
             createIfNotExists: data.createIfNotExists,
-            initLdapData: { ...data, DNGroupList: _.isEmpty(DNGroupList) ? [{ dn: '', groupName: '' }] : DNGroupList },
+            initLdapData: {
+              ...data,
+              DNGroupList: _.isEmpty(DNGroupList)
+                ? [{ dn: '', groupName: '', renderKey: _.uniqueId('ldap-group-') }]
+                : DNGroupList,
+            },
             iconUrl: data.iconUrl,
           });
         }
@@ -333,7 +342,7 @@ export default class OtherTool extends Component {
 
   addDNGroup = () => {
     const copyDNGroupList = [...this.state.DNGroupList];
-    copyDNGroupList.push({ dn: '', groupName: '' });
+    copyDNGroupList.push({ dn: '', groupName: '', renderKey: _.uniqueId('ldap-group-') });
     this.setState({ DNGroupList: copyDNGroupList });
   };
 
@@ -411,7 +420,7 @@ export default class OtherTool extends Component {
             </div>
             {DNGroupList.map((it, i) => {
               return (
-                <div className="groupItem mBottom16">
+                <div key={it.renderKey} className="groupItem mBottom16">
                   <div className="flex">
                     <Input
                       style={{ height: 36 }}
@@ -650,7 +659,8 @@ export default class OtherTool extends Component {
             this.setState({
               saveDisabled: false,
               domainPath: searchRange === 0 ? this.state.domainPath : '',
-              DNGroupList: searchRange === 1 ? DNGroupList : [{ dn: '', groupName: '' }],
+              DNGroupList:
+                searchRange === 1 ? DNGroupList : [{ dn: '', groupName: '', renderKey: _.uniqueId('ldap-group-') }],
               initSyncInfo: {
                 fullnameAttr,
                 departmentAttr,
@@ -720,7 +730,7 @@ export default class OtherTool extends Component {
 
   // 检查是否有密钥
   checkHasKey = () => {
-    VerifyPasswordConfirm.confirm({
+    this.props.openVerifyPasswordConfirm({
       onOk: () => {
         this.handleChangeVisible(true);
       },
@@ -766,9 +776,13 @@ export default class OtherTool extends Component {
   };
 
   renderIndex() {
+    const {
+      openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
+      openUpgradeVersionDialog: upgradeVersionDialog,
+    } = this.props;
+
     const { licenseType } = getCurrentProject(Config.projectId, true);
     const { authority } = this.props;
-    const lang = window.getCurrentLang();
 
     return (
       <Fragment>
@@ -780,7 +794,7 @@ export default class OtherTool extends Component {
           if (key === 'sso') return null;
 
           return (
-            <div className="toolItem">
+            <div key={key} className="toolItem">
               <div className="toolItemLabel">
                 {item.label}
                 {(featureType === '2' || (key === 'sso' && licenseType === 0)) && <UpgradeIcon />}
@@ -811,12 +825,7 @@ export default class OtherTool extends Component {
                   )}
                   {key === 'orgKey' && (
                     <div>
-                      <Button
-                        color="primary"
-                        variant="link"
-                        style={{ padding: 0, border: 0 }}
-                        onClick={this.checkHasKey}
-                      >
+                      <Button color="primary" variant="link" className="adminLinkBtn" onClick={this.checkHasKey}>
                         {_l('查看密钥')}
                       </Button>
                     </div>
@@ -825,7 +834,7 @@ export default class OtherTool extends Component {
                     <Button
                       color="primary"
                       variant="link"
-                      className={cx('mLeft24 mTop2', { hidden: !this.state[key] })}
+                      className={cx('adminLinkBtn mLeft24 TxtMiddle', { hidden: !this.state[key] })}
                       onClick={() => {
                         if (featureType === '2') {
                           buriedUpgradeVersionDialog(Config.projectId, featureId);
@@ -853,7 +862,12 @@ export default class OtherTool extends Component {
                 <div className="toolItemDescribe">
                   {description}
                   {docLink && (
-                    <a href={docLink + (lang === 'zh-Hans' ? '/zh-Hans/' : '/en/')} className="mLeft5" target="_blank">
+                    <a
+                      className="mLeft5 colorPrimary hoverColorPrimaryDark"
+                      href={`${docLink}&lang=${encodeURIComponent(window.getCurrentLang())}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       {_l('查看文档')}
                     </a>
                   )}
@@ -1041,7 +1055,7 @@ export default class OtherTool extends Component {
             icon="backspace"
             className={cx('Hand mRight10 TxtMiddle Font24 adminHeaderIconColor', { hidden: level === 'index' })}
             onClick={() => this.toggleComp('index')}
-          />
+          ></Icon>
           <span className="Font17">{title}</span>
           <div className="flex"></div>
         </div>
@@ -1050,3 +1064,9 @@ export default class OtherTool extends Component {
     );
   }
 }
+
+export default withOpeners(OtherTool, {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openUpgradeVersionDialog: useUpgradeVersionDialog,
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
+});

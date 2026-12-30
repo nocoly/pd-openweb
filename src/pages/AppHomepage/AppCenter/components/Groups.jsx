@@ -73,6 +73,7 @@ function getSortType(type) {
 }
 
 export default function Groups(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     loading,
     activeGroupId,
@@ -163,7 +164,7 @@ export default function Groups(props) {
     const { id, name, isMarked, groupType } = item;
 
     const onDelete = (deleteId, groupType) => {
-      Modal.confirm({
+      confirmModal.confirm({
         title: <span className="textError">{_l('删除分组"%0"', name)}</span>,
         content: _l('仅删除分组，分组下的应用不会被删除'),
         okButtonProps: {
@@ -183,6 +184,7 @@ export default function Groups(props) {
                     noGroupsLoading: true,
                   });
                 }
+
                 alert(_l('删除分组成功'));
               } else {
                 alert(_l('删除分组失败'), 3);
@@ -220,6 +222,7 @@ export default function Groups(props) {
 
   return (
     <Con className={cx({ isFolded })}>
+      {modalContextHolder}
       {trashVisible && (
         <AppTrash
           isHomePage

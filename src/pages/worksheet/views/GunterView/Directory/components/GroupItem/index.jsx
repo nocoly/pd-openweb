@@ -15,7 +15,7 @@ import Record from '../Record';
 
 const GroupingItem = styled.div`
   width: 100%;
-  height: 32px;
+  height: ${GUNTER_ROW_HEIGHT}px;
   padding: 0 20px 0 12px;
   .addCoin {
     color: var(--color-primary);
@@ -156,7 +156,7 @@ let GroupItem = class GroupItem extends Component {
   getRows() {
     const { group, withoutArrangementVisible } = this.props;
 
-    return group.rows.filter(item => (withoutArrangementVisible ? true : item.diff > 0));
+    return group.rows.filter(item => (withoutArrangementVisible ? true : (item.chartTime?.diff ?? item.diff) > 0));
   }
 
   getAllowAdd() {

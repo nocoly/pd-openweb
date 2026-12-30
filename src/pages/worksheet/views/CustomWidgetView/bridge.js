@@ -7,10 +7,20 @@ export default class WidgetBridge {
     this.cache = options.cache;
     this.containerId = options.containerId;
     this.openAddRecord = options.openAddRecord;
+    this.openPreviewAttachments = options.openPreviewAttachments;
     this.openSelectRecords = options.openSelectRecords;
     this.openSelectLocation = options.openSelectLocation;
     this.openImportDataFromExcel = options.openImportDataFromExcel;
     this.openExportSheet = options.openExportSheet;
+    this.openSelectDepartments = options.openSelectDepartments;
+    this.openSelectOrgRoles = options.openSelectOrgRoles;
+    this.openSelectUsers = options.openSelectUsers;
+    this.openMobileRecordInfo = options.openMobileRecordInfo;
+    this.openRecordInfo = options.openRecordInfo;
+    this.openMobileAddRecord = options.openMobileAddRecord;
+    this.openMobileSelectUser = options.openMobileSelectUser;
+    this.openMobileSelectOrgRole = options.openMobileSelectOrgRole;
+    this.openMobileSelectRecord = options.openMobileSelectRecord;
   }
   init(onLoad = () => {}, onLoadError = () => {}) {
     this.onLoad = onLoad;
@@ -94,10 +104,20 @@ export default class WidgetBridge {
         const result = await utils[functionName]({
           ...args,
           openAddRecord: this.openAddRecord,
+          openPreviewAttachments: this.openPreviewAttachments,
           openSelectRecords: this.openSelectRecords,
           openSelectLocation: this.openSelectLocation,
           openImportDataFromExcel: this.openImportDataFromExcel,
           openExportSheet: this.openExportSheet,
+          openSelectDepartments: this.openSelectDepartments,
+          openSelectOrgRoles: this.openSelectOrgRoles,
+          openSelectUsers: this.openSelectUsers,
+          openMobileRecordInfo: this.openMobileRecordInfo,
+          openRecordInfo: this.openRecordInfo,
+          openMobileAddRecord: this.openMobileAddRecord,
+          openMobileSelectUser: this.openMobileSelectUser,
+          openMobileSelectOrgRole: this.openMobileSelectOrgRole,
+          openMobileSelectRecord: this.openMobileSelectRecord,
           projectId: get(this, 'cache.current.config.worksheetInfo.projectId'),
           worksheetInfo:
             args?.worksheetId && args?.worksheetId !== get(this, 'cache.current.config.worksheetInfo.worksheetId')

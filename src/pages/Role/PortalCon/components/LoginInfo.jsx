@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSetState } from 'react-use';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon } from 'ming-ui';
@@ -7,6 +8,7 @@ import { DateRangePicker } from 'ming-ui/antd-components';
 import autoSize from 'ming-ui/components/AutoSize';
 import externalPortalAjax from 'src/api/externalPortal';
 import PorTalTable from 'src/pages/Role/PortalCon/tabCon/portalComponent/PortalTable';
+import { getCurrentProject } from 'src/utils/services/project';
 import { pageSize } from '../tabCon/util';
 import { createActionLogParams, LOG_TABS, normalizeLogRows } from './LoginInfo.util';
 import { getLogColumns } from './LoginInfoColumns';
@@ -21,7 +23,8 @@ const DEFAULT_FILTER = {
 };
 
 function LoginInfo(props) {
-  const { appId } = props;
+  const { appId, projectId } = props;
+  const { dateFormat } = getCurrentProject(projectId);
   const [activeTab, setActiveTab] = useState(LOG_TABS.LOGIN);
   const [info, setState] = useSetState(DEFAULT_FILTER);
   const infoRef = useRef(DEFAULT_FILTER);
@@ -36,7 +39,7 @@ function LoginInfo(props) {
     ],
     [],
   );
-  const columns = useMemo(() => getLogColumns({ activeTab, appId }), [activeTab, appId]);
+  const columns = useMemo(() => getLogColumns({ activeTab, appId, projectId }), [activeTab, appId, projectId]);
 
   const updateInfo = useCallback(
     dataInfo => {
@@ -160,7 +163,8 @@ function LoginInfo(props) {
         <DateRangePicker
           value={info.startDate && info.endDate ? [moment(info.startDate), moment(info.endDate)] : []}
           showTime={{ format: 'HH:mm' }}
-          format="YYYY-MM-DD HH:mm"
+          format={`${(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')} HH:mm`}
+          locale={dateFormat?.includes('#EN#') ? en_US : undefined}
           onChange={moments => {
             const dateInfo = {
               startDate: !moments || !moments[0] ? '' : moments[0].format('YYYY-MM-DD HH:mm'),

@@ -84,6 +84,7 @@ export default function DropChoose(props) {
                 list.map(o => {
                   return (
                     <li
+                      key={o.id}
                       onClick={() => {
                         if (o.disabled) {
                           return;

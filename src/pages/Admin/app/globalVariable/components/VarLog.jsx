@@ -10,6 +10,8 @@ import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
 import variableApi from 'src/api/variable';
 import DatePickSelect from 'worksheet/components/DatePickerSelect';
 import { completeAdminLogLinks } from 'src/pages/Admin/logs/utils';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const LogDrawer = styled(({ className, rootClassName, width, height, size, ...props }) => (
   <Drawer
@@ -216,6 +218,7 @@ export default function VarLog(props) {
           </span>
         </UserSelectPopover>
         <DatePickSelect
+          dateFormat={getCurrentProject(projectId).dateFormat}
           open={selectDate.visible}
           selectedValue={selectDate.range?.value}
           onOpenChange={visible =>
@@ -290,7 +293,11 @@ export default function VarLog(props) {
                     }}
                   ></span>
                 </div>
-                <div className="Font12 textTertiary nowrap pTop2">{item.operationDatetime}</div>
+                <div className="Font12 textTertiary nowrap pTop2">
+                  {getCurrentProject(projectId).dateFormat
+                    ? formatProjectDate(item.operationDatetime, projectId, 'HH:mm:ss')
+                    : item.operationDatetime}
+                </div>
               </LogItem>
             );
           })}

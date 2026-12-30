@@ -1,10 +1,7 @@
 import { debounce } from 'lodash';
 import _ from 'lodash';
 import qs from 'query-string';
-import { addLinkFile } from 'ming-ui/functions';
 import kcService from '../api/service';
-import createShare from 'src/components/createShare/createShare';
-import folderDg from 'src/components/kc/folderSelectDialog/folderSelectDialog';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { downloadFile } from 'src/utils/platform/browser/download';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -87,12 +84,8 @@ export function handleOpenUploadAssistant(args) {
   if (!window.uploadAssistantWindow || window.uploadAssistantWindow.closed) {
     let url = pathCompletion('/apps/kcupload');
 
-    if (window.isMDClient || window.isEdge) {
+    if (window.isEdge) {
       url = url + '?uploadLocation=' + encodeURIComponent(JSON.stringify(uploadLocation));
-    }
-
-    if (window.isMDClient) {
-      url = url + '&isMDClient=true';
     }
 
     const name = 'uploadAssistant';
@@ -126,7 +119,7 @@ export function handleOpenUploadAssistant(args) {
   }, 1000);
 }
 
-export function handleAddLinkFile(args) {
+export function handleAddLinkFile(args, openAddLinkFile) {
   const { isEdit, item, folder, root, performUpdateItem, reloadList } = args;
   const { id, rootId } = _.isEmpty(folder)
     ? typeof root === 'object'
@@ -134,7 +127,7 @@ export function handleAddLinkFile(args) {
       : {}
     : folder;
   const location = { parentId: id, rootId };
-  addLinkFile({
+  openAddLinkFile({
     callback: link => {
       const { linkName, linkContent } = link;
       const execTypeName = isEdit ? _l('保存') : _l('创建');
@@ -212,34 +205,33 @@ export function handleBatchDownload(args) {
 }
 
 /** 弹出分享节点层 */
-export function handleShareNode(item, updateKcNodeItem = () => {}) {
-  import('src/components/shareAttachment/shareAttachment').then(share => {
-    window.shareDialogObject = share.default(
-      {
-        attachmentType: 2,
-        id: item.id,
-        name: item.name,
-        ext: item.ext ? '.' + item.ext : '',
-        size: item.size,
-        imgSrc: RegExpValidator.fileIsPicture('.' + item.ext)
-          ? item.previewUrl.indexOf('imageView2') > -1
-            ? item.previewUrl.replace(/imageView2\/\d\/w\/\d+\/h\/\d+(\/q\/\d+)?/, 'imageView2/2/w/490')
-            : `${item.previewUrl}&imageView2/2/w/490`
-          : undefined,
-        node: item,
-        isKcFolder: item.type === NODE_TYPE.FOLDER,
+export function handleShareNode(item, updateKcNodeItem = () => {}, openCreateShare, openShareAttachment) {
+  openShareAttachment(
+    {
+      attachmentType: 2,
+      openCreateShare,
+      id: item.id,
+      name: item.name,
+      ext: item.ext ? '.' + item.ext : '',
+      size: item.size,
+      imgSrc: RegExpValidator.fileIsPicture('.' + item.ext)
+        ? item.previewUrl.indexOf('imageView2') > -1
+          ? item.previewUrl.replace(/imageView2\/\d\/w\/\d+\/h\/\d+(\/q\/\d+)?/, 'imageView2/2/w/490')
+          : `${item.previewUrl}&imageView2/2/w/490`
+        : undefined,
+      node: item,
+      isKcFolder: item.type === NODE_TYPE.FOLDER,
+    },
+    {
+      performUpdateItem: visibleType => {
+        if (visibleType) {
+          item.visibleType = visibleType;
+          item.isOpenShare = visibleType === NODE_VISIBLE_TYPE.PUBLIC;
+          updateKcNodeItem(item);
+        }
       },
-      {
-        performUpdateItem: visibleType => {
-          if (visibleType) {
-            item.visibleType = visibleType;
-            item.isOpenShare = visibleType === NODE_VISIBLE_TYPE.PUBLIC;
-            updateKcNodeItem(item);
-          }
-        },
-      },
-    );
-  });
+    },
+  );
 }
 
 function downloadOne(id, excludeIds) {
@@ -320,6 +312,7 @@ export function handleRemoveNode(args) {
     reloadList,
     folder,
     performRemoveItems,
+    openConfirm,
   } = args;
 
   /* 列表为空不执行*/
@@ -356,9 +349,19 @@ export function handleRemoveNode(args) {
         '</span><div class="Font14 mTop10">' +
         _l('文件的引用和分享链接也将失效，确认删除？') +
         '</div></span>';
-  confirm('', confirmMessage, false, '', '', confirmTitle, undefined, {
-    okButtonProps: { danger: true },
-  }).then(() => {
+  confirm(
+    '',
+    confirmMessage,
+    false,
+    '',
+    '',
+    confirmTitle,
+    undefined,
+    {
+      okButtonProps: { danger: true },
+    },
+    openConfirm,
+  ).then(() => {
     let message = '';
     const ids = selectedItems.map(item => item.id).toArray();
     let ajax;
@@ -423,7 +426,7 @@ export function handleRemoveNode(args) {
  * @param  {[type]} type [移动：NODE_OPERATOR_TYPE.MOVE  复制：NODE_OPERATOR_TYPE.COPY]
  */
 export function handleMoveOrCopyClick(args, cb = () => {}) {
-  const { type, rootId, folder, fromRoot } = args;
+  const { type, rootId, folder, fromRoot, openFolderSelectDialog } = args;
   const { selectedItems } = args;
   const selectedItemIds = selectedItems.map(item => item.id).toArray();
   const notCreateItems = selectedItems.find(item => item.owner.accountId !== md.global.Account.accountId);
@@ -474,7 +477,7 @@ export function handleMoveOrCopyClick(args, cb = () => {}) {
               : rootNode,
           }
         : undefined;
-    folderDg({
+    openFolderSelectDialog({
       dialogTitle: type === NODE_OPERATOR_TYPE.MOVE ? _l('移动到') : _l('复制到'),
       isFolderNode: 1,
       selectedItems: selectedItemIds,
@@ -492,8 +495,20 @@ export function handleMoveOrCopyClick(args, cb = () => {}) {
  * @param  {[type]} type   [移动：NODE_OPERATOR_TYPE.MOVE  复制：NODE_OPERATOR_TYPE.COPY]
  */
 export function handleMoveOrCopy(options) {
-  const { result, type, baseUrl, selectedItems, selectAll, list, keywords, folder, root, reloadList, clearSelect } =
-    options;
+  const {
+    result,
+    type,
+    baseUrl,
+    selectedItems,
+    selectAll,
+    list,
+    keywords,
+    folder,
+    root,
+    reloadList,
+    clearSelect,
+    openCreateShare,
+  } = options;
   let message = '';
   const ids = selectedItems.map(item => item.id).toArray();
   // idsLength = selectAll ? totalCount : ids.length;
@@ -562,7 +577,7 @@ export function handleMoveOrCopy(options) {
       if (ids.length === noRightIds.length) {
         alert(_l('操作成功（部分文件您无权操作）'), 3);
       } else if (operationTips.type === EXECUTE_RESULT.SUCCESS || operationTips.type === EXECUTE_RESULT.NO_RIGHT) {
-        createShare({
+        openCreateShare({
           linkURL: pathCompletion(
             baseUrl +
               '/' +
@@ -651,9 +666,10 @@ export function returnOperationTips(data, message = {}) {
  * [restoreNode 还原]
  */
 export function handleRestoreNode(args) {
+  const { openConfirm } = args;
   const { list, folder, root, selectedItems, selectAll, keywords, performRemoveItems, reloadList, clearSelect } = args;
   const confirmMessage = '<span class="Font16">' + _l('确认还原选中的文件？') + '</span>';
-  confirm('', confirmMessage, false, '', '', _l('还原')).then(() => {
+  confirm('', confirmMessage, false, '', '', _l('还原'), undefined, {}, openConfirm).then(() => {
     const message = {
       success: _l('还原成功'),
       noExistPath: _l('原存储位置已不存在，还原到对应根目录下'),

@@ -4,7 +4,7 @@ import _ from 'lodash';
 import { v4 as uuidv4, validate as validateUUID } from 'uuid';
 import { SortableList, UpgradeIcon } from 'ming-ui';
 import { Button, Checkbox } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import SelectExDrop from 'src/pages/Role/PortalCon/components/SelectExDrop';
 import PortalSettingDialog from 'src/pages/widgetConfig/widgetSetting/components/PortalSettingDialog';
 import { DEFAULT_CONFIG } from 'src/utils/domain/control/widget';
@@ -16,6 +16,8 @@ import { Wrap, WrapSortControls } from './style';
 import './portalSort.less';
 
 export default function InfoSet(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { portal = {}, appId, onChangePortalSetModel = () => {} } = props;
   let { portalSet = {}, onChangePortalSet } = props;
   let { controlTemplate = {} } = portalSet;
@@ -223,91 +225,95 @@ export default function InfoSet(props) {
   const FEATURE_STATUS_DISABLED = FEATURE_STATUS === '2';
 
   return (
-    <Wrap>
-      <div className="content">
-        <h6 className="Font16 textPrimary Bold mBottom0">{_l('用户列表信息设置')}</h6>
-        <div className="Font12 textTertiary mTop8 mBottom8">
-          {_l(
-            '外部用户列表在系统字段的基础上，还可增加自定义字段的配置；如果自定义字段需要用户注册/登录时填写收集，点击左侧的收集勾选框，需要用户必填可点击右侧的必填勾选框',
+    <>
+      {buriedUpgradeVersionHolder}
+
+      <Wrap>
+        <div className="content">
+          <h6 className="Font16 textPrimary Bold mBottom0">{_l('用户列表信息设置')}</h6>
+          <div className="Font12 textTertiary mTop8 mBottom8">
+            {_l(
+              '外部用户列表在系统字段的基础上，还可增加自定义字段的配置；如果自定义字段需要用户注册/登录时填写收集，点击左侧的收集勾选框，需要用户必填可点击右侧的必填勾选框',
+            )}
+          </div>
+          {controls.length > 0 && renderCon()}
+          <Button
+            color="primary"
+            variant="filled"
+            className="mLeft20"
+            icon={<i className="icon icon-add Font18" />}
+            onClick={() => {
+              setHs(true);
+              setControls(
+                controls.concat({
+                  controlId: uuidv4(),
+                  fieldPermission: '110', //新增默认就是收集
+                  required: false,
+                  row: allControl.length + 1,
+                }),
+              );
+            }}
+          >
+            {_l('添加字段')}
+          </Button>
+          {controls.length > 0 && (
+            <React.Fragment>
+              <div className="mTop30 Font16 Bold">
+                {_l('作为权限标签的扩展信息字段')} {FEATURE_STATUS_DISABLED && <UpgradeIcon />}
+              </div>
+              <div className="mTop15 textTertiary">
+                {_l(
+                  '选择用户扩展信息作为用户权限标签字段（仅支持关联记录字段），可启用的字段上限为3个，每个标签字段的有限值上限为1000个，超过时默认取前1000个，当其他工作表记录也关联了此标签字段时，可以在角色权限、或筛选器中过滤出当前用户对应的标签记录。',
+                )}
+              </div>
+              <SelectExDrop
+                disabled={FEATURE_STATUS_DISABLED}
+                key={JSON.stringify(controls)}
+                values={_.get(props, 'portalSet.portalSetModel.extendAttr')}
+                controls={controls.filter(o => o.type === 29 && !validateUUID(o.controlId))}
+                onChange={extendAttr => {
+                  if (FEATURE_STATUS_DISABLED) {
+                    return buriedUpgradeVersionDialog(projectId, VersionProductType.userExtensionInformation);
+                  }
+
+                  setHs(true);
+                  onChangePortalSetModel({ extendAttr });
+                }}
+              />
+            </React.Fragment>
           )}
         </div>
-        {controls.length > 0 && renderCon()}
-        <Button
-          color="primary"
-          variant="filled"
-          className="mLeft20"
-          icon={<i className="icon icon-add Font18" />}
-          onClick={() => {
-            setHs(true);
-            setControls(
-              controls.concat({
-                controlId: uuidv4(),
-                fieldPermission: '110', //新增默认就是收集
-                required: false,
-                row: allControl.length + 1,
-              }),
-            );
-          }}
-        >
-          {_l('添加字段')}
-        </Button>
-        {controls.length > 0 && (
-          <React.Fragment>
-            <div className="mTop30 Font16 Bold">
-              {_l('作为权限标签的扩展信息字段')} {FEATURE_STATUS_DISABLED && <UpgradeIcon />}
-            </div>
-            <div className="mTop15 textTertiary">
-              {_l(
-                '选择用户扩展信息作为用户权限标签字段（仅支持关联记录字段），可启用的字段上限为3个，每个标签字段的有限值上限为1000个，超过时默认取前1000个，当其他工作表记录也关联了此标签字段时，可以在角色权限、或筛选器中过滤出当前用户对应的标签记录。',
-              )}
-            </div>
-            <SelectExDrop
-              disabled={FEATURE_STATUS_DISABLED}
-              key={JSON.stringify(controls)}
-              values={_.get(props, 'portalSet.portalSetModel.extendAttr')}
-              controls={controls.filter(o => o.type === 29 && !validateUUID(o.controlId))}
-              onChange={extendAttr => {
-                if (FEATURE_STATUS_DISABLED) {
-                  return buriedUpgradeVersionDialog(projectId, VersionProductType.userExtensionInformation);
-                }
-
-                setHs(true);
-                onChangePortalSetModel({ extendAttr });
-              }}
-            />
-          </React.Fragment>
+        {showId && (
+          <PortalSettingDialog
+            onClose={() => {
+              setShowId('');
+            }}
+            onOk={control => {
+              setShowId('');
+              setHs(true);
+              setControls(
+                controls.map(o => {
+                  if (o.controlId !== control.controlId) {
+                    return o;
+                  } else {
+                    return control;
+                  }
+                }),
+              );
+            }}
+            globalSheetInfo={{
+              appId,
+              groupId,
+              name,
+              projectId,
+              worksheetId,
+            }}
+            data={controls.find(c => c.controlId === showId)}
+            allControls={controls}
+            from="portal"
+          />
         )}
-      </div>
-      {showId && (
-        <PortalSettingDialog
-          onClose={() => {
-            setShowId('');
-          }}
-          onOk={control => {
-            setShowId('');
-            setHs(true);
-            setControls(
-              controls.map(o => {
-                if (o.controlId !== control.controlId) {
-                  return o;
-                } else {
-                  return control;
-                }
-              }),
-            );
-          }}
-          globalSheetInfo={{
-            appId,
-            groupId,
-            name,
-            projectId,
-            worksheetId,
-          }}
-          data={controls.find(c => c.controlId === showId)}
-          allControls={controls}
-          from="portal"
-        />
-      )}
-    </Wrap>
+      </Wrap>
+    </>
   );
 }

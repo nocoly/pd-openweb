@@ -4,8 +4,6 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, PersonalStatus, UserHead } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
-import dialogSelectUser from '../dialogSelectUser';
-import { openManageOftenUserDialog } from '../dialogSelectUser/GeneralSelect/ManageOftenUserDialog';
 
 export const Con = styled.div`
   overflow: hidden;
@@ -143,12 +141,15 @@ export function UserItem(props) {
         >
           {type === 'external'
             ? phone
-            : [department, job].filter(_.identity).map((text, i) => (
-                <Fragment>
-                  {i !== 0 && <span className="splitter">|</span>}
-                  {text}
-                </Fragment>
-              ))}
+            : [department, job].map(
+                (text, i) =>
+                  Boolean(text) && (
+                    <Fragment key={i}>
+                      {i !== 0 && Boolean(department) && <span className="splitter">|</span>}
+                      {text}
+                    </Fragment>
+                  ),
+              )}
         </div>
       </div>
       {select && <Icon icon="done" className="colorPrimary Font13" />}
@@ -167,10 +168,11 @@ export function UserList(props) {
     limitNum = 2,
     onSelect,
     appId,
+    openDialogSelectUser,
+    openManageOftenUserDialog,
     projectId,
     selectedAccountIds = [],
     showManageBtn = false,
-    onClose = () => {},
     onShowMore = () => {},
   } = props;
 
@@ -180,9 +182,8 @@ export function UserList(props) {
   const openManageDialog = () => {
     openManageOftenUserDialog({
       userOptions: { projectId },
-      dialogSelectUser: dialogSelectUser,
+      openDialogSelectUser,
     });
-    onClose(true);
   };
 
   return (
@@ -230,7 +231,16 @@ export function UserList(props) {
 }
 
 export function Search(props) {
-  const { type, keywords, setKeywords, parentProps, onSelect, onClose, isHidAddUser, onKeyDown = () => {} } = props;
+  const {
+    type,
+    keywords,
+    setKeywords,
+    parentProps,
+    onSelect,
+    openDialogSelectUser,
+    isHidAddUser,
+    onKeyDown = () => {},
+  } = props;
   const SelectUserSettings = parentProps.SelectUserSettings || { ...parentProps };
   const inputRef = useRef();
   useEffect(() => {
@@ -266,12 +276,10 @@ export function Search(props) {
                 SelectUserSettings.callback = onSelect;
               }
 
-              dialogSelectUser({
+              openDialogSelectUser({
                 SelectUserSettings,
-                onCancel: onClose,
                 fromAdmin: parentProps.fromAdmin,
               });
-              onClose(true);
             }}
           />
         </Tooltip>
@@ -308,7 +316,11 @@ export function Tabs(props) {
         { key: 0, text: _l('常规') },
         { key: 1, text: _l('外部门户') },
       ].map(item => (
-        <span className={`tab ${item.key === active ? 'active' : ''}`} onClick={() => onActive(item.key)}>
+        <span
+          key={item.key}
+          className={`tab ${item.key === active ? 'active' : ''}`}
+          onClick={() => onActive(item.key)}
+        >
           {item.text}
         </span>
       ))}

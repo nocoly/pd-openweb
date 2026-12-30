@@ -1,13 +1,13 @@
 import React, { Fragment, useEffect } from 'react';
 import { useSetState } from 'react-use';
-import { Button, Popup } from 'antd-mobile';
+import { Button } from 'antd-mobile';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon, PersonalStatus } from 'ming-ui';
 import { Input } from 'ming-ui/antd-components';
+import { DatePicker, PopupWrapper } from 'ming-ui/antd-mobile-components';
 import PersonalStatusIcon from 'ming-ui/components/PersonalStatus/PersonalStatusIcon';
 import personalStyleApi from 'src/api/personalStyle';
-import MobileDatePicker from 'src/ming-ui/components/MobileDatePicker';
 import { dateOptions, defaultStatusInfo } from 'src/pages/chat/components/MyStatus/config';
 import './index.less';
 
@@ -134,17 +134,7 @@ export default function MobileMyStatus() {
   const renderSetting = () => {
     return (
       <Fragment>
-        <div className="header flexRow pLeft0 pRight0">
-          <div className="flex">
-            <div className="bold Font17 textPrimary">{_l('我的状态')}</div>
-            <div className="textSecondary">{_l('设置您的个人状态，让所有协作的同事及时知晓')}</div>
-          </div>
-          <Icon
-            className="textTertiary Font17"
-            icon="closeelement-bg-circle"
-            onClick={() => setData({ visible: false, currentStatusId: unsetStatus ? undefined : currentStatusId })}
-          />
-        </div>
+        <div className="textSecondary mBottom16">{_l('设置您的个人状态，让所有协作的同事及时知晓')}</div>
 
         <div className="flex statusListContainer">
           <div className="flexRow statusListWrap">
@@ -170,21 +160,6 @@ export default function MobileMyStatus() {
   const renderEdit = () => {
     return (
       <Fragment>
-        <div className="header flexRow pLeft0 pRight0">
-          <div className="flex"></div>
-          <Icon
-            className="textTertiary Font17"
-            icon="closeelement-bg-circle"
-            onClick={() =>
-              setData({
-                visible: false,
-                currentStatusId: unsetStatus ? undefined : currentStatusId,
-                onStatusOption: initialOnStatusOption,
-                updatedDateOption: false,
-              })
-            }
-          />
-        </div>
         <div className="statusListWrap edit">
           <div className="statusItem">
             <PersonalStatusIcon className="emojiWrap" icon={onStatusOption.icon} />
@@ -194,7 +169,7 @@ export default function MobileMyStatus() {
         <div className="flex">
           <div className="textPrimary bold Font14 mBottom10">{_l('让同事知道你现在的状态')}</div>
           <Input
-            className={`w100 mBottom10 ${!onStatusOption.remark ? 'error' : ''}`}
+            className={`statusRemarkInput w100 mBottom10 ${!onStatusOption.remark ? 'error' : ''}`}
             value={onStatusOption.remark}
             onChange={event => setData({ onStatusOption: { ...onStatusOption, remark: event.target.value } })}
           />
@@ -238,18 +213,15 @@ export default function MobileMyStatus() {
                     <Icon icon="arrow-right-border" className="textTertiary" />
                   </div>
                   {startDateVisible && (
-                    <MobileDatePicker
-                      customHeader={_l('开始日期')}
-                      precision="minite"
-                      isOpen={startDateVisible}
+                    <DatePicker
+                      title={_l('开始日期')}
+                      precision="minute"
+                      visible={startDateVisible}
                       value={onStatusOption.beginTime ? new Date(onStatusOption.beginTime) : new Date()}
                       min={new Date()}
-                      max={new Date(onStatusOption.endTime)}
+                      max={onStatusOption.endTime ? new Date(onStatusOption.endTime) : undefined}
                       onClose={() => setData({ startDateVisible: false })}
-                      onCancel={() =>
-                        setData({ onStatusOption: { ...onStatusOption, beginTime: initialOnStatusOption.beginTime } })
-                      }
-                      onSelect={date => {
+                      onConfirm={date => {
                         const value = moment(date).format('YYYY-MM-DD HH:mm:ss');
                         setData({ onStatusOption: { ...onStatusOption, beginTime: value }, startDateVisible: false });
                       }}
@@ -271,17 +243,14 @@ export default function MobileMyStatus() {
                     <Icon icon="arrow-right-border" className="textTertiary" />
                   </div>
                   {endDateVisible && (
-                    <MobileDatePicker
-                      customHeader={_l('结束日期')}
-                      precision="minite"
-                      min={new Date(onStatusOption.beginTime)}
-                      isOpen={endDateVisible}
+                    <DatePicker
+                      title={_l('结束日期')}
+                      precision="minute"
+                      min={onStatusOption.beginTime ? new Date(onStatusOption.beginTime) : undefined}
+                      visible={endDateVisible}
                       value={onStatusOption.endTime ? new Date(onStatusOption.endTime) : new Date()}
                       onClose={() => setData({ endDateVisible: false })}
-                      onCancel={() =>
-                        setData({ onStatusOption: { ...onStatusOption, endTime: initialOnStatusOption.endTime } })
-                      }
-                      onSelect={date => {
+                      onConfirm={date => {
                         const value = moment(date).format('YYYY-MM-DD HH:mm:ss');
                         setData({ onStatusOption: { ...onStatusOption, endTime: value }, endDateVisible: false });
                       }}
@@ -318,16 +287,20 @@ export default function MobileMyStatus() {
         </div>
       )}
       {visible && (
-        <Popup
+        <PopupWrapper
           visible={visible}
+          title={isEdit ? '' : _l('我的状态')}
+          headerType="withIcon"
           onClose={() =>
             setData({
               visible: false,
               currentStatusId: unsetStatus ? undefined : currentStatusId,
+              ...(isEdit ? { onStatusOption: initialOnStatusOption } : {}),
               updatedDateOption: false,
             })
           }
-          className="mobileMyStatusModal mobileModal topRadius minFull"
+          className="mobileMyStatusModal topRadius"
+          bodyClassName="heightPopupBody40"
           bodyStyle={{ overflow: 'hidden' }}
         >
           {isEdit ? renderEdit() : renderSetting()}
@@ -341,7 +314,7 @@ export default function MobileMyStatus() {
           >
             {isEdit ? _l('修改状态') : _l('设置状态')}
           </Button>
-        </Popup>
+        </PopupWrapper>
       )}
     </Fragment>
   );

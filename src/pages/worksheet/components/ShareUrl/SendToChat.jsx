@@ -1,114 +1,88 @@
-import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import cx from 'classnames';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { debounce } from 'lodash';
-import _ from 'lodash';
-import styled from 'styled-components';
-import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
-import { Button, Popover, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { Icon, UserHead } from 'ming-ui';
+import { Button, Flex, Input, Select, Spin, Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import chatAjax from 'src/api/chat';
-import { Bold600, BorderBox, Textarea, Tip9e, Tipbd } from 'worksheet/components/Basics';
 
-const Con = styled.div``;
+const SELECT_STYLE = { width: 280 };
+const DESCRIPTION_STYLE = { minHeight: 67, resize: 'none' };
+const CHAT_HEADER_STYLE = { padding: '4px 12px' };
 
-const SelectedUser = styled(BorderBox)`
-  width: 280px;
-  margin-top: 12px;
-  display: flex;
-  align-items: center;
-  padding: 0 10px;
-  cursor: pointer;
-  ${({ $active }) => ($active ? 'border-color: var(--color-primary);' : '')}
-  > .con {
-    flex: 1;
-    overflow: hidden;
-  }
-  i.arrow {
-    font-size: 14px;
-    color: var(--color-text-disabled);
-  }
-`;
+function renderAccount(account) {
+  return (
+    <Flex align="center" gap={10}>
+      <UserHead secretType={account.type} user={{ userHead: account.logo, accountId: account.value }} size={24} />
+      <span className="ellipsis" title={account.name}>
+        {account.name}
+      </span>
+    </Flex>
+  );
+}
 
-const Description = styled(Textarea)`
-  min-height: 67px;
-  margin-top: 12px;
-`;
-
-const ChatList = styled.div`
-  width: 280px;
-  .header {
-    display: flex;
-    padding: 12px 16px;
-  }
-  .list {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 220px;
-  }
-`;
-
-const Empty = styled(Tip9e)`
-  padding: 14px 0;
-  text-align: center;
-`;
-
-const AccountItem = styled.div`
-  cursor: pointer;
-  width: 100%;
-  height: 36px;
-  padding: 16px;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  &:hover,
-  &.active {
-    background: var(--color-primary);
-    color: var(--color-white);
-  }
-`;
-
-export default function SendToChat(props) {
+function SendToChat(props) {
   const { card, url, onClose = () => {} } = props;
   const [description, setDescription] = useState();
   const [selectedUser, setSelectedUser] = useState();
   const [listActive, setListActive] = useState(false);
   const [list, setList] = useState([]);
-  const [activeIndex, setActiveIndex] = useState(null);
-  const [loading, setLoading] = useState();
-  const scrollViewRef = useRef();
+  const [searchValue, setSearchValue] = useState('');
+  const [loading, setLoading] = useState(false);
+  const requestIdRef = useRef(0);
+  const debounceLoadChatRef = useRef();
   const descriptionRef = useRef();
 
-  useEffect(() => {
-    if (_.isNumber(activeIndex) && scrollViewRef.current) {
-      const { viewport } = scrollViewRef.current.getScrollInfo();
-      const activeEl = viewport.querySelector('.active');
-      activeEl && scrollViewRef.current.scrollToElement(activeEl);
-    }
-  }, [activeIndex]);
+  const loadChat = useCallback(async (keywords, requestId) => {
+    try {
+      const data = await chatAjax.getChatList({ keywords, size: 20 });
 
-  function loadChat(keywords = '') {
-    setLoading(true);
-    setActiveIndex(null);
-    chatAjax
-      .getChatList({
-        keywords,
-        size: 20,
-      })
-      .then(data => {
-        setLoading(false);
+      if (requestId === requestIdRef.current) {
         setList(data);
-      });
+      }
+    } catch {
+      // 请求层统一提示错误，当前搜索恢复为空列表。
+      if (requestId === requestIdRef.current) {
+        setList([]);
+      }
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
+  useEffect(() => {
+    const debounceLoadChat = debounce(loadChat, 300);
+    debounceLoadChatRef.current = debounceLoadChat;
+    return () => {
+      debounceLoadChat.cancel();
+      requestIdRef.current += 1;
+    };
+  }, [loadChat]);
+
+  function handleOpenChange(open) {
+    setListActive(open);
+    setSearchValue('');
+    debounceLoadChatRef.current?.cancel();
+    const requestId = ++requestIdRef.current;
+    const shouldLoad = open && !list.length;
+    setLoading(shouldLoad);
+    if (shouldLoad) {
+      loadChat('', requestId);
+    }
+  }
+
+  function handleSearch(keywords) {
+    setSearchValue(keywords);
+    setLoading(true);
+    setList([]);
+    debounceLoadChatRef.current?.(keywords, ++requestIdRef.current);
   }
 
   function handleSend() {
-    if (card && !card.url) {
-      card.url = url;
-    }
-
     chatAjax
       .sendCardToChat({
-        cards: card ? [card] : [],
+        cards: card ? [{ ...card, url: card.url || url }] : [],
         message: description,
         [selectedUser.type === 1 ? 'toAccountId' : 'toGroupId']: selectedUser.value,
       })
@@ -123,9 +97,8 @@ export default function SendToChat(props) {
   }
 
   function handleDialogSelectUser() {
-    setListActive(false);
-    setActiveIndex(null);
-    dialogSelectUser({
+    handleOpenChange(false);
+    props.openDialogSelectUser({
       showMoreInvite: false,
       overlayClosable: false,
       SelectUserSettings: {
@@ -136,163 +109,95 @@ export default function SendToChat(props) {
         unique: true,
         callback: users => {
           const user = users[0];
+          if (!user) return;
           setSelectedUser({
             name: user.fullname,
             value: user.accountId,
             logo: user.avatar,
             type: 1,
           });
+          descriptionRef.current?.focus();
         },
       },
     });
   }
 
-  const debounceLoadChat = useCallback(debounce(loadChat, 300), []);
-  const chatListComp = (
-    <ChatList>
-      <div className="header">
-        <Tip9e className="flex">{_l('最近聊天')}</Tip9e>
-        <Tooltip title={_l('从通讯录中选择')}>
-          <Icon
-            icon="topbar-addressList"
-            className="Font15 textSecondary hoverColorPrimary pointer"
-            onClick={handleDialogSelectUser}
-          />
-        </Tooltip>
-      </div>
-      {!loading && !list.length ? (
-        <Empty>{_l('未找到相关的人员或群聊')}</Empty>
-      ) : (
-        <Fragment>
-          <div className="list flexColumn">
-            {loading && <LoadDiv size="small" />}
-            {!loading && !!list.length && (
-              <ScrollView className="flex" ref={scrollViewRef}>
-                {list.map((account, index) => (
-                  <AccountItem
-                    className={cx({ active: index === activeIndex })}
-                    onClick={() => {
-                      setSelectedUser(account);
-                      setListActive(false);
-                    }}
-                  >
-                    <UserHead
-                      className="mRight10"
-                      secretType={account.type}
-                      user={{
-                        userHead: account.logo,
-                        accountId: account.value,
-                      }}
-                      size={26}
-                    />
-                    <div className="ellipsis" title={account.name}>
-                      {account.name}
-                    </div>
-                  </AccountItem>
-                ))}
-              </ScrollView>
-            )}
-          </div>
-        </Fragment>
-      )}
-    </ChatList>
-  );
-
   return (
-    <Con>
-      <Bold600 className="mTop20">{_l('发送到')}</Bold600>
-      <Popover
-        trigger="click"
-        open={listActive}
-        content={chatListComp}
-        placement="bottomLeft"
-        noPadding
-        onOpenChange={visible => {
-          if (visible && !list.length) {
-            loadChat();
-          }
-
-          setListActive(visible);
+    <Flex vertical gap={12} className="mTop20">
+      <span className="Bold">{_l('发送到')}</span>
+      <Select
+        style={SELECT_STYLE}
+        placeholder={_l('请选择')}
+        allowClear
+        onClear={() => {
+          setSelectedUser(undefined);
+          setList([]);
+          handleOpenChange(false);
         }}
-        destroyOnHidden
-      >
-        <SelectedUser $active={listActive}>
-          <div className="con">
-            {listActive && (
-              <input
-                type="text"
-                autoFocus
-                onClick={e => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onKeyUp={e => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  const code = event.keyCode || event.which;
-
-                  if (code === 13) {
-                    const account = list[activeIndex];
-
-                    if (account) {
-                      setSelectedUser(account);
-                      setListActive(false);
-                      setActiveIndex(null);
-                      descriptionRef.current.focus();
-                    }
-
-                    return;
-                  }
-
-                  if (code === 38) {
-                    const index = activeIndex === null ? list.length : activeIndex - 1;
-                    setActiveIndex(index < 0 ? list.length - 1 : index);
-                    return;
-                  }
-
-                  if (code === 40) {
-                    const index = activeIndex === null ? 0 : activeIndex + 1;
-                    setActiveIndex(index >= list.length ? 0 : index);
-                    return;
-                  }
-                }}
-                onChange={e => debounceLoadChat(e.target.value)}
-              />
-            )}
-            {!listActive &&
-              (selectedUser ? (
-                <div className="flexRow">
-                  <UserHead
-                    className="mRight10"
-                    user={{
-                      userHead: selectedUser.logo,
-                      accountId: selectedUser.value,
-                    }}
-                    size={24}
-                  />
-                  <div className="flex ellipsis" title={selectedUser.name}>
-                    {selectedUser.name}
-                  </div>
-                </div>
-              ) : (
-                <Tipbd>{_l('请选择')}</Tipbd>
-              ))}
-          </div>
-          <i className="arrow icon icon-arrow-down-border"></i>
-        </SelectedUser>
-      </Popover>
-      <Description
+        open={listActive}
+        onOpenChange={handleOpenChange}
+        showSearch={{ searchValue, onSearch: handleSearch, filterOption: false }}
+        loading={loading}
+        notFoundContent={
+          loading ? (
+            <Flex justify="center" align="center">
+              <Spin />
+            </Flex>
+          ) : (
+            _l('未找到相关的人员或群聊')
+          )
+        }
+        labelInValue
+        value={
+          selectedUser
+            ? { value: `${selectedUser.type}:${selectedUser.value}`, label: renderAccount(selectedUser) }
+            : undefined
+        }
+        options={list.map(account => ({
+          value: `${account.type}:${account.value}`,
+          label: renderAccount(account),
+          title: account.name,
+          account,
+        }))}
+        onSelect={(_, option) => {
+          setSelectedUser(option.account);
+          handleOpenChange(false);
+          descriptionRef.current?.focus();
+        }}
+        popupRender={menu => (
+          <>
+            <Flex align="center" justify="space-between" style={CHAT_HEADER_STYLE}>
+              <span className="textSecondary">{_l('最近聊天')}</span>
+              <Tooltip title={_l('从通讯录中选择')}>
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label={_l('从通讯录中选择')}
+                  icon={<Icon icon="topbar-addressList" className="Font15" />}
+                  onMouseDown={event => event.preventDefault()}
+                  onClick={handleDialogSelectUser}
+                />
+              </Tooltip>
+            </Flex>
+            {menu}
+          </>
+        )}
+      />
+      <Input.TextArea
         ref={descriptionRef}
         className="shareDescription"
+        style={DESCRIPTION_STYLE}
         placeholder={_l('添加说明内容')}
         value={description}
         onChange={e => setDescription(e.target.value)}
       />
-      <div className="TxtRight">
-        <Button type="primary" className="mTop6" disabled={!selectedUser} onClick={handleSend}>
+      <Flex justify="flex-end">
+        <Button type="primary" disabled={!selectedUser} onClick={handleSend}>
           {_l('发送')}
         </Button>
-      </div>
-    </Con>
+      </Flex>
+    </Flex>
   );
 }
+
+export default withOpeners(SendToChat, { openDialogSelectUser: useDialogSelectUser });

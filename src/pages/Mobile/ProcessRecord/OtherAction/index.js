@@ -1,10 +1,10 @@
 import React, { Component, Fragment } from 'react';
-import { ActionSheet, TextArea } from 'antd-mobile';
+import { ActionSheet, Checkbox, TextArea } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, VerifyPasswordInput } from 'ming-ui';
 import { MobilePopup } from 'ming-ui/antd-mobile-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
 import delegationApi from 'src/pages/workflow/api/delegation';
 import AttachmentFiles, { UploadFileWrapper } from 'mobile/components/AttachmentFiles';
 import SelectUser from 'mobile/components/SelectUser';
@@ -15,7 +15,7 @@ import { getVerifyValueError } from 'src/utils/domain/security/verification';
 import { useFunctionTemplateModal } from '../FunctionTemplateModal';
 import './index.less';
 
-class OtherAction extends Component {
+export class OtherAction extends Component {
   constructor(props) {
     super(props);
     const { instance } = this.props;
@@ -42,6 +42,7 @@ class OtherAction extends Component {
 
     this.state = {
       backFlowNodesVisible: false,
+      revokeAndEnd: false,
       backFlowNodes,
       backNodeId,
       content,
@@ -62,7 +63,7 @@ class OtherAction extends Component {
     const { encrypt } = (instance || {}).flowNode || {};
 
     if (_.includes(['pass', 'overrule', 'return'], action) && encrypt) {
-      verifyPassword({
+      this.props.openVerifyPassword({
         projectId,
         checkNeedAuth: true,
         fail: result => {
@@ -107,7 +108,7 @@ class OtherAction extends Component {
       countersignType,
       nextUserRange,
     } = this.state;
-    const { auth, encrypt } = (instance || {}).flowNode || {};
+    const { auth, encrypt, allowUploadAttachment, requiredUploadAttachment } = (instance || {}).flowNode || {};
 
     const passContent = action === 'pass' && _.includes(auth.passTypeList, 100);
     const overruleContent = _.includes(['overrule', 'return'], action) && _.includes(auth.overruleTypeList, 100);
@@ -157,6 +158,16 @@ class OtherAction extends Component {
       return;
     }
 
+    if (
+      allowUploadAttachment &&
+      requiredUploadAttachment &&
+      _.includes(['pass', 'overrule', 'return', 'after', 'before', 'taskRevoke', 'revoke'], action) &&
+      !files.length
+    ) {
+      alert(_l('必须添加附件'), 2);
+      return;
+    }
+
     const parameter = {
       action,
       content,
@@ -165,6 +176,7 @@ class OtherAction extends Component {
       files: attachments,
       countersignType,
       nextUserRange: nextApprovalUser,
+      ...(action === 'revoke' && instance.allowRestart === true ? { revokeAndEnd: this.state.revokeAndEnd } : {}),
     };
 
     const submitFun = () => {
@@ -199,7 +211,7 @@ class OtherAction extends Component {
         }
       }
 
-      verifyPassword({
+      this.props.openVerifyPassword({
         projectId,
         ...verifyInfo,
         showVerifyType: true,
@@ -568,7 +580,7 @@ class OtherAction extends Component {
     const btnDescMap = _.get(instance, 'btnDescMap') || {};
     const { inputType } = opinionTemplate || {};
     const opinionTemplateOpinions = _.get(opinionTemplate, 'opinions') || [];
-    const { auth, allowUploadAttachment } = flowNode || {};
+    const { auth, allowUploadAttachment, requiredUploadAttachment } = flowNode || {};
     const passContent = action === 'pass' && _.includes(auth.passTypeList, 100);
     const overruleContent = _.includes(['overrule', 'return'], action) && _.includes(auth.overruleTypeList, 100);
     const passSignature = _.includes(['pass', 'after'], action) && _.includes(auth.passTypeList, 1);
@@ -602,6 +614,29 @@ class OtherAction extends Component {
       _.includes(['pass', 'after', 'overrule', 'return'], action) &&
       (!_.isEmpty(opinions) || !!opinionList.length);
 
+    const attachmentButton = (
+      <UploadFileWrapper
+        qiniuUploadClassName="w100"
+        className="selectTemplate flexRow valignWrapper justifyContentCenter"
+        style={{
+          top: 0,
+          minHeight: selectTemplateVisible ? 35 : 40,
+          width: selectTemplateVisible ? 35 : 40,
+          marginLeft: requiredUploadAttachment ? 0 : 6,
+        }}
+        projectId={projectId}
+        appId={app.id}
+        files={files}
+        onChange={files => {
+          this.setState({
+            files,
+          });
+        }}
+      >
+        <Icon className="Font16 textSecondary" icon="attachment" />
+      </UploadFileWrapper>
+    );
+
     return (
       <Fragment>
         <div className={cx({ flex: action !== 'addCC' }, 'otherActionContent')}>
@@ -613,95 +648,104 @@ class OtherAction extends Component {
           </div>
           {!!btnDesc[action] && <div className="pLeft15 pRight15 mTop6 Font13 textSecondary">{btnDesc[action]}</div>}
           {this.renderVerifyPassword()}
-          {!hideContent && (
+          {(!hideContent || (isAttachment && requiredUploadAttachment)) && (
             <Fragment>
-              <div className="flex flexColumn">
-                <div className="title flexRow valignWrapper relative pTop10">
-                  {(passContent || overruleContent) && (
+              {!hideContent && (
+                <div className="flex flexColumn">
+                  <div className="title flexRow valignWrapper relative pTop10">
+                    {(passContent || overruleContent) && (
+                      <div
+                        className="Absolute bold"
+                        style={{ margin: '1px 0px 0px -8px', color: 'var(--color-error)' }}
+                      >
+                        *
+                      </div>
+                    )}
+                    <div className="Font13 bold flex textPrimary">
+                      {_.includes(['revoke', 'taskRevoke'], action) ? _l('撤回理由') : _l('意见')}
+                    </div>
+                    {!hideContent &&
+                      customApproveContent &&
+                      _.includes(['pass', 'after', 'overrule', 'return'], action) &&
+                      (!_.isEmpty(opinions) || !!opinionList.length) && (
+                        <div
+                          className="colorPrimary Font14"
+                          onClick={() => this.handleOpenTemplate({ inputType, opinions, opinionList })}
+                        >
+                          {_l('使用模板')}
+                        </div>
+                      )}
+                  </div>
+                  <div className="flexRow" style={{ margin: '10px 15px' }}>
+                    {!hideContent &&
+                      (selectTemplateVisible ? (
+                        <div
+                          className="selectTemplate flexRow valignWrapper flex"
+                          onClick={() => this.handleOpenTemplate({ inputType, opinions, opinionList })}
+                        >
+                          {content ? (
+                            <div className="flex Font14 textPrimary">{content}</div>
+                          ) : (
+                            <div className="flex Font14 textDisabled">{currentAction.placeholder}</div>
+                          )}
+                          <Icon icon="arrow-right-border" className="textTertiary" />
+                        </div>
+                      ) : (
+                        <TextArea
+                          className="flex flexRow alignItemsCenter"
+                          placeholder={currentAction.placeholder}
+                          rows={1}
+                          autoSize={{ minRows: 1, maxRows: 12 }}
+                          value={content}
+                          onChange={content => {
+                            this.setState({
+                              content,
+                            });
+                          }}
+                          onFocus={() => {
+                            if (window.isAndroid && isSignature) {
+                              this.setState({ edit: true });
+                            }
+                          }}
+                          onBlur={() => {
+                            if (window.isAndroid && isSignature) {
+                              this.setState({ edit: false });
+                            }
+                          }}
+                          ref={el => {
+                            this.textarea = el;
+                          }}
+                        />
+                      ))}
+                    {isAttachment && !requiredUploadAttachment && attachmentButton}
+                  </div>
+                </div>
+              )}
+              {isAttachment && requiredUploadAttachment && (
+                <Fragment>
+                  <div className="title flexRow valignWrapper relative pTop10">
                     <div className="Absolute bold" style={{ margin: '1px 0px 0px -8px', color: 'var(--color-error)' }}>
                       *
                     </div>
-                  )}
-                  <div className="Font13 bold flex textPrimary">
-                    {_.includes(['revoke', 'taskRevoke'], action) ? _l('撤回理由') : _l('意见')}
+                    <div className="Font13 bold textPrimary">{_l('附件')}</div>
                   </div>
-                  {customApproveContent &&
-                    _.includes(['pass', 'after', 'overrule', 'return'], action) &&
-                    (!_.isEmpty(opinions) || !!opinionList.length) && (
-                      <div
-                        className="colorPrimary Font14"
-                        onClick={() => this.handleOpenTemplate({ inputType, opinions, opinionList })}
-                      >
-                        {_l('使用模板')}
-                      </div>
-                    )}
-                </div>
-                <div className="flexRow" style={{ margin: '10px 15px' }}>
-                  {selectTemplateVisible ? (
-                    <div
-                      className="selectTemplate flexRow valignWrapper flex"
-                      onClick={() => this.handleOpenTemplate({ inputType, opinions, opinionList })}
-                    >
-                      {content ? (
-                        <div className="flex Font14 textPrimary">{content}</div>
-                      ) : (
-                        <div className="flex Font14 textDisabled">{currentAction.placeholder}</div>
-                      )}
-                      <Icon icon="arrow-right-border" className="textTertiary" />
-                    </div>
-                  ) : (
-                    <TextArea
-                      className="flex flexRow alignItemsCenter"
-                      placeholder={currentAction.placeholder}
-                      rows={1}
-                      autoSize={{ minRows: 1, maxRows: 12 }}
-                      value={content}
-                      onChange={content => {
-                        this.setState({
-                          content,
-                        });
-                      }}
-                      onFocus={() => {
-                        if (window.isAndroid && isSignature) {
-                          this.setState({ edit: true });
-                        }
-                      }}
-                      onBlur={() => {
-                        if (window.isAndroid && isSignature) {
-                          this.setState({ edit: false });
-                        }
-                      }}
-                      ref={el => {
-                        this.textarea = el;
-                      }}
-                    />
-                  )}
-                  {isAttachment && (
-                    <UploadFileWrapper
-                      qiniuUploadClassName="w100"
-                      className="selectTemplate flexRow valignWrapper justifyContentCenter"
-                      style={{
-                        top: 0,
-                        minHeight: selectTemplateVisible ? 35 : 40,
-                        width: selectTemplateVisible ? 35 : 40,
-                        marginLeft: 6,
-                      }}
-                      projectId={projectId}
-                      appId={app.id}
-                      files={files}
-                      onChange={files => {
-                        this.setState({
-                          files,
-                        });
-                      }}
-                    >
-                      <Icon className="Font16 textSecondary" icon="attachment" />
-                    </UploadFileWrapper>
-                  )}
-                </div>
-              </div>
+                  <div className="flexRow" style={{ margin: '10px 15px' }}>
+                    {attachmentButton}
+                  </div>
+                </Fragment>
+              )}
               {isAttachment && this.renderAttachment()}
             </Fragment>
+          )}
+          {action === 'revoke' && instance.allowRestart === true && (
+            <div className="mTop10 mBottom10 pLeft15 pRight15">
+              <Checkbox checked={this.state.revokeAndEnd} onChange={revokeAndEnd => this.setState({ revokeAndEnd })}>
+                <span className="Font13">{_l('撤回并结束流程')}</span>
+              </Checkbox>
+              <div className="mTop6 Font13 textSecondary">
+                {_l('勾选后，将撤回并结束当前审批流程，不再进入重新发起环节；如需再次提交审批，需重新发起新的流程。')}
+              </div>
+            </div>
           )}
           {this.renderInfo()}
           {this.renderSignType()}
@@ -750,14 +794,25 @@ class OtherAction extends Component {
           style={{ height: edit ? 300 : 'auto' }}
         >
           {backFlowNodesVisible ? this.renderBackFlowNodes() : this.renderContent()}
+          {this.props.verifyPasswordHolder}
         </div>
       </MobilePopup>
     );
   }
 }
 
-export default React.forwardRef(function OtherActionWithTemplateModal(props, ref) {
-  const { open, holder } = useFunctionTemplateModal();
+export default React.forwardRef(function OtherActionWithDialogs(props, ref) {
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
+  const { open: openFunctionTemplateModal, holder: functionTemplateModalHolder } = useFunctionTemplateModal();
 
-  return <OtherAction {...props} ref={ref} openFunctionTemplateModal={open} functionTemplateModalHolder={holder} />;
+  return (
+    <OtherAction
+      {...props}
+      ref={ref}
+      openVerifyPassword={openVerifyPassword}
+      verifyPasswordHolder={verifyPasswordHolder}
+      openFunctionTemplateModal={openFunctionTemplateModal}
+      functionTemplateModalHolder={functionTemplateModalHolder}
+    />
+  );
 });

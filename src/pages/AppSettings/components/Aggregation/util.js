@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import _ from 'lodash';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { OPERATION_TYPE_DATA } from 'src/pages/integration/dataIntegration/TaskCon/TaskCanvas/config.js';
 import {
   isFormulaResultAsDate,
@@ -965,7 +964,7 @@ export const getSourceMaxCountByVersion = projectId => {
 };
 
 //数据源达到上限提示
-export const sourceIsMax = projectId => {
+export const sourceIsMax = (projectId, openBuriedUpgradeVersionDialog) => {
   const project = getSyncLicenseInfo(projectId);
 
   if (
@@ -973,7 +972,7 @@ export const sourceIsMax = projectId => {
     !window.platformENV.isOverseas &&
     !window.platformENV.isLocal
   ) {
-    buriedUpgradeVersionDialog(projectId, VersionProductType.aggregation);
+    openBuriedUpgradeVersionDialog(projectId, VersionProductType.aggregation);
   } else {
     return alert(_l('数据源已达上限'), 3);
   }

@@ -30,6 +30,7 @@ function SettingLinkOpen(props) {
       {messageLinkTypes.map(item => {
         return (
           <Radio
+            key={item.key}
             className="mTop20"
             disabled={disabled}
             checked={value === item.key}

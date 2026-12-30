@@ -217,6 +217,7 @@ export default function Process(props) {
 
         <ProcessRecordInfo
           isModal
+          withWaterMark={props.withWaterMark}
           className="full"
           visible={!_.isEmpty(previewRecord)}
           instanceId={previewRecord.instanceId}

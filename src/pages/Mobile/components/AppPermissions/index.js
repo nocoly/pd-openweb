@@ -245,10 +245,12 @@ const appPermissions = Component => {
         });
     }
     getApp = appId => {
+      const isCustomPage = (this.props.match.path || '').includes('/mobile/customPage/');
       homeAppApi
         .getApp({
           appId,
           getLang: true,
+          ...(isCustomPage ? { getSection: true, isMobile: true } : {}),
         })
         .then(data => {
           const { fixAccount, fixRemark, fixed, webMobileDisplay, permissionType, appDisplay } = data;
@@ -256,6 +258,7 @@ const appPermissions = Component => {
           window[`timeZone_${appId}`] = data.timeZone;
           window.appInfo = data;
           this.setState({
+            customPageApp: isCustomPage ? data : undefined,
             fixedData: {
               fixAccount,
               fixRemark,
@@ -291,7 +294,9 @@ const appPermissions = Component => {
         return <AppPermissionsInfo appId={params.appId} appStatus={appStatus} />;
       }
 
-      return <Component {...this.props} />;
+      return (
+        <Component {...this.props} {...(this.state.customPageApp ? { customPageApp: this.state.customPageApp } : {})} />
+      );
     }
   }
   return AppPermissions;

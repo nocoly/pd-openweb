@@ -2,14 +2,27 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import { Icon, UserHead } from 'ming-ui';
-import { Button, Dropdown, Tooltip } from 'ming-ui/antd-components';
+import { Button, Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
 import agentAjax from 'src/api/agent';
 import billingAjax from 'src/api/billing';
+import orderAjax from 'src/api/order';
 import { BillInfoWrap } from 'src/pages/Admin/common/styled';
 import IsAppAdmin from 'src/pages/Admin/components/IsAppAdmin';
 import PageTableCon from 'src/pages/Admin/components/PageTableCon';
 import SearchWrap from 'src/pages/Admin/components/SearchWrap';
+import { formatNumberThousand } from 'src/utils/domain/control/number';
+import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
+import {
+  enumOrderRecordStatus,
+  orderRecordText,
+  orderRecordType,
+  orderTypeText,
+  PAID_RECORD_TYPE,
+  PAY_TYPE,
+} from '../../billCenter/billInfo/config';
 import { CREDIT_TYPES, formatBillingDate, getAITypeLabel, getChannelLabel } from '../config';
 import BalanceHeader from './BalanceHeader';
 import BillingDetailDrawer from './BillingDetailDrawer';
@@ -36,6 +49,29 @@ const getTimeParams = ({ startDate, endDate } = {}) => ({
 });
 
 export function getRequestParams({ tab, projectId, filters = {}, pageIndex }) {
+  if (tab === 'paid') {
+    return {
+      projectId,
+      recordTypes: filters.recordType ? [filters.recordType] : PAID_RECORD_TYPE,
+      status: filters.status || 0,
+      ...(filters.time?.startDate ? { startDate: filters.time.startDate } : {}),
+      ...(filters.time?.endDate ? { endDate: filters.time.endDate } : {}),
+      pageIndex,
+      pageSize: 50,
+    };
+  }
+
+  if (tab === 'aiBenefit') {
+    return {
+      projectId,
+      page: pageIndex,
+      size: 50,
+      ...(filters.type ? { scene: filters.type } : {}),
+      ...(filters.time?.startDate ? { startDate: filters.time.startDate } : {}),
+      ...(filters.time?.endDate ? { endDate: filters.time.endDate } : {}),
+    };
+  }
+
   if (tab === 'purchase') {
     return {
       projectId,
@@ -83,10 +119,15 @@ const mapCreditPointRecord = record => ({
 });
 
 const getBillingDetail = (record, amountType) => {
+  const traceId = String(record.traceId || '').trim();
+
+  if (amountType === 'credit' && record.businessType === orderRecordType.Compute) {
+    return traceId ? { traceId, amountType, isCompute: true } : null;
+  }
+
   const instanceId = amountType === 'credit' ? String(record.instanceId || '').trim() : '';
   if (instanceId) return { instanceId, amountType };
 
-  const traceId = String(record.traceId || '').trim();
   return traceId ? { traceId, amountType } : null;
 };
 
@@ -136,8 +177,7 @@ const renderUser = (projectId, user) => {
 };
 
 export const getWaitingPayUrl = (projectId, orderId) => {
-  const webUrl = md.global.Config.WebUrl.replace(/\/+$/, '');
-  const returnUrl = `${webUrl}/admin/billing/${projectId}/details`;
+  const returnUrl = pathCompletion(`/admin/billing/${projectId}/details/paid`);
   return `${WAITING_PAY_ORIGIN}/waitingPay/${projectId}/${orderId}?ReturnUrl=${encodeURIComponent(returnUrl)}`;
 };
 
@@ -162,14 +202,32 @@ const renderPayer = (projectId, record) => {
   return renderUser(projectId, record.payer);
 };
 
-export default function Details({ projectId, onRequestParamsChange }) {
-  const [activeTab, setActiveTab] = useState('credit');
+export default function Details({ projectId, activeTab = 'paid', onTabChange, onRequestParamsChange }) {
+  return (
+    <BillInfoWrap className="billingDetails">
+      <BalanceHeader projectId={projectId} />
+      <DetailContent
+        key={`${projectId}:${activeTab}`}
+        projectId={projectId}
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+        onRequestParamsChange={onRequestParamsChange}
+      />
+    </BillInfoWrap>
+  );
+}
+
+// 筛选、分页和请求状态随明细 Tab 重建，组织余额留在稳定的外层。
+function DetailContent({ projectId, activeTab, onTabChange, onRequestParamsChange }) {
   const [query, setQuery] = useState({ filters: {}, pageIndex: 1 });
   const [data, setData] = useState({ loading: false, list: [] });
   const [totalCount, setTotalCount] = useState(0);
   const [detail, setDetail] = useState(null);
   const requestRef = useRef(null);
   const countRequestRef = useRef(null);
+  const cancelRequestRef = useRef(null);
+  const cancelRefreshRef = useRef(null);
+  const [modal, contextHolder] = Modal.useModal();
   const { filters, pageIndex } = query;
   const isAI = activeTab === 'aiBenefit';
 
@@ -185,16 +243,23 @@ export default function Details({ projectId, onRequestParamsChange }) {
       const isPurchase = activeTab === 'purchase';
 
       try {
+        if (activeTab === 'paid') {
+          const { list = [], allCount } = await orderAjax.getTransactionRecordByPage(
+            getRequestParams({ tab: activeTab, projectId, filters, pageIndex }),
+          );
+
+          if (requestRef.current === request) {
+            setData({ loading: false, list });
+            setTotalCount(allCount);
+          }
+
+          return;
+        }
+
         if (isAI) {
-          const time = filters.time;
-          const res = await agentAjax.getAgentBillingTransactions({
-            projectId,
-            page: pageIndex,
-            size: 50,
-            ...(filters.type ? { scene: filters.type } : {}),
-            ...(time?.startDate ? { startDate: time.startDate } : {}),
-            ...(time?.endDate ? { endDate: time.endDate } : {}),
-          });
+          const res = await agentAjax.getAgentBillingTransactions(
+            getRequestParams({ tab: activeTab, projectId, filters, pageIndex }),
+          );
 
           if (!res.success) throw res;
           if (requestRef.current === request) {
@@ -222,12 +287,14 @@ export default function Details({ projectId, onRequestParamsChange }) {
 
         const fallback = isAI
           ? _l('获取AI福利点记录失败')
-          : isPurchase
-            ? _l('获取订单记录失败')
-            : _l('获取信用点记录失败');
+          : activeTab === 'paid'
+            ? _l('获取支付记录失败')
+            : isPurchase
+              ? _l('获取订单记录失败')
+              : _l('获取信用点记录失败');
         alertIfNotUnauthorized(error, error?.errorMessage || (isAI ? error?.data?.errorMessage : '') || fallback, 2);
         setData({ loading: false, list: [] });
-        if (isAI || isPurchase) setTotalCount(0);
+        if (isAI || isPurchase || activeTab === 'paid') setTotalCount(0);
       } finally {
         if (requestRef.current === request) {
           requestRef.current = null;
@@ -238,7 +305,7 @@ export default function Details({ projectId, onRequestParamsChange }) {
 
   // 总数只随查询范围或手动刷新更新，翻页不会重新统计。
   const loadCount = useCallback(async () => {
-    if (!projectId || ['purchase', 'aiBenefit'].includes(activeTab)) return;
+    if (!projectId || ['paid', 'purchase', 'aiBenefit'].includes(activeTab)) return;
 
     const request = {};
     countRequestRef.current = request;
@@ -274,8 +341,49 @@ export default function Details({ projectId, onRequestParamsChange }) {
   }, [loadData]);
 
   useEffect(() => {
-    onRequestParamsChange?.(isAI ? null : getRequestParams({ tab: activeTab, projectId, filters, pageIndex }));
-  }, [activeTab, filters, isAI, onRequestParamsChange, pageIndex, projectId]);
+    onRequestParamsChange?.(getRequestParams({ tab: activeTab, projectId, filters, pageIndex }), activeTab);
+  }, [activeTab, filters, onRequestParamsChange, pageIndex, projectId]);
+
+  // 取消成功后刷新当前筛选；离开支付记录或切换组织后，不再刷新原查询。
+  useEffect(() => {
+    cancelRefreshRef.current = activeTab === 'paid' ? { projectId, loadData } : null;
+    return () => {
+      cancelRefreshRef.current = null;
+    };
+  }, [activeTab, loadData, projectId]);
+
+  const cancelOrder = useCallback(
+    record => {
+      if (cancelRequestRef.current) return;
+
+      modal.confirm({
+        title: _l('确定取消该订单？'),
+        onOk: () => {
+          if (cancelRefreshRef.current?.projectId !== projectId) return;
+          if (cancelRequestRef.current) return cancelRequestRef.current;
+
+          const request = orderAjax
+            .cancelOrder({ projectId, orderId: record.orderId }, { silent: true })
+            .then(result => {
+              if (!result) {
+                alert(_l('取消订单失败'), 2);
+                return;
+              }
+
+              alert(_l('已成功取消订单'));
+              if (cancelRefreshRef.current?.projectId === projectId) cancelRefreshRef.current.loadData();
+            })
+            .catch(error => alertIfNotUnauthorized(error, _l('取消订单失败'), 2))
+            .finally(() => {
+              cancelRequestRef.current = null;
+            });
+          cancelRequestRef.current = request;
+          return request;
+        },
+      });
+    },
+    [modal, projectId],
+  );
 
   const handleRefresh = () => {
     if (requestRef.current) return;
@@ -290,6 +398,8 @@ export default function Details({ projectId, onRequestParamsChange }) {
   };
 
   const columns = useMemo(() => {
+    const renderTime = value =>
+      getCurrentProject(projectId).dateFormat ? formatProjectDate(value, projectId, 'HH:mm:ss') : value;
     const renderDetailAction = detail =>
       detail ? (
         <Tooltip title={_l('查看扣费明细')} placement="top">
@@ -302,9 +412,111 @@ export default function Details({ projectId, onRequestParamsChange }) {
       ) : null;
 
     const columnsByTab = {
+      paid: [
+        { title: _l('时间'), dataIndex: 'createTime', width: 200, ellipsis: true, render: renderTime },
+        {
+          title: _l('产品类型'),
+          dataIndex: 'recordType',
+          width: 200,
+          ellipsis: true,
+          render: (value, record) =>
+            `${orderTypeText[orderRecordType[value]]}${record.recordTypeTitle ? `（${record.recordTypeTitle}）` : ''}`,
+        },
+        {
+          title: _l('应付/结算'),
+          dataIndex: 'price',
+          width: 150,
+          align: 'right',
+          className: AMOUNT_COLUMN_CLASS,
+          render: price => formatNumberThousand(price),
+        },
+        {
+          title: _l('支付方式'),
+          dataIndex: 'payType',
+          width: 120,
+          render: (value, record) => (value && record.price !== 0 ? PAY_TYPE[value] : '-'),
+        },
+        {
+          title: _l('订单状态'),
+          dataIndex: 'status',
+          width: 120,
+          render: status => orderRecordText[enumOrderRecordStatus[status]],
+        },
+        {
+          title: _l('创建人'),
+          dataIndex: 'createAccountInfo',
+          width: 140,
+          ellipsis: true,
+          render: user => renderUser(projectId, user),
+        },
+        ...(window.platformENV.isHap
+          ? [
+              {
+                title: _l('付款人'),
+                dataIndex: 'payAccountInfo',
+                width: 140,
+                ellipsis: true,
+                render: (user, record) => {
+                  if (record.status === 1) {
+                    if ([5, 6].includes(record.recordType)) return null;
+
+                    return (
+                      <Button
+                        color="orange"
+                        variant="solid"
+                        size="small"
+                        shape="round"
+                        onClick={() => {
+                          const returnUrl = pathCompletion(`/admin/billing/${projectId}/details/paid`);
+                          location.href = pathCompletion(
+                            `/admin/waitingpay/${projectId}/${record.orderId}?ReturnUrl=${encodeURIComponent(returnUrl)}`,
+                          );
+                        }}
+                      >
+                        {_l('立即支付')}
+                      </Button>
+                    );
+                  }
+
+                  return [3, 4, 5].includes(record.status)
+                    ? null
+                    : renderUser(projectId, user?.accountId ? user : null);
+                },
+              },
+            ]
+          : []),
+        {
+          title: _l('操作'),
+          dataIndex: 'action',
+          width: 70,
+          align: 'center',
+          render: (text, record) => (
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: [
+                  {
+                    key: 'copy',
+                    label: _l('复制账单Id'),
+                    onClick: () => {
+                      copy(`${record.orderId || record.recordId}`);
+                      alert(_l('复制成功'));
+                    },
+                  },
+                  ...(record.status === 1 && ![5, 6].includes(record.recordType)
+                    ? [{ key: 'cancel', label: _l('取消订单'), danger: true, onClick: () => cancelOrder(record) }]
+                    : []),
+                ],
+              }}
+            >
+              <Icon icon="moreop" className="Font18 textTertiary pointer hoverColorPrimary" />
+            </Dropdown>
+          ),
+        },
+      ],
       purchase: [
-        { title: _l('下单时间'), dataIndex: 'createTime', width: 180 },
-        { title: _l('类型'), dataIndex: 'type', width: 200, ellipsis: true },
+        { title: _l('下单时间'), dataIndex: 'createTime', width: 140 },
+        { title: _l('产品类型'), dataIndex: 'type', width: 200, ellipsis: true },
         {
           title: _l('应付/结算'),
           dataIndex: 'amount',
@@ -312,8 +524,8 @@ export default function Details({ projectId, onRequestParamsChange }) {
           align: 'right',
           className: AMOUNT_COLUMN_CLASS,
         },
-        { title: _l('订单状态'), dataIndex: 'orderStatus', width: 140 },
-        { title: _l('发票状态'), dataIndex: 'invoiceStatus', width: 140 },
+        { title: _l('订单状态'), dataIndex: 'orderStatus', width: 120 },
+        { title: _l('发票状态'), dataIndex: 'invoiceStatus', width: 120 },
         {
           title: _l('创建人'),
           dataIndex: 'operator',
@@ -357,7 +569,7 @@ export default function Details({ projectId, onRequestParamsChange }) {
         },
       ],
       credit: [
-        { title: _l('时间'), dataIndex: 'createTime', width: 180 },
+        { title: _l('时间'), dataIndex: 'createTime', width: 200, ellipsis: true, render: renderTime },
         { title: _l('产品类型'), dataIndex: 'type', width: 120, ellipsis: true },
         {
           title: _l('信用点'),
@@ -394,28 +606,37 @@ export default function Details({ projectId, onRequestParamsChange }) {
         {
           title: _l('时间'),
           dataIndex: 'createTime',
-          width: 200,
+          width: 150,
+          ellipsis: true,
+          render: renderTime,
         },
         {
           title: _l('产品类型'),
           dataIndex: 'scene',
-          width: 200,
+          width: 120,
           ellipsis: true,
           render: scene => getAITypeLabel(scene),
         },
         {
           title: _l('AI 福利点'),
           dataIndex: 'freeApplied',
-          width: 200,
+          width: 150,
           align: 'right',
           className: AMOUNT_COLUMN_CLASS,
           render: (value, record) =>
             record?.accountStatus === 'pending_aggregate' ? _l('结算中') : formatBillingDeduction(value),
         },
         {
+          title: _l('操作对象'),
+          dataIndex: 'remark',
+          width: 440,
+          ellipsis: true,
+          render: remark => remark || '-',
+        },
+        {
           title: _l('创建人'),
           dataIndex: 'createAccountInfo',
-          width: 200,
+          width: 140,
           ellipsis: true,
           render: (text, record) => renderUser(projectId, record.createAccountInfo),
         },
@@ -428,7 +649,7 @@ export default function Details({ projectId, onRequestParamsChange }) {
         },
       ],
       refund: [
-        { title: _l('退款时间'), dataIndex: 'createTime', width: 180 },
+        { title: _l('退款时间'), dataIndex: 'createTime', width: 200, ellipsis: true, render: renderTime },
         { title: _l('产品类型'), dataIndex: 'type', width: 120, ellipsis: true },
         {
           title: _l('信用点'),
@@ -450,11 +671,10 @@ export default function Details({ projectId, onRequestParamsChange }) {
     };
 
     return columnsByTab[activeTab];
-  }, [activeTab, projectId]);
+  }, [activeTab, cancelOrder, projectId]);
 
   return (
-    <BillInfoWrap className="billingDetails">
-      <BalanceHeader projectId={projectId} />
+    <>
       <div className="billingDetailTabs flexRow">
         {DETAIL_TABS.map(item => (
           <span
@@ -463,12 +683,7 @@ export default function Details({ projectId, onRequestParamsChange }) {
             onClick={() => {
               if (activeTab === item.key) return;
 
-              onRequestParamsChange?.(
-                item.key === 'aiBenefit' ? null : getRequestParams({ tab: item.key, projectId, pageIndex: 1 }),
-              );
-              setActiveTab(item.key);
-              setQuery({ filters: {}, pageIndex: 1 });
-              setData({ loading: true, list: [] });
+              onTabChange?.(item.key);
             }}
           >
             {item.label}
@@ -476,9 +691,13 @@ export default function Details({ projectId, onRequestParamsChange }) {
         ))}
         <div className="billingDetailRefresh flexRow alignItemsCenter">
           <Tooltip title={_l('刷新')} placement="top">
-            <Icon
-              icon="refresh1"
-              className={cx('billingDetailRefreshIcon Font18', { disabled: data.loading })}
+            <Button
+              color="default"
+              variant="text"
+              size="small"
+              aria-label={_l('刷新')}
+              disabled={data.loading}
+              icon={<Icon icon="refresh1" className="Font18" />}
               onClick={handleRefresh}
             />
           </Tooltip>
@@ -487,12 +706,13 @@ export default function Details({ projectId, onRequestParamsChange }) {
       <SearchWrap
         wrapClassName="billingSearchWrap"
         projectId={projectId}
-        searchList={getSearchList(activeTab, filters)}
+        searchList={getSearchList(activeTab, filters, projectId)}
         searchValues={filters}
         showExpandBtn={true}
         onChange={nextFilters => {
           onRequestParamsChange?.(
-            isAI ? null : getRequestParams({ tab: activeTab, projectId, filters: nextFilters, pageIndex: 1 }),
+            getRequestParams({ tab: activeTab, projectId, filters: nextFilters, pageIndex: 1 }),
+            activeTab,
           );
           setQuery({ filters: nextFilters, pageIndex: 1 });
         }}
@@ -508,10 +728,13 @@ export default function Details({ projectId, onRequestParamsChange }) {
           getDataSource={({ pageIndex: nextPageIndex }) =>
             setQuery(previous => ({ ...previous, pageIndex: nextPageIndex }))
           }
-          tableSetting={{ rowKey: isAI ? 'traceId' : 'id' }}
+          tableSetting={{
+            rowKey: activeTab === 'paid' ? record => record.orderId || record.recordId : isAI ? 'traceId' : 'id',
+          }}
         />
       </div>
       {detail && <BillingDetailDrawer projectId={projectId} detail={detail} onClose={() => setDetail(null)} />}
-    </BillInfoWrap>
+      {contextHolder}
+    </>
   );
 }

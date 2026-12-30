@@ -5,6 +5,7 @@ import { PriceTip } from 'ming-ui';
 import { Checkbox, Radio } from 'ming-ui/antd-components';
 import WeChatServiceAccount from 'src/components/WeChatServiceAccountsDialog';
 import { LOGIN_WAY, REJISTER_WAY } from 'src/pages/Role/config.js';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import BasicSet from './BasicSet';
 import CardSet from './CardSet';
 import { ALLOW_TYPE } from './config';
@@ -87,6 +88,7 @@ export default function BaseSet(props) {
 
   //微信登录方式受开关hideWeixin控制
   const LOGIN_WAY_LIST = LOGIN_WAY.filter(o => o.key !== 'weChat' || !md.global.SysSettings.hideWeixin);
+  const sandboxEnvironment = isSandboxEnvironment();
 
   return (
     <Wrap>
@@ -123,6 +125,7 @@ export default function BaseSet(props) {
             const { registerMode = {} } = portalSetModel;
             return (
               <Checkbox
+                key={o.key}
                 className="mTop16 mRight60 setCheckbox"
                 checked={registerMode[o.key]}
                 onChange={() => {
@@ -148,9 +151,13 @@ export default function BaseSet(props) {
             const { loginMode = {} } = portalSetModel;
             return (
               <Checkbox
+                key={o.key}
                 className="mTop16 mRight60 setCheckbox"
                 checked={loginMode[o.key]}
+                disabled={sandboxEnvironment && o.key === 'weChat'}
                 onChange={() => {
+                  if (sandboxEnvironment && o.key === 'weChat') return;
+
                   changeMode(!loginMode[o.key], o.key, 'loginMode', LOGIN_WAY_LIST, () => {
                     alert(_l('至少选择一种登录方式'), 3);
                   });
@@ -166,9 +173,10 @@ export default function BaseSet(props) {
               {_.get(props, ['portalSet', 'portalSetModel', 'loginMode', 'weChat']) && (
                 <WeChatServiceAccount
                   className="mTop4"
+                  disabled={sandboxEnvironment}
                   projectId={projectId}
                   appId={props.appId}
-                  selectedServiceAppId={portalSet.authorizerInfo.appId || 'delete'}
+                  selectedServiceAppId={portalSet.authorizerInfo?.appId || 'delete'}
                   updateWeChatServiceInfo={({ weChatServiceAccounts = [], service }) => {
                     service.isUnBind = !weChatServiceAccounts.length;
 
@@ -204,6 +212,7 @@ export default function BaseSet(props) {
           {ALLOW_TYPE.map((o, i) => {
             return (
               <Radio
+                key={(i + 1) * 3}
                 className=""
                 checked={allowUserType === (i + 1) * 3}
                 onChange={() => {

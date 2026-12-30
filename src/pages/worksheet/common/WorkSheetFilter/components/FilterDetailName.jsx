@@ -13,12 +13,13 @@ const Con = styled.div`
   .name {
     font-size: 16px;
     font-weight: bold;
+    /* 只读时同样限制宽度，否则长名称会撑出弹层并盖住返回按钮 */
+    max-width: 250px;
   }
   &.editable {
     .name {
       cursor: pointer;
       border-bottom: 1px dashed var(--color-text-title);
-      max-width: 250px;
     }
     input {
       margin-bottom: 1px;

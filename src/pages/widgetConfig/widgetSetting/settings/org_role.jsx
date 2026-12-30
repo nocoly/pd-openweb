@@ -16,27 +16,35 @@ const DISPLAY_OPTIONS = [
 ];
 
 export default function OrgRole(props) {
-  const { from, data, onChange } = props;
+  const { from, data, onChange, capabilities } = props;
   const { enumDefault } = data;
+  const has = capability => !capabilities || capabilities.includes(capability);
 
   return (
     <Fragment>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('选择方式')}</div>
-        <Radio.Group
-          size="middle"
-          value={enumDefault}
-          options={(DISPLAY_OPTIONS || []).map(({ text, ...option }) => ({ ...option, label: text }))}
-          onChange={event =>
-            onChange({
-              enumDefault: event.target.value,
-              unique: false,
-            })
-          }
-        />
-      </SettingItem>
-      <RoleConfig {...props} />
-      {from !== 'subList' && <WidgetUserPermission {...props} />}
+      {has('peopleSelectType') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('选择方式')}</div>
+          <Radio.Group
+            size="middle"
+            value={enumDefault}
+            options={(DISPLAY_OPTIONS || []).map(({ text, ...option }) => ({ ...option, label: text }))}
+            onChange={event =>
+              onChange(
+                {
+                  enumDefault: event.target.value,
+                  unique: false,
+                },
+                'peopleSelectType',
+              )
+            }
+          />
+        </SettingItem>
+      )}
+      {!capabilities && <RoleConfig {...props} />}
+      {has('userPermission') && from !== 'subList' && (
+        <WidgetUserPermission {...props} onChange={nextData => onChange(nextData, 'userPermission')} />
+      )}
     </Fragment>
   );
 }

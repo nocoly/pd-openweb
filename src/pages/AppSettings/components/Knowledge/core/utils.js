@@ -1,5 +1,4 @@
 import worksheetAjax from 'src/api/worksheet';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getIconByType } from 'src/utils/domain/control/metadata';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -211,12 +210,17 @@ export const getControlIcon = control => {
   return getIconByType(type);
 };
 
-export const isDisabledKnowledge = (projectId, isSilence = false, callback = () => {}) => {
+export const isDisabledKnowledge = (
+  projectId,
+  isSilence = false,
+  callback = () => {},
+  openBuriedUpgradeVersionDialog,
+) => {
   const featureType = getFeatureStatus(projectId, VersionProductType.vectorKnowledgeBase);
   const isDisabled = featureType === '2';
 
   if (isDisabled && !isSilence) {
-    buriedUpgradeVersionDialog(projectId, VersionProductType.vectorKnowledgeBase);
+    openBuriedUpgradeVersionDialog(projectId, VersionProductType.vectorKnowledgeBase);
     callback();
   }
 

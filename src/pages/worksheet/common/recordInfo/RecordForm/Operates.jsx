@@ -109,6 +109,7 @@ export default class Operates extends Component {
               appId={appId}
               worksheetId={worksheetId}
               recordId={recordId}
+              relationMaster={recordbase.relationMaster}
               {..._.pick(recordinfo, ['projectId', 'entityName'])}
               buttons={customBtns}
               detailgroup={advancedSetting.detailgroup}

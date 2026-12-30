@@ -1,13 +1,26 @@
 import React from 'react';
 import en_US from 'antd/es/locale/en_US';
+import es_ES from 'antd/es/locale/es_ES';
 import ja_JP from 'antd/es/locale/ja_JP';
+import ko_KR from 'antd/es/locale/ko_KR';
+import ms_MY from 'antd/es/locale/ms_MY';
+import th_TH from 'antd/es/locale/th_TH';
 import zh_CN from 'antd/es/locale/zh_CN';
 import zh_TW from 'antd/es/locale/zh_TW';
 import Icon from 'ming-ui/components/Icon';
 import { BUTTON_ICON_SIZES, HAP_PREFIX_CLS } from './antdTheme';
 
-const lang = typeof window === 'undefined' ? 'en' : window.getCurrentLang?.() || window.getDefaultLangKey?.() || 'en';
-const antdLocale = { en: en_US, ja: ja_JP, 'zh-Hans': zh_CN, 'zh-Hant': zh_TW }[lang] || en_US;
+const getAntdLocale = lang =>
+  ({
+    en: en_US,
+    'zh-Hans': zh_CN,
+    'zh-Hant': zh_TW,
+    ja: ja_JP,
+    th: th_TH,
+    ms: ms_MY,
+    es: es_ES,
+    ko: ko_KR,
+  })[lang] || en_US;
 
 const antdButtonConfig = {
   autoInsertSpace: false,
@@ -87,6 +100,10 @@ const antdTextAreaConfig = {
   styles: ({ props }) => (props.variant === 'borderless' ? { root: { outline: 'none' } } : {}),
 };
 
+const antdSpinConfig = {
+  indicator: <Icon icon="loading_button" style={{ animation: 'rotate 1s linear infinite', lineHeight: 1 }} />,
+};
+
 const antdTagConfig = {
   closeIcon: <Icon icon="close" />,
   styles: {
@@ -126,7 +143,11 @@ const antdDrawerConfig = {
 
 export const antdConfigProviderProps = {
   prefixCls: HAP_PREFIX_CLS,
-  locale: antdLocale,
+  // 首次渲染时再取语言，避免固化系统配置返回前的默认值。
+  get locale() {
+    const lang = typeof window === 'undefined' ? 'en' : window.getCurrentLang?.() || window.getDefaultLangKey?.();
+    return getAntdLocale(lang);
+  },
   badge: antdBadgeConfig,
   button: antdButtonConfig,
   checkbox: { styles: getDisabledChoiceStyles },
@@ -137,6 +158,7 @@ export const antdConfigProviderProps = {
   popover: antdPopoverConfig,
   radio: { styles: getDisabledChoiceStyles },
   select: antdSelectConfig,
+  spin: antdSpinConfig,
   switch: { styles: getDisabledSwitchStyles },
   tag: antdTagConfig,
   textArea: antdTextAreaConfig,

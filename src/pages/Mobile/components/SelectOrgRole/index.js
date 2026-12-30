@@ -2,9 +2,9 @@ import React, { Component, createRef, Fragment } from 'react';
 import { Checkbox } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
-import { Icon, LoadDiv, MobileSearch, ScrollView } from 'ming-ui';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
+import { Icon, LoadDiv, ScrollView } from 'ming-ui';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import organizeAjax from 'src/api/organize.js';
 import './index.less';
 
@@ -308,7 +308,7 @@ export default class SelectOrgRole extends Component {
   renderContent = () => {
     return (
       <div className="h100 flexColumn">
-        <MobileSearch ref={this.searchRef} placeholder={_l('搜索组织角色')} onSearch={this.handleSearch} />
+        <SearchBar ref={this.searchRef} placeholder={_l('搜索组织角色')} onSearch={this.handleSearch} />
         {this.renderSelected()}
         {this.renderParent()}
       </div>
@@ -333,4 +333,7 @@ export default class SelectOrgRole extends Component {
     );
   }
 }
-export const selectOrgRole = props => functionWrap(SelectOrgRole, { ...props });
+
+export function useSelectOrgRole() {
+  return useFunctionWrapComponent(SelectOrgRole);
+}

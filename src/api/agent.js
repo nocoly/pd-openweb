@@ -38,6 +38,27 @@ export default {
   },
 
   /**
+   * 幂等原子扣减组织免费信用点（套餐桶 → FIFO 有效赠送桶，部分抵扣语义；余额为 0 返回 200 + success=false）。
+   * @param {Object} args 请求参数
+   * @param {string} args.orderId 调用方扣款唯一单号（必传，兼幂等键）。
+   * @param {string} args.projectId 组织 ID（必传）。
+   * @param {number} args.amount 本次请求扣减的免费信用点（必传，> 0）。
+   * @param {string} args.scene 账单「产品类型」scene code（必传，须已在 `Billing.SceneLabels` 中配置且非 `hdp-*`）。
+   * @param {string} args.accountId 可选：触发人账号 ID（传入时账单列表展示创建人姓名头像）。
+   * @param {string} args.appId 可选：归属应用 ID。
+   * @param {string} args.remark 可选：备注说明。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  agentBillingInternalFreeCreditsDeduct: function (args, options = {}) {
+    return agentAPI(args, {
+      ...options,
+      url: '/api/agent/billing/internal/free-credits/deduct',
+      method: 'POST',
+    });
+  },
+
+  /**
    * 按自然月汇总免费额度消耗。request.ProjectId 留空=全平台(所有组织汇总);传则钻取单组织。 StartDate/EndDate 为 `yyyy-MM-dd`(含首尾整天)。返回按月明细并<b>补齐区间内空月份</b>(与 MDAPI 一致)。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织 ID(可选;留空 = 全平台所有组织汇总)。
@@ -55,7 +76,7 @@ export default {
   },
 
   /**
-   * V4.0：用户主动取消同 sessionId 的活跃 Agent 执行（典型场景：build-app-agent 搭建中途点"停止搭建"）。 鉴权由 service 层 M:MD.AgentService.Core.Agenting.Abstractions.IAgentApplicationService.CancelAsync(MD.AgentService.Core.Agenting.Contracts.AgentCancelRequest,System.Threading.CancellationToken) 内部用 accountId 拼 registry key 隐式完成—— 跨账号自然 NotFound（返回 not_in_flight），无需额外 403 分支。 详见 docs/architecture/api-design.md §10.1。 V5.20.3：公开漏斗匿名用户也可取消自己发起的匿名执行。匿名身份与执行流同源（seed=sessionId）， 这里在未登录时按同口径重算 `anon:hash` 写入 `HttpContext.Items`，使 service 层 `_currentUserContext.AccountId` 兜底命中，拼出与注册端一致的 registry key。capability 模型： 仅持有 sessionId 者能算出该 key；猜错 / 跨账号自然 not_in_flight，不泄露任何信息。
+   * V4.0：用户主动取消同 sessionId 的活跃 Agent 执行（典型场景：build-app-agent 搭建中途点"停止搭建"）。 鉴权由 service 层 M:MD.AgentService.Core.Agenting.Abstractions.IAgentApplicationService.CancelAsync(MD.AgentService.Core.Agenting.Contracts.AgentCancelRequest,System.Threading.CancellationToken) 内部用 accountId 拼 registry key 隐式完成—— 跨账号自然 NotFound（返回 not_in_flight），无需额外 403 分支。 详见 docs/architecture/api-design.md §10.1。 匿名取消必须先确认签发登记有效，不续期；随后才派生匿名身份并按原账号隔离逻辑取消。
    * @param {Object} args 请求参数
    * @param {string} args.sessionId 要取消的会话 ID。后端用此值 + 当前用户的 accountId 拼出 registry key（与 checkpoint 同口径）， 在 MD.AgentService.Core.Agenting.Abstractions.IAgentExecutionRegistry 中查找活跃 CTS 触发取消。
    * @param {Object} options 配置参数
@@ -73,12 +94,14 @@ export default {
    * 路由并执行已配置的 Agent，同步返回完整 ExecuteAgentResponse。
    * @param {Object} args 请求参数
    * @param {string} args.message 用户输入的原始消息。
+   * @param {Object} args.codeReview
    * @param {array} args.attachments V2.10 新增：随本轮消息一起提交的附件列表。null / 空数组视为无附件。 合法性判定升级为「Message / Attachments / CheckpointId 至少一个非空」， 即：纯图片无文字的场景也允许。
    * @param {string} args.agentName 外部显式指定执行的 Agent 名称；存在时优先执行该 Agent。
    * @param {string} args.sessionId 当前请求所属的会话标识。
+   * @param {string} args.websiteId 可选网站定位引用，不能作为授权；缺省时网站Agent按当前账号/组织/会话查唯一站点。
    * @param {string} args.language V5.12.4：客户端 UI 选定的界面语言（BCP-47 标签，如 `en` / `zh-CN` / `zh-TW` / `ja` / `th` / `ms`）。 作为会话语言的**权威源**（优先级高于启发式检测）：写了即按它注入 `{{session.language}}` 并冻结，天然覆盖启发式分不开的简繁 / 马来语等。 安全：该值会进 system prompt，MD.AgentService.Core.Agenting.Services.SessionMemory.SessionLanguageResolver 仅放行 BCP-47 形态（字母 + 可选 -子标签），不合法一律忽略、回落检测，杜绝经此字段注入任意文本。 空 / 不合法时回落 ② 会话粘性检测值 → ③ 启发式检测当前消息。
    * @param {string} args.projectId V3.4.5：当前请求关联的明道网络/组织 ID（顶层显式传参）。 与 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.Context["projectId"] 等价，但更显眼且类型固定为 string。 优先级（在 ICurrentUserContext.InitializeProjectId 实现里生效）： HTTP query `?projectId=` → 本字段 → `Context["projectId"]` → null。 服务端在 AgentApplicationService 入口完成装配，下游统一通过 ICurrentUserContext.ProjectId 取。
-   * @param {string} args.appId V6.7：当前请求归属的应用 ID（顶层显式传参）。仅作**业务归属标识**——不参与路由、不进 prompt、不影响产出， 唯一用途是扣费时透传 MDAPI 账务流水的 `app_id`，使账单可按应用维度统计。 优先级（在 MD.AgentService.Core.Agenting.Services.RequestAppIdResolver 里生效）：本字段 → `Context["appId"]` → `Context["defaultAppId"]` → `Context["currentApp"].appId` → null。服务端在入口一次性固化， 下游（含后台 async-agent 结算）统一读本字段——同 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.ProjectId 的固化理由：请求结束后 `ICurrentUserContext` / `HttpContext` 已失效。 ⚠️ app-build **首建**轮请求时应用尚未创建，本字段必然为空，由执行期回填通道补 （`WorkflowAppIdRegistry`）；**续建**轮前端会回填 `defaultAppId`，此处即可解析到。 ⚠️ 本字段**不参与 plan 指纹**（`PlanHashCalculator` 只哈希 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.Context），故新增它不会让 首建 / 续建算出不同 hash；同理**禁止**把解析结果写回 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.Context。
+   * @param {string} args.appId 当前请求的应用归属，用于修订作用域校验、快照隔离及计费。 前端当前应用从 Context.currentApp.appId 解析；未提供 currentApp 时，节点调用及 Build 内部 可显式传递本字段或 Context.appId。defaultAppId 已移除，修订入口不能用内部字段替代 currentApp。 本字段不参与计划指纹，解析结果不得写回 Context；Build 首建的应用 ID 仍由执行期回填。
    * @param {string} args.captchaTicket V5.6：腾讯云图形验证码票据（前端验证码组件回吐的 ticket）。仅匿名访问 allowAnonymous agent 且触发验证码阈值时需要； 登录用户无需携带。与 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.CaptchaRandstr 成对，由匿名访问闸调腾讯云校验。
    * @param {string} args.captchaRandstr V5.6：腾讯云图形验证码随机串（randstr），与 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.CaptchaTicket 成对提交。
    * @param {string} args.regenerateFromMessageId V6.3 重新生成：要重跑的那条 <b>assistant</b> 消息 ID。传了它即进入「重新生成」语义—— 服务端取该条同轮的 user 提问原文重跑（重走路由），成功后删除「该条及其之后」的全部消息。
@@ -106,12 +129,14 @@ export default {
    * 路由并以 SSE（text/event-stream）方式流式执行已配置的 Agent；同源 text-delta / subagent-text-delta / reasoning-delta（V3.5）事件按 MD.AgentService.API.Controllers.AgentController.MessageDeltaFlushWindowMs 窗口合并下发。
    * @param {Object} args 请求参数
    * @param {string} args.message 用户输入的原始消息。
+   * @param {Object} args.codeReview
    * @param {array} args.attachments V2.10 新增：随本轮消息一起提交的附件列表。null / 空数组视为无附件。 合法性判定升级为「Message / Attachments / CheckpointId 至少一个非空」， 即：纯图片无文字的场景也允许。
    * @param {string} args.agentName 外部显式指定执行的 Agent 名称；存在时优先执行该 Agent。
    * @param {string} args.sessionId 当前请求所属的会话标识。
+   * @param {string} args.websiteId 可选网站定位引用，不能作为授权；缺省时网站Agent按当前账号/组织/会话查唯一站点。
    * @param {string} args.language V5.12.4：客户端 UI 选定的界面语言（BCP-47 标签，如 `en` / `zh-CN` / `zh-TW` / `ja` / `th` / `ms`）。 作为会话语言的**权威源**（优先级高于启发式检测）：写了即按它注入 `{{session.language}}` 并冻结，天然覆盖启发式分不开的简繁 / 马来语等。 安全：该值会进 system prompt，MD.AgentService.Core.Agenting.Services.SessionMemory.SessionLanguageResolver 仅放行 BCP-47 形态（字母 + 可选 -子标签），不合法一律忽略、回落检测，杜绝经此字段注入任意文本。 空 / 不合法时回落 ② 会话粘性检测值 → ③ 启发式检测当前消息。
    * @param {string} args.projectId V3.4.5：当前请求关联的明道网络/组织 ID（顶层显式传参）。 与 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.Context["projectId"] 等价，但更显眼且类型固定为 string。 优先级（在 ICurrentUserContext.InitializeProjectId 实现里生效）： HTTP query `?projectId=` → 本字段 → `Context["projectId"]` → null。 服务端在 AgentApplicationService 入口完成装配，下游统一通过 ICurrentUserContext.ProjectId 取。
-   * @param {string} args.appId V6.7：当前请求归属的应用 ID（顶层显式传参）。仅作**业务归属标识**——不参与路由、不进 prompt、不影响产出， 唯一用途是扣费时透传 MDAPI 账务流水的 `app_id`，使账单可按应用维度统计。 优先级（在 MD.AgentService.Core.Agenting.Services.RequestAppIdResolver 里生效）：本字段 → `Context["appId"]` → `Context["defaultAppId"]` → `Context["currentApp"].appId` → null。服务端在入口一次性固化， 下游（含后台 async-agent 结算）统一读本字段——同 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.ProjectId 的固化理由：请求结束后 `ICurrentUserContext` / `HttpContext` 已失效。 ⚠️ app-build **首建**轮请求时应用尚未创建，本字段必然为空，由执行期回填通道补 （`WorkflowAppIdRegistry`）；**续建**轮前端会回填 `defaultAppId`，此处即可解析到。 ⚠️ 本字段**不参与 plan 指纹**（`PlanHashCalculator` 只哈希 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.Context），故新增它不会让 首建 / 续建算出不同 hash；同理**禁止**把解析结果写回 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.Context。
+   * @param {string} args.appId 当前请求的应用归属，用于修订作用域校验、快照隔离及计费。 前端当前应用从 Context.currentApp.appId 解析；未提供 currentApp 时，节点调用及 Build 内部 可显式传递本字段或 Context.appId。defaultAppId 已移除，修订入口不能用内部字段替代 currentApp。 本字段不参与计划指纹，解析结果不得写回 Context；Build 首建的应用 ID 仍由执行期回填。
    * @param {string} args.captchaTicket V5.6：腾讯云图形验证码票据（前端验证码组件回吐的 ticket）。仅匿名访问 allowAnonymous agent 且触发验证码阈值时需要； 登录用户无需携带。与 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.CaptchaRandstr 成对，由匿名访问闸调腾讯云校验。
    * @param {string} args.captchaRandstr V5.6：腾讯云图形验证码随机串（randstr），与 MD.AgentService.Core.Agenting.Contracts.ExecuteAgentRequest.CaptchaTicket 成对提交。
    * @param {string} args.regenerateFromMessageId V6.3 重新生成：要重跑的那条 <b>assistant</b> 消息 ID。传了它即进入「重新生成」语义—— 服务端取该条同轮的 user 提问原文重跑（重走路由），成功后删除「该条及其之后」的全部消息。
@@ -137,13 +162,19 @@ export default {
   },
 
   /**
-   * 测试指定供应商 / 模型的<b>某一项</b>能力。
+   * 测试指定供应商/模型的一项能力；缺省自动创建单项run并生成独立诊断ZIP。
    * @param {Object} args 请求参数
+   * @param {string} args.apiType 本次测试协议：chat_completions（缺省）、responses或anthropic；只在受控探针内覆盖SDM。Anthropic不开放图片、嵌入、服务端联网及业务兼容测试。
    * @param {string} args.providerId 供应商唯一标识（SDM 侧主键）。必填。
    * @param {string} args.providerModel 本次测试使用的模型名。必填。 ⚠️ 必须是<b>供应商侧</b>模型名（`ModelProvider.provider_model`，如 `deepseek-v4-pro`）， <b>不是</b>平台展示名（`Model.name`，如 `DeepSeek-v4-pro`）。填成展示名时上游返回 404， 探针会报 `model_not_found` 并在 hint 里提示该区别。
-   * @param {string} args.check 测哪一项。必填。<b>合法值取决于 MD.AgentService.Core.Agenting.Contracts.ProviderProbeRequest.ModelMode</b>： <list type="bullet"><item>`chat`（缺省）：`connectivity` / `text` / `image` / `tools` / `reasoning` （见 MD.AgentService.Core.Agenting.Constants.ProviderProbeConstants.Checks）</item><item>`embedding`：`connectivity` / `vector` / `dimension` （见 MD.AgentService.Core.Agenting.Constants.EmbeddingProbeConstants.Checks）</item></list> 两套值<b>不相交</b>（除 `connectivity` 外），跨模式填写按 `params_invalid` 拒绝， <b>不会</b>被静默接受后返回一个看似正常的结果。
+   * @param {string} args.check 测哪一项。必填。<b>合法值取决于 MD.AgentService.Core.Agenting.Contracts.ProviderProbeRequest.ModelMode</b>： <list type="bullet"><item>`chat`（缺省）：基础项`connectivity` / `text` / `non_streaming` / `streaming` / `image` / `tools` / `reasoning` / `structured_output`，以及Agent兼容项 `tool_continuation` / `app_planning` / `data_query` / `app_build` （见 MD.AgentService.Core.Agenting.Constants.ProviderProbeConstants.Checks）</item><item>`embedding`：`connectivity` / `vector` / `dimension` （见 MD.AgentService.Core.Agenting.Constants.EmbeddingProbeConstants.Checks）</item></list> 两套值<b>不相交</b>（除 `connectivity` 外），跨模式填写按 `params_invalid` 拒绝， <b>不会</b>被静默接受后返回一个看似正常的结果。
    * @param {string} args.modelMode 被测模型的类别：`chat`（缺省）或 `embedding`。可选。 缺省即对话模型，<b>已对接的前端不传此字段行为完全不变</b>（向后兼容）。 取值镜像 SDM 的 `ModelMode` 枚举，见 MD.AgentService.Core.Agenting.Constants.ProviderProbeConstants.ModelModes。
    * @param {Object} args.extraBody
+   * @param {Object} args.webSearchTools
+   * @param {Object} args.reasoningTest
+   * @param {string} args.runId 可选测试批次ID；正式登录链路缺省时服务端自动创建只包含当前check的单项run。
+   * @param {string} args.projectId Agent兼容测试所属组织。`app_planning`/`data_query`/`app_build`必填；基础能力与 `tool_continuation`可省略。服务端会用当前登录账号反向校验组织成员关系。
+   * @param {array} args.attachments 应用规划测试可选附件，完全复用生产Agent附件契约。首版只允许文档附件，避免把独立Vision能力 混入应用规划兼容结论；其它check携带附件按参数错误拒绝。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    */
@@ -151,6 +182,47 @@ export default {
     return agentAPI(args, {
       ...options,
       url: '/api/agent/providers/test-capabilities',
+      method: 'POST',
+    });
+  },
+
+  /**
+   * 创建一轮完整测试run；单项调用不传runId时由test-capabilities自动创建。
+   * @param {Object} args 请求参数
+   * @param {string} args.apiType 本run固定协议：chat_completions（缺省）、responses或anthropic；单项必须与run一致，能力范围分别校验。
+   * @param {string} args.providerId 供应商唯一标识。
+   * @param {string} args.providerModel 供应商侧模型名。
+   * @param {string} args.modelMode 模型类别：chat（缺省）或embedding。
+   * @param {array} args.checks 本run计划执行的合法check集合。
+   * @param {string} args.projectId Agent兼容run绑定的组织；仅计划包含应用规划、数据查询或应用搭建时必填。
+   * @param {Object} args.webSearchTools
+   * @param {array} args.reasoningTests 本run计划的推理子项；不传时沿旧check契约。
+   * @param {Object} args.defaultReasoningTest
+   * @param {Object} args.extraBody
+   * @param {array} args.attachments 应用规划测试的附件集合；服务端只保存集合哈希，不保存URL或文件元数据。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  agentProvidersTestRuns: function (args, options = {}) {
+    return agentAPI(args, {
+      ...options,
+      url: '/api/agent/providers/test-runs',
+      method: 'POST',
+    });
+  },
+
+  /**
+   * 完成run并生成包含全部attempt的总ZIP；重复调用幂等返回。
+   * @param {Object} args 请求参数
+   * @param {string} args.runId 待聚合run标识。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  agentProvidersTestRunsComplete: function (args = {}, options = {}) {
+    const { runId, ...rest } = args;
+    return agentAPI(rest, {
+      ...options,
+      url: `/api/agent/providers/test-runs/${encodeURIComponent(runId)}/complete`,
       method: 'POST',
     });
   },
@@ -436,7 +508,7 @@ export default {
   },
 
   /**
-   * 查询指定组织当月(自然月,按容器时区)的免费额度:发放总额、已消耗、剩余可用。 要求:用户已登录(401) 且 隶属于该组织(403);projectId 必传(400 invalid_request,errorMessage 说明缺 projectId)。
+   * 查询HAP组织当前套餐桶及有效赠送额度；付费版按自然月，免费版按一次性永久桶。 要求:用户已登录(401) 且 隶属于该组织(403);projectId 必传(400 invalid_request,errorMessage 说明缺 projectId)。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织 ID(query 参数 ?projectId=xxx),必传。
    * @param {Object} options 配置参数
@@ -451,7 +523,59 @@ export default {
   },
 
   /**
-   * V5.11.8：翻页查询指定组织的账单列表——<b>按 traceId 聚合</b>(一笔请求一行),按各 trace 最新时间倒序(最新在前)。 单 agent=1 行、a2a 编排=1 行(N 条逐 agent 明细聚合);逐 agent 明细点开走 `transactions/{traceId}`。 鉴权与 free-quota 同口径(登录 401 + 隶属该组织 403);projectId 必传(400)。 翻页口径对齐会话历史:page 从 1 起、size 默认 20、单页最多 100 条、page * size ≤ 1000(防深翻);<b>page 按 trace 笔数翻、TotalCount=去重 trace 数</b>。 支持按 startDate/endDate(yyyy-MM-dd,容器本地时区、含首尾整天)过滤创建时间; token 默认<b>不返回</b>(列表轻量化),仅当 includeTokens=true 时附带。
+   * 固定HDP额度入口；无流水也无需Agent上下文，不接受参数切换产品。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  getAgentBillingHdpFreeQuota: function (args = {}, options = {}) {
+    return agentAPI(args, {
+      ...options,
+      url: '/api/agent/billing/hdp/free-quota',
+      method: 'GET',
+    });
+  },
+
+  /**
+   * 固定HDP账单入口；仅工作空间拥有者/管理员可读，分页、筛选和返回结构沿原列表。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId
+   * @param {integer} args.page
+   * @param {integer} args.size
+   * @param {string} args.startDate
+   * @param {string} args.endDate
+   * @param {boolean} args.includeTokens
+   * @param {boolean} args.onlyWithFreeQuota
+   * @param {string} args.scene
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  getAgentBillingHdpTransactions: function (args = {}, options = {}) {
+    return agentAPI(args, {
+      ...options,
+      url: '/api/agent/billing/hdp/transactions',
+      method: 'GET',
+    });
+  },
+
+  /**
+   * 只读查询组织当前可用免费信用点余额（套餐桶剩余 + 有效赠送桶剩余，保留 4 位小数）。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织 ID（必传）。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  getAgentBillingInternalFreeCredits: function (args = {}, options = {}) {
+    return agentAPI(args, {
+      ...options,
+      url: '/api/agent/billing/internal/free-credits',
+      method: 'GET',
+    });
+  },
+
+  /**
+   * V5.11.8：翻页查询指定组织的账单列表——<b>按 traceId 聚合</b>(一笔请求一行),按各 trace 最新时间倒序(最新在前)。 单 agent=1 行、a2a 编排=1 行(N 条逐 agent 明细聚合);逐 agent 明细点开走 `transactions/{traceId}`。 鉴权:登录(401) + 隶属该组织(403) + HAP 账务管理权限(超管或 `SysPermission.BillingManagement=13300`,403);projectId 必传(400)。 翻页口径对齐会话历史:page 从 1 起、size 默认 20、单页最多 100 条、page * size ≤ 1000(防深翻);<b>page 按 trace 笔数翻、TotalCount=去重 trace 数</b>。 支持按 startDate/endDate(yyyy-MM-dd,容器本地时区、含首尾整天)过滤创建时间; token 默认<b>不返回</b>(列表轻量化),仅当 includeTokens=true 时附带。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织 ID(query 参数 ?projectId=xxx),必传。
    * @param {integer} args.page 页码(从 1 起,默认 1)。
@@ -473,11 +597,12 @@ export default {
   },
 
   /**
-   * V5.11.4：按 traceId 查询该次请求的扣款明细(a2a 编排=N 条逐 agent 明细;单 agent=1 条),按创建时间正序。 鉴权与列表接口同口径(登录 401 + 隶属该组织 403);projectId + traceId 必传(400)。 存储层按 (projectId, traceId) 双条件查询,租户隔离落数据层——即便知道别组织 traceId 也读不到。
+   * V5.11.4：按 traceId 查询该次请求的扣款明细(a2a 编排=N 条逐 agent 明细;单 agent=1 条),按创建时间正序。 HDP 明细须为拥有者/管理员（CheckProjectAdmin），HAP 明细要求登录 401 + 账务管理权限 13300（fail-closed，不另查成员/超管 RPC）；projectId + traceId 必传(400)。 存储层按 (projectId, traceId) 双条件查询,租户隔离落数据层——即便知道别组织 traceId 也读不到。
    * @param {Object} args 请求参数
    * @param {string} args.traceId 请求级真实 traceId(路由参数,前端从账单列表项的 TraceId 拿到)。
    * @param {string} args.projectId 组织 ID(query 参数 ?projectId=xxx),必传。
    * @param {boolean} args.includeTokens 可选:是否返回各明细行的 token 数(默认 false=不返回,响应省略 inputTokens/outputTokens/cachedInputTokens)。
+   * @param {string} args.agentName
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    */
@@ -491,11 +616,31 @@ export default {
   },
 
   /**
-   * V5.11.8：按 traceId 查该次请求的<b>用量汇总</b>(只返总数,不返逐 agent 明细——与 §17.18 的唯一区别)。 供前端在一次请求(尤其单 agent)结束后回看「这一次共花了多少」:总信用点 + 总 token(+ 免费/账户拆分)。 鉴权 / 隔离 / 取数与 §17.18 完全同口径(登录 401 + 隶属组织 403 + projectId/traceId 必传 400; 存储层 (projectId, traceId) 双条件查、租户隔离落数据层);part 数有界,不翻页。
+   * 导出 HAP 组织「AI 福利点」消费记录为 Excel（`.xlsx`）文件流（按 `traceId` 聚合、按消费时间倒序）。 鉴权与列表接口同口径：登录（401）+ HAP 账务管理权限（`HasAnyPermissions([13300])`，fail-closed，403）。 支持与列表一致的筛选条件（startDate/endDate/scene/onlyWithFreeQuota）； 最多返回 10,000 条（超出静默截断不报错，对齐 MDAPI）；0 条返回仅含表头的空工作簿；本期仅 HAP，不提供 HDP 导出。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织 ID（必传）。
+   * @param {string} args.startDate 可选起始日期（`yyyy-MM-dd`，容器本地时区，含当天 00:00）。
+   * @param {string} args.endDate 可选结束日期（`yyyy-MM-dd`，容器本地时区，含当天整日）。
+   * @param {boolean} args.onlyWithFreeQuota 可选：默认 `true`（对齐「AI 福利点」页，只导出消耗免费额度且已结算的笔）。
+   * @param {string} args.scene 可选：按产品类型 / 计费场景过滤。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  getAgentBillingTransactionsExport: function (args = {}, options = {}) {
+    return agentAPI(args, {
+      ...options,
+      url: '/api/agent/billing/transactions/export',
+      method: 'GET',
+    });
+  },
+
+  /**
+   * 按traceId查询本次请求的用量汇总，只返总数，不返逐Agent明细。 供前端在一次请求(尤其单 agent)结束后回看「这一次共花了多少」:总信用点 + 总 token(+ 免费/账户拆分)。 登录、参数及取数隔离与明细共用，但汇总仍按各自成员校验，不继承交易记录的高权限门禁。 存储层按(projectId, traceId)双条件查询；part数有界，不翻页。
    * @param {Object} args 请求参数
    * @param {string} args.traceId 请求级真实 traceId(路由参数)。
    * @param {string} args.projectId 组织 ID(query 参数 ?projectId=xxx),必传。
    * @param {boolean} args.includeTokens 可选:是否返回 token 汇总(默认 false=不返回,响应省略 tokens 字段;credits/拆分始终返回)。
+   * @param {string} args.agentName
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    */
@@ -615,6 +760,22 @@ export default {
   },
 
   /**
+   * 查询当前账号创建的短期run，并为逐项和总包重新签发下载URL。
+   * @param {Object} args 请求参数
+   * @param {string} args.runId 短期run标识。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  getAgentProvidersTestRuns: function (args = {}, options = {}) {
+    const { runId, ...rest } = args;
+    return agentAPI(rest, {
+      ...options,
+      url: `/api/agent/providers/test-runs/${encodeURIComponent(runId)}`,
+      method: 'GET',
+    });
+  },
+
+  /**
    * 列出当前登录用户的 session 元数据。agentName 与 onlyUnbound 互斥（只能传一个），都不传时返回该用户全部 session。
    * @param {Object} args 请求参数
    * @param {string} args.agentName 按 agent 精确匹配过滤；与 onlyUnbound 互斥；不校验该 agent 是否在当前 YAML 中存在（已删除的 agent 仍能查到历史 session）
@@ -622,6 +783,8 @@ export default {
    * @param {string} args.keyword 关键词：对首条消息预览做大小写不敏感的子串过滤；空白忽略。与 agentName / onlyUnbound 正交，可叠加
    * @param {integer} args.page 页码（从 1 起，默认 1）
    * @param {integer} args.size 单页条数（默认 20，硬上限 100；page * size 上限 1000）
+   * @param {string} args.projectId 可选组织标注，仅筛选当前账号会话，不新增组织权限校验。
+   * @param {string} args.appId 可选首次应用GUID，允许独立筛选，不用于应用授权。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    */
@@ -648,6 +811,23 @@ export default {
     return agentAPI(rest, {
       ...options,
       url: `/api/agent/sessions/${encodeURIComponent(sessionId)}/messages`,
+      method: 'GET',
+    });
+  },
+
+  /**
+   * 按普通会话读取身份取单条消息的完整执行快照，不接受分享clientId替代授权。 无消息404；有消息但未保存过程204；有快照200，保持原V1/V2字段和正文偏移。
+   * @param {Object} args 请求参数
+   * @param {string} args.sessionId
+   * @param {string} args.messageId
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  getAgentSessionsMessagesProgress: function (args = {}, options = {}) {
+    const { sessionId, messageId, ...rest } = args;
+    return agentAPI(rest, {
+      ...options,
+      url: `/api/agent/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/progress`,
       method: 'GET',
     });
   },
@@ -835,6 +1015,52 @@ export default {
       ...options,
       url: `/api/artifacts/${encodeURIComponent(artifactId)}/versions/${encodeURIComponent(versionId)}/files/${encodeURIComponent(path)}`,
       method: 'GET',
+    });
+  },
+
+  /**
+   * 原任务只读查询，不自动重派或用原始CLI文本补造报告。
+   * @param {Object} args 请求参数
+   * @param {string} args.requestId
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  getInternalCodeReviews: function (args = {}, options = {}) {
+    const { requestId, ...rest } = args;
+    return agentAPI(rest, {
+      ...options,
+      url: `/api/internal/code-reviews/${encodeURIComponent(requestId)}`,
+      method: 'GET',
+    });
+  },
+
+  /**
+   * 同步审核最多5个ZIP；不记录请求体，认证成功后才做有界解析。
+   * @param {Object} args 请求参数
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  internalCodeReviews: function (args, options = {}) {
+    return agentAPI(args, {
+      ...options,
+      url: '/api/internal/code-reviews',
+      method: 'POST',
+    });
+  },
+
+  /**
+   * 持久取消原任务，只影响其命令和分配，不销毁共享Sandbox。
+   * @param {Object} args 请求参数
+   * @param {string} args.requestId
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   */
+  internalCodeReviewsCancel: function (args = {}, options = {}) {
+    const { requestId, ...rest } = args;
+    return agentAPI(rest, {
+      ...options,
+      url: `/api/internal/code-reviews/${encodeURIComponent(requestId)}/cancel`,
+      method: 'POST',
     });
   },
 };

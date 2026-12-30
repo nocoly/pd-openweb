@@ -185,6 +185,7 @@ function ReviewUpgrade({ match }) {
               }
             />
             <VersionList
+              projectId={projectId}
               items={items}
               total={total}
               loading={loading}
@@ -223,6 +224,7 @@ function ReviewUpgrade({ match }) {
           <VersionDetailPage
             open
             appId={detailVersion.appId}
+            projectId={projectId}
             version={detailVersion}
             from={VERSION_DETAIL_FROM.ORGANIZATION_MANAGEMENT}
             onClose={closeVersionDetail}

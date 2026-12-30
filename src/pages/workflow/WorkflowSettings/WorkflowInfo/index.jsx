@@ -3,7 +3,7 @@ import { connect } from 'react-redux';
 import styled from 'styled-components';
 import { SvgIcon } from 'ming-ui';
 import { Drawer, Input } from 'ming-ui/antd-components';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import { updateProcess } from '../../redux/actions';
 import { DetailFooter } from '../Detail/components';
 import './index.less';
@@ -95,6 +95,7 @@ class WorkflowInfo extends Component {
         size={800}
         styles={{ body: { padding: 0 } }}
       >
+        {this.props.modalContextHolder}
         <div className="workflowInfo flexColumn h100">
           <div className="Font17 bold flexRow alignItemsCenter pLeft24 pRight24" style={{ height: 55 }}>
             <div className="flex">{_l('基本信息')}</div>
@@ -118,7 +119,7 @@ class WorkflowInfo extends Component {
                   className="mTop10 pointer"
                   style={{ background: iconColor }}
                   onClick={() => {
-                    dialogSelectIcon({
+                    this.props.openDialogSelectIcon({
                       hideInput: true,
                       iconColor,
                       icon: (iconName.match(/.*\/(.*)?\.svg/) || [])[1],
@@ -153,4 +154,16 @@ class WorkflowInfo extends Component {
   }
 }
 
-export default connect(state => state.workflow)(WorkflowInfo);
+const ConnectedWorkflowInfo = connect(state => state.workflow)(WorkflowInfo);
+
+export default function WorkflowInfoWithModal(props) {
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
+
+  return (
+    <ConnectedWorkflowInfo
+      {...props}
+      openDialogSelectIcon={openDialogSelectIcon}
+      modalContextHolder={dialogSelectIconHolder}
+    />
+  );
+}

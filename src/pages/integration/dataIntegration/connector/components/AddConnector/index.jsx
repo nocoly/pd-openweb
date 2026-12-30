@@ -7,7 +7,7 @@ import { Icon, LoadDiv } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
 import syncTaskApi from '../../../../api/syncTask';
 import taskFlowApi from '../../../../api/taskFlow';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import ConfigForm from '../../../components/configForm';
 import ConfigGuide from '../../../components/configGuide';
@@ -141,6 +141,8 @@ const ContentWrapper = styled.div`
 `;
 
 export default function AddConnector(props) {
+  const { open: upgradeVersionDialog, holder: upgradeVersionHolder } = useUpgradeVersionDialog();
+
   const { onClose } = props;
   const [connectorConfigData, setConnectorConfigData] = useSetState(props.connectorConfigData);
   const [currentStep, setCurrentStep] = useState(0);
@@ -517,6 +519,7 @@ export default function AddConnector(props) {
 
   return (
     <ConnectorAddWrapper>
+      {upgradeVersionHolder}
       <HeaderWrapper>
         <div className="headerLeft" onClick={onClose}>
           <Icon icon="backspace" className="textSecondary Font22 bold" />

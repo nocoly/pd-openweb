@@ -334,6 +334,9 @@ export const calendarView = (
   action,
 ) => {
   switch (action.type) {
+    case 'MOBILE_WAIT_FOR_CALENDAR_QUERY':
+      // 保留当前可视日期范围，提交查询时按最新范围加载。
+      return { ...state, calendar: [], calendarFormatData: [], loading: false };
     case 'MOBILE_CHANGE_CALENDAR_LIST':
       return { ...state, calendar: action.data };
     case 'MOBILE_CHANGE_CALENDAR_FORMAT_DATA':
@@ -383,9 +386,11 @@ export const calenderNotScheduled = (
       return { ...state, ...action.data };
     case 'MOBILE_UPDATE_FILTERS_GROUP':
     case 'MOBILE_RESET_CALENDAR_NOT_SCHEDULED':
+    case 'MOBILE_WAIT_FOR_CALENDAR_QUERY':
       return {
         ...state,
         requestVersion: (state.requestVersion || 0) + 1,
+        total: action.type === 'MOBILE_WAIT_FOR_CALENDAR_QUERY' ? 0 : state.total,
         list: [],
         hasMore: true,
         loading: false,

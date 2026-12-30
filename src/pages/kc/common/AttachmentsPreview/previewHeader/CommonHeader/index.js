@@ -104,11 +104,12 @@ export default function CommonHeader(props) {
   const { showEdit, cauUseWpsPreview } = attachmentActionInfo;
 
   const [showSaveTo, setShowSaveTo] = useState(false);
+  const [modal, contextHolder] = Modal.useModal();
   const isMobile = browserIsMobile();
   const showWpsPreview = window.platformENV.isHap && cauUseWpsPreview && !md.global.Config.EnableWpsDocPreview;
 
   const handleLogin = () => {
-    Modal.confirm({
+    modal.confirm({
       title: _l('保存到'),
       content: <div>{_l('请先登录')}</div>,
       okText: _l('登录'),
@@ -126,6 +127,7 @@ export default function CommonHeader(props) {
         disabledWpsPreview: isMobile && !showWpsPreview && !showEdit,
       })}
     >
+      {contextHolder}
       <div className="flexRow">
         <EditableBlock
           onChange={changeEditName}

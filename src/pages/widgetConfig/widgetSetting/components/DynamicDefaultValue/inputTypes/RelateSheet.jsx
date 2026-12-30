@@ -35,6 +35,7 @@ class RelateSheet extends Component {
       return total;
     }, []);
     this.props.openSelectRecords({
+      ..._.pick(this.props, ['getType', 'relationViewId', 'pageId', 'filterGroupId']),
       control: {
         ...data,
       },

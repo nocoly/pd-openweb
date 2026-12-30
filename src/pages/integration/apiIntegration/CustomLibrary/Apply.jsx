@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
-import { dialogSelectApp } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 
 const IconWrapper = styled.div`
@@ -25,6 +25,7 @@ const Item = styled.div`
 `;
 
 export default function Apply(props) {
+  const { open: openDialogSelectApp, holder: dialogSelectAppHolder } = useDialogSelectApp();
   const { companyId, apiDetail = {}, onClose = () => {}, onApplySuccess } = props;
   const [loading, setLoading] = useState(true);
   const [apiList, setApiList] = useState([]);
@@ -63,8 +64,10 @@ export default function Apply(props) {
   };
 
   const handleApply = () => {
-    dialogSelectApp({
+    openDialogSelectApp({
       title: _l('选择授权应用'),
+      useProjectDateFormat: true,
+      timeFormat: 'HH:mm:ss',
       projectId: companyId,
       ajaxFun: 'getManagerApps',
       ajaxParam: { projectId: companyId },
@@ -82,6 +85,7 @@ export default function Apply(props) {
       onOk={handleApply}
       onCancel={onClose}
     >
+      {dialogSelectAppHolder}
       <div className="flexRow alignItemsCenter">
         {apiDetail.iconName ? (
           <img src={apiDetail.iconName} alt="" width="60" height="60" />
@@ -107,7 +111,7 @@ export default function Apply(props) {
       ) : (
         apiList.map(item => {
           return (
-            <Item className="flexRow alignItemsCenter">
+            <Item key={item.id} className="flexRow alignItemsCenter">
               <div className="Width110 ellipsis" title={item.name}>
                 {item.name}
               </div>

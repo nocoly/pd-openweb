@@ -282,7 +282,11 @@ export default class Action extends Component {
 
     // 支付订单退款
     if (item.appType === APP_TYPE.REFUND) {
-      const refundType = item.fields.find(o => o.fieldId === 'refundType').fieldValue;
+      const refundType = item.fields.find(o => o.fieldId === 'refundType')?.fieldValue;
+
+      if (!refundType) {
+        return <div className="pLeft8 pRight8 blue">{_l('设置此节点')}</div>;
+      }
 
       return <div className="pLeft8 pRight8">{refundType === '1' ? _l('全额退款') : _l('部分退款')}</div>;
     }

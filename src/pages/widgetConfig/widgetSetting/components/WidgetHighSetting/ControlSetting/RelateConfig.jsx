@@ -9,14 +9,45 @@ import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain
 import { updateConfig } from 'src/utils/domain/control/editorSetting';
 import { formatViewToDropdown } from 'src/utils/domain/control/filters';
 import { SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
+import { getCurrentProject } from 'src/utils/services/project';
 import SubListStatisticsConfig from '../components/SubListStatisticsConfig';
 
 const SELECT_FIELD_NAMES = { label: 'text', value: 'value' };
 
+function RelateShowCount({ data, onChange, getCheckboxStatus }) {
+  const state = getCheckboxStatus
+    ? getCheckboxStatus('relateShowCount', control => _.get(control, 'advancedSetting.showcount', '0') !== '1')
+    : { checked: _.get(data, 'advancedSetting.showcount', '0') !== '1', indeterminate: false };
+
+  return (
+    <div className="labelWrap">
+      <Checkbox
+        className="allowSelectRecords"
+        checked={state.checked}
+        indeterminate={state.indeterminate}
+        onChange={event => {
+          const getData = checked => handleAdvancedSettingChange(data, { showcount: checked ? '0' : '1' });
+          onChange(
+            getData(event.target.checked),
+            'relateShowCount',
+            getCheckboxStatus ? { sourceData: getData(!event.target.checked) } : undefined,
+          );
+        }}
+        size="small"
+      >
+        {_l('显示计数')}
+        <Tooltip placement="bottom" title={_l('在表单中显示关联记录的数量')}>
+          <i className="icon icon-help textDisabled Font15 mLeft5 pointer" />
+        </Tooltip>
+      </Checkbox>
+    </div>
+  );
+}
+
 export default function RelateConfig(props) {
-  const { data, onChange, globalSheetControls, allControls } = props;
+  const { data, onChange, globalSheetControls, globalSheetInfo, allControls, capabilities, getCheckboxStatus } = props;
   const { enumDefault, strDefault, dataSource, viewId, controlId } = data;
-  let { showtype = String(enumDefault), showcount = '0', layercontrolid } = getAdvanceSetting(data);
+  let { showtype = String(enumDefault), layercontrolid } = getAdvanceSetting(data);
   const resultfilters = getAdvanceSetting(data, 'resultfilters');
   const [isHiddenOtherViewRecord] = strDefault.split('');
   const { loading = true, views = [], controls = [], sheetInfo = {} } = window.subListSheetConfig[controlId] || {};
@@ -37,6 +68,12 @@ export default function RelateConfig(props) {
       resultVisible: (resultfilters && resultfilters.length > 0) || !!+isHiddenOtherViewRecord,
     });
   }, [controlId]);
+
+  if (capabilities) {
+    return capabilities.includes('relateShowCount') && !layercontrolid ? (
+      <RelateShowCount data={data} onChange={onChange} getCheckboxStatus={getCheckboxStatus} />
+    ) : null;
+  }
 
   return (
     <Fragment>
@@ -181,6 +218,9 @@ export default function RelateConfig(props) {
                 <FilterItemTexts
                   {...props}
                   filters={resultfilters}
+                  dateDisplayOptions={{
+                    dateFormat: getCurrentProject(sheetInfo.projectId || globalSheetInfo?.projectId).dateFormat,
+                  }}
                   globalSheetControls={globalSheetControls}
                   loading={loading}
                   controls={controls}
@@ -226,27 +266,7 @@ export default function RelateConfig(props) {
               </div>
             </div>
           )}
-          {!layercontrolid && (
-            <div className="labelWrap">
-              <Checkbox
-                className="allowSelectRecords"
-                checked={showcount !== '1'}
-                onChange={event =>
-                  onChange(
-                    handleAdvancedSettingChange(data, {
-                      showcount: !event.target.checked ? '1' : '0',
-                    }),
-                  )
-                }
-                size="small"
-              >
-                {_l('显示计数')}
-                <Tooltip placement="bottom" title={_l('在表单中显示关联记录的数量')}>
-                  <i className="icon icon-help textDisabled Font15 mLeft5 pointer" />
-                </Tooltip>
-              </Checkbox>
-            </div>
-          )}
+          {!layercontrolid && <RelateShowCount data={data} onChange={onChange} />}
 
           <SubListStatisticsConfig {...props} controls={controls} />
         </Fragment>

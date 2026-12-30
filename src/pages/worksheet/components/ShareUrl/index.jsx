@@ -1,12 +1,15 @@
-﻿import React, { Fragment } from 'react';
+import React, { Fragment } from 'react';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import { saveAs } from 'file-saver';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { Button, Modal, Popover, Tooltip } from 'ming-ui/antd-components';
+import { Button, Popover, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { TextBlock } from 'worksheet/components/Basics';
+import { useWorksheetConfirm } from 'worksheet/hooks/useWorksheetConfirm';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import SendToChat from './SendToChat';
 import './ShareUrl.less';
 
@@ -42,7 +45,7 @@ const Danger = styled.span`
   color: var(--color-error);
 `;
 
-export default class ShareUrl extends React.Component {
+class ShareUrl extends React.Component {
   static propTypes = {
     copyShowText: PropTypes.bool,
     url: PropTypes.string,
@@ -87,7 +90,7 @@ export default class ShareUrl extends React.Component {
 
   handleRefreshShareUrl() {
     const { refreshShareUrl } = this.props;
-    Modal.confirm({
+    this.props.openConfirm({
       okButtonProps: {
         danger: true,
       },
@@ -308,7 +311,7 @@ export default class ShareUrl extends React.Component {
               </Popover>
             )}
 
-            {allowSendToChat && !md.global.SysSettings.forbidSuites.includes('6') && (
+            {allowSendToChat && !isSandboxEnvironment() && !md.global.SysSettings.forbidSuites.includes('6') && (
               <Tooltip placement="bottom" title={_l('发消息')}>
                 <Button
                   aria-label={_l('发消息')}
@@ -335,3 +338,5 @@ export default class ShareUrl extends React.Component {
     );
   }
 }
+
+export default withOpeners(ShareUrl, { openConfirm: useWorksheetConfirm });

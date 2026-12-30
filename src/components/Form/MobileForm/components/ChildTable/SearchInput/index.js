@@ -28,6 +28,7 @@ export default class SearchInput extends Component {
   constructor(props) {
     super(props);
     this.state = {
+      value: '',
       isFocus: false,
     };
     this.handleDebouncedOk = _.debounce(value => {

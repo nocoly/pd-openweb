@@ -1,4 +1,4 @@
-﻿import _ from 'lodash';
+import _ from 'lodash';
 import tagController from 'src/api/tag';
 import ajaxRequest from 'src/api/taskCenter';
 import { emitter } from 'src/utils/platform/browser/dom';
@@ -57,6 +57,9 @@ export const updateStateConfig = taskConfig => {
     taskConfig,
   };
 };
+
+// 复制完成后，由当前视图按现有筛选条件重新获取任务。
+export const refreshTasks = () => ({ type: 'REFRESH_TASKS' });
 
 // 切换网络
 export const updateNetwork = lastMyProjectId => {
@@ -341,7 +344,7 @@ export const destroyTask = taskId => {
 
 // 更改任务状态
 export const editTaskStatus =
-  (taskId, status, isSubTask, subTaskId, callback = () => {}) =>
+  (taskId, status, isSubTask, subTaskId, callback = () => {}, openConfirm) =>
   (dispatch, getState) => {
     const updateTaskStatus = (code = 0) => {
       ajaxRequest.updateTaskStatus({ taskID: subTaskId || taskId, status, isSubTask, code }).then(result => {
@@ -382,7 +385,7 @@ export const editTaskStatus =
             data: taskDetail,
           });
         } else if (result.error.code === 1000) {
-          updateTaskErrorDialog(() => updateTaskStatus(result.error.code));
+          updateTaskErrorDialog(() => updateTaskStatus(result.error.code), openConfirm);
         } else {
           errorMessage(result.error);
         }
@@ -1289,7 +1292,7 @@ export const deleteAttachmentData = (taskId, attachments) => (dispatch, getState
 
 // 修改任务计划时间
 export const updateTaskStartTimeAndDeadline =
-  (taskId, startTime, deadline, callback = () => {}) =>
+  (taskId, startTime, deadline, callback = () => {}, openConfirm) =>
   (dispatch, getState) => {
     const updateTaskTimes = (startTime, deadline, updateType = 0, timeLock = '') => {
       ajaxRequest
@@ -1330,9 +1333,14 @@ export const updateTaskStartTimeAndDeadline =
 
             // 二次确认层
             if (result.data.updateTypes) {
-              updateTimeErrorDialog(result, startTime, type => {
-                updateTaskTimes(startTime, deadline, type, result.data.timeLock);
-              });
+              updateTimeErrorDialog(
+                result,
+                startTime,
+                type => {
+                  updateTaskTimes(startTime, deadline, type, result.data.timeLock);
+                },
+                openConfirm,
+              );
             }
           } else {
             updateTimeError(result);

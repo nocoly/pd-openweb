@@ -180,7 +180,7 @@ export default {
     return mdyAPI('ExternalPortal', 'EditCustomAddressExt', args, options);
   },
   /**
-   * 发送 验证码（登录后）
+   * 为当前门户外部账号发送账号安全操作验证码。
    * @param {Object} args 请求参数
    * @param {string} args.ticket 验证码返票据
    * @param {string} args.randStr 票据随机字符串
@@ -196,7 +196,7 @@ export default {
     return mdyAPI('ExternalPortal', 'SendAccountVerifyCode', args, options);
   },
   /**
-   * 检查 验证码
+   * 校验当前门户外部账号已有联系方式的验证码。
    * @param {Object} args 请求参数
    * @param {string} args.appId AppId
    * @param {string} args.customLink 客户自定义登录链接参数值
@@ -223,12 +223,13 @@ export default {
     return mdyAPI('ExternalPortal', 'GetUserTemple', args, options);
   },
   /**
-   * 获取待收集信息
+   * 获取收集字段；匿名仅取结构，已有资料仅凭补资料专用凭证读取。
    * @param {Object} args 请求参数
    * @param {string} args.appId AppId
    * @param {string} args.customLink 客户自定义登录链接参数值
    * @param {boolean} args.getSystem 是否获取系统字段，这里只会添加（name,phone）
-   * @param {string} args.exAccountId 外部账户Id
+   * @param {string} args.exAccountId 兼容旧客户端字段，不再作为读取主体。
+   * @param {string} args.state 登录流程签发的补资料专用凭证；不传时只返回字段结构。
    * @param {} args.lang
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
@@ -402,7 +403,7 @@ export default {
     return mdyAPI('ExternalPortal', 'RefusePassExAccount', args, options);
   },
   /**
-   * 外部用户 注销
+   * 注销当前门户中的外部账号。
    * @param {Object} args 请求参数
    * @param {string} args.appId AppId
    * @param {string} args.customLink 客户自定义登录链接参数值
@@ -414,7 +415,7 @@ export default {
     return mdyAPI('ExternalPortal', 'EditExAccountCancel', args, options);
   },
   /**
-   * 外部用户 绑定新账户
+   * 为当前门户外部账号绑定新的手机号或邮箱。
    * @param {Object} args 请求参数
    * @param {string} args.appId AppId
    * @param {string} args.customLink 客户自定义登录链接参数值
@@ -429,7 +430,7 @@ export default {
     return mdyAPI('ExternalPortal', 'BindExAccount', args, options);
   },
   /**
-   * 外部用户 修改新账户
+   * 修改当前门户外部账号的手机号或邮箱。
    * @param {Object} args 请求参数
    * @param {string} args.appId AppId
    * @param {string} args.customLink 客户自定义登录链接参数值
@@ -540,7 +541,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -589,7 +589,7 @@ export default {
     return mdyAPI('ExternalPortal', 'GetUsers', args, options);
   },
   /**
-   * 应用下选外部用户
+   * 获取当前账号有权访问的目标应用外部用户列表。
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用id
    * @param {string} args.keywords 搜索关键字
@@ -821,10 +821,10 @@ export default {
     return mdyAPI('ExternalPortal', 'ExportalSSO', args, options);
   },
   /**
-  * 收集信息与登录
+  * 使用补资料专用凭证提交本人资料，并在校验成功后登录。
   * @param {Object} args 请求参数
-  * @param {string} args.state 验证码或者微信登录成功之后返回的临时状态码
-用于反向存储账户相关信息，具备有效期
+  * @param {string} args.state 登录流程返回的补资料专用临时凭证，绑定账号和应用并具备有效期。
+不接受两步验证中间态或未标记用途的旧凭证。
   * @param {array} args.receiveControls 用户填写信息
   * @param {Object} options 配置参数
   * @param {Boolean} options.silent 是否禁止错误弹层

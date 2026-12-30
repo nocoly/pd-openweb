@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const sshConfig = {
+var sshConfig = {
   /**
    * 添加新ssh配置
    *

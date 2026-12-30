@@ -7,6 +7,7 @@ import { Input, Popover, Tooltip } from 'ming-ui/antd-components';
 import sheetAjax from 'src/api/worksheet';
 import BtnRangeDrop from 'src/pages/FormSet/components/BtnRangeDrop';
 import { WORKSHEET_BTN_OPTION_TYPE } from 'src/pages/worksheet/common/ViewConfig/components/customBtn/config';
+import { getWorksheetButtonDisplayName } from 'src/utils/services/translation/app';
 import CustomBtnMoreOption from './CustomBtnMoreOption';
 
 const RANGE_POPOVER_AUTO_ADJUST_OVERFLOW = { adjustX: true, adjustY: true, shiftY: true };
@@ -108,9 +109,13 @@ export default function BtnTd(props) {
       canBatchViewIds.includes(o),
     );
     const viewIds = _.uniq(noBatch ? detailViews : detailViews.concat(listViews));
+
     if (viewIds.length > 0) {
       return viewIds
-        .map(id => _.get(_.find(views, { viewId: id }), 'name'))
+        .map(id => {
+          const view = _.find(views, { viewId: id });
+          return view?.translate_name ?? view?.name;
+        })
         .filter(Boolean)
         .join(',');
     }
@@ -118,6 +123,7 @@ export default function BtnTd(props) {
     return _l('未分配视图');
   };
 
+  const displayName = getWorksheetButtonDisplayName(appId, it);
   const color =
     !it.color || it.color !== 'transparent'
       ? it.color || 'var(--color-primary)'
@@ -196,9 +202,9 @@ export default function BtnTd(props) {
             }}
           />
         ) : (
-          <Tooltip title={it.name}>
+          <Tooltip title={displayName}>
             <span className="overflow_ellipsis">
-              {it.name}
+              {displayName}
               {isDisabled && <span className="textTertiary Normal mLeft5">{`[${_l('停用')}]`}</span>}
             </span>
           </Tooltip>

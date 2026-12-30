@@ -13,8 +13,9 @@ import useVerticalTableWidth from 'worksheet/hooks/userVerticalTableWidth';
 import useTableWidth from 'worksheet/hooks/useTableWidth';
 import { checkRulesErrorOfRowControl } from 'src/components/Form/core/formUtils/checkRulesError';
 import { FORM_THEME } from 'src/components/Form/formTheme';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import { getControlStyles } from 'src/utils/domain/control/style';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { SHEET_VIEW_HIDDEN_TYPES, WORKSHEETTABLE_FROM_MODULE } from 'src/utils/domain/worksheet/constants';
 import { getRecordControlStyles } from 'src/utils/domain/worksheet/record';
 import { emitter } from 'src/utils/platform/browser/dom';
@@ -105,7 +106,7 @@ const StyledFixedTable = styled(FixedTable)`
     &.grayHover:not(.cellControlErrorStatus):not(.control-operates):not(.placeholder):not(.treeNode) {
       box-shadow: inset 0 0 0 1px var(--color-background-overlay-light) !important;
     }
-    &.focus:not(.control-10.isediting):not(.control-11.isediting) {
+    &.focus:not(.control-9.isediting):not(.control-10.isediting):not(.control-11.isediting) {
       box-shadow: inset 0 0 0 2px var(--color-primary-focus) !important;
       z-index: 2;
     }
@@ -1128,4 +1129,12 @@ function WorksheetTable(props, ref) {
   );
 }
 
-export default autoSize(forwardRef(WorksheetTable));
+const PreviewScopeContent = autoSize(forwardRef(WorksheetTable));
+
+export default React.forwardRef(function PreviewScope(props, ref) {
+  return (
+    <PreviewAttachmentsProvider>
+      <PreviewScopeContent {...props} ref={ref} />
+    </PreviewAttachmentsProvider>
+  );
+});

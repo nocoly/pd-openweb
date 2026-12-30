@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Input, Select, Space } from 'ming-ui/antd-components';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { UNIT_TYPE } from 'src/utils/domain/control/setting';
+import { SettingItem } from '../../styled';
 
 const TYPES = [
   {
@@ -58,4 +59,13 @@ function PreSuffixContent({ data, value, onChange }) {
 
 export default function PreSuffix(props) {
   return <PreSuffixContent key={props.data.controlId} {...props} />;
+}
+
+export function UnitSetting(props) {
+  return (
+    <SettingItem>
+      <div className="settingItemTitle">{_l('单位')}</div>
+      <PreSuffix {...props} />
+    </SettingItem>
+  );
 }

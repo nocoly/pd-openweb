@@ -111,6 +111,10 @@
     overflow-x: hidden;
     flex: 1;
   }
+  .GSelect-usersContent {
+    /* 避免空结果图标的上边距折叠到满高容器外，产生额外滚动空间。 */
+    display: flow-root;
+  }
   .GSelect-filterBox {
     height: 16px;
     line-height: 16px;
@@ -126,6 +130,9 @@
   }
   .GSelect-userList {
     padding-left: 22px;
+  }
+  .GSelect-fixedOptions {
+    border-bottom: 1px solid var(--color-border-secondary);
   }
   .GSelect-User {
     height: 40px;

@@ -63,7 +63,11 @@ export default function ViewConfigContent({
 }) {
   const data = viewTypeConfig.find(item => item.type === viewSetting) || {};
   const content = (
-    <div className={cx('viewContentCon', { H100: FULL_HEIGHT_TABS.includes(data.type) })}>
+    <div
+      className={cx('viewContentCon', viewSetting === 'Show' && 'viewDisplayColumns flexColumn h100 borderBox', {
+        H100: FULL_HEIGHT_TABS.includes(data.type),
+      })}
+    >
       <ViewContentTitle
         data={data}
         onHideBatch={onHideBatch}

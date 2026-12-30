@@ -72,7 +72,11 @@ export default function (props) {
             <Option controlInfo={props.controlInfo} item={info} />
           </span>
         )}
-        {isSameType([28], props.controlInfo) && <span className="flex">{_l('%0 级', parseInt(info, 10))}</span>}
+        {isSameType([28], props.controlInfo) && (
+          <span className="flex">
+            {props.scoreItems?.find(score => score.key === String(info))?.text || _l('%0 级', parseInt(info, 10))}
+          </span>
+        )}
         {isSameType([29], props.controlInfo) && (
           <span className="overflow_ellipsis Font13 WordBreak flex">{(info || {}).name || _l('未命名')}</span>
         )}
@@ -149,7 +153,9 @@ export default function (props) {
         </RoleSelectPopover>
       ) : !isAddDisabled ? (
         <DropCon
+          {..._.pick(props, ['getType', 'parentWorksheetId', 'relationViewId', 'pageId', 'filterGroupId'])}
           controlInfo={props.controlInfo}
+          scoreItems={props.scoreItems}
           currentList={setting}
           onChange={(item, insertOffset) => onUpdate(item, num + insertOffset)}
           onDelete={onDelete}

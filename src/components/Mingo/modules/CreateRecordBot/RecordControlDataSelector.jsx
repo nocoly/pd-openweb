@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import cx from 'classnames';
-import { debounce, find, uniq } from 'lodash';
+import { find, uniq } from 'lodash';
 import styled from 'styled-components';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
 import CellControl from 'worksheet/components/CellControls';
@@ -243,37 +243,44 @@ export default function MingoGeneratedWidgetsSelector({
     if (cache.current.isStreaming || cache.current.disabled) return;
     setSelectedWidgetIds([]);
   }, []);
-  const emitFillValueByAi = useCallback((controlId, value) => {
-    emitter.emit('MINGO_TRIGGER_ACTION', {
-      action: 'fillValueByAi',
-      params: {
-        worksheetId,
-        controlId,
-        value,
-      },
-    });
-  }, []);
-  const fillAllValueByAi = useCallback(
-    debounce(needFillData => {
-      needFillData.forEach(item => {
+  const emitFillValueByAi = useCallback(
+    (controlId, value) => {
+      emitter.emit('MINGO_TRIGGER_ACTION', {
+        action: 'fillValueByAi',
+        params: {
+          worksheetId,
+          controlId,
+          value,
+        },
+      });
+    },
+    [worksheetId],
+  );
+  useEffect(() => {
+    cache.current.fillItems = allControlsWithValue;
+  }, [allControlsWithValue]);
+  useEffect(() => {
+    // 只有 AI 输出变化时才自动回填，等待期间按最新显隐状态取值。
+    if (!cache.current.isDidMount) return;
+
+    const timer = setTimeout(() => {
+      if (cache.current.disabled) return;
+      cache.current.fillItems.forEach(item => {
         if (typeof item.value === 'undefined' || item.value === null) return;
         emitFillValueByAi(item.controlId, item.value);
         setSelectedWidgetIds(oldState => uniq([...oldState, item.controlId]));
       });
-    }, 100),
-    [],
-  );
-  useEffect(() => {
-    if (!cache.current.isDidMount) return;
-    fillAllValueByAi(allControlsWithValue);
-  }, [allControlsWithValue]);
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [allControls, emitFillValueByAi]);
   useEffect(() => {
     cache.current.isDidMount = true;
     emitter.on('MINGO_NEW_RECORD_CLEAN', handleResetSelectedWidgetIds);
     return () => {
       emitter.off('MINGO_NEW_RECORD_CLEAN', handleResetSelectedWidgetIds);
     };
-  }, []);
+  }, [handleResetSelectedWidgetIds]);
   if (!allControlsWithValue.length) return null;
   return (
     <Con className={cx({ disabled })}>

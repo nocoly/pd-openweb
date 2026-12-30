@@ -1,6 +1,6 @@
 export default {
   /**
-   * 获取附件上传记录列表
+   * 获取当前账号在指定组织内的附件上传记录列表。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织ID
    * @param {string} args.worksheetId 工作表ID
@@ -24,7 +24,7 @@ export default {
     return mdyAPI('AttachmentUploadInfo', 'GetAttachmentUploadInfos', args, options);
   },
   /**
-   * 获取附件上传记录总数
+   * 获取当前账号在指定组织内的附件上传记录总数。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织ID
    * @param {string} args.worksheetId 工作表ID

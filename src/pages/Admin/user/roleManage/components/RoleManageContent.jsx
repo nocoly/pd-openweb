@@ -4,7 +4,7 @@ import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import organizeAjax from 'src/api/organize.js';
 import { useUserBoardDialog } from 'src/pages/Admin/components/userBoardDialog';
@@ -47,7 +47,7 @@ class RoleManageContent extends Component {
           });
       },
     };
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       showMoreInvite: false,
       fromAdmin: true,
       SelectUserSettings: SelectUserSettingsForAdd,
@@ -153,6 +153,7 @@ export default withOpeners(
       ),
   )(RoleManageContent),
   {
+    openDialogSelectUser: useDialogSelectUser,
     openUserBoardDialog: useUserBoardDialog,
   },
 );

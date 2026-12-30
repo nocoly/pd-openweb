@@ -477,7 +477,7 @@ export default class ExecutionDetails extends Component {
       dayStr = _l('今天');
     }
 
-    return <span>{_l(`正在查看历史执行详情（${dayStr} ${time}），本月新增与本月消费为截至此时的累计值`)}</span>;
+    return <span>{_l('正在查看历史执行详情（%0 %1），本月新增与本月消费为截至此时的累计值', dayStr, time)}</span>;
   };
 
   render() {
@@ -528,8 +528,8 @@ export default class ExecutionDetails extends Component {
               {window.platformENV.isOverseas ||
                 (window.platformENV.isLocal &&
                   Object.keys(routerList).map(v => (
-                    <Button className="mRight10" onClick={() => this.updateRouterIndex(v)}>
-                      {_l(`通道：${routerList[v]}`)}
+                    <Button key={v} className="mRight10" onClick={() => this.updateRouterIndex(v)}>
+                      {_l('通道：%0', routerList[v])}
                     </Button>
                   )))}
             </div>

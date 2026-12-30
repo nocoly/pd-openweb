@@ -13,7 +13,8 @@ import Condition from './ConditionV2';
 
 const Con = styled.div`
   .conditionItem {
-    width: calc(100% - 44px);
+    flex: 1;
+    min-width: 0;
     font-size: 13px;
     .errorName {
       color: var(--color-error);
@@ -101,13 +102,17 @@ const ConditionCon = styled.div`
 
 const ConditionHeader = styled.div`
   color: var(--color-text-secondary);
-  width: 44px;
+  flex-shrink: 0;
+  min-width: 44px;
+  padding-right: 8px;
+  box-sizing: border-box;
+  white-space: nowrap;
   .text {
     display: inline-block;
     margin: 2px 0 0 6px;
   }
   .conditionSpliceTypeSelect {
-    width: 52px;
+    min-width: 52px;
   }
 `;
 

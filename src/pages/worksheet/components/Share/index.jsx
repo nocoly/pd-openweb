@@ -12,6 +12,7 @@ import { checkCertification } from 'src/components/checkCertification';
 import { CHAT_CARD_TYPE } from 'src/components/shareAttachment/enum';
 import { getCurrentProjectId } from 'src/pages/globalSearch/utils';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
 // 未开启分享时的空态圆形图标（设计稿：直径 130、图标 60、底 #f5f5f5 / 图标 #9e9e9e）
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { getPublicShare, getUrl, SHARE_SCOPE, updatePublicShareStatus } from './controller';
@@ -504,6 +505,7 @@ export default function Share(props) {
                 !isProjectShare && (
                   <Validity
                     data={shareData}
+                    dateFormat={props.dateFormat || getCurrentProject(params.projectId).dateFormat}
                     onChange={data => {
                       setShareData({
                         ...shareData,

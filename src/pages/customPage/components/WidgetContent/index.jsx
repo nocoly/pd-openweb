@@ -1,10 +1,8 @@
-import React, { Fragment, useLayoutEffect, useState } from 'react';
+import React, { Fragment, useEffect, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
-import GridLayout from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import cx from 'classnames';
-import { throttle } from 'lodash';
 import _ from 'lodash';
 import styled from 'styled-components';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
@@ -12,11 +10,14 @@ import { getEnumType, getLayout, getMaxLayoutHeight } from 'src/utils/domain/cus
 import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
 import { COLUMN_HEIGHT } from '../../config';
 import * as actions from '../../redux/action';
+import MobileGridLayout from '../MobileGridLayout';
+import DesktopGridLayout from './DesktopGridLayout';
+import WidgetDeleteDialogs from './WidgetDeleteDialogs';
 import WidgetDisplay from './WidgetDisplay';
 import WidgetTools from './WidgetTools';
 import WidthProvider from './widthProvider';
 
-const AutoWidthGridLayout = WidthProvider(GridLayout);
+const AutoWidthGridLayout = WidthProvider(DesktopGridLayout);
 
 export const LayoutContent = styled.div`
   &.resizableWrap&.resizing {
@@ -191,49 +192,41 @@ function WidgetContent(props) {
     setWidget = _.noop,
     isFullscreen = false,
     adjustScreen,
+    gridContainerRef,
     widgetIsDark,
     apk,
     isCharge,
     appPkg,
   } = props;
   const components = props.components.filter(c => !c.sectionId);
-  const [, setHeight] = useState(window.innerHeight);
-  const displayRefs = [];
+  const [gridHeight, setGridHeight] = useState(0);
+  const fitHeight = layoutType === 'web' && adjustScreen;
+  const displayRefs = useRef({});
 
-  useLayoutEffect(() => {
-    const handle = () => {
-      const height = window.innerHeight;
+  useEffect(() => {
+    if (!fitHeight) return;
+    const observer = new ResizeObserver(([entry]) => setGridHeight(entry.contentRect.height));
+    observer.observe(gridContainerRef.current);
+    return () => observer.disconnect();
+  }, [fitHeight, gridContainerRef]);
 
-      setHeight(lastHeight => (Math.abs(height - lastHeight) >= COLUMN_HEIGHT ? height : lastHeight));
-    };
-
-    const throttledHandle = throttle(handle);
-
-    window.addEventListener('resize', throttledHandle);
-    return () => {
-      window.removeEventListener('resize', throttledHandle);
-      throttledHandle.cancel();
-    };
-  }, []);
-
-  const getLayoutConfig = () => {
-    const config = LAYOUT_CONFIG[layoutType];
-    const $wrap = document.getElementById('componentsWrap');
-    if (layoutType !== 'web' || !adjustScreen || !$wrap) return config;
-    const maxH = getMaxLayoutHeight(components);
-    if (!maxH) return config;
-    return { ...config, rowHeight: ((isFullscreen ? window.screen.height : $wrap.offsetHeight) - 10) / maxH - 10 };
-  };
+  const gridConfig = LAYOUT_CONFIG[layoutType];
+  const rows = fitHeight && getMaxLayoutHeight(components);
+  const gap = gridConfig.margin[1];
+  const rowHeight = rows > 0 && gridHeight > 0 ? (gridHeight - gap) / rows - gap : gridConfig.rowHeight;
 
   const handleLayoutChange = layouts => {
     setTimeout(() => updateLayout({ layouts, layoutType, components, adjustScreen }));
   };
 
   const layout = getLayout(components, layoutType);
+  const Layout = layoutType === 'mobile' ? MobileGridLayout : AutoWidthGridLayout;
+  const Wrapper = editable ? WidgetDeleteDialogs : Fragment;
 
   return (
-    <Fragment>
-      <AutoWidthGridLayout
+    <Wrapper>
+      <Layout
+        adjustScreen={adjustScreen}
         className="layout"
         sheetListVisible={sheetListVisible}
         isDraggable={editable}
@@ -247,16 +240,17 @@ function WidgetContent(props) {
         onResizeStop={(layout, oldItem = {}) => {
           document.body.classList.remove('pageNoSelect');
           const index = _.findIndex(layout, { i: oldItem.i });
-          const getData = _.get(displayRefs[index], ['getData']);
+          const getData = _.get(displayRefs.current[index], ['getData']);
 
           if (getData && typeof getData === 'function') {
             getData();
           }
         }}
         layout={layout}
-        onResize={handleLayoutChange}
+        onResize={layoutType === 'mobile' ? handleLayoutChange : undefined}
         onLayoutChange={handleLayoutChange}
-        {...getLayoutConfig()}
+        {...gridConfig}
+        rowHeight={rowHeight}
       >
         {components.map((widget, index) => {
           const { id, type } = widget;
@@ -270,7 +264,11 @@ function WidgetContent(props) {
             widgetBgColor: isTransparent ? 'transparent' : config.widgetBgColor,
           };
           return (
-            <LayoutContent key={`${id || index}`} className={cx('resizableWrap', `resizableWrap-${enumType}`)}>
+            <LayoutContent
+              key={`${id || index}`}
+              data-widget-id={id || widget.uuid}
+              className={cx('resizableWrap', `resizableWrap-${enumType}`)}
+            >
               <WidgetTools
                 ids={ids}
                 enumType={enumType}
@@ -281,11 +279,11 @@ function WidgetContent(props) {
                 widget={widget}
                 setWidget={setWidget}
                 getChartData={() => {
-                  const { state } = displayRefs[index] || {};
+                  const { state } = displayRefs.current[index] || {};
                   return _.get(state, 'reportData') || {};
                 }}
                 setChartData={data => {
-                  const chartRef = displayRefs[index];
+                  const chartRef = displayRefs.current[index];
 
                   if (chartRef) {
                     chartRef.handleChangeReportData(data);
@@ -314,7 +312,7 @@ function WidgetContent(props) {
                   permissionType={appPkg.permissionType}
                   projectId={appPkg.projectId || apk.projectId}
                   ref={el => {
-                    displayRefs[index] = el;
+                    displayRefs.current[index] = el;
                   }}
                   editable={editable}
                   layoutType={layoutType}
@@ -325,8 +323,8 @@ function WidgetContent(props) {
             </LayoutContent>
           );
         })}
-      </AutoWidthGridLayout>
-    </Fragment>
+      </Layout>
+    </Wrapper>
   );
 }
 

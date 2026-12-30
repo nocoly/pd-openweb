@@ -96,11 +96,13 @@ const Actions = styled.div`
   margin-top: 32px;
 
   .productionAction {
-    width: 140px;
+    min-width: 140px;
+    flex-shrink: 0;
   }
 
   .sandboxAction {
-    width: 150px;
+    min-width: 150px;
+    flex-shrink: 0;
   }
 `;
 

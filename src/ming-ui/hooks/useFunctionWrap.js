@@ -5,5 +5,7 @@ import { createFunctionWrapStore } from 'ming-ui/components/FunctionWrap/store';
 export default function useFunctionWrap() {
   const [store] = useState(createFunctionWrapStore);
 
-  return [store.open, <FunctionWrapHolder store={store} />];
+  const holder = <FunctionWrapHolder store={store} />;
+
+  return [store.open, holder];
 }

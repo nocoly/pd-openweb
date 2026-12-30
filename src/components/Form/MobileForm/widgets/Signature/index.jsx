@@ -1,4 +1,4 @@
-import React, { Fragment, memo, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Popup } from 'antd-mobile';
 import axios from 'axios';
 import _ from 'lodash';
@@ -6,9 +6,10 @@ import * as SignaturePad from 'signature_pad/dist/signature_pad';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
+import { MobileConfirmPopup } from 'ming-ui/antd-mobile-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import accountSettingAjax from 'src/api/accountSetting';
-import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { compatibleMDJS } from 'src/utils/services/project';
 import { getToken } from 'src/utils/services/request/authenticated';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
@@ -141,7 +142,7 @@ const getOffsetToParent = (element, parent) => {
 };
 
 const Signature = props => {
-  const { openPreviewAttachments = previewAttachments } = useContext(RecordInfoContext) || props;
+  const { openPreviewAttachments } = props;
   const {
     flag,
     value,
@@ -153,6 +154,7 @@ const Signature = props => {
     appId,
     worksheetId,
     disabled,
+    renderAsRecordInfo,
   } = props;
   const signatureRef = useRef(null);
   const signatureContentRef = useRef(null);
@@ -170,6 +172,7 @@ const Signature = props => {
     typeof window === 'undefined' ? false : window.innerWidth > window.innerHeight,
   );
   const [lastInfo, setLastInfo] = useState(null);
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [viewportSize, setViewportSize] = useState(getViewportSize);
   const isAutoLandscape = isLandscape && viewportSize.width > viewportSize.height;
   const isRotateLandscape = isLandscape && !isAutoLandscape;
@@ -435,13 +438,24 @@ const Signature = props => {
     }
   };
 
-  const removeSignature = e => {
-    e.stopPropagation();
+  const confirmRemoveSignature = () => {
     props.onChange('');
     signatureDataUrlRef.current = '';
     restoringSignatureRef.current = false;
     setIsEdit(false);
     setLastInfo(null);
+    setDeleteConfirmVisible(false);
+  };
+
+  const removeSignature = e => {
+    e.stopPropagation();
+
+    if (renderAsRecordInfo) {
+      setDeleteConfirmVisible(true);
+      return;
+    }
+
+    confirmRemoveSignature();
   };
 
   const preview = e => {
@@ -653,8 +667,17 @@ const Signature = props => {
       ) : (
         renderSignature()
       )}
+      <MobileConfirmPopup
+        confirmText={_l('删除')}
+        confirmType="delete"
+        title={_l('你确定要删除签名吗？')}
+        closeOnMaskClick
+        visible={deleteConfirmVisible}
+        onCancel={() => setDeleteConfirmVisible(false)}
+        onConfirm={confirmRemoveSignature}
+      />
     </Fragment>
   );
 };
 
-export default memo(Signature);
+export default withOpeners(memo(Signature), { openPreviewAttachments: usePreviewAttachments });

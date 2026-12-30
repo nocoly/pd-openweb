@@ -62,6 +62,12 @@ class TaskGantt extends Component {
         config.projectId = this.props.taskConfig.projectId;
         config.folderId = this.props.taskConfig.folderId;
         this.getSource();
+      } else if (this.props.taskRefreshVersion !== prevProps.taskRefreshVersion) {
+        if (config.folderId) {
+          this.getFolderTaskGantt();
+        } else {
+          this.getSetting(config.projectId);
+        }
       }
     }
   }
@@ -323,12 +329,13 @@ class TaskGantt extends Component {
 
 const DragTaskGantt = DragDropContext(MouseBackEnd)(
   connect(state => {
-    const { accountTasksKV, stateConfig, taskConfig } = state.task;
+    const { accountTasksKV, stateConfig, taskConfig, taskRefreshVersion } = state.task;
 
     return {
       accountTasksKV,
       stateConfig,
       taskConfig,
+      taskRefreshVersion,
     };
   })(TaskGantt),
 );

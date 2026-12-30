@@ -67,7 +67,7 @@ class PortalCon extends React.Component {
   constructor(props) {
     super(props);
     const { canEditApp, canEditUser } = props;
-    const tab = canEditUser ? 'user' : canEditApp ? 'roleSet' : '';
+    const tab = props.initialRoleId && canEditApp ? 'roleSet' : canEditUser ? 'user' : canEditApp ? 'roleSet' : '';
     this.state = {
       tab: tab,
       showEditUrl: false,
@@ -180,6 +180,7 @@ class PortalCon extends React.Component {
             {tablist.map(o => {
               return (
                 <span
+                  key={o.key}
                   className={cx('tab Hand Font14 Bold', { cur: this.state.tab === o.key })}
                   id={`tab_${o.key}`}
                   onClick={() => {

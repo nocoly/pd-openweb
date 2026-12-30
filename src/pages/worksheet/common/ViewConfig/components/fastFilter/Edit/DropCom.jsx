@@ -61,7 +61,7 @@ export default function DropCom(props) {
             }
           }
 
-          if (['filterType'].includes(data.key) && [6, 8, 15, 16, 17, 18, 46].includes(type)) {
+          if (['filterType'].includes(data.key) && [6, 8, 15, 16, 17, 18, 28, 46].includes(type)) {
             //清空默认值
             dataNew = {
               ...dataNew,

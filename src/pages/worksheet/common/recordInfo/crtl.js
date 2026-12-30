@@ -6,6 +6,7 @@ import { exportSheet } from 'worksheet/components/ChildTable/redux/actions';
 import { getRuleErrorInfo } from 'src/components/Form/core/formUtils';
 import { formatControlToServer } from 'src/components/Form/core/utils';
 import { getCustomWidgetUri } from 'src/pages/worksheet/constants/common';
+import { isPublicLink } from 'src/utils/platform/runtime/shareState';
 import { postWithToken } from 'src/utils/services/request/authenticated';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { replaceBtnsTranslateInfo, replaceRulesTranslateInfo } from 'src/utils/services/translation/app';
@@ -27,6 +28,7 @@ export function loadRecord({
   getRules,
   controls,
   discussId,
+  relationMaster,
 }) {
   return new Promise((resolve, reject) => {
     let apiargs = {
@@ -54,6 +56,11 @@ export function loadRecord({
       apiargs.discussId = discussId;
     }
 
+    // 从关联表格打开的记录：带上关联表格所在主记录（含其审批 instanceId/workId），供后端按主记录校验权限
+    if (relationMaster) {
+      Object.assign(apiargs, relationMaster);
+    }
+
     let promise;
 
     if (!getRules) {
@@ -71,13 +78,35 @@ export function loadRecord({
     }
 
     promise
-      .then(([row, rules]) => {
+      .then(async ([row, rules]) => {
         if (row.resultCode === 1 || row.resultCode === 71) {
           if (row.roleType !== 0) {
             row.resultCode = 1;
           }
 
-          resolve(rules ? { ...row, rules: replaceRulesTranslateInfo(appId, worksheetId, rules) } : row);
+          let record = rules ? { ...row, rules: replaceRulesTranslateInfo(appId, worksheetId, rules) } : row;
+
+          if (instanceId && workId && row.roleType === 0 && !isPublicLink()) {
+            // 审批接口的 roleType 不代表实际工作表权限，仅补充表名显隐依据，不改写记录操作权限。
+            let hasWorksheetAccess = false;
+
+            try {
+              const worksheetInfo = await worksheetAjax.getWorksheetInfo(
+                { worksheetId, getTemplate: false, getViews: false, resultType: 3 },
+                { silent: true },
+              );
+              hasWorksheetAccess =
+                worksheetInfo?.resultCode === 1 &&
+                typeof worksheetInfo.roleType === 'number' &&
+                worksheetInfo.roleType > 0;
+            } catch {
+              // 权限查询失败时保持隐藏，不能影响审批记录本身的加载。
+            }
+
+            record = { ...record, hasWorksheetAccess };
+          }
+
+          resolve(record);
         } else {
           reject(row);
         }
@@ -96,6 +125,7 @@ export function updateRecord(
     projectId,
     instanceId,
     workId,
+    relationMaster,
     rowIds,
     data,
     updateControlIds,
@@ -145,6 +175,11 @@ export function updateRecord(
     apiargs.getType = 9;
     apiargs.instanceId = instanceId;
     apiargs.workId = workId;
+  }
+
+  // 从关联表格打开的记录：带上关联表格所在主记录（含其审批 instanceId/workId），供后端按主记录校验权限
+  if (relationMaster) {
+    Object.assign(apiargs, relationMaster);
   }
 
   if (isDraft) {
@@ -316,7 +351,7 @@ export function handleSubmitDraft(
     });
 }
 
-export function updateRecordControl({ appId, viewId, worksheetId, recordId, cell, rules, cells = [] }) {
+export function updateRecordControl({ appId, viewId, worksheetId, recordId, cell, rules, cells = [], relationMaster }) {
   return new Promise((resolve, reject) => {
     if (_.isEmpty(cells) && cell) {
       cells = [cell];
@@ -329,6 +364,7 @@ export function updateRecordControl({ appId, viewId, worksheetId, recordId, cell
         worksheetId: worksheetId,
         rowId: recordId,
         newOldControl: cells,
+        ...relationMaster,
       })
       .then(data => {
         if (!data.data) {
@@ -352,7 +388,7 @@ export function updateRecordControl({ appId, viewId, worksheetId, recordId, cell
   });
 }
 
-export function deleteRecord({ worksheetId, recordIds, recordId, viewId, appId, deleteType }) {
+export function deleteRecord({ worksheetId, recordIds, recordId, viewId, appId, deleteType, relationMaster }) {
   return new Promise((resolve, reject) => {
     worksheetAjax
       .deleteWorksheetRows({
@@ -361,6 +397,7 @@ export function deleteRecord({ worksheetId, recordIds, recordId, viewId, appId, 
         viewId,
         appId,
         deleteType: deleteType === 21 ? deleteType : undefined,
+        ...relationMaster,
       })
       .then(data => {
         if (data.isSuccess) {
@@ -467,7 +504,7 @@ export function isOwner(ownerAccount, formdata) {
   return isSettingOwner;
 }
 
-export function updateRecordOwner({ worksheetId, recordId, accountId }) {
+export function updateRecordOwner({ worksheetId, recordId, accountId, relationMaster }) {
   return new Promise((resolve, reject) => {
     worksheetAjax
       .updateWorksheetRow({
@@ -475,6 +512,7 @@ export function updateRecordOwner({ worksheetId, recordId, accountId }) {
         rowId: recordId,
         getType: 3,
         newOldControl: [{ controlId: 'ownerid', type: 26, value: accountId }],
+        ...relationMaster,
       })
       .then(res => {
         if (res && res.data) {

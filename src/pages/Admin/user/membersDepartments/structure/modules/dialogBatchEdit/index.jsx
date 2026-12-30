@@ -2,7 +2,8 @@ import React, { Component } from 'react';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Input, Modal, Radio, Select } from 'ming-ui/antd-components';
-import { dialogSelectDept, dialogSelectJob } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectJob } from 'ming-ui/functions/dialogSelectJob';
 import { RoleSelectPopover } from 'ming-ui/functions/quickSelectRole';
 import userAjax from 'src/api/user';
 import workSiteAjax from 'src/api/workSite';
@@ -25,7 +26,7 @@ const options = [
   },
 ];
 
-export default class DialogBatchEdit extends Component {
+class DialogBatchEdit extends Component {
   requestPending = false;
 
   constructor(props) {
@@ -56,7 +57,7 @@ export default class DialogBatchEdit extends Component {
     const { departmentInfos } = this.state;
     const _this = this;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       unique: false,
       fromAdmin: true,
@@ -72,7 +73,7 @@ export default class DialogBatchEdit extends Component {
   dialogSelectJobFn = () => {
     const { projectId } = this.props;
     const { jobInfos } = this.state;
-    dialogSelectJob({
+    this.props.openDialogSelectJob({
       projectId,
       onSave: data => {
         const jobIds = jobInfos.map(job => job.jobId);
@@ -240,6 +241,8 @@ export default class DialogBatchEdit extends Component {
         onCancel={this.props.onCancel}
         onOk={this.submit}
       >
+        {this.props.dialogSelectJobHolder}
+        {this.props.dialogSelectDeptHolder}
         <div className="textSecondary Bold mBottom10">{_l('选择编辑字段')}</div>
         <Radio.Group
           options={(options.filter(it => (!window.platformENV.isPlatform ? true : it.value !== 4)) || []).map(
@@ -252,7 +255,7 @@ export default class DialogBatchEdit extends Component {
         {filedValue === 1 &&
           departmentInfos.map((item, i) => {
             return (
-              <span className="itemSpan mAll5">
+              <span key={item.departmentId} className="itemSpan mAll5">
                 {item.departmentName}
                 {i === 0 && <span className="isTopIcon">{_l('主')}</span>}
                 <div className="moreOption">
@@ -413,4 +416,19 @@ export default class DialogBatchEdit extends Component {
       </Modal>
     );
   }
+}
+
+export default function DialogBatchEditWithModal(props) {
+  const { open: openDialogSelectDept, holder: dialogSelectDeptHolder } = useDialogSelectDept();
+  const { open: openDialogSelectJob, holder: dialogSelectJobHolder } = useDialogSelectJob();
+
+  return (
+    <DialogBatchEdit
+      {...props}
+      openDialogSelectDept={openDialogSelectDept}
+      dialogSelectDeptHolder={dialogSelectDeptHolder}
+      openDialogSelectJob={openDialogSelectJob}
+      dialogSelectJobHolder={dialogSelectJobHolder}
+    />
+  );
 }

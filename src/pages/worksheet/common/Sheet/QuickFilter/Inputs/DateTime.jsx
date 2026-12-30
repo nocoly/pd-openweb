@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import _, { includes } from 'lodash';
 import moment from 'moment';
@@ -6,9 +7,10 @@ import { func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
 import { DateRangePicker, Divider, Select } from 'ming-ui/antd-components';
 import DatePicker from 'src/components/Form/DesktopForm/widgets/Date';
-import { getDatePickerConfigs, getShowFormat } from 'src/utils/domain/control/date';
+import { getDatePickerConfigs, getShowFormat, withSystemDateFormat } from 'src/utils/domain/control/date';
 import { DATE_TYPE } from 'src/utils/domain/worksheet/fastFilterConfig';
 import { FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
+import { getCurrentProject } from 'src/utils/services/project';
 
 const SELECT_FIELD_NAMES = { label: 'text', value: 'value' };
 const SELECT_DIVIDER_LABEL = <Divider className="mTop6 mBottom6" />;
@@ -104,13 +106,15 @@ export default function DateTime(props) {
     advancedSetting = {},
     onChange = () => {},
     appId,
+    projectId,
   } = props;
   const filterType = props.filterType || FILTER_CONDITION_TYPE.DATE_BETWEEN;
   let dateOptions = DATE_TYPE.concat([[{ text: _l('指定时间'), value: 18 }]]);
   const [pickerVisible, setPickerVisible] = useState();
+  const displayControl = withSystemDateFormat(control, getCurrentProject(projectId).dateFormat);
   const resolvedControl = {
-    ...control,
-    advancedSetting: { ...control.advancedSetting },
+    ...displayControl,
+    advancedSetting: { ...displayControl.advancedSetting },
   };
 
   if (dateRangeType) {
@@ -134,7 +138,7 @@ export default function DateTime(props) {
       : !dateRange;
   const showValueFormat = getShowFormat(resolvedControl);
   const valueFormat = getDatePickerConfigs(resolvedControl).formatMode;
-  const timeFormat = showValueFormat.split(' ')[1];
+  const timeFormat = (displayControl === control ? showValueFormat : valueFormat).split(' ')[1];
 
   if (_.includes(['4', '5'], showType)) {
     dateOptions = dateOptions
@@ -164,6 +168,7 @@ export default function DateTime(props) {
           }
           picker={getPicker(showType)}
           format={showValueFormat}
+          locale={displayControl.advancedSetting?.showformat?.includes('#EN#') ? en_US : undefined}
           open={pickerVisible}
           onOpenChange={setPickerVisible}
           onChange={moments => {

@@ -237,7 +237,7 @@ if (
 ## 样式支持
 
 ```less
-// src/components/Form/DesktopForm/style.less
+// src/components/Form/DesktopForm/styles/base.less
 .customFormItemControl.customFormItemTabFocus {
   // Tab 聚焦状态的样式
 }

@@ -10,6 +10,7 @@ import { Button, Tooltip } from 'ming-ui/antd-components';
 import appManagementApi from 'src/api/appManagement';
 import sheetAjax from 'src/api/worksheet';
 import CreateNew from 'worksheet/common/WorkSheetLeft/CreateNew';
+import { isAppSandboxInProduction } from 'src/utils/domain/app/sandbox';
 import { controlState } from 'src/utils/domain/control/state';
 import { getTranslateInfo } from 'src/utils/services/app';
 import AppSettingHeader from '../AppSettingHeader';
@@ -54,7 +55,8 @@ register({
 });
 
 function EntityRelationship(props) {
-  const { appId } = props;
+  const { appId, sandboxStatus } = props;
+  const readonly = isAppSandboxInProduction(sandboxStatus);
 
   const [worksheetList, setWorksheetList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -213,14 +215,18 @@ function EntityRelationship(props) {
         appId: appId,
       })
       .then(res => {
+        const list = res.map(item => ({
+          ...item,
+          controls: Array.isArray(item.controls) ? item.controls : [],
+        }));
         setLoading(false);
-        setWorksheetList(res);
-        allData.current = res;
-        res?.forEach(l => {
+        setWorksheetList(list);
+        allData.current = list;
+        list.forEach(l => {
           controlShowAllMap.current[l.worksheetId] = false;
         });
-        if (!res.length) return;
-        onLayout(res);
+        if (!list.length) return;
+        onLayout(list);
         onFitRect({ maxScale: 1 });
       });
   };
@@ -293,6 +299,7 @@ function EntityRelationship(props) {
           item: item,
           list,
           appId,
+          readonly,
           filter: light,
           count: item.controls.length,
           allControls: item.controls,
@@ -423,6 +430,8 @@ function EntityRelationship(props) {
   };
 
   const onCreate = async (type, param) => {
+    if (readonly) return;
+
     const { name, remark } = param;
     const res = await appManagementApi.addWorkSheet({
       appId,
@@ -543,9 +552,11 @@ function EntityRelationship(props) {
           <Icon icon="circle_three" className="textDisabled" />
         </span>
         <div className="mBottom24 textTertiary Font17">{_l('暂未添加工作表')}</div>
-        <Button type="primary" onClick={() => setCreateNewVisible(true)}>
-          {_l('新建工作表')}
-        </Button>
+        {!readonly && (
+          <Button type="primary" onClick={() => setCreateNewVisible(true)}>
+            {_l('新建工作表')}
+          </Button>
+        )}
       </div>
     );
   };
@@ -580,7 +591,7 @@ function EntityRelationship(props) {
       {!filterWorksheet && (
         <AppSettingHeader
           warpClassName="topButtons"
-          addBtnName={_l('工作表')}
+          addBtnName={readonly ? undefined : _l('工作表')}
           extraElement={
             <Search
               warpClassName="topButtons"
@@ -649,7 +660,7 @@ function EntityRelationship(props) {
         </Tooltip>
       </div>
 
-      {createNewVisible && (
+      {!readonly && createNewVisible && (
         <CreateNew
           hideHeader={true}
           type={'worksheet'}

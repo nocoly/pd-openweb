@@ -4,10 +4,13 @@ import AuthorizedApp from '../AuthorizedApp';
 import PersonalAccessToken from '../personalAccessToken';
 import './index.less';
 
-const TABS = [
-  { value: 'pat', name: _l('个人访问令牌') },
-  { value: 'authorizedApp', name: _l('已授权第三方应用') },
-];
+// 在渲染时翻译页签，避免语言初始化前固化文案。
+function getTabs() {
+  return [
+    { value: 'pat', name: _l('个人访问令牌') },
+    { value: 'authorizedApp', name: _l('已授权 OAuth 应用') },
+  ];
+}
 
 export default function AuthAccess(props) {
   const { defaultAuthTab = 'pat' } = props;
@@ -16,7 +19,7 @@ export default function AuthAccess(props) {
   return (
     <div className="settingAuthAccess flexColumn flex minHeight0">
       <div className="authTabs flexRow">
-        {TABS.map(tab => (
+        {getTabs().map(tab => (
           <div
             key={tab.value}
             className={cx('authTab pointer', { active: activeTab === tab.value })}

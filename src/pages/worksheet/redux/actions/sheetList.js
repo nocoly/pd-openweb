@@ -17,6 +17,7 @@ import { canEditApp } from 'src/utils/domain/permission/app';
 import { getSheetListFirstId } from 'src/utils/domain/worksheet/helpers';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { moveSheetCache } from 'src/utils/platform/storage/worksheet';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
 export const formatLeftSectionDetail = data => {
   return data.workSheetInfo.map(s => {
@@ -48,42 +49,51 @@ export function getSheetList(args) {
       }
     }
 
-    getAppSectionDetailRequest = homeAppApi.getAppSectionDetail(args);
-    getAppSectionDetailRequest.then(data => {
-      if (_.isEmpty(data)) {
-        dispatch({ type: 'WORKSHEET_APP_SECTION_FAILURE' });
-        return;
-      }
+    const request = homeAppApi.getAppSectionDetail(args);
+    getAppSectionDetailRequest = request;
+    request
+      .then(data => {
+        if (request !== getAppSectionDetailRequest) return;
+        if (_.isEmpty(data)) {
+          dispatch({ type: 'WORKSHEET_APP_SECTION_FAILURE' });
+          dispatch({ type: 'SHEET_LIST_UPDATE_LOADING', loading: false });
+          return;
+        }
 
-      const list = formatLeftSectionDetail(data);
+        const list = formatLeftSectionDetail(data);
 
-      if (data.workSheetInfo.length) {
-        dispatch({
-          type: 'SHEET_LIST',
-          data: list,
-        });
-      }
+        if (data.workSheetInfo.length) {
+          dispatch({
+            type: 'SHEET_LIST',
+            data: list,
+          });
+        }
 
-      const { currentPcNaviStyle } = store.getState().appPkg;
+        const { currentPcNaviStyle } = store.getState().appPkg;
 
-      if ([1, 3].includes(currentPcNaviStyle)) {
-        const { appSectionDetail } = store.getState().sheetList;
-        const { appSectionId } = data;
-        const res = appSectionDetail.map(data => {
-          if (data.workSheetId === appSectionId) {
-            return {
-              ...data,
-              items: list,
-            };
-          } else {
-            return data;
-          }
-        });
-        store.dispatch(updateALLSheetList(res));
-      }
+        if ([1, 3].includes(currentPcNaviStyle)) {
+          const { appSectionDetail } = store.getState().sheetList;
+          const { appSectionId } = data;
+          const res = appSectionDetail.map(data => {
+            if (data.workSheetId === appSectionId) {
+              return {
+                ...data,
+                items: list,
+              };
+            } else {
+              return data;
+            }
+          });
+          store.dispatch(updateALLSheetList(res));
+        }
 
-      dispatch({ type: 'SHEET_LIST_UPDATE_LOADING', loading: false });
-    });
+        dispatch({ type: 'SHEET_LIST_UPDATE_LOADING', loading: false });
+      })
+      .catch(() => {
+        if (request === getAppSectionDetailRequest) {
+          dispatch({ type: 'SHEET_LIST_UPDATE_LOADING', loading: false });
+        }
+      });
   };
 }
 
@@ -108,7 +118,7 @@ export function refreshSheetList() {
 
 export function getAllAppSectionDetail(appId, callBack) {
   return function (dispatch) {
-    homeAppApi
+    return homeAppApi
       .getApp({
         appId,
         getSection: true,
@@ -454,20 +464,32 @@ export function sortSheetList(appId, appSectionId, sheetList) {
 export function addWorkSheet(args, cb) {
   return function (dispatch) {
     const { appId, appSectionId, firstGroupId, name, projectId, type } = args;
-    appManagementApi
+    return appManagementApi
       .addWorkSheet(args)
-      .then(result => {
+      .then(async result => {
         const { pageId, workSheetId, templateId, chatbotId } = result;
 
         if (type === 1 && pageId) {
-          cb(result);
           const data = {
             workSheetName: args.name,
             workSheetId: pageId,
             navigateHide: false,
             status: 1,
             ...pick(args, ['icon', 'iconColor', 'iconUrl', 'type', 'configuration', 'urlTemplate', 'createType']),
+            ...(args.createType === 2 ? { externalLinkId: args.computeId } : {}),
           };
+
+          if (args.createType === 2) {
+            data.urlTemplate = '';
+            try {
+              const items = await homeAppApi.getItemDetailByAppId({ appId, itemIds: [pageId] }, { silent: true });
+              data.urlTemplate = items?.[0]?.urlTemplate || '';
+            } catch (error) {
+              alertIfNotUnauthorized(error, _l('创建成功，无法获取网站应用地址'), 2);
+            }
+          }
+
+          cb(result);
 
           if (firstGroupId) {
             data.parentGroupId = args.appSectionId;
@@ -485,7 +507,7 @@ export function addWorkSheet(args, cb) {
             });
           }
 
-          return;
+          return result;
         }
 
         if (type === 0) {
@@ -538,8 +560,11 @@ export function addWorkSheet(args, cb) {
             cb && cb(result);
           }
         }
+
+        return result;
       })
-      .catch(() => {
+      .catch(error => {
+        if (args.createType === 2) throw error;
         cb && cb();
       });
   };
@@ -593,7 +618,7 @@ const enumTypeMap = {
 
 export function createAppItem(args) {
   return function (dispatch) {
-    let { appId, firstGroupId, groupId, type, name, remark, configuration, urlTemplate, robotInfo } = args;
+    let { appId, firstGroupId, groupId, type, name, remark, configuration, urlTemplate, robotInfo, computeId } = args;
 
     if (md.global.Account.isPortal) {
       appId = md.global.Account.appId;
@@ -601,6 +626,7 @@ export function createAppItem(args) {
 
     const { iconColor, projectId } = store.getState().appPkg;
     const enumType = enumTypeMap[type];
+    const isComputePage = enumType === 1 && args.createType === 2;
     const icon = iconMap[type];
     const iconUrl = `${md.global.FileStoreConfig.pubHost}/customIcon/${icon}.svg`;
     const createArgs = {
@@ -614,13 +640,19 @@ export function createAppItem(args) {
       icon,
       iconUrl,
       type: enumType,
-      configuration,
-      urlTemplate,
-      createType: enumType === 1 ? (urlTemplate ? 1 : 0) : undefined,
+      ...(isComputePage
+        ? {
+            createType: 2,
+            computeId,
+            configuration: { openType: '1', hideHeaderBar: '1', ...configuration, customPageType: '2' },
+          }
+        : { configuration, urlTemplate, createType: enumType === 1 ? (urlTemplate ? 1 : 0) : undefined }),
       prompt: _.get(robotInfo, 'systemPrompt'),
     };
 
     const callBack = res => {
+      // Compute 只创建导航项，不进入画布编辑流程。
+      if (isComputePage) return;
       const { pageId, chatbotId } = res || {};
 
       if (type === 'customPage' && pageId) {
@@ -651,7 +683,7 @@ export function createAppItem(args) {
       }
     };
 
-    dispatch(addWorkSheet(createArgs, callBack));
+    return dispatch(addWorkSheet(createArgs, callBack));
   };
 }
 

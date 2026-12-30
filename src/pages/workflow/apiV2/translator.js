@@ -1,14 +1,15 @@
 import base, { controllerName } from './base';
+
 /**
  * translator
-*/
+ */
 const translator = {
   /**
    * null
    * @param {string} [args.processId] *null
    * @param {Object} options 配置参数
    */
-  getProcessTranslator: function(args, options) {
+  getProcessTranslator: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/translator/getProcessTranslator';
     base.ajaxOptions.type = 'GET';
     return mdyAPI(controllerName, 'translatorgetProcessTranslator', args, $.extend({}, base, options));
@@ -19,7 +20,7 @@ const translator = {
    * @param {boolean} [args.all] *null
    * @param {Object} options 配置参数
    */
-  getProcessTranslatorList: function(args, options) {
+  getProcessTranslatorList: function (args, options) {
     base.ajaxOptions.url = base.server(options) + '/translator/getProcessTranslatorList';
     base.ajaxOptions.type = 'GET';
     return mdyAPI(controllerName, 'translatorgetProcessTranslatorList', args, $.extend({}, base, options));

@@ -3,6 +3,7 @@ export const MODULE_TYPE_TO_NAME = {
   alias: _l('数据名称'),
   display: _l('业务规则'),
   printTemplate: _l('打印模板'),
+  importTemplate: _l('导入模板'),
   functionalSwitch: _l('功能开关'),
   share: _l('公开分享'),
   customAction: _l('自定义动作'),

@@ -58,6 +58,8 @@ function FilterDefaultValue(props) {
   return (
     <Fragment>
       <DefCom
+        pageId={props.pageId}
+        filterGroupId={props.filterGroupId}
         view={{
           advancedSetting: {
             urlparams: JSON.stringify(urlParams),

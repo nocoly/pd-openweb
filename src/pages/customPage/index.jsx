@@ -51,7 +51,14 @@ const CustomPageWrap = styled.div`
 
 const mapStateToProps = ({ customPage, sheet, appPkg }) => ({ ...customPage, ...sheet.base, appPkg });
 
-const mapDispatchToProps = dispatch => bindActionCreators({ ...actions, updateSheetListAppItem }, dispatch);
+const mapDispatchToProps = (dispatch, { ids }) => ({
+  ...bindActionCreators(actions, action =>
+    dispatch((dispatch, getState) => {
+      if (getState().customPage.pageId === ids.worksheetId) return dispatch(action);
+    }),
+  ),
+  ...bindActionCreators({ updateSheetListAppItem }, dispatch),
+});
 
 let CustomPage = class CustomPage extends Component {
   static propTypes = {};
@@ -68,6 +75,12 @@ let CustomPage = class CustomPage extends Component {
   }
 
   componentWillUnmount() {
+    if (this.pageRequest) {
+      this.pageRequest.abort?.();
+      this.pageRequest = null;
+      this.props.updateLoading(false);
+    }
+
     this.props.updatePageInfo({
       loadFilterComponentCount: 0,
     });
@@ -77,11 +90,11 @@ let CustomPage = class CustomPage extends Component {
     const { ids, updatePageInfo, updateLoading } = this.props;
     const pageId = ids.worksheetId;
     updateLoading(true);
-    customApi
-      .getPage({
-        appId: pageId,
-      })
+    const request = customApi.getPage({ appId: pageId });
+    this.pageRequest = request;
+    request
       .then(({ components, apk, version, adjustScreen, config, imageUrl, previewUrl }) => {
+        if (this.pageRequest !== request) return;
         components = updateLayout(fillObjectId(components), config);
         updatePageInfo({
           components,
@@ -103,7 +116,16 @@ let CustomPage = class CustomPage extends Component {
         this.$originImageUrl = imageUrl;
         this.$originPreviewUrl = previewUrl;
       })
-      .finally(() => updateLoading(false));
+      .catch(() => {
+        if (this.pageRequest !== request) return;
+        this.props.updateEditPageVisible(false);
+        updatePageInfo({ loadError: true });
+      })
+      .finally(() => {
+        if (this.pageRequest !== request) return;
+        this.pageRequest = null;
+        updateLoading(false);
+      });
   };
   handleBack = () => {
     const { updateModified, updateEditPageVisible } = this.props;
@@ -583,7 +605,6 @@ let CustomPage = class CustomPage extends Component {
       })
       .then(
         ({
-          appId: pageId,
           version,
           components,
           apk,

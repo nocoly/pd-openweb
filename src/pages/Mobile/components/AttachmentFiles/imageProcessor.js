@@ -225,6 +225,13 @@ export function processImageFile(
   file,
   { needWatermark, watermark, dynamicControls, advancedSetting, currentLocation, needCompress, quality },
 ) {
+  const isHeif = /\.hei[cf]$/i.test(file?.name) || /^image\/hei[cf](?:-sequence)?$/i.test(file?.type);
+
+  // 自动压缩时保留 HEIC/HEIF 原图，避免 Canvas 输出的内容与原扩展名不匹配。
+  if (isHeif && !needWatermark) {
+    return Promise.resolve(file);
+  }
+
   return loadImageFromFile(file)
     .then(async ({ image, objectUrl }) => {
       let canvas;

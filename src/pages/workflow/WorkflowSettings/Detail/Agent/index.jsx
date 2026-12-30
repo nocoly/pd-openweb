@@ -8,7 +8,7 @@ import { Checkbox, Input, Modal, Popover, Switch, Tooltip } from 'ming-ui/antd-c
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../../../api/flowNode';
 import process from '../../../api/process';
-import { dialogSelectIntegrationApi } from 'src/components/dialogSelectIntegrationApi';
+import { useDialogSelectIntegrationApi } from 'src/components/dialogSelectIntegrationApi';
 import { openAgentPromptGenBot } from 'src/components/Mingo/modules/AgentPromptGenBot';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -273,6 +273,8 @@ class Agent extends Component {
       switchDetail,
       switchDiscussion,
       enableImageRecognition,
+      reasoningEffort,
+      enableWebSearch,
     } = data;
 
     return {
@@ -293,6 +295,8 @@ class Agent extends Component {
       switchDetail,
       switchDiscussion,
       enableImageRecognition: !!enableImageRecognition,
+      reasoningEffort,
+      enableWebSearch,
     };
   };
 
@@ -350,11 +354,16 @@ class Agent extends Component {
       return;
     }
 
-    flowNode.saveNode(this.getAgentNodeRequest()).then(result => {
-      location.href.includes('worksheet/formSet/edit') && this.publish();
-      this.props.updateNodeData(result);
-      this.props.closeDetail();
-    });
+    flowNode
+      .saveNode(this.getAgentNodeRequest())
+      .then(result => {
+        location.href.includes('worksheet/formSet/edit') && this.publish();
+        this.props.updateNodeData(result);
+        this.props.closeDetail();
+      })
+      .catch(() => {
+        this.setState({ saveRequest: false });
+      });
 
     this.setState({ saveRequest: true });
   };
@@ -439,7 +448,7 @@ class Agent extends Component {
           </AI_ACTIONS_BOX>
         )}
 
-        {!isFirstAgent && !isAIActions && this.renderMessage('file')}
+        {!isFirstAgent && !isAIActions && !!data.file && this.renderMessage('file')}
 
         {(isFirstAgent || isAIActions) && (
           <Fragment>
@@ -519,7 +528,7 @@ class Agent extends Component {
           appId={this.props.flowInfo?.relationId || this.props?.relationId}
           data={data}
           emptyModelText={_l('未选择时，系统自动推荐')}
-          showImageRecognition
+          showAgentCapabilities
           showModelSettings
           updateSource={this.updateSource}
         />
@@ -717,7 +726,7 @@ class Agent extends Component {
                           }
 
                           if (o.type === 5) {
-                            dialogSelectIntegrationApi({
+                            this.props.openDialogSelectIntegrationApi({
                               projectId: this.props.companyId,
                               appId: this.props.relationId,
                               excludeTypes: [3],
@@ -831,7 +840,13 @@ class Agent extends Component {
                         item.type === 5 ? (
                           _l('API已删除')
                         ) : isDeletedPbcInSandbox ? (
-                          <DeletedOrUnopenedSandboxTitle url={`/app/${this.props.relationId}`} />
+                          <DeletedOrUnopenedSandboxTitle
+                            url={
+                              item.type === 6 && item.configs?.[0]?.appId
+                                ? `/workflowedit/${item.configs[0].appId}`
+                                : undefined
+                            }
+                          />
                         ) : (
                           _l('封装业务流程已删除')
                         )
@@ -884,20 +899,24 @@ class Agent extends Component {
                   </div>
                 )}
 
-                {!tool.range && _.includes([5, 6], item.type) && !selectToolId && !isDelete && (
-                  <i
-                    className={cx('Font12 icon-task-new-detail colorPrimary hoverColorPrimaryDark pointer', {
-                      mLeft10: !pbcApp?.otherApkName,
-                    })}
-                    onClick={() =>
-                      window.open(
-                        pathCompletion(
-                          `${item.type === 5 ? '/integrationApi' : '/workflowedit'}/${item.configs[0].appId}`,
-                        ),
-                      )
-                    }
-                  />
-                )}
+                {!isDeletedPbcInSandbox &&
+                  !tool.range &&
+                  _.includes([5, 6], item.type) &&
+                  !selectToolId &&
+                  !isDelete && (
+                    <i
+                      className={cx('Font12 icon-task-new-detail colorPrimary hoverColorPrimaryDark pointer', {
+                        mLeft10: !pbcApp?.otherApkName,
+                      })}
+                      onClick={() =>
+                        window.open(
+                          pathCompletion(
+                            `${item.type === 5 ? '/integrationApi' : '/workflowedit'}/${item.configs[0].appId}`,
+                          ),
+                        )
+                      }
+                    />
+                  )}
 
                 {_.includes(EDITABLE_TOOL_TYPES, item.type) && !selectToolId && !isDelete && (
                   <i
@@ -1118,6 +1137,7 @@ class Agent extends Component {
 }
 
 export default withOpeners(Agent, {
+  openDialogSelectIntegrationApi: useDialogSelectIntegrationApi,
   openSelectPBPDialog: useSelectPBPDialog,
   openSelectWorksheetDialog: useSelectWorksheetDialog,
   openWorksheetFilterDialog: useWorksheetFilterDialog,

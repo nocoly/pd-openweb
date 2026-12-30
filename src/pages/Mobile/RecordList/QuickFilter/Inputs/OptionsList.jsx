@@ -3,6 +3,8 @@ import _ from 'lodash';
 import { arrayOf, bool, func, shape, string } from 'prop-types';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
+import { QUICK_FILTER_MAX_ITEM_COUNT } from 'src/utils/domain/worksheet/quickFilterDisplay';
+import { getNextOptionValues } from './optionSelection';
 
 const Item = styled.div`
   padding: 8px 0;
@@ -19,17 +21,13 @@ export default function OptionsList(props) {
     <div className="pLeft15 pRight15">
       {options
         .filter(o => !o.isDeleted)
+        .slice(0, QUICK_FILTER_MAX_ITEM_COUNT)
         .map((o, i) => (
-          <Item className="flexRow valignWrapper" key={i}>
+          <Item className="flexRow valignWrapper" key={o.key || i}>
             <div
-              key={i}
               className="flex ellipsis Font13"
               onClick={() => {
-                if (_.includes(selected, o.key)) {
-                  onChange(selected.filter(v => v !== o.key));
-                } else {
-                  onChange(multiple ? _.uniqBy(selected.concat(o.key)) : [o.key]);
-                }
+                onChange(getNextOptionValues(selected, o.key, multiple));
               }}
             >
               {o.value}

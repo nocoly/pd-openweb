@@ -6,10 +6,16 @@ import { ScrollView, SvgIcon } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import privateSource from 'src/api/privateSource';
 import { HAP_PREFIX_CLS } from 'src/common/config/theme/antdTheme';
+import { useCheckCertification } from 'src/components/checkCertification';
+import HelpEntry from 'src/components/HelpEntry';
 import { navigateTo } from 'src/router/navigation/navigateTo';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
+import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import { getCurrentProject } from 'src/utils/services/project';
+import { getAppFeaturesVisible } from 'src/utils/platform/navigation/query';
+import { isComputeEnabled } from 'src/utils/platform/runtime/config';
+import { getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
 import { FEATURE_PERMISSION, hasFeaturePermission, hasPermission } from 'src/utils/services/security/permission';
 import ThirdApp from './components/ThirdApp';
 
@@ -65,7 +71,7 @@ const Con = styled.div`
   overflow: hidden;
   background-color: ${({ $themeBgColor }) => $themeBgColor};
   transition: width 0.2s;
-  width: 68px;
+  width: 70px;
   position: relative;
   .sideNavMask {
     position: absolute;
@@ -132,7 +138,7 @@ const ModuleEntries = styled.div``;
 const ModuleEntry = styled(BaseEntry)`
   margin: 8px 0;
   min-height: 48px;
-  padding: 4px;
+  padding: 2px;
   box-sizing: border-box;
   position: relative;
   .entryIcon {
@@ -177,6 +183,19 @@ const ResourceEntry = styled(BaseEntry)`
   height: 40px;
   .entryIcon {
     font-size: 20px;
+  }
+`;
+
+const HelpTrigger = styled(ResourceEntry)`
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  .entryIcon {
+    color: var(--color-text-secondary);
+  }
+  .fullName {
+    color: var(--color-text-primary);
   }
 `;
 
@@ -273,6 +292,11 @@ const getModuleEntries = () => [
     name: _l('插件'),
     fullName: _l('插件'),
   },
+  {
+    type: 'compute',
+    icon: 'Compute',
+    name: _l('Compute'),
+  },
 ];
 
 export default function SideNav(props) {
@@ -280,10 +304,14 @@ export default function SideNav(props) {
   const [isExpanded, setIsExpanded] = useState(localStorage.getItem('homeNavIsExpanded') === '1');
   const [thirdPartyAppVisible, setThirdPartyAppVisible] = useState();
   const [sourcesList, setSourcesList] = useState([]);
+  const { open: checkCertification, holder: certificationHolder } = useCheckCertification();
   const moduleEntries = getModuleEntries();
   const nativeAppItems = getNativeAppItems();
   const nativeIntegrationItems = getNativeIntegrationItems();
   const { projectId } = currentProject;
+  const { ch, rp } = getAppFeaturesVisible();
+  // 只有智能客服需要右侧聊天栏承载会话。
+  const showSupportChat = ch && rp && active !== 'lib' && !window.isPublicApp;
   const cooperationItems = nativeAppItems.filter(
     item =>
       md.global.SysSettings.forbidSuites.indexOf(item.key) === -1 &&
@@ -298,7 +326,6 @@ export default function SideNav(props) {
     !_.get(window, 'md.global.SysSettings.hideDataPipeline') &&
     hasPermission(myPermissions, [
       PERMISSION_ENUM.CREATE_SYNC_TASK_FEATURE,
-      PERMISSION_ENUM.CREATE_SYNC_TASK,
       PERMISSION_ENUM.MANAGE_SYNC_TASKS,
       PERMISSION_ENUM.MANAGE_DATA_SOURCES,
       PERMISSION_ENUM.MANAGE_DATA_MIRROR,
@@ -320,14 +347,10 @@ export default function SideNav(props) {
     });
   }, []);
 
-  const renderModuleItem = (entry, index) => {
-    if (isExternal && ['favorite', 'integration', 'plugin'].includes(entry.type)) {
-      return '';
-    }
-
+  const renderModuleItem = entry => {
     const content = (
       <ModuleEntry
-        key={index}
+        key={entry.type}
         $themeColor={dashboardColor.themeColor}
         $activeColor={dashboardColor.activeColor}
         className={cx('moduleEntry', {
@@ -353,6 +376,12 @@ export default function SideNav(props) {
                   navigateTo('/plugin/' + (type || ''));
                 } else if (entry.type === 'market') {
                   window.open(`${md.global.Config.MarketUrl}/apps`);
+                } else if (entry.type === 'compute') {
+                  checkCertification({
+                    projectId,
+                    authType: 2,
+                    checkSuccess: () => navigateTo('/compute/apps'),
+                  });
                 }
               }
             : _.noop
@@ -367,7 +396,7 @@ export default function SideNav(props) {
     switch (entry.type) {
       case 'dashboard':
         return (
-          <DashboardEntry key={index}>
+          <DashboardEntry key={entry.type}>
             {content}
             {!!count && <span className={cx('count', { isExpanded, outed: String(count) === '99+' })}>{count}</span>}
             {!count && !!_.get(countData, 'waitingExamine') && (
@@ -378,7 +407,7 @@ export default function SideNav(props) {
       case 'cooperation':
         return (
           <Dropdown
-            key={index}
+            key={entry.type}
             trigger={['hover']}
             placement="rightTop"
             transitionName={POPOVER_TRANSITION_NAME}
@@ -391,7 +420,7 @@ export default function SideNav(props) {
       case 'integration':
         return hasDataIntegrationAuth ? (
           <Dropdown
-            key={index}
+            key={entry.type}
             trigger={['hover']}
             placement="rightTop"
             transitionName={POPOVER_TRANSITION_NAME}
@@ -446,30 +475,43 @@ export default function SideNav(props) {
       className={cx('sideNavWrapper', { isExpanded })}
       $themeBgColor={hasBgImg ? 'unset' : 'var(--color-background-primary)'}
     >
+      {certificationHolder}
       <div className="sideNavMask" />
       <ScrollView className="h100">
         <Content>
           {thirdPartyAppVisible && <ThirdApp onCancel={() => setThirdPartyAppVisible(false)} />}
           <ModuleEntries>
-            {(!cooperationItems.length ? moduleEntries.filter(m => m.type !== 'cooperation') : moduleEntries)
+            {moduleEntries
               .filter(
-                o =>
-                  !(o.type === 'cooperation' && !nativeAppItems.length) &&
-                  !(o.type === 'lib' && md.global.SysSettings.hideTemplateLibrary) &&
-                  !(o.type === 'integration' && md.global.SysSettings.hideIntegration) &&
-                  !(o.type === 'plugin' && md.global.SysSettings.hidePlugin),
+                entry =>
+                  !(isExternal && ['favorite', 'integration', 'plugin', 'compute'].includes(entry.type)) &&
+                  !(entry.type === 'cooperation' && !cooperationItems.length) &&
+                  !(entry.type === 'lib' && md.global.SysSettings.hideTemplateLibrary) &&
+                  !(entry.type === 'integration' && md.global.SysSettings.hideIntegration) &&
+                  !(entry.type === 'plugin' && (md.global.SysSettings.hidePlugin || !hasPluginAuth)) &&
+                  !(
+                    entry.type === 'compute' &&
+                    (!isComputeEnabled() ||
+                      isSandboxEnvironment() ||
+                      !projectId ||
+                      getFeatureStatus(projectId, VersionProductType.compute) !== '1')
+                  ),
               )
-              .map((entry, index) => {
-                if (entry.type === 'plugin' && !hasPluginAuth) {
-                  return null;
-                }
-
-                return renderModuleItem(entry, index);
-              })}
+              .map(renderModuleItem)}
           </ModuleEntries>
           <Spacer />
           <ResourceEntries>
             {sourcesList.map((entry, index) => renderResourceItem(entry, index))}
+            <HelpEntry
+              trigger={HelpTrigger}
+              className="resourceEntry"
+              placement="rightBottom"
+              tooltipPlacement={isExpanded ? undefined : 'right'}
+              showSupportChat={showSupportChat}
+            >
+              <i className="entryIcon icon icon-help" aria-hidden="true" />
+              <span className="fullName ellipsis">{_l('帮助')}</span>
+            </HelpEntry>
 
             <div className="flexRow alignItemsCenter">
               {(window.platformENV.isOverseas || window.platformENV.isLocal) && isExpanded && (

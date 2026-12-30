@@ -10,11 +10,13 @@ import { getAlreadySelectControlId } from 'statistics/common/reportConfigUtils';
 import { formatrChartTimeText } from 'statistics/common/timeUtils';
 import * as actions from 'statistics/redux/actions';
 import DeletedSourceMessage from 'src/components/AppSandbox/environment/DeletedSourceMessage';
+import { SYSTEM_DATE_CONTROL_IDS } from 'src/utils/domain/control/date';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
 import { WORKFLOW_SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
+import { getCurrentProject } from 'src/utils/services/project';
 import CalculateControlItem from './components/CalculateControlItem';
 import CalculateControlModal from './components/CalculateControlModal';
 import ControlItem from './components/ControlItem';
@@ -184,6 +186,7 @@ let DataSource = class DataSource extends Component {
               <DeletedSourceMessage
                 deletedText={worksheetInfo.errorMessage || _l('工作表无权限或者已删除')}
                 worksheetId={currentReport.appId}
+                isAggregation={appType === 2}
               />
             ) : (
               <Fragment>
@@ -246,8 +249,8 @@ let DataSource = class DataSource extends Component {
   }
 
   renderTime() {
-    const { currentReport, axisControls, appId, base } = this.props;
-    const { filter = {}, displaySetup } = currentReport;
+    const { currentReport, axisControls, appId, base, projectId, worksheetInfo } = this.props;
+    const { filter = {}, displaySetup, summary, rightY } = currentReport;
     const { timeModalVisible } = this.state;
 
     if (base.appType === 2) {
@@ -264,7 +267,10 @@ let DataSource = class DataSource extends Component {
       }
     }
 
-    const chartTimeText = formatrChartTimeText(filter);
+    const dateFormat = SYSTEM_DATE_CONTROL_IDS.includes(filter.filterRangeId)
+      ? getCurrentProject(projectId || worksheetInfo?.projectId).dateFormat
+      : undefined;
+    const chartTimeText = formatrChartTimeText(filter, dateFormat);
 
     return (
       <div className="mTop15 horizontalPaddingWrapper">
@@ -289,26 +295,40 @@ let DataSource = class DataSource extends Component {
           </div>
           <Icon className="textTertiary Font14" icon="arrow-down-border" />
         </div>
-        <TimeModal
-          appId={appId}
-          filter={filter}
-          controls={axisControls.filter(item => isTimeControl(item.type))}
-          visible={timeModalVisible}
-          onCancel={() => {
-            this.setState({
-              timeModalVisible: false,
-            });
-          }}
-          onChangeFilter={data => {
-            this.props.changeCurrentReport(
-              {
+        {timeModalVisible && (
+          <TimeModal
+            appId={appId}
+            projectId={projectId || worksheetInfo?.projectId}
+            filter={filter}
+            controls={axisControls.filter(item => isTimeControl(item.type))}
+            visible={timeModalVisible}
+            onCancel={() => {
+              this.setState({
+                timeModalVisible: false,
+              });
+            }}
+            onChangeFilter={data => {
+              const nextReport = {
                 displaySetup: { ...displaySetup, contrastType: 0 },
                 filter: { ...filter, ...data },
-              },
-              true,
-            );
-          }}
-        />
+              };
+
+              if (data.filterRangeId !== filter.filterRangeId) {
+                nextReport.displaySetup.showTotal = false;
+                nextReport.summary = { ...summary, all: false, controlList: [], showTotal: false };
+
+                if (rightY) {
+                  nextReport.rightY = {
+                    ...rightY,
+                    summary: { ...rightY.summary, all: false, controlList: [], showTotal: false },
+                  };
+                }
+              }
+
+              this.props.changeCurrentReport(nextReport, true);
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -398,7 +418,7 @@ let DataSource = class DataSource extends Component {
 
   renderAddCalculateControl() {
     return (
-      <Tooltip title={_l('添加计算字段')} placement="topLeft">
+      <Tooltip title={_l('添加计算字段')} placement="topLeft" arrow={{ pointAtCenter: true }}>
         <div className="mRight5 addCalculateControl">
           <Icon
             icon="add"

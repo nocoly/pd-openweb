@@ -9,6 +9,7 @@ import { isRelateMoreList } from 'src/components/Form/core/formUtils/ruleUtils';
 import DynamicText from 'src/pages/widgetConfig/widgetSetting/components/DynamicDefaultValue/components/DynamicText';
 import { DYNAMIC_FROM_MODE } from 'src/utils/domain/control/dynamicValueConfig';
 import { redefineComplexControl } from 'src/utils/domain/control/normalization';
+import { getCurrentProject } from 'src/utils/services/project';
 import {
   checkRuleEnableLimit,
   filterData,
@@ -18,17 +19,20 @@ import {
   hasRuleChanged,
   TAB_TYPES,
 } from './config';
+import { createRuleItemKeys, getFilterGroupKey } from './listKeys';
 import * as actions from './redux/actions/columnRules';
 import { StyleDiv } from './WidgetConfigRuleItem';
 
-function renderFilterItemTexts(filters = [], disabled = false, worksheetControls = []) {
+function renderFilterItemTexts(filters = [], disabled = false, worksheetControls = [], projectId) {
   if (_.isEmpty(filters)) return '';
   const formatControls = worksheetControls.map(redefineComplexControl);
+  const dateFormat = getCurrentProject(projectId).dateFormat;
   let filterItemTexts = filters.map(item => {
     return {
       ...item,
+      renderKey: getFilterGroupKey(item),
       groupFilters: (item.groupFilters || []).map(it => {
-        let transData = filterData(formatControls, [it], true, formatControls);
+        let transData = filterData(formatControls, [it], true, formatControls, '', { dateFormat });
 
         if (it.dataType === 29) {
           const control = _.find(formatControls || [], con => con.controlId === it.controlId);
@@ -72,7 +76,7 @@ function renderFilterItemTexts(filters = [], disabled = false, worksheetControls
     <React.Fragment>
       {filterItemTexts.map((item, index) => {
         return (
-          <span className={cx({ textDisabled: disabled })}>
+          <span key={item.renderKey} className={cx({ textDisabled: disabled })}>
             {filterItemTexts.length > 1 ? <span className="textTertiary mRight2">(</span> : null}
             {(item.groupFilters || []).map((child, childIdx) => {
               return renderItemText(child, childIdx);
@@ -89,6 +93,8 @@ function renderFilterItemTexts(filters = [], disabled = false, worksheetControls
 }
 
 class RuleItems extends React.Component {
+  ruleItemKeys = createRuleItemKeys();
+
   constructor(props) {
     super(props);
     this.state = {
@@ -143,11 +149,15 @@ class RuleItems extends React.Component {
           <span className={cx('detailValue mTop6', { textDisabled: disabled })}>
             {currentArr.map(cur => {
               if (cur.isDel) {
-                return <span className="detailValueCon LineHeight30 Red">{_l('字段已删除')}</span>;
+                return (
+                  <span key={`${cur.parentId}:${cur.controlId}`} className="detailValueCon LineHeight30 Red">
+                    {_l('字段已删除')}
+                  </span>
+                );
               }
 
               return (
-                <div className="detailValueCon LineHeight30">
+                <div key={`${cur.parentId}:${cur.controlId}`} className="detailValueCon LineHeight30">
                   <span className="title">{_l('将')}</span>
                   <span className="mLeft10 mRight10" title={_.get(cur, 'name')}>
                     {_.get(cur, 'name')}
@@ -184,7 +194,7 @@ class RuleItems extends React.Component {
 
     if (this.props.activeTab === TAB_TYPES.STYLE_RULE) {
       return (
-        <Fragment>
+        <Fragment key={this.ruleItemKeys.getKey(actionItem)}>
           <span className="ruleItemTextRow mTop10">
             <span className="leftLabel textDisabled">{_l('字段')}</span>
             <span className={cx('rightLabel WordBreak', { textDisabled: disabled })}>
@@ -200,7 +210,10 @@ class RuleItems extends React.Component {
     }
 
     return (
-      <span className={cx('ruleItemTextRow', { mTop10: actionItem.type !== 9 })}>
+      <span
+        key={this.ruleItemKeys.getKey(actionItem)}
+        className={cx('ruleItemTextRow', { mTop10: actionItem.type !== 9 })}
+      >
         <span className={cx('leftLabel', { textDisabled: disabled, mTop10: actionItem.type === 9 })}>{leftText}</span>
         {renderDetailValue()}
       </span>
@@ -214,6 +227,7 @@ class RuleItems extends React.Component {
       copyControlRules,
       updateRuleAttr,
       worksheetControls,
+      projectId,
       selectRules = {},
       ruleData = {},
       columnRulesListData,
@@ -253,7 +267,7 @@ class RuleItems extends React.Component {
         </div>
         <span className={cx('ruleItemTextRow', { textDisabled: disabled })}>
           <span className="leftLabel">{_l('当满足条件')}</span>
-          <span className="rightLabel">{renderFilterItemTexts(filters, disabled, worksheetControls)}</span>
+          <span className="rightLabel">{renderFilterItemTexts(filters, disabled, worksheetControls, projectId)}</span>
         </span>
         {ruleItems.map(actionItem => this.renderActionItem(actionItem, disabled))}
 
@@ -325,6 +339,7 @@ const mapStateToProps = state => ({
   selectRules: state.formSet.selectRules,
   columnRulesListData: state.formSet.columnRulesListData,
   activeTab: state.formSet.activeTab,
+  projectId: state.formSet.worksheetInfo.projectId,
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
 

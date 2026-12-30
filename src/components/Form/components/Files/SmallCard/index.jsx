@@ -3,11 +3,13 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, Progress } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
+import { useCreateShare } from 'src/components/createShare/createShare';
 import ResetNamePopup from '../ResetNamePopup';
 import { handleDownload, handleShare, loadImage } from '../utils';
 import './index.less';
 
 const SmallCard = props => {
+  const { open: openCreateShare, holder: createShareHolder } = useCreateShare();
   const { data, isMobile, isDeleteFile, wpsEditUrl, allowEditName, recordId, controlId, masterData, isSubListFile } =
     props;
   const { allowShare, allowDownload, onDeleteMDFile, onOpenControlAttachmentInNewTab, onMDPreview, onAttachmentName } =
@@ -118,7 +120,7 @@ const SmallCard = props => {
       label: _l('分享'),
       onClick: ({ domEvent }) => {
         domEvent.stopPropagation();
-        handleShare(data, isDownload, props.attachmentContext);
+        handleShare(data, isDownload, openCreateShare, props.openShareAttachment, props.attachmentContext);
         setDropdownVisible(false);
       },
     },
@@ -155,6 +157,7 @@ const SmallCard = props => {
         }
       }}
     >
+      {createShareHolder}
       <div
         className="fileImageWrap fileImageWrap pointer flexRow alignItemsCenter justifyContentCenter"
         onClick={handlePreview}

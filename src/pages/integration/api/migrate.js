@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const migrate = {
+var migrate = {
   /**
    *
    *

@@ -5,10 +5,11 @@ import { pick } from 'lodash';
 import _ from 'lodash';
 import moment from 'moment';
 import { Icon, LoadDiv, RichText, SvgIcon } from 'ming-ui';
-import { DeleteReconfirm as DeleteConfirm, Dropdown, Popover, Tooltip } from 'ming-ui/antd-components';
+import { Dropdown, Popover, Tooltip, useDeleteReconfirm } from 'ming-ui/antd-components';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import appManagementApi from 'src/api/appManagement';
 import customApi from 'statistics/api/custom';
-import { getReportTypeIcon } from 'statistics/Charts/reportTypeIcons';
+import { getReportTypeIcon } from 'statistics/common/chartRegistry';
 import SheetDesc from 'worksheet/common/SheetDesc';
 import selectIconDialog from 'worksheet/components/selectIconDialog';
 import { deleteSheet } from 'worksheet/redux/actions/sheetList';
@@ -34,8 +35,15 @@ const EditExternalLink = lazy(() =>
   })),
 );
 const Share = lazy(() => import('src/pages/worksheet/components/Share'));
+const ManageComputePageDialog = lazy(() =>
+  import('src/pages/worksheet/common/WorkSheetLeft/ComputePageConfig').then(module => ({
+    default: module.ManageComputePageDialog,
+  })),
+);
 
 export default function CustomPageHeader(props) {
+  const { open: openDeleteReconfirm, holder: deleteReconfirmHolder } = useDeleteReconfirm();
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const {
     currentSheet,
     updateEditPageVisible,
@@ -60,9 +68,11 @@ export default function CustomPageHeader(props) {
   const projectId = appPkg.projectId || apk.projectId;
   const appId = appPkg.id || apk.appId;
   const { icon, workSheetName, urlTemplate, configuration } = currentSheet;
+  const isComputePage = currentSheet.createType === 2;
+  const isLinkPage = isComputePage || !!urlTemplate;
   const pageId = ids.worksheetId;
   const [visible, updateVisible] = useState({ popupVisible: false, editIntroVisible: false });
-  const desc = urlTemplate ? configuration?.desc : props.desc;
+  const desc = isLinkPage ? configuration?.desc : props.desc;
   const { popupVisible, editIntroVisible } = visible;
   const name = pageName !== workSheetName ? workSheetName || pageName : pageName || workSheetName;
   const showName = getTranslateInfo(appId, null, pageId).name || name;
@@ -71,6 +81,7 @@ export default function CustomPageHeader(props) {
   const [exportLoading, setExportLoading] = useState(false);
   const [descIsEditing, setDescIsEditing] = useState(false);
   const [externalLinkIsEditing, setExternalLinkIsEditing] = useState(false);
+  const [computePageDialog, setComputePageDialog] = useState(null);
   const [inFull, setInFull] = useState(window.inFull || false);
   const [configVisible, setConfigVisible] = useState(false);
 
@@ -152,7 +163,12 @@ export default function CustomPageHeader(props) {
   };
 
   const handleClick = (type, data) => {
+    if (currentSheet.createType === 2 && ['editCanvas', 'editPage'].includes(type)) type = 'editComputePage';
     switch (type) {
+      case 'editComputePage':
+        updateVisible(prevVisible => ({ ...prevVisible, popupVisible: false }));
+        setComputePageDialog(true);
+        break;
       case 'editCanvas':
         updateVisible(prevVisible => ({ ...prevVisible, popupVisible: false }));
         updatePageInfo({ components: [], pageId, pageName: name });
@@ -163,15 +179,18 @@ export default function CustomPageHeader(props) {
         setExternalLinkIsEditing(true);
         break;
       case 'editName':
+        updateVisible(prevVisible => ({ ...prevVisible, popupVisible: false }));
         selectIconDialog({
-          ...rest,
-          ...ids,
+          openDialogSelectIcon,
+          appId,
+          groupId,
           isActive: true,
           appItem: currentSheet,
           projectId,
           name,
           icon,
           workSheetId: pageId,
+          updateSheetListAppItem: rest.updateSheetListAppItem,
         });
         break;
       case 'editIntro':
@@ -187,6 +206,7 @@ export default function CustomPageHeader(props) {
         updateVisible(prevVisible => ({ ...prevVisible, popupVisible: false }));
         break;
       }
+
       case 'copy':
         copyCustomPage({
           appId,
@@ -202,7 +222,7 @@ export default function CustomPageHeader(props) {
         updateVisible(prevVisible => ({ ...prevVisible, popupVisible: false }));
         break;
       case 'delete':
-        DeleteConfirm({
+        openDeleteReconfirm({
           style: { width: 560 },
           title: _l('删除自定义页面 “%0”', name),
           description: (
@@ -344,16 +364,20 @@ export default function CustomPageHeader(props) {
     ...pick(props, ['adjustScreen', 'ids', 'currentSheet', 'appPkg']),
     onClick: handleClick,
   });
+  const showComputeManagement =
+    isComputePage && !urlTemplate && isCharge && operateMenuItems.some(item => item.key === 'editComputePage');
 
   return (
     <Fragment>
+      {deleteReconfirmHolder}
+      {dialogSelectIconHolder}
       <header
         className={cx('customPageHeader', {
           embedPageHeader: isEmbed || isEmbedPage,
           hide:
-            appPkg.currentPcNaviStyle === 2
+            appPkg.currentPcNaviStyle === 2 || showComputeManagement
               ? false
-              : !(urlTemplate ? configuration?.hideHeaderBar === '0' : pageConfig.headerVisible),
+              : !(isLinkPage ? configuration?.hideHeaderBar === '0' : pageConfig.headerVisible),
         })}
         style={{
           // zIndex: hasPageBg ? 0 : 2,
@@ -461,7 +485,7 @@ export default function CustomPageHeader(props) {
             </Dropdown>
           )}
         </div>
-        {!urlTemplate && (
+        {!isLinkPage && (
           <Fragment>
             {isPublicShare && (
               <PublicAppLangDropdown className="iconWrap valignWrapper mLeft20" appId={appId} projectId={projectId} />
@@ -547,14 +571,14 @@ export default function CustomPageHeader(props) {
         visible={editIntroVisible}
         desc={descIsEditing ? desc || '' : desc ? getTranslateInfo(appId, null, pageId).description || desc : ''}
         remark={props.remark}
-        showRemark={!urlTemplate}
+        showRemark={!isLinkPage}
         isEditing={descIsEditing}
         setDescIsEditing={setDescIsEditing}
         onClose={() => {
           handleVisibleChange(false, 'editIntroVisible');
         }}
         onSave={({ desc, remark }) => {
-          if (urlTemplate) {
+          if (isLinkPage) {
             handleUpdateDesc(desc);
           } else {
             handleUpdatePage({ desc, remark });
@@ -568,6 +592,7 @@ export default function CustomPageHeader(props) {
             title={_l('分享页面: %0', showName)}
             from="customPage"
             isCharge={isCharge}
+            dateFormat={getCurrentProject(projectId).dateFormat}
             params={{
               appId,
               sourceId: pageId,
@@ -578,6 +603,20 @@ export default function CustomPageHeader(props) {
               type === 'private' ? url : `${url} ${apk.appName}-${currentSheet.workSheetName}`
             }
             onClose={() => setShareDialogVisible(false)}
+          />
+        </Suspense>
+      )}
+      {computePageDialog && (
+        <Suspense fallback={null}>
+          <ManageComputePageDialog
+            key={pageId}
+            appId={appId}
+            groupId={groupId}
+            appItem={{ ...currentSheet, workSheetId: pageId }}
+            projectId={projectId}
+            updateSheetListAppItem={rest.updateSheetListAppItem}
+            onSaved={rest.onUpdateCurrentSheet}
+            onCancel={() => setComputePageDialog(null)}
           />
         </Suspense>
       )}

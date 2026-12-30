@@ -4,8 +4,10 @@ import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, Support } from 'ming-ui';
-import { Button, Modal } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { Button } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { BuriedUpgradeVersionContent } from 'src/components/upgradeVersion';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
 import { deleteRules, getRulesAll, saveFn, showEditFn } from '../actions/action';
@@ -95,7 +97,7 @@ class ContactsHidden extends React.Component {
           <span
             className="deleteRule"
             onClick={() => {
-              Modal.confirm({
+              this.props.openConfirm({
                 className: '',
                 title: <span className="textError">{_l('确定删除这条规则么？')}</span>,
                 okText: _l('确认'),
@@ -121,7 +123,7 @@ class ContactsHidden extends React.Component {
     return rules.map(item => {
       if (item.type === 'hiddeRules') return;
       return (
-        <div className="ruleItem">
+        <div key={item.type} className="ruleItem">
           <h6 className="textPrimary Font15">{item.title}</h6>
           <p className={cx('textTertiary Font13 mTop12', { mBottom10: data.length > 0 })}>{item.description}</p>
           {this.renderList(item.type, item.ruleType)}
@@ -143,7 +145,7 @@ class ContactsHidden extends React.Component {
     const { dispatch, isEdit, projectId } = this.props;
 
     if (isEdit) {
-      Modal.confirm({
+      this.props.openConfirm({
         className: '',
         title: _l('你修改的设置尚未保存，确定要离开吗？'),
         okText: _l('确认'),
@@ -184,7 +186,11 @@ class ContactsHidden extends React.Component {
     if (featureType === '2') {
       return (
         <div className="orgManagementWrap">
-          {buriedUpgradeVersionDialog(projectId, VersionProductType.contactsHide, { dialogType: 'content' })}
+          <BuriedUpgradeVersionContent
+            projectId={projectId}
+            featureId={VersionProductType.contactsHide}
+            {...{ dialogType: 'content' }}
+          />
         </div>
       );
     }
@@ -274,4 +280,4 @@ const mapStateToProps = state => {
   };
 };
 
-export default connect(mapStateToProps)(ContactsHidden);
+export default withOpeners(connect(mapStateToProps)(ContactsHidden), { openConfirm: useAdminConfirm });

@@ -1,6 +1,6 @@
 import _, { findLastIndex, get } from 'lodash';
 import { FORM_ERROR_TYPE_TEXT } from 'src/components/Form/core/config';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { getSheetViewRows } from 'src/utils/domain/worksheet/tree';
 
 export function getSubListUniqueError({ store, control, badData = [] } = {}) {

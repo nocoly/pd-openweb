@@ -43,7 +43,7 @@ export const useSandboxProjectAccess = projectId => {
   };
 };
 
-/** 过滤可访问沙盒的组织；套餐不支持的组织按需并行检查存量数据。 */
+/** 过滤可访问沙盒的组织；套餐不支持的组织批量检查存量数据，每批最多 200 项。 */
 export const useAccessibleSandboxProjects = (projects = []) => {
   const unsupportedProjects = useMemo(
     () => projects.filter(project => !isSandboxSupportedProject(project.projectId)),
@@ -56,14 +56,31 @@ export const useAccessibleSandboxProjects = (projects = []) => {
     if (!unsupportedProjects.length) return;
 
     let active = true;
-    const requests = unsupportedProjects.map(project => checkSandboxProjectAccess(project.projectId));
+    const projectIds = [...new Set(unsupportedProjects.map(project => project.projectId).filter(Boolean))];
+    const requests = [];
 
-    Promise.all(requests).then(results => {
+    for (let index = 0; index < projectIds.length; index += 200) {
+      requests.push(
+        appSandboxAjax.batchCheckProjectDataExists(
+          { projectIds: projectIds.slice(index, index + 200) },
+          { silent: true },
+        ),
+      );
+    }
+
+    Promise.all(
+      requests.map(request =>
+        Promise.resolve(request).then(
+          result => result || {},
+          () => ({}),
+        ),
+      ),
+    ).then(results => {
       if (!active) return;
 
       setAccessState({
         projectKey: unsupportedProjectKey,
-        projectIds: unsupportedProjects.filter((project, index) => results[index]).map(project => project.projectId),
+        projectIds: projectIds.filter((projectId, index) => results[Math.floor(index / 200)][projectId] === true),
       });
     });
 

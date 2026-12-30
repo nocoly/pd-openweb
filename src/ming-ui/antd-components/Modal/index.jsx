@@ -7,8 +7,8 @@ import styled from 'styled-components';
 import { BgIconButton, Icon } from 'ming-ui';
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { transformSemanticConfig } from '../utils';
-import { getLegacyStaticModalZIndex } from '../zIndex';
 import { registerModalEscClose } from './escClose';
+import useFunctionWrapClose from './useFunctionWrapClose';
 import useContextualModal from './useModal';
 import './index.less';
 
@@ -171,15 +171,6 @@ const getStaticModalConfig = ({ manualClose, footer, footerLeftElement, ...restC
   };
 };
 
-const getLegacyStaticModalConfig = config => {
-  const modalConfig = getStaticModalConfig(config);
-
-  return {
-    ...modalConfig,
-    zIndex: getLegacyStaticModalZIndex(modalConfig.zIndex),
-  };
-};
-
 const useModal = () => useContextualModal(getStaticModalConfig);
 
 export default function Modal(props) {
@@ -187,7 +178,8 @@ export default function Modal(props) {
     allowScale,
     fullScreen,
     animated = true,
-    open,
+    open: requestedOpen,
+    afterClose: onAfterClose,
     dislocate,
     verticalAlign,
     iconButtons = [],
@@ -208,6 +200,10 @@ export default function Modal(props) {
     footerLeftElement,
     ...restProps
   } = props;
+  const { open, afterClose, closing, isFunctionWrap } = useFunctionWrapClose(
+    requestedOpen ?? props.visible,
+    onAfterClose,
+  );
   let { width } = props;
   const hasConfirmFooter = showConfirm ?? !!(props.onOk || props.okText || props.cancelText);
   const hasHeaderActions = !!(headerRightElement || iconButtons.length || allowScale);
@@ -287,8 +283,10 @@ export default function Modal(props) {
     onCancel,
     open,
     width,
-    destroyOnHidden: destroyOnHidden ?? true,
-    focusable,
+    // Keep nested holders mounted until their own Modal animations have completed.
+    destroyOnHidden: closing ? false : (destroyOnHidden ?? true),
+    afterClose,
+    focusable: isFunctionWrap ? { focusTriggerAfterClose: false, ...focusable } : focusable,
   };
   modalProps.closeIcon = !_.isUndefined(closeIcon) ? closeIcon : <Icon icon="close" className="textTertiary Font22" />;
   modalProps.style = Object.assign(props.style || {}, {
@@ -388,11 +386,11 @@ export default function Modal(props) {
 
 Object.assign(Modal, {
   useModal,
-  info: config => AntdModal.info(getLegacyStaticModalConfig(config)),
-  success: config => AntdModal.success(getLegacyStaticModalConfig(config)),
-  error: config => AntdModal.error(getLegacyStaticModalConfig(config)),
-  warning: config => AntdModal.warning(getLegacyStaticModalConfig(config)),
-  confirm: config => AntdModal.confirm(getLegacyStaticModalConfig(config)),
+  info: config => AntdModal.info(getStaticModalConfig(config)),
+  success: config => AntdModal.success(getStaticModalConfig(config)),
+  error: config => AntdModal.error(getStaticModalConfig(config)),
+  warning: config => AntdModal.warning(getStaticModalConfig(config)),
+  confirm: config => AntdModal.confirm(getStaticModalConfig(config)),
   destroyAll: AntdModal.destroyAll,
   config: AntdModal.config,
 });

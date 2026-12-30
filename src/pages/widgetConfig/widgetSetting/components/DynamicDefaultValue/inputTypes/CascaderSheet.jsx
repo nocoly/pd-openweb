@@ -82,6 +82,8 @@ export default class CascaderSheet extends Component {
     const cascaderProps = {
       ...data,
       getType,
+      ..._.pick(this.props, ['relationViewId', 'pageId', 'filterGroupId']),
+      ...(getType === 32 ? { worksheetId: _.get(this.props, 'globalSheetInfo.worksheetId') } : {}),
       advancedSetting: {
         ...data.advancedSetting,
         filters: '',

@@ -936,7 +936,8 @@ export default function AppGrid(props) {
             myPermissions={myPermissions}
             projectId={projectId}
             createAppFromEmpty={(...args) => {
-              actions.createAppFromEmpty(...args, id => {
+              return actions.createAppFromEmpty(...args, id => {
+                if (args[0].createType === 2) return;
                 args[0].createType !== 1 ? navigateTo('/app/' + id) : alert(_l('添加外部链接成功'));
               });
             }}

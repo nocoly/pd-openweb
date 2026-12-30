@@ -1,5 +1,4 @@
 ﻿import { isEmpty } from 'lodash';
-import { dialogSelectDept, dialogSelectOrgRole, dialogSelectUser } from 'ming-ui/functions';
 import actionLogAjax from 'src/api/actionLog';
 import appManagementAjax from 'src/api/appManagement';
 import attachmentAjax from 'src/api/attachment';
@@ -14,18 +13,11 @@ import instanceAjax from 'src/pages/workflow/api/instance';
 import instanceVersionAjax from 'src/pages/workflow/api/instanceVersion';
 import processAjax from 'src/pages/workflow/api/process';
 import processVersionAjax from 'src/pages/workflow/api/processVersion';
-import { mobileSelectRecord } from 'mobile/components/RecordCardListDialog';
-import { selectOrgRole as mobileSelectOrgRole } from 'mobile/components/SelectOrgRole';
-import { selectUser } from 'mobile/components/SelectUser';
-import { openAddRecord as mobileAddRecord } from 'mobile/Record/addRecord';
-import { openGlobalRecordInfo } from 'worksheet/common/recordInfo';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
-import { openMobileRecordInfo } from 'src/pages/Mobile/Record';
 import { renderText } from 'src/utils/domain/control/display';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
-import { getDefaultThemeMode } from 'src/utils/platform/theme/theme';
+import { getThemeModePreference } from 'src/utils/platform/theme/theme';
 import { addBehaviorLog, compatibleMDJS, mdAppResponse } from 'src/utils/services/project';
 
 export const api = {
@@ -117,8 +109,8 @@ function emitWidgetAction(action, value) {
 
 export const utils = {
   alert: window.alert,
-  previewAttachments,
-  openRecordInfo: args => {
+  previewAttachments: ({ openPreviewAttachments, ...options }) => openPreviewAttachments(options),
+  openRecordInfo: ({ openRecordInfo, openMobileRecordInfo, ...args }) => {
     addBehaviorLog('worksheetRecord', args.worksheetId, { rowId: args.recordId }); // 浏览记录埋点
     if (window.isMingDaoApp) {
       const sessionId = Math.random().toString(32).slice(2);
@@ -142,7 +134,7 @@ export const utils = {
     }
 
     return new Promise(resolve => {
-      (isMobile ? openMobileRecordInfo : openGlobalRecordInfo)({
+      (isMobile ? openMobileRecordInfo : openRecordInfo)({
         projectId: args.projectId,
         allowAdd: args.worksheetInfo && args.worksheetInfo.allowAdd,
         ...args,
@@ -163,7 +155,7 @@ export const utils = {
       });
     });
   },
-  openNewRecord: ({ openAddRecord, ...args } = {}) => {
+  openNewRecord: ({ openAddRecord, openMobileAddRecord, ...args } = {}) => {
     if (window.isMingDaoApp) {
       const sessionId = Math.random().toString(32).slice(2);
       return mdAppResponse({
@@ -185,13 +177,13 @@ export const utils = {
     }
 
     return new Promise(resolve => {
-      (isMobile ? mobileAddRecord : openAddRecord)({
+      (isMobile ? openMobileAddRecord : openAddRecord)({
         ...args,
         onAdd: resolve,
       });
     });
   },
-  selectUsers: ({ unique, ...rest } = {}) => {
+  selectUsers: ({ unique, openSelectUsers, openMobileSelectUser, ...rest } = {}) => {
     if (window.isMingDaoApp) {
       const sessionId = Math.random().toString(32).slice(2);
       return mdAppResponse({
@@ -224,7 +216,7 @@ export const utils = {
       }
 
       if (isMobile) {
-        selectUser({
+        openMobileSelectUser({
           type: 'user',
           projectId: rest.projectId,
           onlyOne: unique,
@@ -232,7 +224,7 @@ export const utils = {
           ...rest,
         });
       } else {
-        dialogSelectUser({
+        openSelectUsers({
           SelectUserSettings: {
             projectId: rest.projectId,
             callback: handleSelect,
@@ -243,7 +235,7 @@ export const utils = {
       }
     });
   },
-  selectDepartments: ({ unique, ...rest } = {}) => {
+  selectDepartments: ({ unique, openSelectDepartments, openMobileSelectUser, ...rest } = {}) => {
     if (window.isMingDaoApp) {
       const sessionId = Math.random().toString(32).slice(2);
       return mdAppResponse({
@@ -275,7 +267,7 @@ export const utils = {
       }
 
       if (isMobile) {
-        selectUser({
+        openMobileSelectUser({
           type: 'department',
           projectId: rest.projectId,
           onlyOne: unique,
@@ -283,7 +275,7 @@ export const utils = {
           ...rest,
         });
       } else {
-        dialogSelectDept({
+        openSelectDepartments({
           projectId: rest.projectId,
           isIncludeRoot: rest.isIncludeRoot,
           unique: unique,
@@ -296,7 +288,7 @@ export const utils = {
       }
     });
   },
-  selectOrgRole: ({ unique, ...rest } = {}) => {
+  selectOrgRole: ({ unique, openSelectOrgRoles, openMobileSelectOrgRole, ...rest } = {}) => {
     if (window.isMingDaoApp) {
       const sessionId = Math.random().toString(32).slice(2);
       return mdAppResponse({
@@ -328,14 +320,14 @@ export const utils = {
       }
 
       if (isMobile) {
-        mobileSelectOrgRole({
+        openMobileSelectOrgRole({
           projectId: rest.projectId,
           onlyOne: unique,
           onSave: handleSelect,
           ...rest,
         });
       } else {
-        return dialogSelectOrgRole({
+        return openSelectOrgRoles({
           projectId: rest.projectId,
           unique: unique,
           onSave: handleSelect,
@@ -344,7 +336,7 @@ export const utils = {
       }
     });
   },
-  selectRecord: ({ relateSheetId, multiple, openSelectRecords, ...rest } = {}) => {
+  selectRecord: ({ relateSheetId, multiple, openSelectRecords, openMobileSelectRecord, ...rest } = {}) => {
     if (window.isMingDaoApp) {
       const sessionId = Math.random().toString(32).slice(2);
       return mdAppResponse({
@@ -368,7 +360,7 @@ export const utils = {
     }
 
     return new Promise(resolve => {
-      (isMobile ? mobileSelectRecord : openSelectRecords)({
+      (isMobile ? openMobileSelectRecord : openSelectRecords)({
         projectId: rest.projectId,
         canSelectAll: false,
         pageSize: rest.pageSize,
@@ -442,7 +434,7 @@ export const utils = {
     return Promise.resolve({});
   },
   getThemeMode: () => {
-    return localStorage.getItem('themeMode') || getDefaultThemeMode();
+    return getThemeModePreference();
   },
   importDataFromExcel: async ({ openImportDataFromExcel, ...options } = {}) => {
     const isDisabled = location.pathname.indexOf('public') > -1 || window.isPublicApp || md.global.Account.isPortal;

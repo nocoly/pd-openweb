@@ -52,6 +52,8 @@ const taskFirstSetStorage = (state = false, action) => {
   }
 };
 
+const taskRefreshVersion = (state = 0, action) => (action.type === 'REFRESH_TASKS' ? state + 1 : state);
+
 const folderSettings = (state = {}, action) => {
   switch (action.type) {
     case 'UPDATE_FOLDER_SETTINGS':
@@ -75,6 +77,8 @@ const folderSettings = (state = {}, action) => {
 
 const myTaskDataSource = (state = {}, action) => {
   switch (action.type) {
+    case 'REFRESH_TASKS':
+      return {};
     case 'UPDATE_MY_TASK_DATA_SOURCE':
       return action.data;
     default:
@@ -187,6 +191,7 @@ const searchTaskCount = (state = 0, action) => {
 
 export default combineReducers({
   taskConfig,
+  taskRefreshVersion,
   taskFirstSetStorage,
   folderSettings,
   myTaskDataSource,

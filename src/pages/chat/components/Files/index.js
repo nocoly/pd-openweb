@@ -2,7 +2,8 @@ import React, { Component } from 'react';
 import cx from 'classnames';
 import moment from 'moment';
 import LoadDiv from 'ming-ui/components/LoadDiv';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
@@ -55,7 +56,7 @@ export const splitFiles = list => {
   return list;
 };
 
-export class FileItem extends Component {
+class FileItemContent extends Component {
   constructor(props) {
     super(props);
   }
@@ -70,7 +71,7 @@ export class FileItem extends Component {
         previewAttachmentType: 'QINIU',
       },
     ];
-    previewAttachments(
+    this.props.openPreviewAttachments(
       {
         attachments: res,
         callFrom: 'chat',
@@ -198,3 +199,6 @@ export default class Files extends Component {
     );
   }
 }
+
+const FileItem = withOpeners(FileItemContent, { openPreviewAttachments: usePreviewAttachments });
+export { FileItem };

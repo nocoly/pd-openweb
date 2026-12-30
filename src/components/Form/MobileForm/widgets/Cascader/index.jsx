@@ -3,15 +3,16 @@ import cx from 'classnames';
 import _ from 'lodash';
 import nzh from 'nzh';
 import PropTypes from 'prop-types';
-import { Icon, LoadDiv, MobileSearch, ScrollView } from 'ming-ui';
+import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Checkbox, Radio } from 'ming-ui/antd-components';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
 import sheetAjax from 'src/api/worksheet';
 import RestrictAccessStatus from 'src/components/restrictAccessStatus';
 import { renderText as renderCellText } from 'src/utils/domain/control/display';
 import { sortPathsBySearchKeyword } from 'src/utils/domain/control/searchPath';
 import { checkCellIsEmpty } from 'src/utils/domain/control/value';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
+import { getRelationCandidateParams } from 'src/utils/services/worksheet/access';
 import { CustomCommonCapsule } from '../../style';
 import { CustomMobileCascadeControl, OptionWrap, PopupContentBox } from './style';
 
@@ -199,6 +200,7 @@ const Cascader = props => {
       pageSize: 10000,
       isGetWorksheet: true,
       getType: getType || 10,
+      ...getRelationCandidateParams(props, getType || 10),
       controlId,
       relationWorksheetId: worksheetId,
     });
@@ -615,7 +617,7 @@ const Cascader = props => {
             <RestrictAccessStatus />
           ) : (
             <PopupContentBox className="flexColumn">
-              <MobileSearch ref={searchRef} onSearch={handleSearch} />
+              <SearchBar ref={searchRef} onSearch={handleSearch} />
               {!isFirstLoad && renderBreadcrumb()}
               <div className="flex overflowHidden">
                 {loading ? <LoadDiv /> : <ScrollView className="h100">{renderPopupContent()}</ScrollView>}

@@ -71,7 +71,7 @@ const Wrap = styled.div`
 `;
 
 export default function Preview(props) {
-  const { loading, activeId, setActiveId, filters, setFilters } = props;
+  const { projectId, loading, activeId, setActiveId, filters, setFilters } = props;
   const { filter } = props;
   const requiredcids = _.get(filter.advancedSetting, 'requiredcids') || [];
 
@@ -122,6 +122,7 @@ export default function Preview(props) {
               <LoadDiv />
             ) : (
               <Filters
+                projectId={projectId}
                 mode="config"
                 defaultTriggerUpdate={false}
                 advancedSetting={{

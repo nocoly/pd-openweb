@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { withRouter } from 'react-router-dom';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import Agent from 'src/components/Agent';
 import {
   fetchAgentSessionMessagePage,
@@ -10,7 +11,6 @@ import {
   pickAgentMessageArtifact,
 } from 'src/components/Agent/agentService';
 import {
-  ANON_AGENT,
   bootstrapAnonymousSession,
   ensureAnonymousSession,
   getAnonSessionId,
@@ -291,6 +291,7 @@ function redirectToHomeAfterInvalidSession(handoff) {
 }
 
 function PlanPage({ history }) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const [sessionId, setSessionId] = useState('');
   const [initialPlanArtifact, setInitialPlanArtifact] = useState(null);
   const [initialHistoryMessages, setInitialHistoryMessages] = useState(null);
@@ -330,8 +331,8 @@ function PlanPage({ history }) {
         const hasHandoffAttachments = Array.isArray(handoff && handoff.attachments) && handoff.attachments.length;
         const hasHandoffPayload = !!(handoff && (handoff.prompt || hasHandoffAttachments));
         let sid = handoff
-          ? handoff.sessionId || (await bootstrapAnonymousSession())
-          : routeSessionId || storedSessionId || (await ensureAnonymousSession());
+          ? handoff.sessionId || (await bootstrapAnonymousSession(openCaptcha))
+          : routeSessionId || storedSessionId || (await ensureAnonymousSession(openCaptcha));
         let historyState = await getAnonymousHistoryState(sid);
 
         if ((historyState.notFound || historyState.invalid) && routeSessionId && !hasHandoffPayload) {
@@ -344,7 +345,7 @@ function PlanPage({ history }) {
         // session-token / execute 的 TTL 失效时，首轮 handoff 可换新匿名会话重发；
         // 纯刷新没有待发消息时也换成新空会话，避免用失效 sid 继续发送。
         if (historyState.invalid) {
-          sid = await bootstrapAnonymousSession();
+          sid = await bootstrapAnonymousSession(openCaptcha);
           historyState = await getAnonymousHistoryState(sid);
         }
 
@@ -357,7 +358,7 @@ function PlanPage({ history }) {
           sid === routeSessionId &&
           routeSessionId !== storedSessionId
         ) {
-          sid = await bootstrapAnonymousSession();
+          sid = await bootstrapAnonymousSession(openCaptcha);
           historyState = await getAnonymousHistoryState(sid);
         }
 
@@ -398,7 +399,7 @@ function PlanPage({ history }) {
         setError(true);
       }
     })();
-  }, [history]);
+  }, [history, openCaptcha]);
 
   const isMobilePlan = browserIsMobile();
   const appBuilderVisible = useMingoAppBuilderVisible(builderSlotRef, {
@@ -423,18 +424,13 @@ function PlanPage({ history }) {
     () =>
       sessionId
         ? {
-            anonymous: true,
-            agentName: ANON_AGENT,
+            // 匿名身份、钉住 plan agent、语音等由场景 anonPlan 提供
             initialSessionId: sessionId,
             onRequestBuild: handleRequestBuild,
-            forceEnableVoice: true,
             onRetryIntercept: handleRetryToOfficialHome,
-            disableAppBuilder: isMobilePlan,
+            // 移动端不挂 AppBuilder（历史恢复仍会读取匿名 artifact 的 /plan.md 供总览弹层展示）
+            capabilities: { appBuilder: !isMobilePlan },
             disableArtifactFileFetch: isMobilePlan,
-            disableArtifactMetaFetch: true,
-            deferCommittedAppMetaUntilFilesLoaded: true,
-            // 移动端不挂 AppBuilder，但历史恢复仍需读取匿名 artifact 的 /plan.md 供总览弹层展示。
-            disableCommittedFileLoad: false,
             autoLoadInitialSession,
             initialPlanArtifact,
             loadCommittedArtifactFiles: loadHistoryPlanArtifactFiles,
@@ -469,7 +465,7 @@ function PlanPage({ history }) {
           {error ? (
             <div className="t-flex t-items-center t-justify-center h100 Gray_9e">{_l('网络繁忙，请稍后再试')}</div>
           ) : runtime ? (
-            <Agent runtime={runtime} isSingleMingoPlan={isSingleMingoPlan}>
+            <Agent scene="anonPlan" runtime={runtime} isSingleMingoPlan={isSingleMingoPlan}>
               {isMobilePlan ? <AnonymousMobileOverview autoOpenOnReady /> : null}
             </Agent>
           ) : (
@@ -477,6 +473,7 @@ function PlanPage({ history }) {
           )}
         </ChatPane>
       </div>
+      {captchaHolder}
     </Con>
   );
 }

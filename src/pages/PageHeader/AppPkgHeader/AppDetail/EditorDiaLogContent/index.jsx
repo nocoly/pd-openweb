@@ -609,6 +609,7 @@ export default class Editor extends Component {
           {!toorIsBottom && (
             <div className="flex flexShrink0">
               <RichText
+                fullscreenTitle={this.props.fullscreenTitle}
                 // placeholder={_l('为应用填写使用说明，当用户第一次访问应用时会打开此说明')}
                 data={summary || ''}
                 autoFocus={true}

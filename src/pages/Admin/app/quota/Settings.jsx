@@ -133,6 +133,7 @@ export default function LimitAttachmentUpload({
 
   return (
     <div className="orgManagementWrap">
+      {actions.dialogHolders}
       <div className="orgManagementHeader">
         <div className="flexRow alignItemsCenter">
           <Icon icon="backspace" className="Font22 hoverColorPrimary pointer" onClick={onClose} />

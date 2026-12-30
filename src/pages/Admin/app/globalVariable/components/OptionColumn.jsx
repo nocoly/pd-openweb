@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { Dropdown, Modal } from 'ming-ui/antd-components';
+import { Dropdown } from 'ming-ui/antd-components';
 
 const Wrapper = styled.div`
   height: 100%;
@@ -18,13 +18,13 @@ const Wrapper = styled.div`
   }
 `;
 
-export default function OptionColumn({ isDirOption, hideDelete, onAdd, onEdit, onDelete, onLog }) {
+export default function OptionColumn({ openConfirm, isDirOption, hideDelete, onAdd, onEdit, onDelete, onLog }) {
   const [visible, setVisible] = useState(false);
 
   const onDeleteVar = () => {
     setVisible(false);
 
-    Modal.confirm({
+    openConfirm({
       title: <span className="textError">{_l('确定删除这个变量？')}</span>,
       okButtonProps: {
         danger: true,

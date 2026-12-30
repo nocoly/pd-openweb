@@ -54,7 +54,16 @@ const LinkText = styled.span`
 `;
 
 export default function UrlParams(props) {
-  const { view = {}, updateCurrentView, appId, worksheetId, currentSheetInfo, sheetSwitchPermit, hasCharge } = props;
+  const {
+    view = {},
+    updateCurrentView,
+    appId,
+    projectId,
+    worksheetId,
+    currentSheetInfo,
+    sheetSwitchPermit,
+    hasCharge,
+  } = props;
   const [params, setParams] = useState(safeParse(view?.advancedSetting?.urlparams, 'array'));
   const [flag, setFlag] = useState(false);
   const paramsRef = useRef();
@@ -111,6 +120,7 @@ export default function UrlParams(props) {
               privateShare: isOpenPermit(permitList.internalAccessLink, sheetSwitchPermit, view.viewId),
               params: {
                 appId,
+                projectId,
                 worksheetId,
                 viewId: view.viewId,
                 title: view.name,

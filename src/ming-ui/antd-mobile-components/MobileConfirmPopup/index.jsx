@@ -2,7 +2,7 @@ import React from 'react';
 import { Button, Popup } from 'antd-mobile';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { FunctionWrap } from 'ming-ui';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const PopupWrap = styled(Popup)`
   .wrapperBody {
@@ -86,6 +86,7 @@ const ConfirmPopup = props => {
     onConfirm,
     children,
     className,
+    closeOnMaskClick = false,
   } = props;
 
   return (
@@ -94,6 +95,7 @@ const ConfirmPopup = props => {
       bodyClassName="wrapperBody"
       onClose={onCancel}
       visible={visible}
+      closeOnMaskClick={closeOnMaskClick}
     >
       {/* 标题 */}
       <div className="titleBox">
@@ -134,8 +136,11 @@ ConfirmPopup.propTypes = {
   removeCancelBtn: PropTypes.bool,
   onCancel: PropTypes.func,
   onConfirm: PropTypes.func,
+  closeOnMaskClick: PropTypes.bool,
 };
 
-export const mobileConfirmPopupFunc = props => FunctionWrap(ConfirmPopup, { ...props });
+export function useMobileConfirmPopup() {
+  return useFunctionWrapComponent(ConfirmPopup);
+}
 
 export default ConfirmPopup;

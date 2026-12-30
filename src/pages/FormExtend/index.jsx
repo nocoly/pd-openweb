@@ -6,13 +6,15 @@ import { CardNav, ScrollView, UpgradeIcon } from 'ming-ui';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
 import worksheetAjax from 'src/api/worksheet';
 import ErrorState from 'src/components/errorPage/errorState';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import Header from 'src/components/worksheetConfigHeader';
 import { navigateToApp } from 'src/pages/widgetConfig/navigation';
-import VerifyModifyDialog from 'src/pages/widgetConfig/widgetSetting/components/VerifyModifyDialog';
+import VerifyModifyModal from 'src/pages/widgetConfig/widgetSetting/components/VerifyModifyModal';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
+import { useProvideWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
 import { saveSelectExtensionNavType } from 'src/utils/platform/storage/worksheet';
+import { getTranslateInfo } from 'src/utils/services/app';
 import { getFeatureStatus } from 'src/utils/services/project';
 import { NAV_LIST, NAV_NAME } from './enum';
 import InvoiceConfig from './InvoiceConfig';
@@ -22,6 +24,8 @@ import PublicWorksheetConfig from './PublicWorksheetConfig';
 import './index.less';
 
 export default function FormExtend(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { match = { params: {} } } = props;
   const { worksheetId, type } = match.params;
   const [worksheetInfo, setworksheetInfo] = useState({});
@@ -29,7 +33,23 @@ export default function FormExtend(props) {
   const { name, roleType, projectId } = worksheetInfo;
   useEffect(() => {
     worksheetAjax.getWorksheetInfo({ worksheetId, getTemplate: true, getViews: true }).then(setworksheetInfo);
-  }, []);
+  }, [worksheetId]);
+
+  // 表单扩展设置 URL 上只有 worksheetId，所属应用来自 getWorksheetInfo，靠这里上报运行时位置。
+  useProvideWorkspaceEnv(
+    worksheetInfo.appId && worksheetInfo.worksheetId === worksheetId
+      ? {
+          projectId,
+          appId: worksheetInfo.appId,
+          // 应用名与应用内展示同口径先走多语言替换；取不到则留空不传（该字段可选）
+          appName: getTranslateInfo(worksheetInfo.appId, null, worksheetInfo.appId).name || worksheetInfo.appName,
+          itemType: 'worksheet',
+          itemId: worksheetId,
+          itemName: getTranslateInfo(worksheetInfo.appId, null, worksheetId).name || name,
+          scene: 'formSet',
+        }
+      : null,
+  );
   const isloading = _.isEmpty(worksheetInfo);
   const hasCharge = [2, 4, 6].includes(roleType); //0：非成员 1：表负责人（弃用） 2：管理员 3：成员 4:开发者 6:开发者+运营者
   const payConfigRef = createRef();
@@ -70,6 +90,7 @@ export default function FormExtend(props) {
 
   return (
     <div className="formExtendWrapper flexColumn">
+      {buriedUpgradeVersionHolder}
       <Header
         worksheetId={worksheetId}
         worksheetName={name}
@@ -106,24 +127,30 @@ export default function FormExtend(props) {
             {/* 应用管理员、开发者支 */}
             {featureType && _.includes([2, 4], roleType) && (
               <Fragment>
-                <div className="title">{_l('支付与开票')}</div>
+                <div className="title">
+                  {window.platformENV.isOverseas && !window.platformENV.isLocal ? _l('支付') : _l('支付与开票')}
+                </div>
                 <CardNav
                   currentNav={type}
-                  navList={NAV_LIST[1].map(item => {
-                    return {
-                      ...item,
-                      url: `/worksheet/form/edit/${worksheetId}/${item.key}`,
-                      extra: featureType === '2' ? <UpgradeIcon className="verticalTxtBottom" /> : null,
-                      onClick: () => {
-                        if (featureType === '2') {
-                          buriedUpgradeVersionDialog(projectId, VersionProductType.PAY);
-                          return;
-                        }
+                  navList={NAV_LIST[1]
+                    .filter(
+                      item => item.key !== 'invoice' || !window.platformENV.isOverseas || window.platformENV.isLocal,
+                    )
+                    .map(item => {
+                      return {
+                        ...item,
+                        url: `/worksheet/form/edit/${worksheetId}/${item.key}`,
+                        extra: featureType === '2' ? <UpgradeIcon className="verticalTxtBottom" /> : null,
+                        onClick: () => {
+                          if (featureType === '2') {
+                            buriedUpgradeVersionDialog(projectId, VersionProductType.PAY);
+                            return;
+                          }
 
-                        handleClickNav(item.key);
-                      },
-                    };
-                  })}
+                          handleClickNav(item.key);
+                        },
+                      };
+                    })}
                 />
               </Fragment>
             )}
@@ -133,7 +160,7 @@ export default function FormExtend(props) {
       )}
 
       {configChanged && (
-        <VerifyModifyDialog
+        <VerifyModifyModal
           onOk={() => {
             setConfigChangedInfo({ configChanged: false });
             type === 'pay' ? payConfigRef?.current?.onSave() : invoiceConfigRef?.current?.onSave();

@@ -10,6 +10,7 @@ import mingoCreateIcon from 'src/components/Mingo/assets/ai_create_date.svg';
 import { MINGO_TASK_TYPE } from 'src/components/Mingo/ChatBot/enum';
 import { canUseMingoOtherAssistant } from 'src/components/Mingo/permission';
 import WorksheetDraft, { useWorkSheetDraftModal } from 'src/pages/worksheet/common/WorksheetDraft';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getLatestCreateTimestampOfWithSaveShortcut } from 'src/utils/platform/browser/dom';
 import { emitter } from 'src/utils/platform/browser/dom';
@@ -68,6 +69,7 @@ function NewRecord(props) {
     (advancedSetting.closedrafts !== '1' || _.get(worksheetInfo, 'advancedSetting.closedrafts') !== '1');
   const showDraftList = !window.isPublicApp && !_.isEmpty(worksheetInfo);
   const showMingoCreate =
+    !isSandboxEnvironment() &&
     window.isWorksheet &&
     allowShowMingoCreate &&
     !isMingoCreate &&
@@ -343,7 +345,7 @@ function NewRecord(props) {
         }
 
         promptCancelModalRef.current = modal.confirm({
-          width: 520,
+          width: 560,
           wrapClassName: 'promptCancelAddRecord',
           title: _l('是否将本次已填写内容保存为草稿？'),
           okText: _l('放弃'),
@@ -396,7 +398,7 @@ function NewRecord(props) {
       !abnormal && continueAddVisible && setTimeout(() => submitNextCreate(), 50);
     },
     { event: 'keydown' },
-    [abnormal, continueAddVisible],
+    [abnormal, continueAddVisible, submitNextCreate],
   );
 
   useKey(
@@ -418,7 +420,7 @@ function NewRecord(props) {
       }
     },
     { event: 'keydown' },
-    [abnormal],
+    [abnormal, submitRecord],
   );
 
   return (

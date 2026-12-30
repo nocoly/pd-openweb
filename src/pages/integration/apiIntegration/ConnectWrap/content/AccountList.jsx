@@ -1,12 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
 import _ from 'lodash';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, SearchInput } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
 import Oauth2Ajax from 'src/pages/workflow/api/oauth2';
 import ChangeName from 'src/pages/integration/components/ChangeName';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { MoreOperate } from '../../style';
 import TokenLog from './TokenLog/index';
 
@@ -344,7 +344,7 @@ function AccountList(props) {
           ) : (
             listSearch.map(o => {
               return (
-                <div className="tableTr flexRow alignItemsCenter">
+                <div key={o.id} className="tableTr flexRow alignItemsCenter">
                   <div className="flex2 acc flexRow pLeft10">
                     <span className="flex WordBreak">{o.name}</span>
                     {o.status === 0 && (
@@ -364,7 +364,7 @@ function AccountList(props) {
                     )}
                   </div>
                   <div className="flex pLeft10">
-                    {moment(o.lastModifiedDate || o.createdDate).format('YYYY-MM-DD HH:mm:ss')}
+                    {formatProjectDate(o.lastModifiedDate || o.createdDate, props.projectId, 'HH:mm:ss')}
                   </div>
                   <div className="flex pLeft10">{_.get(o, 'createdBy.fullName')}</div>
                   <div className="option pLeft10">
@@ -400,7 +400,7 @@ function AccountList(props) {
           }}
         />
       )}
-      {logId && <TokenLog logId={logId} onCancel={() => setState({ logId: '' })} />}
+      {logId && <TokenLog projectId={props.projectId} logId={logId} onCancel={() => setState({ logId: '' })} />}
     </Wrap>
   );
 }

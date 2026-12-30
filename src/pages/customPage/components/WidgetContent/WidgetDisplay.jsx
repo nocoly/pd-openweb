@@ -10,6 +10,7 @@ import Image from '../editWidget/Image';
 import RichText from '../editWidget/richText';
 import Subsection from '../editWidget/subsection';
 import PreviewWraper from '../previewContent';
+import WidgetSizeLabel from './WidgetSizeLabel';
 
 const ButtonList = lazy(() => import('./ButtonList'));
 const ChartDisplay = lazy(() => import('./ChartDisplay'));
@@ -272,7 +273,12 @@ const WidgetDisplay = forwardRef((props, $cardRef) => {
       if (layoutType === 'mobile') {
         return (
           <Suspense fallback={<LazyDisplayFallback />}>
-            <MobileFilter ids={ids} widget={widget} className={cx({ disableFiltersGroup: editable })} />
+            <MobileFilter
+              ids={ids}
+              apk={{ projectId }}
+              widget={widget}
+              className={cx({ disableFiltersGroup: editable })}
+            />
           </Suspense>
         );
       } else {
@@ -317,12 +323,7 @@ const WidgetDisplay = forwardRef((props, $cardRef) => {
       ref={ref}
     >
       {renderContent()}
-      {editable && (
-        <div className="layoutInfo">
-          <div>{_l('宽：%0格', layoutInfo.w)}</div>
-          <div>{_l('高：%0格', layoutInfo.h)}</div>
-        </div>
-      )}
+      {editable && <WidgetSizeLabel layout={layoutInfo} />}
     </WidgetContent>
   );
 });

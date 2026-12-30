@@ -1,7 +1,8 @@
+import { utils as gridLayoutUtils } from 'react-grid-layout';
 import _ from 'lodash';
 import maxBy from 'lodash/maxBy';
 import { v4 as uuidv4 } from 'uuid';
-import { enumWidgetType, getDefaultLayout } from 'src/utils/domain/customPage/model';
+import { enumWidgetType, getDefaultLayout, getLayout } from 'src/utils/domain/customPage/model';
 import { getIndexById } from '../util';
 import {
   ADD_WIDGET,
@@ -26,6 +27,7 @@ import {
 
 const initialState = {
   loading: true,
+  loadError: false,
   modified: false,
   pageName: '',
   visible: false,
@@ -42,42 +44,69 @@ const initialState = {
   linkageFiltersGroup: {},
   filterComponents: [],
   loadFilterComponentCount: 0,
+  newWidgetId: null,
 };
 
-function updateLayout(state, payload) {
-  // 更新移动布局的layout时可能是部分更新，所以要将显示的component传过来
-  const { layoutType, layouts, components, adjustScreen } = payload;
-  if (!layouts) return state;
-  if (_.includes(['web', 'mobile'], layoutType)) {
-    return {
-      ...state,
-      components: state.components.map(item => {
-        const index = _.findIndex(components, v => (v.id || v.uuid) === (item.id || item.uuid));
+function getNewWidgetLayout(components, widget) {
+  const siblings = components.filter(component =>
+    widget.sectionId
+      ? component.sectionId === widget.sectionId && (!widget.tabId || component.tabId === widget.tabId)
+      : !component.sectionId,
+  );
+  const cols = 48;
+  const layout = getDefaultLayout({ components: siblings, layoutType: 'web', type: widget.type });
+  const layouts = gridLayoutUtils.compact(
+    gridLayoutUtils.correctBounds(getLayout(siblings, 'web'), { cols }),
+    'vertical',
+    cols,
+  );
+  // 空位只可能从原点或组件的右边、下边开始；保留小数坐标，避免逐行扫描。
+  const xs = [...new Set([0, ...layouts.map(item => item.x + item.w)])]
+    .filter(x => x + layout.w <= cols)
+    .sort((a, b) => a - b);
+  const ys = [...new Set([0, ...layouts.map(item => item.y + item.h)])].sort((a, b) => a - b);
 
-        if (index < 0) {
-          return item;
-        }
-
-        const data = layouts[index];
-        const maxH = 40;
-        const layout = _.pick(data, ['x', 'y', 'w', 'h', 'minW', 'minH', 'maxH']);
-
-        if (adjustScreen && layout.h >= maxH) {
-          layout.h = maxH;
-        }
-
-        return {
-          ...item,
-          [layoutType]: {
-            ...item[layoutType],
-            layout,
-          },
-        };
-      }),
-    };
+  for (const y of ys) {
+    for (const x of xs) {
+      const candidate = { ...layout, x, y };
+      if (!gridLayoutUtils.getFirstCollision(layouts, candidate)) return candidate;
+    }
   }
 
-  return state;
+  return { ...layout, x: 0, y: gridLayoutUtils.bottom(layouts) };
+}
+
+function updateLayout(state, payload) {
+  const { layoutType, layouts, components, adjustScreen } = payload;
+  if (!layouts || !['web', 'mobile'].includes(layoutType)) return state;
+
+  // 移动布局只回传可见组件，未保存组件通过 uuid 对应到页面状态。
+  const layoutsById = new Map();
+  _.forEach(components, ({ id, uuid }, index) => {
+    const key = id || uuid;
+    if (!layoutsById.has(key)) layoutsById.set(key, layouts[index]);
+  });
+
+  let changed = false;
+  const nextComponents = state.components.map(item => {
+    const data = layoutsById.get(item.id || item.uuid);
+    if (!data) return item;
+
+    const layout = _.omitBy(_.pick(data, ['x', 'y', 'w', 'h', 'minW', 'minH', 'maxH']), _.isUndefined);
+    const maxH = 40;
+
+    if (adjustScreen && layout.h >= maxH) {
+      // 自动计算高度的容器通过 minH 锁定尺寸，不能被上限压缩后反复回写。
+      layout.h = Math.max(maxH, layout.minH || 0);
+    }
+
+    if (_.isEqual(layout, item[layoutType]?.layout)) return item;
+
+    changed = true;
+    return { ...item, [layoutType]: { ...item[layoutType], layout } };
+  });
+
+  return changed ? { ...state, components: nextComponents } : state;
 }
 
 function getIndex(state, component) {
@@ -193,8 +222,11 @@ export default function customPage(state = initialState, action) {
   const { type, payload } = action;
 
   switch (type) {
-    case UPDATE_PAGE_INFO:
-      return { ...state, ...payload };
+    case UPDATE_PAGE_INFO: {
+      const pageChanged = payload?.pageId && payload.pageId !== state.pageId;
+      return { ...(pageChanged ? initialState : state), ...payload };
+    }
+
     case UPDATE_LOADING:
       return { ...state, loading: payload };
     case UPDATE_SAVE_LOADING:
@@ -226,22 +258,7 @@ export default function customPage(state = initialState, action) {
           title: '',
           titleVisible: false,
           visible: true,
-          layout: getDefaultLayout({
-            components: (() => {
-              if (payload.tabId) {
-                return state.components.filter(c => c.tabId === payload.tabId);
-              }
-
-              if (payload.sectionId) {
-                return state.components.filter(c => c.sectionId === payload.sectionId);
-              }
-
-              return state.components;
-            })(),
-            layoutType: 'web',
-            type: payload.type,
-            config: payload.config,
-          }),
+          layout: getNewWidgetLayout(state.components, payload),
         },
         mobile: {
           title: '',
@@ -253,6 +270,7 @@ export default function customPage(state = initialState, action) {
       const addData = {
         ...state,
         modified: true,
+        newWidgetId: component.id || uuid,
         components: [...state.components, component],
       };
 

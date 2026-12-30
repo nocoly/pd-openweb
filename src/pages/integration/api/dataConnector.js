@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const dataConnector = {
+var dataConnector = {
   /**
    * 获取常用连接器类型列表
    *

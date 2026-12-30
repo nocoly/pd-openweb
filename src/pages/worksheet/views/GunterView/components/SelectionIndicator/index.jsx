@@ -4,11 +4,12 @@ import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import styled from 'styled-components';
 import * as actions from 'worksheet/redux/actions/gunterview';
+import { GUNTER_ROW_HEIGHT } from 'worksheet/views/GunterView/virtual';
 
 const SelectionIndicatorWrapper = styled.div(
   ({ $color }) => `
   width: 100%;
-  height: 32px;
+  height: ${GUNTER_ROW_HEIGHT}px;
   position: absolute;
   top: 0;
   left: 0;
@@ -17,7 +18,7 @@ const SelectionIndicatorWrapper = styled.div(
 `,
 );
 const headerHeight = 60;
-const rowHeight = 32;
+const rowHeight = GUNTER_ROW_HEIGHT;
 let SelectionIndicator = class SelectionIndicator extends React.Component {
   constructor(props) {
     super(props);

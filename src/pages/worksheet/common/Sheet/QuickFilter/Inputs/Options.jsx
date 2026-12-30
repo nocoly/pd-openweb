@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import _, { filter, find } from 'lodash';
 import { arrayOf, func, shape, string } from 'prop-types';
 import styled from 'styled-components';
@@ -6,6 +6,11 @@ import { Icon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
 import Checkbox from 'src/components/Form/DesktopForm/widgets/Checkbox';
 import Dropdown from 'src/components/Form/DesktopForm/widgets/Dropdown';
+import {
+  getVisibleQuickFilterItems,
+  hasMoreQuickFilterItems,
+  QUICK_FILTER_MAX_ITEM_COUNT,
+} from 'src/utils/domain/worksheet/quickFilterDisplay';
 
 const EmptyOptionContainer = styled.div`
   .isEmpty,
@@ -71,6 +76,7 @@ export default function Options(props) {
   const { control, advancedSetting = {}, onChange = () => {}, viewId } = props;
   const { allowitem, direction, navshow, navfilters, shownullitem, nullitemname } = advancedSetting;
   let { options } = control;
+  const [expanded, setExpanded] = useState(false);
 
   if (String(navshow) === '2') {
     options = pickOptions(options, navfilters);
@@ -88,6 +94,8 @@ export default function Options(props) {
     ].concat(options);
   }
 
+  const flatOptions = options.filter(o => !o.isDeleted).slice(0, QUICK_FILTER_MAX_ITEM_COUNT);
+
   const multiple = String(allowitem) === '2';
   const controlKey = `${viewId || ''}-${control.controlId}`;
 
@@ -100,42 +108,50 @@ export default function Options(props) {
   if (String(direction) === '1') {
     return (
       <FullLineCon>
-        {options
-          .filter(o => !o.isDeleted)
-          .slice(0, 20)
-          .map(o => {
-            const checked = _.includes(values, o.key);
+        {getVisibleQuickFilterItems(flatOptions, expanded).map(o => {
+          const checked = _.includes(values, o.key);
 
-            return (
-              <Button
-                className="mTop2 mRight6 mBottom2 Normal"
-                color={checked ? 'primary' : 'default'}
-                variant={checked ? (multiple ? 'filled' : 'solid') : 'outlined'}
-                shape="round"
-                size="small"
-                ellipsis
-                Normal
-                style={checked && multiple ? SELECTED_MULTIPLE_OPTION_BUTTON_STYLE : OPTION_BUTTON_STYLE}
-                title={o.value}
-                key={o.key}
-                aria-pressed={checked}
-                icon={multiple && checked ? <Icon icon="hr_ok" className="Font13" /> : undefined}
-                onClick={() => {
-                  if (o.key === 'isEmpty') {
-                    handleChange({ values: values.length === 1 && values[0] === 'isEmpty' ? [] : ['isEmpty'] });
-                  } else if (checked) {
-                    handleChange({ values: values.filter(v => v !== o.key && v !== 'isEmpty') });
-                  } else {
-                    handleChange({
-                      values: multiple ? _.uniqBy(values.concat(o.key)).filter(v => v !== 'isEmpty') : [o.key],
-                    });
-                  }
-                }}
-              >
-                {o.value}
-              </Button>
-            );
-          })}
+          return (
+            <Button
+              className="mTop2 mRight6 mBottom2 Normal"
+              color={checked ? 'primary' : 'default'}
+              variant={checked ? (multiple ? 'filled' : 'solid') : 'outlined'}
+              shape="round"
+              size="small"
+              ellipsis
+              Normal
+              style={checked && multiple ? SELECTED_MULTIPLE_OPTION_BUTTON_STYLE : OPTION_BUTTON_STYLE}
+              title={o.value}
+              key={o.key}
+              aria-pressed={checked}
+              icon={multiple && checked ? <Icon icon="hr_ok" className="Font13" /> : undefined}
+              onClick={() => {
+                if (o.key === 'isEmpty') {
+                  handleChange({ values: values.length === 1 && values[0] === 'isEmpty' ? [] : ['isEmpty'] });
+                } else if (checked) {
+                  handleChange({ values: values.filter(v => v !== o.key && v !== 'isEmpty') });
+                } else {
+                  handleChange({
+                    values: multiple ? _.uniqBy(values.concat(o.key)).filter(v => v !== 'isEmpty') : [o.key],
+                  });
+                }
+              }}
+            >
+              {o.value}
+            </Button>
+          );
+        })}
+        {hasMoreQuickFilterItems(flatOptions) && (
+          <Button
+            className="mTop2 mBottom2 Normal"
+            color="primary"
+            variant="link"
+            size="small"
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? _l('收起') : _l('更多')}
+          </Button>
+        )}
       </FullLineCon>
     );
   } else if (String(direction) === '2' && String(allowitem) === '1') {

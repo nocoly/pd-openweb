@@ -2,7 +2,6 @@ import _ from 'lodash';
 import roleAjax from 'src/api/role.js';
 import workwxAjax from 'src/api/workWeiXin';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import { checkClearIntegrationDialog } from './components/ClearISaventergrationModal';
 
 const INTERGRATION_FAILED_INFO = {
   1: _l('操作失败，已启用“钉钉”集成'),
@@ -28,10 +27,16 @@ export const integrationFailed = projectId => {
 };
 
 // 判断是否需要清理集成关系
-export const checkClearIntergrationData = ({ projectId, onSave = () => {}, integrationType, onClose = () => {} }) => {
+export const checkClearIntergrationData = ({
+  projectId,
+  onSave = () => {},
+  integrationType,
+  onClose = () => {},
+  openClearIntegrationDialog,
+}) => {
   return workwxAjax.checkClearIntergrationData({ projectId }).then(res => {
     if (res) {
-      checkClearIntegrationDialog({ projectId, integrationType, onSave, onClose });
+      openClearIntegrationDialog({ projectId, integrationType, onSave, onClose });
     } else {
       onSave();
     }

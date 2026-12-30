@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { useSetState } from 'react-use';
 import { Icon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import Item from 'src/pages/integration/apiIntegration/APIWrap/Item.jsx';
 import { WrapBtn } from 'src/pages/integration/apiIntegration/style.js';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
@@ -10,14 +10,22 @@ import { getFeatureStatus } from 'src/utils/services/project';
 import { Wrap } from './style';
 
 function AddNode(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const featureType = getFeatureStatus(localStorage.getItem('currentProjectId'), VersionProductType.codeBlockNode);
 
   if (!props.canEdit || !featureType) {
-    return '';
+    return (
+      <>
+        {buriedUpgradeVersionHolder}
+        {''}
+      </>
+    );
   }
 
   return (
     <React.Fragment>
+      {buriedUpgradeVersionHolder}
       <WrapBtn
         className="Hand flexRow alignItemsCenter"
         onClick={() => {

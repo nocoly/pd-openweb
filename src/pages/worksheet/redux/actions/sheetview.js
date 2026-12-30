@@ -1357,21 +1357,7 @@ export function getWorksheetSheetViewSummary({ reset = false, skipGrouped = fals
           keyWords: '',
           searchType: 1,
           ...filters,
-          fastFilters: quickFilter
-            .concat(groupArgs.filters || [])
-            .map(f =>
-              _.pick(f, [
-                'controlId',
-                'dataType',
-                'spliceType',
-                'filterType',
-                'dateRange',
-                'value',
-                'values',
-                'minValue',
-                'maxValue',
-              ]),
-            ),
+          fastFilters: formatQuickFilter(quickFilter.concat(groupArgs.filters || [])),
           navGroupFilters,
         }),
       )

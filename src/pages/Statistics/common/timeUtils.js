@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import moment from 'moment';
+import { getDateToEn } from 'src/utils/domain/control/date';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { isTimeControl } from './controlUtils';
 
@@ -439,6 +440,10 @@ export const timeFormats = [
   { value: '3', getTime: () => `${moment().format('D/M/YYYY')} (EU)` },
 ];
 
+export const getTimeGroupingFormat = (particleSizeType, dateFormat) => {
+  return [6, 7, 13].includes(particleSizeType) ? dateFormat || 'YYYY-MM-DD' : '0';
+};
+
 export const formatTimeFormats = particleSizeType => {
   // 年
   if (particleSizeType === 5) {
@@ -650,11 +655,19 @@ export const filterTimeParticleSizeDropdownData = (showtype, controlType) => {
  * 地区控件的粒度
  */
 
-export const formatrChartTimeText = ({ rangeType, rangeValue, dynamicFilter, today }) => {
+export const formatrChartTimeText = ({ rangeType, rangeValue, dynamicFilter, today }, dateFormat) => {
   const typeName = _.find(dropdownScopeData, { value: rangeType }) || {};
   const text = isPastAndFuture(rangeType) ? typeName.text.replace(/(\...)/i, rangeValue) : typeName.text;
 
   if (rangeType === 20) {
+    if (dateFormat && typeof rangeValue === 'string') {
+      const dates = rangeValue.split('-').map(value => moment(value, 'YYYY/MM/DD', true));
+
+      if (dates.length === 2 && dates.every(date => date.isValid())) {
+        return dates.map(date => getDateToEn(dateFormat, date.format('YYYY-MM-DD'), dateFormat)).join('-');
+      }
+    }
+
     return rangeValue;
   } else if (rangeType === 21) {
     const { startType, startCount, startUnit } = dynamicFilter;

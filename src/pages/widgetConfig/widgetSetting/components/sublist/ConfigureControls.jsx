@@ -6,8 +6,8 @@ import update from 'immutability-helper';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
-import { Icon, SortableList, Support } from 'ming-ui';
-import { Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Icon, SortableList } from 'ming-ui';
+import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
 import { dealCopyWidgetId } from 'src/pages/widgetConfig/internal/editorData';
@@ -17,8 +17,8 @@ import { DEFAULT_CONFIG, DEFAULT_DATA, WIDGET_GROUP_TYPE } from 'src/utils/domai
 import { enumWidgetType } from 'src/utils/domain/control/widgetTypes';
 import { useAddCustomDialog } from '../CustomWidget/AddCustomDialog';
 import SelectDataSource from '../SelectDataSource';
-import SelectSheetFromApp from '../SelectSheetFromApp';
 import SubControlConfig from './SubControlConfig';
+import { useSelectRelateSheetDialog } from './useSelectRelateSheetDialog';
 
 const UNSUPPORTED_WIDGET_TYPES = [22, 34, 43, 45, 49, 51, 52];
 const WIDGET_MENU_STYLE = { maxHeight: 400, overflowY: 'auto' };
@@ -144,6 +144,7 @@ const SortableItem = ({ item, deleteWidget, copyWidget, configureWidget, DragHan
 };
 
 function ConfigureControl(props) {
+  const { open: openSelectRelateSheetDialog, holder: selectRelateSheetHolder } = useSelectRelateSheetDialog();
   const { openAddCustomDialog } = props;
   const { data, globalSheetInfo, controls, onChange, ...rest } = props;
   const { appId } = globalSheetInfo;
@@ -213,34 +214,11 @@ function ConfigureControl(props) {
     }
 
     if (type === 29) {
-      let dataSource = '';
-      let controlName = '';
       setValue(false);
       setSearchValue('');
-      Modal.confirm({
-        title: _l('选择工作表'),
-        content: (
-          <Fragment>
-            <div
-              className="intro"
-              style={{
-                color: 'var(--color-text-tertiary)',
-              }}
-            >
-              {_l('在表单中显示关联的记录。如：订单关联客户')}
-              <Support type={3} text={_l('帮助')} href={'https://help.mingdao.com/worksheet/control-relationship'} />
-            </div>
-            <SelectSheetFromApp
-              globalSheetInfo={globalSheetInfo}
-              onChange={({ sheetId, sheetName }) => {
-                dataSource = sheetId;
-                controlName = sheetName;
-              }}
-            />
-          </Fragment>
-        ),
-        okText: _l('确定'),
-        onOk: () => {
+      openSelectRelateSheetDialog({
+        globalSheetInfo,
+        onSelect: ({ sheetId: dataSource, sheetName: controlName }) => {
           if (dataSource) {
             worksheetAjax
               .getWorksheetInfo({
@@ -326,6 +304,7 @@ function ConfigureControl(props) {
 
   return (
     <Fragment>
+      {selectRelateSheetHolder}
       {selectCascadeDataSourceVisible && (
         <SelectDataSource
           editType={0}

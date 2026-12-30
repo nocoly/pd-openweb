@@ -5,6 +5,7 @@ import agentAjax from 'src/api/agent';
 import billingAjax from 'src/api/billing';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getAIWelfarePointTip } from '../config';
 
 export default function BalanceHeader({ projectId }) {
   const [hideBalance, setHideBalance] = useState(true);
@@ -80,12 +81,7 @@ export default function BalanceHeader({ projectId }) {
             {monthlyRemaining === undefined ? '-' : formatNumberThousand(monthlyRemaining)}
           </span>
         </span>
-        <Tooltip
-          title={_l(
-            '「AI 福利点」为平台赠送额度（1福利点=1个信用点），仅抵扣 Mingo AI 功能费用；使用时会优先消耗 AI 福利点，额度用尽后再从通用信用点扣费。',
-          )}
-          placement="bottom"
-        >
+        <Tooltip title={getAIWelfarePointTip()} placement="bottom">
           <Icon icon="help" className="Font14 mLeft6 textDisabled hoverColorPrimary" />
         </Tooltip>
       </div>

@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Collapse } from 'ming-ui/antd-components';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { SANDBOX_VERSION_DETAIL_MODE, VERSION_STATUS } from '../constants';
 import ChangeDetailPanel from '../contrast/components/ChangeDetailPanel';
 import { getVersionChangeGroups } from '../contrast/model/changeSummary';
@@ -166,6 +167,7 @@ const noop = () => {};
 
 export default function AppVersionContent({
   appId,
+  projectId,
   version,
   mode = SANDBOX_VERSION_DETAIL_MODE.VIEW,
   onVersionChange = noop,
@@ -180,11 +182,23 @@ export default function AppVersionContent({
       : null;
   const creator = version.creator || {};
   const reviewer = version.reviewer || {};
+  const isRejected = version.status === VERSION_STATUS.REJECTED;
+  const modifier = (isRejected && version.modifier) || {};
+  const reviewTime = version.reviewTime || (isRejected ? version.updateTime : undefined);
   const approvalInfo = [
     { label: _l('申请者'), value: creator.fullname || creator.fullName || '—' },
-    { label: _l('申请时间'), value: version.createTime || '—' },
-    { label: _l('审核者'), value: reviewer.fullname || reviewer.fullName || '—' },
-    { label: _l('审核时间'), value: version.reviewTime || '—' },
+    {
+      label: _l('申请时间'),
+      value: (projectId ? formatProjectDate(version.createTime, projectId, 'HH:mm:ss') : version.createTime) || '—',
+    },
+    {
+      label: _l('审核者'),
+      value: reviewer.fullname || reviewer.fullName || modifier.fullname || modifier.fullName || '—',
+    },
+    {
+      label: _l('审核时间'),
+      value: (projectId ? formatProjectDate(reviewTime, projectId, 'HH:mm:ss') : reviewTime) || '—',
+    },
   ];
   const changeGroups = getVersionChangeGroups(version);
   const versionInfoItems = [
@@ -251,6 +265,7 @@ export default function AppVersionContent({
               key={version.contrastId}
               appId={appId}
               contrastId={version.contrastId}
+              reverse={version.reverseContrast}
               groups={changeGroups}
             />
           ) : (
@@ -282,6 +297,7 @@ export default function AppVersionContent({
 
 AppVersionContent.propTypes = {
   appId: PropTypes.string.isRequired,
+  projectId: PropTypes.string,
   version: versionPropType.isRequired,
   mode: PropTypes.oneOf(Object.values(SANDBOX_VERSION_DETAIL_MODE)),
   onVersionChange: PropTypes.func,

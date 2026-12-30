@@ -4,7 +4,6 @@ import { getFileExtends } from 'src/utils/core/file';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { downloadFile } from 'src/utils/platform/browser/download';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
-import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
 export const isDeletedAttachment = file => file?.isDelete === true;
 
@@ -16,7 +15,7 @@ export const shouldLoadAttachmentDetails = value => {
   return !!(file && !isDeletedAttachment(file) && file.fileId && !file.updateTime && !file.createUserName);
 };
 
-export const handleShare = (data, isDownload, attachmentContext) => {
+export const handleShare = (data, isDownload, openCreateShare, openShareAttachment, attachmentContext) => {
   if (!md.global.Account.accountId) {
     window.open(pathCompletion(`/login?ReturnUrl=${location.href}`));
     return;
@@ -54,70 +53,23 @@ export const handleShare = (data, isDownload, attachmentContext) => {
     };
   }
 
-  import('src/components/shareAttachment/shareAttachment').then(share => {
-    const params = {
-      attachmentType,
-      attachmentContext,
-    };
-    const isPicture = RegExpValidator.fileIsPicture('.' + attachment.ext.slice(attachment.ext.indexOf('.') + 1));
-    params.id = attachment.id;
-    params.name = attachment.name;
-    params.ext = `.${attachment.ext}`;
-    params.size = attachment.size || 0; // 临时
-    params.imgSrc = isPicture
-      ? `${attachment.previewUrl.replace(/imageView2\/\d\/w\/\d+\/h\/\d+(\/q\/\d+)?/, 'imageView2/2/w/490')}`
-      : undefined;
-    params.qiniuPath = attachment.path;
-    params.isKcFolder = data.attachmentType === 5;
-    share.default(params, {
-      performUpdateItem: () => {},
-    });
-  });
-};
-
-export const handleSaveKcCloud = (data, isDownload) => {
-  if (!md.global.Account.accountId) {
-    window.open(pathCompletion(`/login?ReturnUrl=${location.href}`));
-    return;
-  }
-
-  if (!isDownload) {
-    alert(_l('您权限不足，无法保存，请联系管理员或文件上传者'), 3);
-    return;
-  }
-
-  let nodeType = 0;
-  let sourceData = {};
-
-  if (data.refId) {
-    nodeType = 2;
-    sourceData.nodeId = data.refId;
-    sourceData.isShareFolder = data.attachmentType === 5;
-  } else {
-    nodeType = 1;
-    sourceData.fileID = data.fileID;
-  }
-
-  import('src/components/kc/folderSelectDialog/folderSelectDialog').then(folderDg => {
-    folderDg
-      .default({
-        dialogTitle: _l('选择路径'),
-        isFolderNode: 1,
-        selectedItems: null,
-      })
-      .then(result => {
-        import('src/components/kc/saveToKnowledge/saveToKnowledge').then(saveToKnowledge => {
-          saveToKnowledge
-            .default(nodeType, sourceData)
-            .save(result)
-            .then(function () {
-              alert(_l('保存成功'));
-            })
-            .catch(function (_requestError) {
-              alertIfNotUnauthorized(_requestError, _l('保存失败'), 2);
-            });
-        });
-      });
+  const params = {
+    attachmentType,
+    openCreateShare,
+    attachmentContext,
+  };
+  const isPicture = RegExpValidator.fileIsPicture('.' + attachment.ext.slice(attachment.ext.indexOf('.') + 1));
+  params.id = attachment.id;
+  params.name = attachment.name;
+  params.ext = `.${attachment.ext}`;
+  params.size = attachment.size || 0; // 临时
+  params.imgSrc = isPicture
+    ? `${attachment.previewUrl.replace(/imageView2\/\d\/w\/\d+\/h\/\d+(\/q\/\d+)?/, 'imageView2/2/w/490')}`
+    : undefined;
+  params.qiniuPath = attachment.path;
+  params.isKcFolder = data.attachmentType === 5;
+  openShareAttachment(params, {
+    performUpdateItem: () => {},
   });
 };
 

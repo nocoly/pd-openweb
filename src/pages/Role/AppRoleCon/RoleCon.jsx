@@ -3,10 +3,11 @@ import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import * as actions from 'src/pages/Role/AppRoleCon/redux/actions';
 import RoleTem from 'src/pages/Role/component/RolePermissions';
+import { useRoleConfirm } from 'src/pages/Role/component/useRoleConfirm';
 import { sysRoleType } from 'src/pages/Role/config.js';
 import CopyRoleDialog from 'src/pages/Role/PortalCon/components/CopyRoleDialog';
 import { APP_ROLE_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -28,11 +29,13 @@ class Con extends React.Component {
     const { roleInfos = [] } = appRole;
     // const { roleId } = quickTag;
     this.setState({
-      roleId: appRole.roleId
-        ? ['all', 'pendingReview', 'apply', 'outsourcing'].includes(appRole.roleId)
-          ? (roleInfos[0] || {}).roleId
-          : appRole.roleId
-        : (roleInfos[0] || {}).roleId,
+      roleId:
+        this.props.initialRoleId ||
+        (appRole.roleId
+          ? ['all', 'pendingReview', 'apply', 'outsourcing'].includes(appRole.roleId)
+            ? (roleInfos[0] || {}).roleId
+            : appRole.roleId
+          : (roleInfos[0] || {}).roleId),
       roleList: roleInfos,
       dataList: [
         {
@@ -101,7 +104,7 @@ class Con extends React.Component {
 
       this.setState({ showDeleRoleByMoveUser: true, roleId: data.roleId });
     } else {
-      return Modal.confirm({
+      return this.props.openConfirm({
         title: <span className="Red textError">{_l('你确认删除此角色吗？')}</span>,
         okButtonProps: {
           danger: true,
@@ -253,4 +256,4 @@ const mapStateToProps = state => ({
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
 
-export default connect(mapStateToProps, mapDispatchToProps)(Con);
+export default connect(mapStateToProps, mapDispatchToProps)(withOpeners(Con, { openConfirm: useRoleConfirm }));

@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect } from 'react';
+import React, { Fragment, useCallback, useEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
 import { Popup } from 'antd-mobile';
 import cx from 'classnames';
@@ -10,6 +10,8 @@ import { LoadDiv } from 'ming-ui';
 import { Button, Dropdown, Modal } from 'ming-ui/antd-components';
 import paymentAjax from 'src/api/payment.js';
 import { useAgreeOrRefuseRefundConfirm, useRefundConfirm } from 'src/pages/Admin/pay/components/MobileRefundModal';
+import { getPayMethods } from 'src/pages/Admin/pay/config';
+import { formatCurrencyAmount, loadCurrencySymbols } from 'src/pages/Admin/pay/currencyAmount';
 import { useWithdrawReimburseDialog } from 'src/pages/Admin/pay/Merchant/components/WithdrawReimburseDialog';
 import ApplyInvoiceBtn from 'src/pages/invoice/ApplyInvoiceBtn';
 import { INVOICE_STATUS } from 'src/pages/invoice/constant';
@@ -175,7 +177,15 @@ const More = styled.div`
   }
 `;
 
+// 支付下单人和退款申请用户共用展示规则，普通用户保留接口返回的姓名。
+function getPayAccountName({ sourceType, payAccountInfo }) {
+  if (sourceType === 6 || payAccountInfo?.accountId === 'user-workflow') return '-';
+  return payAccountInfo?.accountId === 'user-publicform' ? _l('公开表单') : payAccountInfo?.fullname;
+}
+
 export default function PayLog(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const requestRef = useRef(null);
   const { open: openAgreeOrRefuseRefundConfirm, holder: agreeOrRefuseRefundConfirmHolder } =
     useAgreeOrRefuseRefundConfirm();
   const { open: openRefundConfirm, holder: refundConfirmHolder } = useRefundConfirm();
@@ -217,19 +227,19 @@ export default function PayLog(props) {
       : (selectStatus !== 100 && selectStatus === v.status) || (selectStatus === 100 && !_.includes([4, 7], v.status)),
   );
 
-  useEffect(() => {
-    getInfo();
-  }, [props.formFlag]);
+  const getInfo = useCallback(() => {
+    const promise = paymentAjax.getPayOrderForRowDetail({
+      projectId,
+      worksheetId,
+      rowId,
+      appId,
+    });
+    requestRef.current = promise;
 
-  const getInfo = () => {
-    paymentAjax
-      .getPayOrderForRowDetail({
-        projectId,
-        worksheetId,
-        rowId,
-        appId,
-      })
-      .then(data => {
+    promise
+      .then(async data => {
+        await loadCurrencySymbols([...data.payOrders, ...data.refundOrders]);
+        if (promise !== requestRef.current) return;
         setState({
           loading: false,
           payOrders: data.payOrders,
@@ -238,8 +248,19 @@ export default function PayLog(props) {
           isOpenInvoice: data.isOpenInvoice,
           editing: false,
         });
+      })
+      .catch(() => {
+        if (promise !== requestRef.current) return;
+        setState({ loading: false, editing: false });
       });
-  };
+  }, [appId, projectId, rowId, setState, worksheetId]);
+
+  useEffect(() => {
+    getInfo();
+    return () => {
+      requestRef.current = null;
+    };
+  }, [getInfo, props.formFlag]);
 
   const changeStatus = (refundOrderId, status) => {
     if (editing) return;
@@ -287,7 +308,7 @@ export default function PayLog(props) {
 
   // 确认取消订单
   const confirmCancelOrder = orderId => {
-    Modal.confirm({
+    confirmModal.confirm({
       title: _l('取消后无法恢复，是否确认取消？'),
       onOk: () => handleCancelPayOrder(orderId),
     });
@@ -318,6 +339,7 @@ export default function PayLog(props) {
       openAgreeOrRefuseRefundConfirm({
         status: 6,
         amount: item.amount,
+        currency: item.currency,
         onOk: () => {
           changeStatus(item.refundOrderId, 6);
         },
@@ -325,10 +347,10 @@ export default function PayLog(props) {
       return;
     }
 
-    Modal.confirm({
+    confirmModal.confirm({
       title: _l('是否同意退款？'),
       okText: _l('同意'),
-      content: _l('同意退款后，申请的退款金额 ¥%0 将原路退回到用户账户中', item.amount),
+      content: _l('同意退款后，申请的退款金额 %0 将原路退回到用户账户中', formatCurrencyAmount(item.amount, item)),
       onOk: () => {
         changeStatus(item.refundOrderId, 6);
       },
@@ -347,7 +369,7 @@ export default function PayLog(props) {
       return;
     }
 
-    Modal.confirm({
+    confirmModal.confirm({
       title: _l('是否拒绝退款？'),
       okText: _l('拒绝'),
       okButtonProps: {
@@ -372,6 +394,7 @@ export default function PayLog(props) {
         merchantOrderId,
         taxAmount,
         description,
+        currency: payOrder.currency,
         refundSourceType: 1,
         refundSuccuss: getInfo,
         viewId,
@@ -396,6 +419,7 @@ export default function PayLog(props) {
         merchantOrderId,
         taxAmount,
         description,
+        currency: payOrder.currency,
       },
       refundSourceType: 1,
       updateStatus: editing => {
@@ -438,18 +462,18 @@ export default function PayLog(props) {
           }
 
           return (
-            <div className={cx('flexRow alignItemsCenter', { mBottom12: i < refundInfoKeys.length - 1 })}>
+            <div key={a.key} className={cx('flexRow alignItemsCenter', { mBottom12: i < refundInfoKeys.length - 1 })}>
               <span className={cx('payTitle textSecondary Bold')}>{a.txt}</span>
               <span className={cx('con mLeft15 WordBreak textPrimary')}>
                 {['createTime', 'refundTime'].includes(a.key)
                   ? moment(o[a.key]).format('YYYY-MM-DD HH:mm:ss')
-                  : ['payAccountInfo', 'operatorAccountInfo'].includes(a.key)
-                    ? a.key === 'payAccountInfo' &&
-                      (o.sourceType === 6 || _.get(o, `${a.key}.accountId`) === 'user-workflow')
-                      ? '-'
-                      : _.get(o, `${a.key}.fullname`)
-                    : o[a.key]}
-                {['amount', 'payAmount'].includes(a.key) ? <span className="pLeft5">{_l('元')} </span> : ''}
+                  : a.key === 'payAccountInfo'
+                    ? getPayAccountName(o)
+                    : a.key === 'operatorAccountInfo'
+                      ? o.operatorAccountInfo.fullname
+                      : ['amount', 'payAmount'].includes(a.key)
+                        ? formatCurrencyAmount(o[a.key], o)
+                        : o[a.key]}
               </span>
             </div>
           );
@@ -519,32 +543,22 @@ export default function PayLog(props) {
               ([0, 4, 7].includes(payOrder.status) && ['settlementAmount', 'taxAmount'].includes(o.key)) || //待支付/支付超时/已取消结算金额和手续费显示-
               (!payOrder[o.key] && payOrder[o.key] !== 0); //已支付/已退款/部分退款直接显示结算金额和手续费
             return (
-              <div className={cx('flexRow alignItemsCenter', { mBottom12: i < list.length - 1 })}>
+              <div key={o.key} className={cx('flexRow alignItemsCenter', { mBottom12: i < list.length - 1 })}>
                 <span className={cx('payTitle textSecondary Bold')}>{o.txt}</span>
                 <span className={cx('con mLeft15 WordBreak textPrimary')}>
                   {o.key === 'sourceType'
                     ? sourceTypeInfo[payOrder[o.key]]
                     : o.key === 'payOrderType'
-                      ? payOrder.payOrderType === 0 //payOrderType 0支付宝 1微信 -1未支付
-                        ? _l('支付宝')
-                        : payOrder.payOrderType === 1
-                          ? _l('微信')
-                          : '-'
+                      ? (_.find(getPayMethods(), item => item.value === payOrder.payOrderType) || {}).label || '-'
                       : isNull
                         ? '-'
                         : ['createTime', 'paidTime'].includes(o.key)
                           ? moment(payOrder[o.key]).format('YYYY-MM-DD HH:mm:ss')
-                          : ['payAccountInfo'].includes(o.key)
-                            ? o.key === 'payAccountInfo' &&
-                              (payOrder.sourceType === 6 || _.get(payOrder, `${o.key}.accountId`) === 'user-workflow')
-                              ? '-'
-                              : _.get(payOrder, `${o.key}.fullname`)
-                            : payOrder[o.key]}
-                  {['taxAmount', 'refundAmount', 'settlementAmount', 'amount'].includes(o.key) && !isNull ? (
-                    <span className="pLeft5">{_l('元')} </span>
-                  ) : (
-                    ''
-                  )}
+                          : o.key === 'payAccountInfo'
+                            ? getPayAccountName(payOrder)
+                            : ['taxAmount', 'refundAmount', 'settlementAmount', 'amount'].includes(o.key)
+                              ? formatCurrencyAmount(payOrder[o.key], payOrder)
+                              : payOrder[o.key]}
                 </span>
               </div>
             );
@@ -623,6 +637,7 @@ export default function PayLog(props) {
 
   return (
     <Fragment>
+      {modalContextHolder}
       {agreeOrRefuseRefundConfirmHolder}
       {refundConfirmHolder}
       {withdrawReimburseDialogHolder}

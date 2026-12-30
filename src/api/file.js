@@ -100,7 +100,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -142,7 +141,7 @@ export default {
     return mdyAPI('File', 'ExcelFile', args, options);
   },
   /**
-   * 代理公开图片
+   * 代理 SaaS 环境的公开图片。
    * @param {Object} args 请求参数
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层

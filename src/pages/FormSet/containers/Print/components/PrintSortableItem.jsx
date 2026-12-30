@@ -6,6 +6,7 @@ import sheetAjax from 'src/api/worksheet';
 import { usePrintQrBarCode } from 'worksheet/common/PrintQrBarCode';
 import { sendCloudPrint } from 'src/components/print/sendCloudPrint';
 import { useSelectRecords } from 'src/components/SelectRecords';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { filterData } from 'src/pages/FormSet/components/columnRules/config.js';
 import { PRINT_TYPE } from 'src/pages/Print/core/config';
 import ShowBtnFilterDialog from 'src/pages/worksheet/common/CreateCustomBtn/components/ShowBtnFilterDialog.jsx';
@@ -20,6 +21,8 @@ import PrintTemplateIcon from './PrintTemplateIcon';
 const RANGE_POPOVER_AUTO_ADJUST_OVERFLOW = { adjustX: true, adjustY: true, shiftY: true };
 
 export default function PrintSortableItem(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const {
     item,
     printLimit,
@@ -108,6 +111,7 @@ export default function PrintSortableItem(props) {
       if (isCloudPrint && !isEdit) {
         // 处理测试云打印
         sendCloudPrint({
+          openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
           id: item.id,
           projectId: worksheetInfo.projectId,
           appId: worksheetInfo.appId,
@@ -143,7 +147,12 @@ export default function PrintSortableItem(props) {
     } else if (item.views.length <= 0) {
       viewText = _l('未指定视图');
     } else if (item.range === 3 && item.views.length > 0) {
-      viewText = item.views.map(item => item.name || item.viewName).join('、');
+      viewText = item.views
+        .map(view => {
+          const currentView = views.find(({ viewId }) => viewId === view.viewId);
+          return currentView?.translate_name ?? (view.name || view.viewName);
+        })
+        .join('、');
     }
 
     return viewText;
@@ -388,6 +397,7 @@ export default function PrintSortableItem(props) {
 
   return (
     <React.Fragment>
+      {buriedUpgradeVersionHolder}
       {selectRecordsHolder}
       {printQrBarCodeHolder}
       <div className="printTemplatesList-tr" onClick={() => onPreview(true)}>
@@ -439,7 +449,9 @@ export default function PrintSortableItem(props) {
             {isCloudPrint ? _l('测试') : _l('预览')}
           </span>
         </div>
-        <div className="more w80px TxtCenter">{renderMoreOption()}</div>
+        <div className="more w80px TxtCenter" onClick={e => e.stopPropagation()}>
+          {renderMoreOption()}
+        </div>
       </div>
       {showPrintCountLimitModal && (
         <PrintCountLimitModal

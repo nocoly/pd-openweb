@@ -48,13 +48,21 @@ export default function DynamicInput({
         {(getAdvanceSetting(data, 'defsource') || []).map(o => {
           if (isLinkParams) {
             const isDel = !(linkParams || []).includes(o.cid);
-            return <span className={isDel ? 'Red' : ''}>{!isDel ? o.cid : _l('该参数已删除')}</span>;
+            return (
+              <span key={o.cid} className={isDel ? 'Red' : ''}>
+                {!isDel ? o.cid : _l('该参数已删除')}
+              </span>
+            );
           }
 
           if (isDYDateTime) {
             const info = _.flattenDeep(DATE_TYPE).find(it => it.value == o.cid);
             const isDel = !info || !getDaterange(data.advancedSetting || {}).includes(o.cid);
-            return <span className={isDel ? 'Red' : ''}>{!isDel ? info.text : _l('已删除')}</span>;
+            return (
+              <span key={o.cid} className={isDel ? 'Red' : ''}>
+                {!isDel ? info.text : _l('已删除')}
+              </span>
+            );
           }
         })}
         <Tooltip title={_l('清除')}>
@@ -77,7 +85,7 @@ export default function DynamicInput({
         {current.icon && <i className={`${current.icon} Font16 mRight10 textSecondary`} />}
         <span className="Bold flex overflow_ellipsis">
           {isDeletedQuery ? (
-            <DeletedSourceMessage worksheetId={queryConfig.sourceId} />
+            <DeletedSourceMessage worksheetId={queryConfig.sourceId || dynamicData?.sourceId} />
           ) : (
             <Fragment>
               {current.text}

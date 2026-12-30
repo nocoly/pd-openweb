@@ -2,7 +2,6 @@
 import DocumentTitle from 'react-document-title';
 import { LoadDiv } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
-import createRoot from 'src/common/theme/createRootWithAntdConfig';
 import ErrorState from 'src/components/errorPage/errorState';
 import { htmlDecodeReg } from 'src/utils/core/string';
 import { Config, getCalendarDetail } from './common';
@@ -100,28 +99,4 @@ export class CalendarDetailContainer extends Component {
       </Modal>
     );
   }
-}
-
-export default function openCalendarDetail(options = {}) {
-  const container = document.createElement('div');
-  const root = createRoot(container);
-  let isClosed = false;
-
-  const close = () => {
-    if (isClosed) return;
-    isClosed = true;
-    options.handleClose?.();
-    setTimeout(() => root.unmount(), 0);
-  };
-
-  root.render(
-    <CalendarDetailContainer
-      calendarId={options.calendarId}
-      recurTime={options.recurTime}
-      onChange={options.saveCallback}
-      onClose={close}
-    />,
-  );
-
-  return close;
 }

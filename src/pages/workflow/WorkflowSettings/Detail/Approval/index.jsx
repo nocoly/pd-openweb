@@ -3,7 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView, Support } from 'ming-ui';
-import { Checkbox, Radio, Select, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Flex, Radio, Select, Tooltip } from 'ming-ui/antd-components';
 import flowNode from '../../../api/flowNode';
 import { OPERATION_TYPE, RELATION_TYPE } from '../../enum';
 import { clearFlowNodeMapParameter } from '../../utils';
@@ -209,6 +209,7 @@ export default class Approval extends Component {
       batchApprove,
       fastApprove,
       allowUploadAttachment,
+      requiredUploadAttachment,
       schedule,
       passSendMessage,
       passMessage,
@@ -232,6 +233,7 @@ export default class Approval extends Component {
       candidateUserMap,
       addNotAllowView,
       signOperationType,
+      allowSignAgain,
       explain,
     } = data;
 
@@ -282,6 +284,7 @@ export default class Approval extends Component {
         batchApprove,
         fastApprove,
         allowUploadAttachment,
+        requiredUploadAttachment,
         schedule,
         passSendMessage,
         passMessage,
@@ -301,6 +304,7 @@ export default class Approval extends Component {
         candidateUserMap,
         addNotAllowView,
         signOperationType,
+        allowSignAgain,
         explain,
       })
       .then(result => {
@@ -420,7 +424,10 @@ export default class Approval extends Component {
 
         <div
           className="flexRow mTop12 colorPrimary workflowDetailAddBtn"
-          onClick={() => this.setState({ showSelectUserDialog: true })}
+          onClick={evt => {
+            if (!evt.currentTarget.contains(evt.target)) return;
+            this.setState({ showSelectUserDialog: true });
+          }}
         >
           <i className="Font28 icon-task-add-member-circle mRight10" />
           {_l('添加审批人')}
@@ -875,7 +882,22 @@ export default class Approval extends Component {
             {_.includes(data.operationTypeList, 7) && (
               <Fragment>
                 <div className="mLeft25 relative">
-                  <div className="Font13 mTop5 textSecondary">{_l('加签方式')}</div>
+                  <Flex align="center" style={{ paddingBlockStart: 10 }}>
+                    <Checkbox
+                      checked={data.allowSignAgain === true}
+                      onChange={event => this.updateSource({ allowSignAgain: event.target.checked })}
+                    >
+                      {_l('允许被加签人继续加签')}
+                    </Checkbox>
+                    <Tooltip
+                      title={_l(
+                        '开启后，被加签人在处理审批时可继续执行加签操作；关闭后，被加签人仅可审批，不显示或不可使用加签操作。',
+                      )}
+                    >
+                      <Icon className="Font16 textTertiary" icon="info" />
+                    </Tooltip>
+                  </Flex>
+                  <div className="Font13 mTop10 textSecondary">{_l('加签方式')}</div>
                   <div className="flexRow mTop10">
                     {SIGN_TYPE.map((item, i) => (
                       <div className="mRight40" key={i}>
@@ -1194,6 +1216,16 @@ export default class Approval extends Component {
         >
           {_l('允许审批时上传附件')}
         </Checkbox>
+        {data.allowUploadAttachment && (
+          <Flex style={{ paddingInlineStart: 25, paddingBlockStart: 15 }}>
+            <Checkbox
+              checked={data.requiredUploadAttachment}
+              onChange={event => this.updateSource({ requiredUploadAttachment: event.target.checked })}
+            >
+              {_l('必填')}
+            </Checkbox>
+          </Flex>
+        )}
       </Fragment>
     );
   }
@@ -1527,6 +1559,7 @@ export default class Approval extends Component {
                         addNotAllowView={data.addNotAllowView}
                         updateSource={this.updateSource}
                         showCard={true}
+                        selectNodeType={this.props.selectNodeType}
                       />
                     </div>
                   )}

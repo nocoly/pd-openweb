@@ -3,16 +3,18 @@ import { ActionSheet, Button } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, VerifyPasswordInput } from 'ming-ui';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import instanceApi from 'src/pages/workflow/api/instance';
 import customBtnWorkflow from 'mobile/components/socket/customBtnWorkflow';
+import { useModalMessage } from 'mobile/components/socket/modalMessage';
 import { ACTION_LIST, ACTION_TO_METHOD, MOBILE_OPERATION_LIST } from 'src/pages/workflow/components/ExecDialog/config';
 import { canDirectSubmitApproveAction } from 'src/pages/workflow/components/ExecDialog/utils';
 import { getVerifyValueError } from 'src/utils/domain/security/verification';
 import OtherAction from '../OtherAction';
 import './index.less';
 
-export default class Footer extends Component {
+class Footer extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -25,10 +27,11 @@ export default class Footer extends Component {
   }
 
   componentDidMount() {
-    customBtnWorkflow();
+    this.unsubscribeCustomBtnWorkflow = customBtnWorkflow(this.props.openModalMessage);
   }
 
   componentWillUnmount() {
+    this.unsubscribeCustomBtnWorkflow?.();
     this.actionVerifyPasswordHandler && this.actionVerifyPasswordHandler.close();
     this.actionOperationHandler && this.actionOperationHandler.close();
     this.actionSelectOperationHandler && this.actionSelectOperationHandler.close();
@@ -73,7 +76,7 @@ export default class Footer extends Component {
                   return;
                 }
 
-                verifyPassword({
+                this.props.openVerifyPassword({
                   ...verifyInfo,
                   showVerifyType: true,
                   closeImageValidation: true,
@@ -98,7 +101,7 @@ export default class Footer extends Component {
   };
   safeAuthentication = (success = () => {}) => {
     const { instance } = this.props;
-    verifyPassword({
+    this.props.openVerifyPassword({
       projectId: instance.companyId,
       checkNeedAuth: true,
       success,
@@ -109,7 +112,8 @@ export default class Footer extends Component {
   };
   handleClick = id => {
     const { onSubmit, instance } = this.props;
-    const { ignoreRequired, encrypt, auth } = (instance || {}).flowNode || {};
+    const { ignoreRequired, encrypt, auth, allowUploadAttachment, requiredUploadAttachment } =
+      (instance || {}).flowNode || {};
     const btnDescMap = (instance || {}).btnDescMap || {};
 
     /**
@@ -161,6 +165,7 @@ export default class Footer extends Component {
     const openOperatorDialog = () => {
       if (_.includes(['pass', 'overrule', 'return'], id)) {
         if (
+          !(allowUploadAttachment && requiredUploadAttachment) &&
           canDirectSubmitApproveAction({
             action: id,
             auth,
@@ -262,6 +267,7 @@ export default class Footer extends Component {
     files,
     countersignType,
     nextUserRange,
+    revokeAndEnd,
   }) => {
     const { instance } = this.props;
     const { ignoreRequired } = (instance || {}).flowNode || {};
@@ -319,7 +325,16 @@ export default class Footer extends Component {
      * 发起人、审批人撤回
      */
     if (_.includes(['revoke', 'taskRevoke'], action)) {
-      this.request(ACTION_TO_METHOD[action], { opinion: content, backNodeId, files }, true);
+      this.request(
+        ACTION_TO_METHOD[action],
+        {
+          opinion: content,
+          backNodeId,
+          files,
+          ...(action === 'revoke' && instance.allowRestart === true ? { revokeAndEnd: revokeAndEnd === true } : {}),
+        },
+        true,
+      );
     }
 
     this.setState({ otherActionVisible: false });
@@ -534,3 +549,8 @@ export default class Footer extends Component {
     );
   }
 }
+
+export default withOpeners(Footer, {
+  openVerifyPassword: useVerifyPassword,
+  openModalMessage: useModalMessage,
+});

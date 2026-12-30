@@ -32,7 +32,17 @@ const dealEventActions = eventActions => {
 };
 
 function CopyCustomEvent(props) {
-  const { data, allControls = [], index, widgets = [], onCancel, setWidgets, eventId, onChange } = props;
+  const {
+    data,
+    allControls = [],
+    index,
+    widgets = [],
+    onCancel,
+    setWidgets,
+    eventId,
+    onChange,
+    prepareEventAction = _.identity,
+  } = props;
   const [{ copyId, copyEventType, copyAction }, setData] = useSetState({
     copyId: '',
     copyEventType: '',
@@ -54,10 +64,11 @@ function CopyCustomEvent(props) {
       const copyEvent = _.find(customEvent, c => c.eventId === eventId);
       let currentCopyEventActions = _.get(copyEvent, ['eventActions', index]) || {};
       currentCopyEventActions = copyAction ? currentCopyEventActions : { ...currentCopyEventActions, actions: [] };
-      currentCopyEventActions = dealEventActions(currentCopyEventActions);
+      currentCopyEventActions = prepareEventAction(dealEventActions(currentCopyEventActions));
 
       // 复制到新控件
-      const targetControlEvent = getAdvanceSetting(currentControl, 'custom_event') || [];
+      const targetControlEvent =
+        getAdvanceSetting(copyId === data.controlId ? data : currentControl, 'custom_event') || [];
 
       let newEvent = [];
 

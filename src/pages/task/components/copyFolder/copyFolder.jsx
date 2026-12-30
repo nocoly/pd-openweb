@@ -1,15 +1,15 @@
 ﻿import React, { Component } from 'react';
 import { Dropdown, Modal, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import ajaxRequest from 'src/api/taskCenter';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
 import { errorMessage } from '../../utils/utils';
 import './less/copyFolder.less';
 
 const PERSONAL_NETWORK_KEY = 'personal';
 const NETWORK_MENU_STYLE = { minWidth: 200, maxHeight: 160, overflowY: 'auto' };
 
-export default class CopyFolder extends Component {
+class CopyFolder extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -58,7 +58,7 @@ export default class CopyFolder extends Component {
     const { taskId, projectId } = this.props;
     const { accountId } = this.state;
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       sourceId: taskId,
       title: _l('选择负责人'),
       showMoreInvite: false,
@@ -81,7 +81,7 @@ export default class CopyFolder extends Component {
     const { taskId, projectId } = this.props;
     const { accountId } = this.state;
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       sourceId: taskId,
       title: _l('选择负责人'),
       showMoreInvite: false,
@@ -153,6 +153,8 @@ export default class CopyFolder extends Component {
   }
 
   switchNetwork(projectId) {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     expireDialogAsync(projectId)
       .then(() => {
         this.setState({ projectId });
@@ -183,6 +185,7 @@ export default class CopyFolder extends Component {
         onOk={() => this.submit()}
         onCancel={this.props.onClose}
       >
+        {this.props.modalContextHolder}
         <div className="copyDesc">{_l('通过复制项目，快速复制复杂的项目看板到新项目中')}</div>
         {this.props.isAdmin ? (
           <div className="copyTitleBox">
@@ -311,4 +314,23 @@ export default class CopyFolder extends Component {
       </Modal>
     );
   }
+}
+
+export default function CopyFolderWithModal(props) {
+  const { open: openExpireDialogAsync, holder: expireDialogHolder } = useExpireDialogAsync();
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+
+  return (
+    <CopyFolder
+      {...props}
+      openDialogSelectUser={openDialogSelectUser}
+      openExpireDialogAsync={openExpireDialogAsync}
+      modalContextHolder={
+        <>
+          {dialogSelectUserHolder}
+          {expireDialogHolder}
+        </>
+      }
+    />
+  );
 }

@@ -73,6 +73,7 @@ export default function FilterViewRange(props) {
               .map(it => {
                 return (
                   <Checkbox
+                    key={it.viewId}
                     className="mTop15 mLeft25 Normal"
                     checked={viewIds.includes(it.viewId)}
                     onChange={event => {

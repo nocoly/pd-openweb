@@ -6,7 +6,17 @@ import _ from 'lodash';
 import { Segmented } from 'ming-ui/antd-components';
 import * as actions from 'statistics/redux/actions';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
-import { chartType, funnelCurvatureList, funnelShapeList } from '../../common/chartTypeConfig';
+import {
+  chartEditorPanelTypes,
+  chartValueAxisPanelTypes,
+  getChartEditorCapabilities,
+} from '../../common/chartRegistry';
+import {
+  getChartTypeConfig,
+  getFunnelCurvatureList,
+  getFunnelShapeList,
+  hasChartTypeConfig,
+} from '../../common/chartTypeConfig';
 import { filterDisableParticleSizeTypes, getAxisText } from '../../common/reportConfigUtils';
 import Accumulate from './components/Accumulate';
 import AreaScope from './components/AreaScope';
@@ -46,8 +56,9 @@ let ChartSetting = class ChartSetting extends Component {
 
   renderChartType() {
     const { reportType, displaySetup } = this.props.currentReport;
+    const chartTypeConfig = getChartTypeConfig(reportType);
     const isFunnelChart = reportType == reportTypes.FunnelChart;
-    const items = chartType[reportType].items;
+    const items = chartTypeConfig.items;
     const selectedItem = items.find(item => displaySetup.showChartType == item.value);
 
     const handleClick = item => {
@@ -70,7 +81,7 @@ let ChartSetting = class ChartSetting extends Component {
             Bold: !isFunnelChart,
           })}
         >
-          {chartType[reportType].title}
+          {chartTypeConfig.title}
         </div>
         {[reportTypes.GaugeChart, reportTypes.ProgressChart].includes(reportType) ? (
           <div className="chartTypeImageSelect flexRow valignWrapper mBottom16">
@@ -111,6 +122,7 @@ let ChartSetting = class ChartSetting extends Component {
 
   renderShape() {
     const { style } = this.props.currentReport;
+    const funnelShapeList = getFunnelShapeList();
     return (
       <div className="mBottom15">
         <div className="mBottom8 Font13">{_l('形状')}</div>
@@ -138,6 +150,7 @@ let ChartSetting = class ChartSetting extends Component {
 
   renderCurvature() {
     const { style } = this.props.currentReport;
+    const funnelCurvatureList = getFunnelCurvatureList();
     return (
       <div className="mBottom15">
         <div className="mBottom8 Font13">{_l('曲率')}</div>
@@ -266,7 +279,7 @@ let ChartSetting = class ChartSetting extends Component {
     const { reportType, xaxes = {}, yaxisList, split = {}, rightY, formulas = [] } = currentReport;
     const isMultiaxis = [reportTypes.DualAxes, reportTypes.BidirectionalBarChart].includes(reportType);
     const isDualAxes = reportTypes.DualAxes === reportType;
-    const xAxisVisible = reportType && ![reportTypes.GaugeChart, reportTypes.ProgressChart].includes(reportType);
+    const xAxisVisible = reportType && getChartEditorCapabilities(reportType).showXAxis;
     const disableParticleSizeTypes = [xaxes, split, rightY ? rightY.split : {}]
       .filter(item => item.particleSizeType)
       .map(item => `${item.controlId}-${item.particleSizeType}`);
@@ -282,8 +295,10 @@ let ChartSetting = class ChartSetting extends Component {
               axisControls={axisControls.concat(formulas)}
               allControls={worksheetInfo.columns}
               onChangeCurrentReport={data => {
-                yaxisList[0] = data.yaxisList[0];
-                this.props.changeYaxisList({ ...data, yaxisList });
+                const newYaxisList = [...yaxisList];
+
+                newYaxisList[0] = data.yaxisList[0];
+                this.props.changeYaxisList({ ...data, yaxisList: newYaxisList });
               }}
               onRemoveAxis={() => {
                 if (yaxisList.length === 1) {
@@ -291,9 +306,11 @@ let ChartSetting = class ChartSetting extends Component {
                     yaxisList: [],
                   });
                 } else {
-                  yaxisList[0] = {};
+                  const newYaxisList = [...yaxisList];
+
+                  newYaxisList[0] = {};
                   this.props.changeYaxisList({
-                    yaxisList,
+                    yaxisList: newYaxisList,
                   });
                 }
               }}
@@ -308,13 +325,17 @@ let ChartSetting = class ChartSetting extends Component {
               axisControls={axisControls.concat(formulas)}
               allControls={worksheetInfo.columns}
               onChangeCurrentReport={data => {
-                yaxisList[1] = data.yaxisList[0];
-                this.props.changeYaxisList({ ...data, yaxisList });
+                const newYaxisList = [...yaxisList];
+
+                newYaxisList[1] = data.yaxisList[0];
+                this.props.changeYaxisList({ ...data, yaxisList: newYaxisList });
               }}
               onRemoveAxis={() => {
-                yaxisList[1] = {};
+                const newYaxisList = [...yaxisList];
+
+                newYaxisList[1] = {};
                 this.props.changeYaxisList({
-                  yaxisList,
+                  yaxisList: newYaxisList,
                 });
               }}
               onAddAxis={data => {
@@ -329,13 +350,17 @@ let ChartSetting = class ChartSetting extends Component {
               axisControls={axisControls.concat(formulas)}
               allControls={worksheetInfo.columns}
               onChangeCurrentReport={data => {
-                yaxisList[2] = data.yaxisList[0];
-                this.props.changeYaxisList({ ...data, yaxisList });
+                const newYaxisList = [...yaxisList];
+
+                newYaxisList[2] = data.yaxisList[0];
+                this.props.changeYaxisList({ ...data, yaxisList: newYaxisList });
               }}
               onRemoveAxis={() => {
-                yaxisList[2] = null;
+                const newYaxisList = [...yaxisList];
+
+                newYaxisList[2] = null;
                 this.props.changeYaxisList({
-                  yaxisList: yaxisList.filter(_ => _),
+                  yaxisList: newYaxisList.filter(_ => _),
                 });
               }}
               onAddAxis={data => {
@@ -357,8 +382,10 @@ let ChartSetting = class ChartSetting extends Component {
               axisControls={axisControls.concat(formulas)}
               allControls={worksheetInfo.columns}
               onChangeCurrentReport={data => {
-                yaxisList[0] = data.yaxisList[0];
-                this.props.changeYaxisList({ ...data, yaxisList });
+                const newYaxisList = [...yaxisList];
+
+                newYaxisList[0] = data.yaxisList[0];
+                this.props.changeYaxisList({ ...data, yaxisList: newYaxisList });
               }}
               onRemoveAxis={() => {
                 if (yaxisList.length === 1) {
@@ -366,9 +393,11 @@ let ChartSetting = class ChartSetting extends Component {
                     yaxisList: [],
                   });
                 } else {
-                  yaxisList[0] = {};
+                  const newYaxisList = [...yaxisList];
+
+                  newYaxisList[0] = {};
                   this.props.changeYaxisList({
-                    yaxisList,
+                    yaxisList: newYaxisList,
                   });
                 }
               }}
@@ -384,13 +413,17 @@ let ChartSetting = class ChartSetting extends Component {
               axisControls={axisControls.concat(formulas)}
               allControls={worksheetInfo.columns}
               onChangeCurrentReport={data => {
-                yaxisList[1] = data.yaxisList[0];
-                this.props.changeYaxisList({ ...data, yaxisList });
+                const newYaxisList = [...yaxisList];
+
+                newYaxisList[1] = data.yaxisList[0];
+                this.props.changeYaxisList({ ...data, yaxisList: newYaxisList });
               }}
               onRemoveAxis={() => {
-                yaxisList[1] = null;
+                const newYaxisList = [...yaxisList];
+
+                newYaxisList[1] = null;
                 this.props.changeYaxisList({
-                  yaxisList: yaxisList.filter(_ => _),
+                  yaxisList: newYaxisList.filter(_ => _),
                 });
               }}
               onAddAxis={data => {
@@ -419,9 +452,28 @@ let ChartSetting = class ChartSetting extends Component {
 
     return (
       <Fragment>
+        {reportType === reportTypes.SankeyChart && (
+          <PivotTableAxis
+            name={x}
+            type="sankey"
+            list={currentReport.sankey?.levels || []}
+            axisList={currentReport.sankey?.levels || []}
+            axisControls={axisControls}
+            allControls={worksheetInfo.columns}
+            disableParticleSizeTypes={[]}
+            onUpdateList={this.props.changeSankeyLevels}
+            onAdd={this.props.addSankeyLevel}
+            onRemove={axis =>
+              this.props.changeSankeyLevels(
+                currentReport.sankey.levels.filter(item => item.controlId !== axis.controlId),
+              )
+            }
+          />
+        )}
         {xAxisVisible && (
           <XAxis
             name={x}
+            projectId={worksheetInfo.projectId}
             disableParticleSizeTypes={filterDisableParticleSizeTypes(xaxes.controlId, disableParticleSizeTypes)}
             currentReport={currentReport}
             onChangeCurrentReport={changeCurrentReport}
@@ -450,6 +502,7 @@ let ChartSetting = class ChartSetting extends Component {
           reportTypes.LineChart,
           reportTypes.DualAxes,
           reportTypes.RadarChart,
+          reportTypes.RoseChart,
           reportTypes.ScatterChart,
           reportTypes.WorldMap,
         ].includes(reportType) && (
@@ -573,10 +626,12 @@ let ChartSetting = class ChartSetting extends Component {
             }}
             changeValueAxis={(data, isRequest) => {
               const current = targetList[index] || {};
-              targetList[index] = { ...current, ...data };
+              const newTargetList = [...targetList];
+
+              newTargetList[index] = { ...current, ...data };
               this.props.changeConfig(
                 {
-                  targetList,
+                  targetList: newTargetList,
                 },
                 isRequest,
               );
@@ -595,15 +650,16 @@ let ChartSetting = class ChartSetting extends Component {
     const { reportType, displaySetup, filter } = currentReport;
     const { x, y } = getAxisText(reportType, displaySetup ? displaySetup.showChartType : null);
     const isPivotTable = reportType === reportTypes.PivotTable;
+    const { panels, valueAxisPanel } = getChartEditorCapabilities(reportType);
     return (
       <div className="chartSetting">
         {isPivotTable ? this.renderPivotTableAxis(x, y) : this.renderChartAxis(x, y)}
-        {[reportTypes.GaugeChart].includes(reportType) && this.renderChartValueAxis()}
-        {[reportTypes.ProgressChart].includes(reportType) && this.renderTargetValueAxis()}
-        {chartType[reportType] && displaySetup && this.renderChartType()}
-        {reportType === reportTypes.FunnelChart && this.renderShape()}
-        {reportType === reportTypes.FunnelChart && this.renderCurvature()}
-        {reportType === reportTypes.FunnelChart && this.renderAccumulate()}
+        {valueAxisPanel === chartValueAxisPanelTypes.GAUGE && this.renderChartValueAxis()}
+        {valueAxisPanel === chartValueAxisPanelTypes.TARGET && this.renderTargetValueAxis()}
+        {hasChartTypeConfig(reportType) && displaySetup && this.renderChartType()}
+        {panels.includes(chartEditorPanelTypes.FUNNEL_SHAPE) && this.renderShape()}
+        {panels.includes(chartEditorPanelTypes.FUNNEL_CURVATURE) && this.renderCurvature()}
+        {panels.includes(chartEditorPanelTypes.FUNNEL_ACCUMULATE) && this.renderAccumulate()}
         <Filter
           filterResigned={false}
           filter={filter}

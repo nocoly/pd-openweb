@@ -127,6 +127,10 @@ const ADVANCED_RESOURCE_CONFIGS = [
     idPrefix: 'print',
   },
 ];
+const IMPORT_TEMPLATE_RESOURCE_CONFIG = {
+  idKey: 'id',
+  idPrefix: 'import-template',
+};
 const BASIC_INFO_SINGLETON_RESOURCE_CONFIGS = [
   { sourceKey: 'switch', id: 'worksheet-switch', getName: () => _l('功能开关') },
 ];
@@ -139,8 +143,8 @@ const EXTENSION_RESOURCE_CONFIGS = [
 
 /**
  * 工作表明细差异口径（GetWorksheetContrastDetail）：
- * 1. 沙盒环境中 mdyJson 是对比基线、currentJson 是当前侧；正式环境中接口字段含义相反，
- *    调用方交换两侧后再生成差异。
+ * 1. mdyJson 是对比包、currentJson 是当前应用；沙盒发布时从基线到当前侧展示，
+ *    查看指定版本或正式环境预览时，调用方交换两侧，展示当前应用到目标版本的变化。
  * 2. 字段只读取顶层 controls，按 controlId 和同一 controlId 的出现次序逐项配对，不扫描 groupFilters，
  *    也不去重。接口若返回重复 controlId，会按原始数据暴露多余的新增/删除，便于发现快照问题。
  * 3. 仅一侧存在判定为新增/删除；两侧都存在时，仅当“设置、样式、事件、说明”任一明确字段变化才判定更新。
@@ -150,7 +154,7 @@ const EXTENSION_RESOURCE_CONFIGS = [
  *    两侧都存在时仅比较 updateTime；
  *    任一侧没有 updateTime 都不回退比较其他字段，因而不判定更新；新增/删除仍按是否存在判断。
  * 6. 功能开关 switch、公开表单 publicForm、公开查询 publicQuery、支付 payment 和开票 invoice
- *    是单例配置：单侧存在判定新增/删除，两侧都存在时比较 updateTime。
+ *    是单例配置：任一侧存在时，动作和文案统一展示为更新，不比较 updateTime。
  */
 const getSides = (detail, options) => {
   const mdy = safeParse(detail?.mdyJson);
@@ -335,29 +339,91 @@ const getTimestampResourceRows = (before = {}, after = {}, config) => {
     .filter(Boolean);
 };
 
-/** 将顶层单例配置转换为差异行。 */
+/** 将顶层单例配置转换为差异行，任一侧存在即展示为更新。 */
 const getSingletonResourceRows = (before = {}, after = {}, config) => {
   const beforeResource = before[config.sourceKey];
   const afterResource = after[config.sourceKey];
-  const action = getPairAction({ before: beforeResource, after: afterResource });
 
   if (!beforeResource && !afterResource) return [];
-  if (action === CHANGE_STATUS.UPDATED && !isNamedResourceChanged(beforeResource, afterResource)) return [];
 
   return [
     {
       id: config.id,
       itemName: config.getName(),
-      action,
-      content: [action],
+      action: CHANGE_STATUS.UPDATED,
+      content: [CHANGE_STATUS.UPDATED],
     },
   ];
 };
 
+/** 解析导入模板快照；空字符串表示该侧工作表不存在，其他无效值不参与比较，避免误报批量删除。 */
+const parseImportTemplateConfig = value => {
+  if (value === '') {
+    return { valid: true, config: { onlyTemplateImport: false, templates: [] } };
+  }
+
+  const config = safeParse(value);
+  if (!Array.isArray(config?.templates)) return { valid: false };
+
+  return {
+    valid: true,
+    config: {
+      ...config,
+      onlyTemplateImport: !!config.onlyTemplateImport,
+    },
+  };
+};
+
+/** 比较导入模板完整配置；接口不返回 updateTime，因此按模板 ID 配对后比较配置快照。 */
+const getImportTemplateRows = (contrast, options) => {
+  if (!contrast || typeof contrast !== 'object' || Array.isArray(contrast)) return [];
+
+  const mdy = parseImportTemplateConfig(contrast.mdyJson);
+  const current = parseImportTemplateConfig(contrast.currentJson);
+  if (!mdy.valid || !current.valid) return [];
+
+  const { before, after } = getContrastSides(mdy.config, current.config, options);
+  const rows = [];
+
+  if (before.onlyTemplateImport !== after.onlyTemplateImport) {
+    rows.push({
+      id: 'import-template-only-mode',
+      itemName: _l('仅允许模板导入'),
+      action: CHANGE_STATUS.UPDATED,
+      content: [
+        formatChangedValue(
+          before.onlyTemplateImport ? _l('开启') : _l('关闭'),
+          after.onlyTemplateImport ? _l('开启') : _l('关闭'),
+        ),
+      ],
+    });
+  }
+
+  return rows.concat(
+    createPairsByOccurrence(before.templates, after.templates, IMPORT_TEMPLATE_RESOURCE_CONFIG.idKey)
+      .map(pair => {
+        const action = getPairAction(pair);
+
+        if (action === CHANGE_STATUS.UPDATED && isEqual(pair.before, pair.after)) return null;
+
+        const beforeName = pair.before?.name;
+        const afterName = pair.after?.name;
+
+        return {
+          id: `${IMPORT_TEMPLATE_RESOURCE_CONFIG.idPrefix}-${pair.id}-${pair.occurrence}`,
+          itemName: afterName || beforeName || '',
+          action,
+          content: [action],
+        };
+      })
+      .filter(Boolean),
+  );
+};
+
 /**
  * 工作表明细统一入口：只读取快照顶层 controls、views、worksheetRowIndexs、rules、btns、prints、
- * switch、publicForm、publicQuery、payment 和 invoice，不递归扫描规则中的 groupFilters，
- * 也不在此处处理名称和图标摘要。
+ * switch、publicForm、publicQuery、payment、invoice 和独立的导入模板对比快照，不递归扫描规则中的
+ * groupFilters，也不在此处处理名称和图标摘要。
  */
 export const normalizeWorksheetContrastDetail = (detail, options) => {
   if (!detail) return {};
@@ -371,6 +437,7 @@ export const normalizeWorksheetContrastDetail = (detail, options) => {
     advancedSettings: [
       ...getTimestampResourceRows(before, after, INDEX_RESOURCE_CONFIG),
       ...ADVANCED_RESOURCE_CONFIGS.flatMap(config => getTimestampResourceRows(before, after, config)),
+      ...getImportTemplateRows(detail.importTemplateContrast, options),
     ],
     extensions: EXTENSION_RESOURCE_CONFIGS.flatMap(config => getSingletonResourceRows(before, after, config)),
   };

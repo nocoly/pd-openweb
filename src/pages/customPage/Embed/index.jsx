@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { LoadDiv } from 'ming-ui';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementApi from 'src/api/appManagement';
 import homeAppApi from 'src/api/homeApp';
 import preall from 'src/common/entries/preall';
@@ -9,6 +10,11 @@ import UnusualContent from 'src/components/UnusualContent';
 import CustomPageContent from 'src/pages/customPage/pageContent';
 import MobileCustomPage from 'src/pages/Mobile/CustomPage';
 import { changeAppColor } from 'src/pages/PageHeader/redux/action';
+import { useWorkflowPushRecordModal } from 'src/pages/workflow/socket/useWorkflowPushRecordModal';
+import {
+  useImportErrorModal,
+  useWorkflowResultModal,
+} from 'src/pages/worksheet/components/socket/useWorksheetNoticeModals';
 import store from 'src/redux/configureStore';
 import socketInit from 'src/socket';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
@@ -57,7 +63,14 @@ export default class EmbedPage extends Component {
       .catch(() => {
         location.href = pathCompletion('/login');
       });
-    socketInit();
+    this.cleanupWorksheetNotices = socketInit({
+      openWorkflowPushRecordModal: this.props.openWorkflowPushRecordModal,
+      openImportErrorModal: this.props.openImportErrorModal,
+      openWorkflowResultModal: this.props.openWorkflowResultModal,
+    });
+  }
+  componentWillUnmount() {
+    this.cleanupWorksheetNotices?.();
   }
   renderPage() {
     const { status } = this.state;
@@ -78,11 +91,25 @@ export default class EmbedPage extends Component {
   }
   render() {
     const { loading } = this.state;
-    return <Provider store={store}>{loading ? <LoadDiv /> : this.renderPage()}</Provider>;
+    return loading ? <LoadDiv /> : this.renderPage();
   }
 }
 
-const Comp = preall(EmbedPage);
+const EmbedPageWithOpeners = withOpeners(EmbedPage, {
+  openImportErrorModal: useImportErrorModal,
+  openWorkflowResultModal: useWorkflowResultModal,
+  openWorkflowPushRecordModal: useWorkflowPushRecordModal,
+});
+
+function EmbedPageWithProvider(props) {
+  return (
+    <Provider store={store}>
+      <EmbedPageWithOpeners {...props} />
+    </Provider>
+  );
+}
+
+const Comp = preall(EmbedPageWithProvider);
 const root = createRoot(document.getElementById('app'));
 
 root.render(<Comp />);

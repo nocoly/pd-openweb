@@ -28,7 +28,7 @@ export default class MeasureAxis extends Component {
             />
           </div>
         </div>
-        <div className="mBottom16 flexRow valignWrapper maxWrapper">
+        <div className="flexRow valignWrapper maxWrapper">
           <div className="mRight8">{_l('最大值')}</div>
           <div className="flex">
             <Input

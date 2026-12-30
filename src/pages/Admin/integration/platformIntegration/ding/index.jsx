@@ -3,9 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, MdLink, Support } from 'ming-ui';
 import { Button, Input, Radio, Switch, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import Ajax from 'src/api/workWeiXin';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import CancelIntegration from '../components/CancelIntegration';
+import { useClearIntegrationDialog } from '../components/ClearISaventergrationModal';
 import EnabledWebProxy from '../components/EnabledWebProxy';
 import EnableScanLogin from '../components/EnableScanLogin';
 import IntegrationSetPassword from '../components/IntegrationSetPassword';
@@ -25,7 +27,7 @@ const TABS = [
   { key: 'other', label: _l('其他') },
 ];
 
-export default class Ding extends React.Component {
+class Ding extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -302,6 +304,7 @@ export default class Ding extends React.Component {
                       checkClearIntergrationData({
                         projectId: this.props.projectId,
                         onSave: this.editInfo,
+                        openClearIntegrationDialog: this.props.openClearIntegrationDialog,
                       });
                     }}
                   >
@@ -569,6 +572,7 @@ export default class Ding extends React.Component {
                 {optionTypes.map(item => {
                   return (
                     <Radio
+                      key={item.key}
                       className="mTop20"
                       disabled={this.state.isCloseDing}
                       checked={this.state.intergrationClientWorkingPattern === item.key}
@@ -642,3 +646,5 @@ export default class Ding extends React.Component {
     );
   }
 }
+
+export default withOpeners(Ding, { openClearIntegrationDialog: useClearIntegrationDialog });

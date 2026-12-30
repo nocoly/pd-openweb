@@ -1,4 +1,5 @@
 import _ from 'lodash';
+import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 
 export const NUM_5_SETTINGS = {
   max: 5,
@@ -81,6 +82,80 @@ export const getColor = (data = {}) => {
 /** 按历史评分类型返回五级或十级默认设置。 */
 export const getDefaultData = data => {
   return data.enumDefault === 2 ? NUM_10_SETTINGS : NUM_5_SETTINGS;
+};
+
+/** 将评分字段配置转换为展示数据，由业务调用方决定文字显隐和交互方式。 */
+export const getScoreDisplayConfig = (data, score = 0, { fallbackText = score } = {}) => {
+  const control = data || {};
+  const advancedSetting = getAdvanceSetting(control);
+  const isOldData = !advancedSetting.itemicon;
+  const { max, itemicon, showvalue, itemcolor } = isOldData ? getDefaultData(control) : advancedSetting;
+  const colors = safeParse(itemcolor || '{}');
+  const itemnames = getAdvanceSetting(control, 'itemnames');
+  const text = _.get(itemnames, [score - 1, 'value']) || fallbackText;
+  const count = Math.max(0, parseInt(max, 10) || 0);
+  const getColor = value =>
+    (colors?.type === 1 ? colors.color : _.get(colors, ['colors', value - 1, 'value'])) ||
+    safeParse(NUM_5_SETTINGS.itemcolor).color;
+
+  return {
+    count,
+    icon: itemicon,
+    foregroundColor: getColor(score),
+    hover: getColor,
+    ...(Array.isArray(itemnames) && itemnames.length > 0
+      ? {
+          customTooltips: Array.from({ length: count }, (item, index) =>
+            String(_.get(itemnames, [index, 'value']) || index + 1),
+          ),
+        }
+      : {}),
+    text,
+    showText: (showvalue === '1' || isOldData) && !!text,
+  };
+};
+
+const getScoreTileLabels = () => [
+  _l('一级'),
+  _l('二级'),
+  _l('三级'),
+  _l('四级'),
+  _l('五级'),
+  _l('六级'),
+  _l('七级'),
+  _l('八级'),
+  _l('九级'),
+  _l('十级'),
+];
+
+/** 生成等级项；默认数字文案，平铺使用中文级别文案，自定义名称始终优先。 */
+export const getScoreItems = (data = {}, displayType = 'dropdown') => {
+  const advancedSetting = data.advancedSetting || {};
+  const defaultSetting = getDefaultData(data);
+  const setting = advancedSetting.itemicon ? { ...defaultSetting, ...advancedSetting } : defaultSetting;
+  const max = Number(setting.max);
+  const itemNames = safeParse(advancedSetting.itemnames, 'array');
+  const itemColor = safeParse(setting.itemcolor);
+  const tileLabels = displayType === 'tile' ? getScoreTileLabels() : [];
+
+  return Array.from({ length: max }).map((item, index) => {
+    const score = index + 1;
+    const customName = _.find(itemNames, name => String(name.key) === String(score));
+
+    return {
+      key: String(score),
+      score,
+      text: _.get(customName, 'value') || tileLabels[index] || _l('%0 级', score),
+      icon: setting.itemicon,
+      color:
+        itemColor.type === 1
+          ? itemColor.color
+          : _.get(
+              _.find(itemColor.colors, color => String(color.key) === String(score)),
+              'value',
+            ),
+    };
+  });
 };
 
 /** 评分控件支持的图标及其默认颜色配置。 */

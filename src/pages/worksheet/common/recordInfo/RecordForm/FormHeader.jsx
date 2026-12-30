@@ -10,10 +10,20 @@ import { controlState } from 'src/utils/domain/control/state';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { RECORD_INFO_FROM } from 'src/utils/domain/worksheet/constants';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { isPublicLink } from 'src/utils/platform/runtime/shareState';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { getTranslateInfo } from 'src/utils/services/app';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { updateRecordOwner } from '../crtl';
+
+/**
+ * 记录详情中是否展示工作表名称，表单头部入口与滚动后的吸顶标题栏共用，避免一处隐藏、一处仍露出。
+ * - 外部分享（各类公开链接）不展示
+ * - 审批记录的 roleType 为 0 时，以严格鉴权的工作表权限补充判断
+ */
+export const getWorksheetNameVisible = (roleType, hasWorksheetAccess = false) =>
+  !isPublicLink() && (roleType !== 0 || hasWorksheetAccess === true);
 
 export default function FormHeader(props) {
   const {
@@ -29,7 +39,8 @@ export default function FormHeader(props) {
     from,
     isRecordLock,
   } = props;
-  const { worksheetId, recordId, recordTitle, isSmall, editLockedUser } = recordbase;
+  const { worksheetId, recordId, recordTitle, isSmall, editLockedUser, relationMaster, workflowRelationOwnerEditable } =
+    recordbase;
   const {
     allowEdit,
     projectId,
@@ -42,6 +53,8 @@ export default function FormHeader(props) {
     formData,
     appId,
     entityName,
+    roleType,
+    hasWorksheetAccess,
   } = recordinfo;
   const isPublicShare =
     _.get(window, 'shareState.isPublicRecord') ||
@@ -58,6 +71,7 @@ export default function FormHeader(props) {
     () =>
       ownerControl &&
       allowEdit &&
+      workflowRelationOwnerEditable !== false &&
       controlState(ownerControl).editable &&
       !isLock &&
       !isRecordLock &&
@@ -65,19 +79,29 @@ export default function FormHeader(props) {
       from !== RECORD_INFO_FROM.DRAFT &&
       !window.isPublicApp &&
       !editLockedUser,
-    [allowEdit, editLockedUser, from, isLock, isRecordLock, ownerControl, recordinfo.isLock],
+    [
+      allowEdit,
+      editLockedUser,
+      from,
+      isLock,
+      isRecordLock,
+      ownerControl,
+      recordinfo.isLock,
+      workflowRelationOwnerEditable,
+    ],
   );
   const handleOwnerSelect = useCallback(
     async users => {
       const accountId = _.get(users, '0.accountId');
 
-      if (!accountId) return;
+      if (!accountId || !ownerEditable) return;
 
       try {
         const { account, record } = await updateRecordOwner({
           worksheetId,
           recordId,
           accountId: accountId === 'user-self' ? _.get(md, ['global', 'Account', 'accountId']) : accountId,
+          relationMaster: workflowRelationOwnerEditable ? relationMaster : undefined,
         });
         updateRecordDialogOwner(account, record);
         alert(_l('修改成功'));
@@ -91,7 +115,15 @@ export default function FormHeader(props) {
         alertIfNotUnauthorized(err, _l('修改失败'), 2);
       }
     },
-    [entityName, recordId, updateRecordDialogOwner, worksheetId],
+    [
+      entityName,
+      ownerEditable,
+      recordId,
+      relationMaster,
+      updateRecordDialogOwner,
+      workflowRelationOwnerEditable,
+      worksheetId,
+    ],
   );
   const ownerContent = (
     <span className={cx('ownerBlock', { disabled: !ownerEditable, Hand: ownerEditable })}>
@@ -109,7 +141,9 @@ export default function FormHeader(props) {
         />
       </span>
       <span className="textPrimary mLeft4">{ownerAccount.fullname}</span>
-      <i className="icon icon-arrow-down Hand Font12 textSecondary mLeft4"></i>
+      {(workflowRelationOwnerEditable === undefined || ownerEditable) && (
+        <i className="icon icon-arrow-down Hand Font12 textSecondary mLeft4"></i>
+      )}
     </span>
   );
 
@@ -119,27 +153,35 @@ export default function FormHeader(props) {
     isOpenLogs = false;
   }
 
+  const showWorksheetEntry = getWorksheetNameVisible(roleType, hasWorksheetAccess);
+  const canOpenWorksheet = !window.isPublicApp && !md.global.Account.isPortal;
+  const showLastLog = !!createTime && isOpenLogs;
+
   return (
     <div className={cx('recordInfoFormHeader textTertiary', { isSmall })}>
-      {!isPublicShare && !hideFormHeader && (
-        <div className="worksheetNameCon mTop12">
-          {!(window.isPublicApp || md.global.Account.isPortal) ? (
-            <a
-              className="worksheetName textTertiary InlineBlock"
-              target="_blank"
-              href={pathCompletion(`/worksheet/${worksheetId}`)}
-            >
-              {getTranslateInfo(appId, null, worksheetId).name || worksheetName}
-            </a>
-          ) : (
-            <span className="worksheetName textTertiary InlineBlock">
-              {getTranslateInfo(appId, null, worksheetId).name || worksheetName}
-            </span>
-          )}
+      {!isPublicShare && !hideFormHeader && (showWorksheetEntry || showLastLog || showOwner) && (
+        <div className={cx('worksheetNameCon mTop12', { noWorksheetEntry: !showWorksheetEntry })}>
+          {showWorksheetEntry &&
+            (canOpenWorksheet ? (
+              <a
+                className="worksheetName textTertiary InlineBlock"
+                target="_blank"
+                href={pathCompletion(`/worksheet/${worksheetId}`)}
+              >
+                {getTranslateInfo(appId, null, worksheetId).name || worksheetName}
+              </a>
+            ) : (
+              <span className="worksheetName textTertiary InlineBlock">
+                {getTranslateInfo(appId, null, worksheetId).name || worksheetName}
+              </span>
+            ))}
           <div className="right">
-            {createTime && isOpenLogs && (
+            {showLastLog && (
               <span className="lastLog InlineBlock Font12 textTertiary">
-                {createTimeSpan(dateConvertToUserZone(createTime === updateTime ? createTime : updateTime))}
+                {formatProjectTimeSpan(
+                  dateConvertToUserZone(createTime === updateTime ? createTime : updateTime),
+                  projectId,
+                )}
                 &nbsp;
                 <span
                   className="userName ellipsis"

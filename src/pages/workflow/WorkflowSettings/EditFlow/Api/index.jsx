@@ -1,5 +1,6 @@
 import React, { Component } from 'react';
 import cx from 'classnames';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { CreateNode, NodeOperate } from '../components';
 
@@ -42,10 +43,12 @@ export default class Api extends Component {
           <span className="textSecondary">{_l('调用API')}：</span>
           {item.appName}
         </div>
-        <i
-          className="mLeft5 icon-task-new-detail Font12 colorPrimary hoverColorPrimaryDark"
-          onMouseDown={this.openApi}
-        />
+        {!isSandboxEnvironment() && (
+          <i
+            className="mLeft5 icon-task-new-detail Font12 colorPrimary hoverColorPrimaryDark"
+            onMouseDown={this.openApi}
+          />
+        )}
         <div className="flex" />
       </div>
     );

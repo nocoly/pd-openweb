@@ -54,7 +54,7 @@ export default function TableSet(props) {
             ? _.get(view, `advancedSetting.${o.key}`) === '1'
             : _.get(view, `advancedSetting.${o.key}`) !== '0';
           return (
-            <div className="flexRow">
+            <div key={o.key} className="flexRow">
               <div className="flex flexRow alignItemsCenter viewConfigSwitchRow">
                 <Switch size="mini" checked={show} onChange={() => handleChange({ [o.key]: show ? '0' : '1' })} />
                 <div className="InlineBlock Normal mLeft12">{o.txt}</div>

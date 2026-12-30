@@ -4,7 +4,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, VerifyPasswordInput } from 'ming-ui';
 import { Checkbox, Modal, Select, Tooltip } from 'ming-ui/antd-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
 import 'src/pages/integration/dataIntegration/TaskCon/TaskCanvas/style.less';
 import { getIconByType } from 'src/utils/domain/control/metadata';
 
@@ -17,6 +17,7 @@ const Wrap = styled.div`
 `;
 
 export default function PublishSetDialog(props) {
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
   const { onClose, onOk } = props;
   const [{ value, writeMode, isCleanDestTableData, password, fieldForIdentifyDuplicate, loading }, setState] =
     useSetState({
@@ -49,7 +50,7 @@ export default function PublishSetDialog(props) {
       okText={loading ? _l('更新发布...') : _l('更新发布')}
       onOk={() => {
         isCleanDestTableData
-          ? verifyPassword({
+          ? openVerifyPassword({
               password,
               customActionName: 'checkAccount',
               success: () => {
@@ -71,6 +72,7 @@ export default function PublishSetDialog(props) {
         onClose();
       }}
     >
+      {verifyPasswordHolder}
       <Wrap>
         <p className="textSecondary">{_l('此操作会重新同步全量数据')}</p>
         <h5 className="Bold mTop32 Font14">{_l('识别重复数据')}</h5>
@@ -80,7 +82,11 @@ export default function PublishSetDialog(props) {
           <Select
             allowClear
             className="controlDrop mTop10"
+            style={{ maxWidth: '100%' }}
+            popupMatchSelectWidth={false}
+            popupAlign={{ overflow: { adjustX: true, adjustY: true, shiftX: true } }}
             classNames={{ popup: { root: 'dropWorksheetIntegration' } }}
+            styles={{ popup: { root: { minWidth: 0, maxWidth: 'calc(100vw - 16px)' }, list: { maxWidth: 300 } } }}
             options={controlOptions}
             labelRender={() => {
               const info = props.controls.find(o => o.id === value) || {};

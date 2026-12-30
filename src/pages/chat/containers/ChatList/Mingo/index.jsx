@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useRef, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
@@ -6,6 +6,15 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Tooltip } from 'ming-ui/antd-components';
+import {
+  dismissMingoTaskActivity,
+  getMingoTaskActivity,
+  setMingoPanelVisible,
+  useMingoActivity,
+  useMingoTaskActivity,
+} from 'src/components/Agent/host';
+import ExecutionNavigation from 'src/components/Agent/host/ExecutionNavigation';
+import { MINGO_TASK_TYPE } from 'src/components/Mingo/ChatBot/enum';
 import { canShowMingoEntry } from 'src/components/Mingo/permission';
 import * as actions from 'src/pages/chat/redux/actions';
 import { emitter } from 'src/utils/platform/browser/dom';
@@ -15,6 +24,8 @@ import buildTipImg from './images/mingo-build-tip.svg';
 import mingoClick from './images/mingo-click.gif';
 import mingoDefault from './images/mingo-default.png';
 import mingoHover from './images/mingo-hover.gif';
+import mingoWriting from './images/mingo-writing.gif';
+import TaskActivityCard from './TaskActivityCard';
 
 const Wrap = styled.div`
   height: 70px;
@@ -40,6 +51,11 @@ const Mingo = props => {
   const { mingoVisible } = toolbarConfig;
   const { isOpenMingoAI } = toolbarConfig;
 
+  // 后台活动：面板收起期间任务运行中 → 图标换成执行中动图；任务结束 → 恢复静态图标并弹出完成气泡（展开面板即清除）
+  const activity = useMingoActivity();
+  const backgroundRunning = !mingoVisible && activity.running;
+  const task = useMingoTaskActivity();
+  const showTaskCard = isOpenMingoAI && canShowMingoEntry() && !mingoVisible && !!task;
   const [hoverNow, setHoverNow] = useState(null);
   const [clickNow, setClickNow] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -73,8 +89,9 @@ const Mingo = props => {
         favoriteVisible: false,
         userDrawerVisible: false,
         settingDrawerVisible: false,
+        backendJobsVisible: false,
       });
-      localStorage.setItem('toolBarOpenType', 'mingo');
+      safeLocalStorageSetItem('toolBarOpenType', 'mingo');
       if (isPlaying) return;
       setClickNow(Date.now());
       setIsPlaying(true);
@@ -86,18 +103,27 @@ const Mingo = props => {
     }
   };
 
-  const handleForcedSetMingoVisible = ({ mingoVisible = true } = {}) => {
-    if (mingoVisible && md.global.SysSettings.hideAIBasicFun) return;
+  const handleForcedSetMingoVisible = useCallback(
+    ({ mingoVisible = true, mingoWindowed } = {}) => {
+      if (mingoVisible && md.global.SysSettings.hideAIBasicFun) return;
 
-    setToolbarConfig({
-      mingoVisible,
-      mingoFixing: true,
-    });
-  };
+      setToolbarConfig({
+        mingoVisible,
+        mingoFixing: true,
+        ...(typeof mingoWindowed === 'boolean' ? { mingoWindowed } : {}),
+        ...(mingoVisible ? { backendJobsVisible: false } : {}),
+      });
+    },
+    [setToolbarConfig],
+  );
 
   const getLogo = () => {
     if (aiBrandLogoUrl) {
       return aiBrandLogoUrl;
+    }
+
+    if (backgroundRunning) {
+      return mingoWriting;
     }
 
     if (clickNow || isPlaying) {
@@ -164,21 +190,47 @@ const Mingo = props => {
     return () => clearTimeout(timer);
   }, [showBuildTip]);
 
+  // 告知运行时面板是否可见：收起期间结束的任务才提示结果，展开即视为已查看
+  useEffect(() => {
+    setMingoPanelVisible(!!mingoVisible);
+  }, [mingoVisible]);
+
+  const handleOpenTask = () => {
+    const currentTask = getMingoTaskActivity();
+
+    if (
+      !currentTask ||
+      currentTask.scopeKey !== task.scopeKey ||
+      currentTask.sessionId !== task.sessionId ||
+      currentTask.runId !== task.runId
+    ) {
+      return;
+    }
+
+    window.mingoPendingStartTask = {
+      type: task.scopeKey === 'help' ? MINGO_TASK_TYPE.MINGDAO_HELP_CHAT : MINGO_TASK_TYPE.CREATE_APP_ASSIGNMENT,
+      drawerSessionScope: task.scopeKey.startsWith('drawer:') ? task.scopeKey.slice('drawer:'.length) : undefined,
+    };
+    emitter.emit('SET_MINGO_VISIBLE', { mingoVisible: true });
+    dismissBuildTip();
+  };
+
   useEffect(() => {
     emitter.on('SET_MINGO_VISIBLE', handleForcedSetMingoVisible);
     return () => {
       emitter.off('SET_MINGO_VISIBLE', handleForcedSetMingoVisible);
     };
-  }, []);
+  }, [handleForcedSetMingoVisible]);
 
   return (
     <Fragment>
+      <ExecutionNavigation />
       {isOpenMingoAI &&
         (mingoVisible ? (
           Content
         ) : (
           <Tooltip
-            title={aiBrandName || _l('AI助手')}
+            title={backgroundRunning ? _l('Mingo 正在后台执行任务中，点击查看详情') : aiBrandName || _l('AI助手')}
             shortcut="M"
             placement="left"
             align={{ offset: [3, 0] }}
@@ -187,7 +239,17 @@ const Mingo = props => {
             {Content}
           </Tooltip>
         ))}
+      {showTaskCard &&
+        createPortal(
+          <TaskActivityCard
+            task={task}
+            onOpen={handleOpenTask}
+            onDismiss={options => dismissMingoTaskActivity(task.sessionId, { ...options, runId: task.runId })}
+          />,
+          document.body,
+        )}
       {showBuildTip &&
+        !showTaskCard &&
         buildTipPos &&
         createPortal(
           <img

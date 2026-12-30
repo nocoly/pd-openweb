@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Popover } from 'ming-ui/antd-components';
 import UserController from 'src/api/user';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { controlState } from 'src/utils/domain/control/state';
 import { WIDGET_VALUE_ID } from 'src/utils/domain/control/value';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -116,6 +117,10 @@ export default function QuickOperate(props) {
       filterOptions = filterOptions.filter(f => !_.includes(['move', 'add'], f.value));
     }
 
+    if (isSandboxEnvironment()) {
+      filterOptions = filterOptions.filter(f => f.value !== 'chat');
+    }
+
     return filterOptions;
   };
 
@@ -198,7 +203,7 @@ export default function QuickOperate(props) {
 
   const renderItem = item => {
     return (
-      <Fragment>
+      <Fragment key={`${item.value}:${item.controlId || ''}`}>
         {item.value === 'chat' && <div className="showLine"></div>}
         <Popover
           arrow={true}

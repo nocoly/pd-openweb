@@ -3,7 +3,7 @@ import { useSetState } from 'react-use';
 import cx from 'classnames';
 import styled from 'styled-components';
 import { Support } from 'ming-ui';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import RegisterController from 'src/api/register';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { mdAppResponse } from 'src/utils/services/project';
@@ -14,6 +14,7 @@ const Wrap = styled.div`
 `;
 
 export default function (props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const { onChange = () => {}, regcode = '' } = props;
   const [{ loading, warnTxt, focusDiv }, setState] = useSetState({
     loading: false,
@@ -155,7 +156,7 @@ export default function (props) {
     };
 
     if (isFrequentLoginError) {
-      new captcha(callback);
+      openCaptcha({ callback });
     } else {
       callback();
     }
@@ -195,6 +196,7 @@ export default function (props) {
       >
         {loading ? _l('加入...') : _l('加入')}
       </span>
+      {captchaHolder}
     </Wrap>
   );
 }

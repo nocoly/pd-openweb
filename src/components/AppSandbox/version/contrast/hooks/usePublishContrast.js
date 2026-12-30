@@ -44,7 +44,7 @@ export default function usePublishContrast({ appId, versionId, enabled }) {
           requestKey,
           data: normalizePublishContrast(response, {
             isRelease: !versionId,
-            reverse: !isSandboxEnvironment(),
+            reverse: Boolean(versionId) || !isSandboxEnvironment(),
           }),
           error: null,
         });

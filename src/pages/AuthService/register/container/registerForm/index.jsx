@@ -4,11 +4,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import appManagementController from 'src/api/appManagement';
 import AccountInfo from 'src/pages/AuthService/components/AccountInfo.jsx';
 import { InviteFromType } from 'src/pages/AuthService/config.js';
-import { registerAction } from 'src/pages/AuthService/register/util.js';
+import { getRegistrationRoute, registerAction } from 'src/pages/AuthService/register/util.js';
 import { getAccountTypes, hasCaptcha, isTel, validation } from 'src/pages/AuthService/util.js';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { htmlDecodeReg } from 'src/utils/core/string';
@@ -21,6 +21,7 @@ const CHECKBOX_LABEL_STYLES = {
 
 // 'privacyText'  注册 需要勾选 使用条款 与 隐私条款
 export default function (props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const {
     onChange = () => {},
     warnList = [],
@@ -35,12 +36,14 @@ export default function (props) {
     dialCode,
     emailOrTel,
     loading,
+    registrationTracking,
   } = props;
 
   const cache = useRef({});
 
   const [keys, setKeys] = useState([]);
   const type = isLink ? (loginForAdd ? 'login' : 'invite') : 'register';
+  const registrationRoute = getRegistrationRoute();
 
   const [{ itiType, loadProjectName, projectNameLang }, setState] = useSetState({
     itiType: getAccountTypes(),
@@ -51,13 +54,13 @@ export default function (props) {
   useEffect(() => {
     setKeys([
       ...(isLink
-        ? loginForAdd || location.pathname.indexOf('join') >= 0 //定向邀请已存在手机号和邮箱不需要验证
+        ? loginForAdd || registrationRoute === 'join' //定向邀请已存在手机号和邮箱不需要验证
           ? [getAccountTypes(true), !loginForAdd ? 'setPassword' : 'password']
-          : [getAccountTypes(location.href.indexOf('linkInvite') < 0), 'code', 'setPassword']
+          : [getAccountTypes(registrationRoute !== 'linkinvite'), 'code', 'setPassword']
         : [itiType, 'code', 'setPassword']),
       isLink && loginForAdd ? '' : 'privacy',
     ]);
-  }, [isLink, loginForAdd, itiType]);
+  }, [isLink, loginForAdd, itiType, registrationRoute]);
 
   useKey('Enter', () => {
     if (!hasCaptcha()) {
@@ -105,11 +108,12 @@ export default function (props) {
         info: props,
         onChange: onChange,
         callback: callback,
+        registrationTracking,
       });
     };
 
     if (isFrequentLoginError) {
-      new captcha(callback);
+      openCaptcha({ callback });
     } else {
       callback();
     }
@@ -138,6 +142,7 @@ export default function (props) {
     let isV = await validationData.isRight;
 
     if (isV) {
+      registrationTracking?.selectMethod(isTel(emailOrTel) ? 'phone' : 'email');
       registerAction({
         info: _.pick(props, [
           'emailOrTel',
@@ -153,7 +158,10 @@ export default function (props) {
         ]),
         onChange: onChange,
         callback: () => onChange({ step: 'registerName' }),
+        registrationTracking,
       });
+    } else {
+      registrationTracking?.error('create_account', 'validation_failed');
     }
   };
 
@@ -238,7 +246,16 @@ export default function (props) {
         </div>
       )}
       {unionId && state && tpType && <AccountInfo />}
-      <div className="mBottom20">
+      <div
+        className="mBottom20"
+        onInputCapture={
+          registrationTracking
+            ? event => {
+                if (event.target.tagName === 'INPUT' && event.target.value) registrationTracking.start();
+              }
+            : undefined
+        }
+      >
         <Form {...props} type={type} keys={keys} />
       </div>
       {isTel(emailOrTel) && dialCode !== '+86' && keys.includes('code') && (
@@ -341,6 +358,7 @@ export default function (props) {
           {createAccountLoading && '...'}
         </span>
       </React.Fragment>
+      {captchaHolder}
     </React.Fragment>
   );
 }

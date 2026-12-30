@@ -5,7 +5,8 @@ import cx from 'classnames';
 import moment from 'moment';
 import { LoadDiv, RichText, VerifyPasswordInput } from 'ming-ui';
 import { Button, Checkbox } from 'ming-ui/antd-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import accountAjax from 'src/api/account';
 import preall from 'src/common/entries/preall';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
@@ -25,7 +26,7 @@ const getActionMsg = () => ({
   4: _l('账号已申请注销！'),
   5: _l('state过期或错误！'),
 });
-export default class Cancellation extends Component {
+class Cancellation extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -83,7 +84,7 @@ export default class Cancellation extends Component {
     const { password = '' } = this.state;
     const _this = this;
 
-    verifyPassword({
+    this.props.openVerifyPassword({
       password: password.trim(),
       success: () => {
         _this.setState({ step: 2 });
@@ -558,6 +559,8 @@ export default class Cancellation extends Component {
     );
   }
 }
+
+export default withOpeners(Cancellation, { openVerifyPassword: useVerifyPassword });
 
 const Comp = preall(Cancellation, { allowNotLogin: true });
 const root = createRoot(document.getElementById('app'));

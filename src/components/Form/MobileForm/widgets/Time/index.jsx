@@ -1,73 +1,44 @@
-import React, { Fragment, memo, useEffect, useState } from 'react';
+import React, { memo, useState } from 'react';
 import cx from 'classnames';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import { Icon, MobileDatePicker } from 'ming-ui';
-import { getDynamicValue } from '../../../core/formUtils';
+import { Icon } from 'ming-ui';
+import { DatePicker } from 'ming-ui/antd-mobile-components';
+import { getDynamicBoundaryValue, isInvalidDateTimeValue } from '../../tools/dateTimePicker';
+
+const formatValueToMoment = (value, format) => {
+  if (!value || isInvalidDateTimeValue(value)) return null;
+
+  if (moment.isMoment(value)) return value.clone();
+  if (value instanceof Date) return moment(value);
+
+  const dateValue = moment(
+    value,
+    [moment.ISO_8601, 'YYYY-MM-DD HH:mm:ss', 'YYYY-MM-DD HH:mm', 'YYYY-MM-DD', format],
+    true,
+  );
+  return dateValue.isValid() ? dateValue : moment(value, format);
+};
 
 const Time = props => {
   const { value, controlName, formData, masterData, formDisabled, disabled, advancedSetting = {}, unit } = props;
-  const timeInterval = parseInt(advancedSetting.timeinterval || '1');
-  const currentMinute = moment().minute();
-  const defaultValue =
-    timeInterval === 1 ? new Date() : moment().minute(currentMinute - (currentMinute % timeInterval));
+  const defaultValue = new Date();
   const formatMode = unit === '6' ? 'HH:mm:ss' : 'HH:mm';
   const [showTimePicker, setShowTimePicker] = useState(false);
-  const [currentValue, setCurrentValue] = useState('');
-  const [minDate, setMinDate] = useState(null);
-  const [maxDate, setMaxDate] = useState(null);
+  const currentValue = formatValueToMoment(value, formatMode);
+  const minDate = getDynamicBoundaryValue({ source: advancedSetting.min, formData, masterData, control: props });
+  const maxDate = getDynamicBoundaryValue({ source: advancedSetting.max, formData, masterData, control: props });
 
-  const onChange = value => {
-    const mode = unit === '6' ? 'HH:mm:ss' : 'HH:mm';
-
-    if (value) {
-      value = moment(moment(value).format('HH:mm:ss'), mode).format('HH:mm:ss');
+  const handleChange = nextValue => {
+    if (nextValue) {
+      nextValue = moment(moment(nextValue).format('HH:mm:ss'), formatMode).format('HH:mm:ss');
     }
 
-    props.onChange(value);
+    props.onChange(nextValue);
   };
-
-  const formatValueToMoment = value => {
-    const mode = unit === '6' ? 'HH:mm:ss' : 'HH:mm';
-    return value ? (moment(value).year() ? moment(value) : moment(value, mode)) : '';
-  };
-
-  useEffect(() => {
-    let _value = value;
-
-    if (/^\d+$/.test(String(_value)) && String(_value).length < 5) {
-      _value = '';
-    }
-
-    setCurrentValue(formatValueToMoment(_value));
-  }, [value]);
-
-  useEffect(() => {
-    if (advancedSetting.min) {
-      setMinDate(
-        getDynamicValue(
-          formData,
-          Object.assign({}, props, { advancedSetting: { defsource: advancedSetting.min } }),
-          masterData,
-        ),
-      );
-    }
-  }, [formData, masterData, advancedSetting.min]);
-
-  useEffect(() => {
-    if (advancedSetting.max) {
-      setMaxDate(
-        getDynamicValue(
-          formData,
-          Object.assign({}, props, { advancedSetting: { defsource: advancedSetting.max } }),
-          masterData,
-        ),
-      );
-    }
-  }, [formData, masterData, advancedSetting.max]);
 
   return (
-    <Fragment>
+    <>
       <div
         className={cx('customFormControlBox bgInput flexRow flexCenter', {
           controlEditReadonly: !formDisabled && currentValue && disabled,
@@ -78,65 +49,34 @@ const Time = props => {
         }}
       >
         <span className={cx('flex ellipsis', { customFormPlaceholder: !currentValue })}>
-          {currentValue && currentValue.format ? currentValue.format(formatMode) : _l('请选择时间')}
+          {currentValue ? currentValue.format(formatMode) : _l('请选择时间')}
         </span>
         {(!disabled || !formDisabled) && <Icon icon="arrow-right-border" className="Font16 textDisabled" />}
       </div>
       {showTimePicker && (
-        <MobileDatePicker
-          minuteStep={timeInterval}
-          customHeader={controlName}
-          isOpen={showTimePicker}
+        <DatePicker
+          mode="time"
+          minuteStep={advancedSetting.timeinterval}
+          title={controlName}
+          visible={showTimePicker}
+          precision={unit === '6' ? 'second' : 'minute'}
           value={currentValue || defaultValue}
-          min={minDate ? new Date(moment(minDate)) : new Date(1900, 1, 1, 0, 0, 0)}
-          max={maxDate ? new Date(moment(maxDate)) : new Date(2100, 12, 31, 23, 59, 59)}
+          min={minDate ? formatValueToMoment(minDate, formatMode)?.toDate() : undefined}
+          max={maxDate ? formatValueToMoment(maxDate, formatMode)?.toDate() : undefined}
           disabled={disabled}
-          onClose={() => {
+          clearDisabled={!value}
+          onClose={() => setShowTimePicker(false)}
+          onConfirm={date => {
+            handleChange(date);
             setShowTimePicker(false);
           }}
-          onSelect={date => {
-            onChange(date);
+          onClear={() => {
             setShowTimePicker(false);
+            handleChange(null);
           }}
-          onCancel={() => {
-            setShowTimePicker(false);
-            onChange(null);
-          }}
-          dateConfig={
-            unit === '6'
-              ? {
-                  hour: {
-                    format: 'hh',
-                    caption: _l('时'),
-                    step: 1,
-                  },
-                  minute: {
-                    format: 'mm',
-                    caption: _l('分'),
-                    step: timeInterval,
-                  },
-                  second: {
-                    format: 'ss',
-                    caption: _l('秒'),
-                    step: 1,
-                  },
-                }
-              : {
-                  hour: {
-                    format: 'hh',
-                    caption: _l('时'),
-                    step: 1,
-                  },
-                  minute: {
-                    format: 'mm',
-                    caption: _l('分'),
-                    step: timeInterval,
-                  },
-                }
-          }
         />
       )}
-    </Fragment>
+    </>
   );
 };
 

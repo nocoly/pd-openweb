@@ -29,7 +29,8 @@ const OperationWrap = styled.div`
     &.isBatchActive {
       .batchControl {
         visibility: visible;
-        background-color: var(--color-background-inverse) !important;
+        transform: translateX(20px);
+        background-color: var(--color-primary) !important;
         color: var(--color-white) !important;
       }
     }
@@ -38,7 +39,7 @@ const OperationWrap = styled.div`
       .setAsTitle,
       .copyControl,
       .templateControl,
-      .delWidget {
+      .deleteControl {
         visibility: hidden;
       }
     }
@@ -49,7 +50,8 @@ const OperationWrap = styled.div`
     cursor: pointer;
     transition:
       color 0.4s,
-      background-color 0.4s;
+      background-color 0.4s,
+      transform 0.25s ease-in-out;
     color: var(--color-text-secondary);
     padding: 0 4px;
     margin-right: 4px;
@@ -353,7 +355,7 @@ function WidgetOperation(props) {
             </div>
           </Tooltip>
         )}
-        {renderDelete()}
+        <div className="deleteControl">{renderDelete()}</div>
       </div>
     </OperationWrap>
   );

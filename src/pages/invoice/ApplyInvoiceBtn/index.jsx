@@ -33,6 +33,7 @@ function ApplyInvoiceBtn(props) {
   const isApply = status === INVOICE_STATUS.UN_INVOICED && !id;
 
   if (
+    (window.platformENV.isOverseas && !window.platformENV.isLocal) ||
     !isOpenInvoice ||
     ![1, 5].includes(orderStatus) ||
     (isApply &&

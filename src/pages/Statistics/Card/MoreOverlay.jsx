@@ -2,11 +2,13 @@ import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Dropdown, Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import reportConfig from '../api/reportConfig';
 import favoriteApi from 'src/api/favorite';
 import sheetApi from 'src/api/worksheet';
 import reportApi from 'statistics/api/report';
 import Share from 'src/pages/worksheet/components/Share';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
@@ -15,7 +17,7 @@ import PageMove from '../components/PageMove';
 
 const renderMenuIcon = (icon, props = {}) => <Icon className="Font18" icon={icon} {...props} />;
 
-export default class MoreOverlay extends Component {
+class MoreOverlay extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -70,7 +72,7 @@ export default class MoreOverlay extends Component {
     const { report, filter, appId } = this.props;
     const { id, name } = report;
     this.handleUpdateDropdownVisible(false);
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="Red textError">{_l('您确定要删除表“%0” ?', name)}</span>,
       okButtonProps: { danger: true },
       onOk: () => {
@@ -252,10 +254,11 @@ export default class MoreOverlay extends Component {
       onRemove,
     } = this.props;
     const { favorite } = this.state;
-    const { chartShare = true, chartExportExcel = true } = customPageConfig;
+    const { chartShare = true, chartExportExcel = true, chartPrint = true } = customPageConfig;
     const isEmbedPage = location.href.includes('embed/page');
     const isEmbedChart = location.href.includes('embed/chart');
     const isFavorite =
+      !isSandboxEnvironment() &&
       _.find(md.global.Account.projects, { projectId }) &&
       !window.isPublicApp &&
       !window.shareState.id &&
@@ -312,6 +315,7 @@ export default class MoreOverlay extends Component {
           ],
         },
       [reportTypes.PivotTable].includes(reportType) &&
+        chartPrint &&
         !md.global.Account.isPortal && {
           key: 'print',
           icon: renderMenuIcon('print'),
@@ -439,3 +443,10 @@ export default class MoreOverlay extends Component {
     );
   }
 }
+
+function useConfirm() {
+  const [modal, holder] = Modal.useModal();
+  return { open: modal.confirm, holder };
+}
+
+export default withOpeners(MoreOverlay, { openConfirm: useConfirm });

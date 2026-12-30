@@ -5,7 +5,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectColor } from 'ming-ui/functions';
+import { useDialogSelectColor } from 'ming-ui/functions/dialogSelectColor';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectAjax from 'src/api/projectSetting';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import { navigateTo } from 'src/router/navigation/navigateTo';
@@ -68,7 +69,7 @@ const ColorBox = styled.div(
 `,
 );
 
-export default class CustomColor extends Component {
+class CustomColor extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -226,7 +227,7 @@ export default class CustomColor extends Component {
           <div
             className="addColorWrap"
             onClick={() => {
-              dialogSelectColor({
+              this.props.openDialogSelectColor({
                 onSave: value => {
                   if (custom_color.length > 17) {
                     alert(_l('自定义主题色最多添加18个'), 3);
@@ -266,6 +267,7 @@ export default class CustomColor extends Component {
         {list.map((item, index) => {
           return (
             <ChartColorSetting
+              key={item.id}
               name={item.name}
               editable={editable}
               selected={item.enable}
@@ -407,3 +409,5 @@ export default class CustomColor extends Component {
     );
   }
 }
+
+export default withOpeners(CustomColor, { openDialogSelectColor: useDialogSelectColor });

@@ -1,6 +1,8 @@
 import React, { Component } from 'react';
 import { Dropdown } from 'ming-ui/antd-components';
-import addFriends from 'src/components/addFriends';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useAddFriends } from 'src/components/addFriends';
 import Constant from '../../utils/constant';
 import { addGroupMembers } from '../../utils/group';
 
@@ -15,7 +17,7 @@ const ITEMS = [
   },
 ];
 
-export default class InviteOrAddUsers extends Component {
+class InviteOrAddUsers extends Component {
   constructor(props) {
     super(props);
     this.state = {};
@@ -26,17 +28,20 @@ export default class InviteOrAddUsers extends Component {
 
     if (key === 'addUsers') {
       if (isAdmin || !isForbidInvite) {
-        addGroupMembers({
-          id: id,
-          type: Constant.SESSIONTYPE_GROUP,
-          projectId: project.projectId,
-        });
+        addGroupMembers(
+          {
+            id: id,
+            type: Constant.SESSIONTYPE_GROUP,
+            projectId: project.projectId,
+          },
+          this.props.openDialogSelectUser,
+        );
       } else {
         alert(_l('当前仅允许群主及管理员邀请新成员'), 2);
         return false;
       }
     } else {
-      addFriends({
+      this.props.openAddFriends({
         projectId: groupId,
         fromType: 1,
         fromText: name,
@@ -59,4 +64,17 @@ export default class InviteOrAddUsers extends Component {
       </Dropdown>
     );
   }
+}
+
+const InviteOrAddUsersWithOpeners = withOpeners(InviteOrAddUsers, { openDialogSelectUser: useDialogSelectUser });
+
+export default function InviteOrAddUsersWithAddFriends(props) {
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
+
+  return (
+    <>
+      {addFriendsHolder}
+      <InviteOrAddUsersWithOpeners {...props} openAddFriends={openAddFriends} />
+    </>
+  );
 }

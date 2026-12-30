@@ -3,11 +3,13 @@ import _, { includes } from 'lodash';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
+import { getCurrentProject } from 'src/utils/services/project';
 import BatchPrintErrorModal from '../BatchPrintErrorModal';
 import { normalizePrintableRows } from '../printRowUtils';
 import { PRINT_TYPE, SOURCE_TYPE, SOURCE_URL_TYPE } from './enum';
 import GeneratingPopup from './GeneratingPopup';
 import { QrPdf } from './print';
+import { readPrintConfig } from './templateConfig';
 import { getCodeContent, getCodeTexts } from './util';
 import { generateLabelPdf } from './vectorLabel';
 
@@ -105,8 +107,11 @@ export default function GeneratingPdf(props) {
 
   async function handlePrint(config) {
     async function execute(urls) {
+      const dateFormat = getCurrentProject(projectId).dateFormat;
       const printData = rows.current.map((row, i) => ({
         value: getCodeContent({
+          appId,
+          dateFormat,
           printType: config.printType,
           sourceType: config.sourceType,
           sourceControlId: config.sourceControlId,
@@ -117,6 +122,8 @@ export default function GeneratingPdf(props) {
         }),
         texts: getCodeTexts(
           {
+            appId,
+            dateFormat,
             showTexts: config.showTexts,
             showControlName: config.showControlName,
             controls,
@@ -193,9 +200,10 @@ export default function GeneratingPdf(props) {
           projectId,
         })
         .then(async data => {
-          setPrintConfig(data.config);
+          const config = readPrintConfig(data);
+          setPrintConfig(config);
           setName(data.name);
-          print(data.config);
+          print(config);
         });
     }
   }, []);

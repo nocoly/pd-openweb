@@ -244,17 +244,19 @@ export default class Widgets extends Component {
     }
   };
   handleScanCode = () => {
+    const { projectId, control = {} } = this.props;
+
+    const handleResult = value => {
+      this.props.onScanQRCodeResult(value);
+    };
+
     // 嵌入第三方APP SDK扫码
     if (window.customScan && typeof window.customScan === 'function') {
       window.customScan({
-        success: res => {
-          this.props.onScanQRCodeResult(res);
-        },
+        success: handleResult,
       });
       return;
     }
-
-    const { projectId, control = {} } = this.props;
 
     compatibleMDJS(
       'scanQRCode',
@@ -264,9 +266,7 @@ export default class Widgets extends Component {
         scanType: this.getScanType(), // 可选, 默认为["barCode", "qrCode"]
         albumEnabled: control.strDefault === '10' ? 0 : 1, // 可选, 默认为1:开启相册, 0:禁用相册
         manualInput: _.get(control, ' advancedSetting.dismanual') === '1' ? 0 : 1, // 可选, 默认为1:允许手动输入, 0:禁止手动输入
-        success: res => {
-          this.props.onScanQRCodeResult(res.resultStr);
-        },
+        success: res => handleResult(res.resultStr),
         cancel: function (res) {
           const { errMsg } = res;
 

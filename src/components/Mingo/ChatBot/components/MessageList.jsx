@@ -15,6 +15,7 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { BgIconButton, PreferenceTime, ScrollView } from 'ming-ui';
 import { Checkbox, Skeleton, Tooltip } from 'ming-ui/antd-components';
+import { stripWorkEndMarks } from 'src/components/Agent/workParts';
 import { transformQiniuUrl, usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import mingoHead from 'src/pages/chat/containers/ChatList/Mingo/images/mingo.png';
 import LoadingDots from 'src/pages/widgetConfig/widgetSetting/components/DevelopWithAI/ChatBot/LoadingDots';
@@ -32,7 +33,7 @@ import WorkPhase from './WorkPhase';
 
 // 阶段标记：<workEnd />、<FINAL_ANSWER>…</FINAL_ANSWER> 曾用来切分工作过程与正式回答，现已改按
 // 模型消息边界折叠（见 carveWorkParts），标记只是协议残留，展示前统一抹掉，不让它出现在气泡里。
-const WORK_MARK_REGEX = /<workEnd\b[^>]*?\/?>|<\/?FINAL_ANSWER>/gi;
+const WORK_MARK_REGEX = /<\/?FINAL_ANSWER>/gi;
 
 // 消息时间归一化：历史消息取后端 ctime（'YYYY-MM-DD HH:mm:ss' 字符串，Safari 解析不了 - 分隔），
 // 在途消息取本地毫秒时间戳。非法时间返回 null，交由调用方跳过展示。
@@ -44,8 +45,8 @@ function normalizeMessageTime(time) {
   return isNaN(new Date(normalized).getTime()) ? null : normalized;
 }
 
-function stripWorkMarks(text) {
-  return typeof text === 'string' ? text.replace(WORK_MARK_REGEX, '') : text;
+function stripWorkMarks(text, prefix = '') {
+  return typeof text === 'string' ? stripWorkEndMarks(text, prefix).replace(WORK_MARK_REGEX, '') : text;
 }
 
 // 正式回答的起点：一轮回答会落成多条模型消息，只有最后一条模型消息的正文是要平铺展示的答案。
@@ -398,6 +399,7 @@ function MessageItem({
   showTokenUsage = false,
   showCredits = false,
   showTime = false,
+  dateProjectId,
   foldWorkPhase = false,
   roundIsRunning = false,
   openMessageLog = () => {},
@@ -420,7 +422,7 @@ function MessageItem({
   // 消息时间：与信用点同一行，显隐跟随所在工具栏（最新一条常驻、旧消息 hover 才显现）。
   // 展示口径与记录讨论一致——默认相对时间，点击在「相对 / 完整」之间切换并全局同步
   const messageTimeComp = showTime && !!timeValue && (
-    <PreferenceTime className="messageTime Font12 textDisabled" value={timeValue} />
+    <PreferenceTime className="messageTime Font12 textDisabled" value={timeValue} projectId={dateProjectId} />
   );
   // 仅用于渲染：抹掉正文里的阶段标记，并把正式回答之前的过程折叠成 work part
   // （复制/编辑等仍用原始 content，不受影响）
@@ -429,8 +431,16 @@ function MessageItem({
 
     if (!Array.isArray(content)) return content;
 
+    let prefix = '';
     const parts = content
-      .map(part => (part.type === 'text' ? { ...part, text: stripWorkMarks(part.text) } : part))
+      .map(part => {
+        if (part.type !== 'text') return part;
+        const text = stripWorkMarks(part.text, prefix);
+        const workTextPrefix = prefix;
+
+        prefix += part.text || '';
+        return { ...part, text, workTextPrefix };
+      })
       // 整段只有标记时抹完就空了，留着会在气泡里多出一个空行
       .filter(part => !(part.type === 'text' && !(part.text || '').trim()));
 
@@ -741,6 +751,7 @@ function MessageItem({
                             <ReactRemarkable
                               key={key}
                               markdown={part.text}
+                              workTextPrefix={part.workTextPrefix}
                               isStreaming={isStreaming}
                               appId={recordInfoAppId}
                               isCharge={recordInfoIsCharge}
@@ -924,6 +935,7 @@ function MessageList(
     showTokenUsage = false,
     showCredits = false,
     showTime = false,
+    dateProjectId,
     foldWorkPhase = false,
     statusText,
     loadingStatus,
@@ -1172,6 +1184,7 @@ function MessageList(
               showTokenUsage={showTokenUsage}
               showCredits={showCredits}
               showTime={showTime}
+              dateProjectId={dateProjectId}
               foldWorkPhase={foldWorkPhase}
               allowRegenerate={allowRegenerate}
               key={message.id}
@@ -1330,8 +1343,10 @@ function MessageList(
     </MessageListWrap>
   );
 }
-export default forwardRef(MessageList);
-MessageList.propTypes = {
+const ForwardedMessageList = forwardRef(MessageList);
+
+export default ForwardedMessageList;
+ForwardedMessageList.propTypes = {
   maxWidth: PropTypes.number,
   isRequesting: PropTypes.bool,
   isLoadingChat: PropTypes.bool,

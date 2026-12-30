@@ -4,7 +4,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import CreateByMingDaoYun from 'src/components/CreateByMingDaoYun';
 import PublicAppLangDropdown from 'src/components/PublicAppLangDropdown';
 
@@ -111,7 +112,7 @@ class Publicquery extends React.Component {
       }
     };
 
-    captcha(callback);
+    this.props.openCaptcha({ callback });
   };
 
   render() {
@@ -201,4 +202,4 @@ class Publicquery extends React.Component {
   }
 }
 
-export default Publicquery;
+export default withOpeners(Publicquery, { openCaptcha: useCaptcha });

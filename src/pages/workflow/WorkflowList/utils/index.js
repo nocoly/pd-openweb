@@ -3,6 +3,7 @@ import _ from 'lodash';
 import moment from 'moment';
 import qs from 'query-string';
 import { MdLink } from 'ming-ui';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { ACTION_ID, APP_TYPE, DATE_TYPE, EXEC_TIME_TYPE, TIME_TYPE_NAME } from '../../WorkflowSettings/enum';
 
 export const FLOW_TYPE = {
@@ -231,7 +232,7 @@ export const TYPES = [
   { text: _l('事件推送'), value: FLOW_TYPE.EVENT_PUSH, icon: 'icon-sending' },
 ];
 
-export const getActionTypeContent = (type, item, disable) => {
+export const getActionTypeContent = (type, item, disable, projectId) => {
   const days = [_l('星期日'), _l('星期一'), _l('星期二'), _l('星期三'), _l('星期四'), _l('星期五'), _l('星期六')];
   const triggerText = {
     1: _l('仅新增记录时'),
@@ -267,7 +268,7 @@ export const getActionTypeContent = (type, item, disable) => {
     if (item.startAppType === APP_TYPE.LOOP) {
       return (
         <div className="twoRowsContent">
-          {_l('%0 开始', moment(item.executeTime).format('YYYY-MM-DD HH:mm'))}
+          {_l('%0 开始', formatProjectDate(moment(item.executeTime), projectId, 'HH:mm'))}
 
           {item.frequency === DATE_TYPE.DAY &&
             _l('每%0天 %1', item.interval > 1 ? ` ${item.interval} ` : '', moment(item.executeTime).format('HH:mm'))}

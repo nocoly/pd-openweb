@@ -1,20 +1,22 @@
-﻿import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment } from 'react';
 import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import { RichText, ScrollView, UserHead } from 'ming-ui';
-import { Button, Flex, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Button, Flex, Tooltip } from 'ming-ui/antd-components';
 import Icon from 'ming-ui/components/Icon';
 import LoadDiv from 'ming-ui/components/LoadDiv';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
 import Commenter from 'src/components/comment/commenter';
 import CommentList from 'src/components/comment/commentList';
 import Editor from 'src/pages/PageHeader/AppPkgHeader/AppDetail/EditorDiaLogContent';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import { sanitizePostMessageHtml } from 'src/utils/core/sanitizeHtml';
 import { htmlEncodeReg } from 'src/utils/core/string';
-import editFolder from '../../components/editFolder/editFolder';
+import { useEditFolderDialog } from '../../components/editFolder/editFolder';
 import { clearFolderTip } from '../../redux/actions';
 import { checkIsProject, errorMessage } from '../../utils/utils';
 import './folderDetail.less';
@@ -210,7 +212,7 @@ class FolderDetail extends Component {
    */
   updateFolderChargeEvents = () => {
     const { data } = this.state;
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       sourceId: data.folderID,
       title: _l('选择负责人'),
       showMoreInvite: false,
@@ -583,7 +585,7 @@ class FolderDetail extends Component {
    * 更改项目负责人
    */
   updateFolderCharge(accountId, avatar, fullname) {
-    Modal.confirm({
+    this.props.openConfirm({
       wrapClassName: 'updateFolderCharge',
       okButtonProps: { danger: true },
       closable: false,
@@ -608,7 +610,7 @@ class FolderDetail extends Component {
       ),
       okText: _l('确定'),
       onOk: () => {
-        ajaxRequest
+        return ajaxRequest
           .updateFolderCharge({
             folderID: this.props.taskConfig.folderId,
             chargeAccountID: accountId,
@@ -701,11 +703,11 @@ class FolderDetail extends Component {
       msg = _l('确定退出该项目？');
     }
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{msg}</span>,
       okButtonProps: { danger: true },
       onOk: () => {
-        ajaxRequest
+        return ajaxRequest
           .removeFolderMember({
             folderID: that.props.taskConfig.folderId,
             accountID: accountId,
@@ -779,12 +781,12 @@ class FolderDetail extends Component {
   refuseFolderMember(accountId) {
     const that = this;
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('拒绝成员'),
       okButtonProps: { danger: true },
       content: _l('确认拒绝该成员？'),
       onOk: () => {
-        ajaxRequest
+        return ajaxRequest
           .refuseFolderMember({
             folderID: that.props.taskConfig.folderId,
             accountID: accountId,
@@ -865,7 +867,7 @@ class FolderDetail extends Component {
     const projectName =
       $('.networkFolderList[data-projectid=' + projectId + '] .allFolders .overflow_ellipsis').html() || _l('个人');
 
-    editFolder({
+    this.props.openEditFolder({
       projectId,
       projectName,
       folderId,
@@ -1199,4 +1201,8 @@ class FolderDetail extends Component {
   }
 }
 
-export default connect(state => state.task)(FolderDetail);
+export default withOpeners(connect(state => state.task)(FolderDetail), {
+  openConfirm: useTaskConfirm,
+  openEditFolder: useEditFolderDialog,
+  openDialogSelectUser: useDialogSelectUser,
+});

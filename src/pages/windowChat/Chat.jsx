@@ -56,11 +56,12 @@ let WindowChat = class WindowChat extends Component {
   componentDidMount() {
     globalEvents();
     this.unregisterChatEvents = registerChatEvents();
-    socket.socketInitEvent.call(this);
+    this.cleanupSocketState = socket.socketInitEvent.call(this);
     document.body.addEventListener('keydown', this.closeChatPanel);
   }
 
   componentWillUnmount() {
+    this.cleanupSocketState?.();
     this.unregisterChatEvents?.();
     document.body.removeEventListener('keydown', this.closeChatPanel);
   }

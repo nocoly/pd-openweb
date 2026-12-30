@@ -19,6 +19,7 @@ export const PAY_CHANNEL_TYPE = {
   ALIPAY: 1,
   WECHAT: 2,
   LAKALA: 3,
+  STRIPE: 4,
 };
 
 const LAKALA_WITHDRAW_DISABLED_TIME = new Date('2026-09-01T00:00:00+08:00').getTime();
@@ -52,6 +53,14 @@ export const PAY_CHANNEL = [
     icon: 'order-alipay',
     iconBgColor: 'var(--color-primary)',
   },
+  {
+    value: PAY_CHANNEL_TYPE.STRIPE,
+    label: _l('Stripe 支付'),
+    iconBgColor: 'var(--color-mingo)',
+    desc: _l(
+      '使用 Stripe 商户账号开通；支持国际银行卡及多种钱包支付，费率参考 Stripe 官方规则；退款按 Stripe 规则处理',
+    ),
+  },
 ];
 
 export const PAY_CHANNEL_TXT = {
@@ -59,6 +68,7 @@ export const PAY_CHANNEL_TXT = {
   [PAY_CHANNEL_TYPE.ALIPAY]: _l('支付宝'),
   [PAY_CHANNEL_TYPE.WECHAT]: _l('微信'),
   [PAY_CHANNEL_TYPE.LAKALA]: _l('拉卡拉'),
+  [PAY_CHANNEL_TYPE.STRIPE]: _l('Stripe'),
 };
 
 export const STEPS = [
@@ -123,9 +133,24 @@ export const REFUND_STATUS = [
   // 0 退款中 1 退款失败 2 已退款 3 待处理 4 已拒绝 5 已取消 6 同意退款
 ];
 
-export const PAY_METHOD = [
+// Stripe 订单枚举与商户支付类型共用的英文名称。
+export const STRIPE_PAY_METHOD = [
+  { label: 'Card', value: 101, type: 'card' },
+  { label: 'Klarna', value: 102, type: 'klarna' },
+  { label: 'Link', value: 103, type: 'link' },
+  { label: 'Bancontact', value: 104, type: 'bancontact' },
+  { label: 'EPS', value: 105, type: 'eps' },
+  { label: 'iDEAL', value: 106, type: 'ideal' },
+  { label: 'Alipay', value: 107, type: 'alipay' },
+  { label: 'WeChat Pay', value: 108, type: 'wechat_pay' },
+  { label: 'Other', value: 109, type: 'other' },
+];
+
+// 支付方式在使用时翻译。
+export const getPayMethods = () => [
   { label: _l('微信'), value: 1 },
   { label: _l('支付宝'), value: 0 },
+  ...STRIPE_PAY_METHOD,
 ];
 
 export const INCOME_INFO = [

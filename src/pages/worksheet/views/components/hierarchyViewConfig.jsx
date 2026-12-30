@@ -138,7 +138,7 @@ export default function HierarchyViewConfig({ fields, handleSelect, currentSheet
               <span className="textTertiary">{_l('( 本表 )')}</span>
             </li>
             {multiRelate.map((item, index) => (
-              <li>
+              <li key={JSON.stringify(multiRelate.slice(0, index + 1).map(control => control.controlId))}>
                 <span className="textTertiary">{_l('第%0级', index + 2)}</span>
                 <div className="controlInfo">
                   <i className="icon-link_worksheet"></i>

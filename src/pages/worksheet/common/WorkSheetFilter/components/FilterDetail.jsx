@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import { Icon, UpgradeIcon } from 'ming-ui';
 import { Modal, Tooltip } from 'ming-ui/antd-components';
 import { FlexCenter, VerticalMiddle } from 'worksheet/components/Basics';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import FilterItemTexts from 'src/pages/widgetConfig/widgetSetting/components/FilterData/FilterItemTexts';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { FILTER_TYPE } from 'src/utils/domain/worksheet/filterConstants';
@@ -94,7 +94,39 @@ const AddButton = styled.div`
   }
 `;
 
+const EMPTY_CONDITION_GROUPS = [];
+
+const getGroupRenderKeys = (groups, previous = { groups: [], keys: [], nextKey: 0 }) => {
+  const keys = new Array(groups.length);
+  const usedKeys = new Set();
+  let nextKey = previous.nextKey;
+  groups.forEach((group, index) => {
+    const previousIndex = previous.groups.indexOf(group);
+
+    if (previousIndex !== -1 && !usedKeys.has(previous.keys[previousIndex])) {
+      keys[index] = previous.keys[previousIndex];
+      usedKeys.add(keys[index]);
+    }
+  });
+  groups.forEach((group, index) => {
+    if (keys[index] !== undefined) return;
+    const previousKey = previous.keys[index];
+
+    if (groups.length === previous.groups.length && previousKey !== undefined && !usedKeys.has(previousKey)) {
+      keys[index] = previousKey;
+    } else {
+      keys[index] = nextKey++;
+    }
+
+    usedKeys.add(keys[index]);
+  });
+  return { groups, keys, nextKey };
+};
+
 export default function FilterDetail(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     maxHeight,
     showQueryButton = false,
@@ -126,7 +158,21 @@ export default function FilterDetail(props) {
   const needSave = props.needSave || nameIsUpdated;
   const isNew = filter.id.startsWith('new');
   const saveButtonDisabled = !(isNew || needSave) || !canSave;
-  const { conditionsGroups = [] } = filter;
+  const { conditionsGroups = EMPTY_CONDITION_GROUPS } = filter;
+  const [groupIdentity, setGroupIdentity] = useState(() => ({
+    filterId: filter.id,
+    ...getGroupRenderKeys(conditionsGroups),
+  }));
+  let currentGroupIdentity = groupIdentity;
+
+  if (groupIdentity.groups !== conditionsGroups || groupIdentity.filterId !== filter.id) {
+    currentGroupIdentity = {
+      filterId: filter.id,
+      ...getGroupRenderKeys(conditionsGroups, groupIdentity.filterId === filter.id ? groupIdentity : undefined),
+    };
+    setGroupIdentity(currentGroupIdentity);
+  }
+
   const scrollRef = useRef();
   const [foldedMap, setFoldedMap] = useState({});
   const { open: saveWorksheetFilter, holder: saveWorksheetFilterHolder } = useSaveWorksheetFilter();
@@ -190,7 +236,7 @@ export default function FilterDetail(props) {
 
   function handleBack() {
     if (needSave) {
-      Modal.confirm({
+      confirmModal.confirm({
         title: _l('存在未保存的变更，是否需要保存？'),
         okButtonProps: {
           disabled: saveButtonDisabled,
@@ -207,6 +253,8 @@ export default function FilterDetail(props) {
 
   return (
     <Con className={cx({ isSingleFilter, canEdit })}>
+      {buriedUpgradeVersionHolder}
+      {modalContextHolder}
       {saveWorksheetFilterHolder}
       {!isSingleFilter && !isNew && (
         <Header>
@@ -241,7 +289,7 @@ export default function FilterDetail(props) {
         )}
         {canEdit &&
           conditionsGroups.map((conditionsGroup, groupIndex) => (
-            <Fragment>
+            <Fragment key={currentGroupIdentity.keys[groupIndex]}>
               <ConditionsGroup
                 from={from}
                 isRules={isRules}

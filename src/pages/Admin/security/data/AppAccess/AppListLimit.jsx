@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { dialogSelectApp } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import AuthAppList from 'src/pages/Admin/components/AuthAppList';
 
 const AppListLimitContainer = styled.div`
@@ -16,7 +17,7 @@ const AppListLimitContainer = styled.div`
   }
 `;
 
-export default function AppListLimit({ projectId, appList = [], onChange = () => {} }) {
+function AppListLimit({ projectId, appList = [], onChange = () => {}, openDialogSelectApp }) {
   const [authApps, setAuthApps] = useState(appList || []);
 
   useEffect(() => {
@@ -28,8 +29,9 @@ export default function AppListLimit({ projectId, appList = [], onChange = () =>
       <span
         className="colorPrimary Hand"
         onClick={() => {
-          dialogSelectApp({
+          openDialogSelectApp({
             projectId,
+            useProjectDateFormat: true,
             title: _l('添加应用'),
             onOk: selectedApps => {
               const newAuthApps = _.uniqBy(authApps.concat(selectedApps), 'appId');
@@ -43,6 +45,7 @@ export default function AppListLimit({ projectId, appList = [], onChange = () =>
         <span className="bold mLeft4">{_l('添加应用')}</span>
       </span>
       <AuthAppList
+        projectId={projectId}
         className="appListLimit mTop10"
         authApps={authApps}
         onRemove={id => {
@@ -54,3 +57,5 @@ export default function AppListLimit({ projectId, appList = [], onChange = () =>
     </AppListLimitContainer>
   );
 }
+
+export default withOpeners(AppListLimit, { openDialogSelectApp: useDialogSelectApp });

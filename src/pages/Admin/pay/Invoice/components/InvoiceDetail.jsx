@@ -1,7 +1,6 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, UserHead, UserName } from 'ming-ui';
 import { Drawer, Tooltip } from 'ming-ui/antd-components';
@@ -11,6 +10,8 @@ import PageTableCon from 'src/pages/Admin/components/PageTableCon';
 import { INVOICE_STATUS, INVOICE_STATUS_OPTIONS } from 'src/pages/invoice/constant';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
+import { formatCurrencyAmount } from '../../currencyAmount';
 import { INVOICE_TYPE } from '../config';
 
 const DetailDrawer = styled(({ className, rootClassName, width, height, size, ...props }) => (
@@ -152,14 +153,14 @@ export default function InvoiceDetail(props) {
           key: 'createTime',
           label: _l('申请时间'),
           render: (value, record) => (
-            <span>{record.invoiceUrl ? moment(value).format('YYYY-MM-DD HH:mm:ss') : '-'}</span>
+            <span>{record.invoiceUrl ? formatProjectDate(value, projectId, 'HH:mm:ss') : '-'}</span>
           ),
         },
         {
           key: 'invoiceTime',
           label: _l('开票时间'),
           render: (value, record) => (
-            <span>{record.invoiceUrl ? moment(value).format('YYYY-MM-DD HH:mm:ss') : '-'}</span>
+            <span>{record.invoiceUrl ? formatProjectDate(value, projectId, 'HH:mm:ss') : '-'}</span>
           ),
         },
         { key: 'invoiceTerminalCode', label: _l('数电账号') },
@@ -214,7 +215,7 @@ export default function InvoiceDetail(props) {
         {
           key: 'price',
           label: _l('发票金额'),
-          render: value => <span className={cx({ textError: value < 0 })}>{value}</span>,
+          render: value => <span className={cx({ textError: value < 0 })}>{formatCurrencyAmount(value)}</span>,
         },
         {
           key: 'taxRate',
@@ -358,11 +359,11 @@ export default function InvoiceDetail(props) {
     { title: _l('税收分类编码'), dataIndex: 'categoryCode', width: 180 },
     { title: _l('规格型号'), dataIndex: 'specification', width: 100 },
     { title: _l('单位'), dataIndex: 'unit', width: 80 },
-    { title: _l('含税单价'), dataIndex: 'price', width: 100 },
+    { title: _l('含税单价'), dataIndex: 'price', width: 100, render: value => formatCurrencyAmount(value) },
     { title: _l('数量'), dataIndex: 'quantity', width: 80 },
-    { title: _l('含税金额'), dataIndex: 'totalAmount', width: 100 },
+    { title: _l('含税金额'), dataIndex: 'totalAmount', width: 100, render: value => formatCurrencyAmount(value) },
     { title: _l('税率'), dataIndex: 'taxRate', width: 80, render: value => value * 100 + '%' },
-    { title: _l('税额'), dataIndex: 'totalTax', width: 100 },
+    { title: _l('税额'), dataIndex: 'totalTax', width: 100, render: value => formatCurrencyAmount(value) },
   ];
 
   return (
@@ -425,18 +426,15 @@ export default function InvoiceDetail(props) {
                   <div className="flexRow mTop20 mBottom20">
                     <div>
                       <span className="labelText">{_l('发票金额:')}</span>
-                      <span className="colorPrimary">{price}</span>
-                      <span>{_l('元')}</span>
+                      <span className="colorPrimary">{formatCurrencyAmount(price)}</span>
                     </div>
                     <div className="mLeft50">
                       <span className="labelText">{_l('税额:')}</span>
-                      <span className="colorPrimary">{taxRateAmount}</span>
-                      <span>{_l('元')}</span>
+                      <span className="colorPrimary">{formatCurrencyAmount(taxRateAmount)}</span>
                     </div>
                     <div className="mLeft50">
                       <span className="labelText">{_l('不含税金额:')}</span>
-                      <span className="colorPrimary">{deductAmount}</span>
-                      <span>{_l('元')}</span>
+                      <span className="colorPrimary">{formatCurrencyAmount(deductAmount)}</span>
                     </div>
                   </div>
                   <PageTableCon

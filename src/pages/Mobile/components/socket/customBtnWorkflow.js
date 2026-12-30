@@ -2,7 +2,6 @@ import _ from 'lodash';
 import { FLOW_FAIL_REASON } from 'src/pages/workflow/WorkflowSettings/History/config';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { equalToLocalPushUniqueId, getDataFromLocalPushUniqueId } from 'src/utils/platform/storage/local';
-import modalMessage from './modalMessage';
 
 const STATUS = {
   0: { id: 'closed', text: _l('流程未启用'), action: 'error', promptType: 2 },
@@ -33,10 +32,12 @@ const getSingleNoticeDescription = ({ cause, causeMsg, type, status = 1, execute
   return isOperate ? _l('正在等待%0', TYPES[type]) : getHint();
 };
 
-export default () => {
+export default openModalMessage => {
   if (!window.IM) return;
   let complete = {};
-  IM.socket.on('workflow', data => {
+  const socket = IM.socket;
+
+  const handleWorkflow = data => {
     const { pushUniqueId, status, type, worksheetId, rowId, storeId, total, finished, title, close } = data;
 
     const recordId = rowId.indexOf('_') > 0 ? (rowId.match(/(.+?)_/) || '')[1] : rowId;
@@ -65,7 +66,7 @@ export default () => {
       const noticeTitle = storeId ? _l('批量操作 “%0”', title) : title;
       const batchInfo = complete[storeId] || data;
 
-      modalMessage({
+      openModalMessage({
         title: noticeTitle,
         type: finished > 0 && complete[storeId] ? 'success' : 'info',
         description: '',
@@ -102,5 +103,8 @@ export default () => {
         isPcAlert: true,
       });
     }
-  });
+  };
+
+  socket.on('workflow', handleWorkflow);
+  return () => socket.off('workflow', handleWorkflow);
 };

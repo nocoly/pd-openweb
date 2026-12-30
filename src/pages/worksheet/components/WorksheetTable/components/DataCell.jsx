@@ -4,7 +4,6 @@ import CellControl from 'worksheet/components/CellControls';
 
 export default function MDCell(props) {
   const {
-    key,
     direction,
     isTrash,
     className,
@@ -72,7 +71,6 @@ export default function MDCell(props) {
   return (
     <CellControl
       chatButton={chatButton}
-      key={key}
       direction={direction}
       isTrash={isTrash}
       tableId={tableId}

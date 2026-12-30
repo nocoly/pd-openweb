@@ -6,6 +6,7 @@ export function handleBatchUpdateRecords({
   appId,
   viewId,
   worksheetId,
+  relationMaster,
   needUpdateControls,
   selectedRows,
   allWorksheetIsSelected,
@@ -31,6 +32,7 @@ export function handleBatchUpdateRecords({
     worksheetId,
     rowIds: hasAuthRowIds,
     controls: needUpdateControls,
+    ...relationMaster,
   };
 
   if (allWorksheetIsSelected) {
@@ -57,8 +59,10 @@ export function handleBatchUpdateRecords({
     args.searchType = searchArgs.searchType;
   }
 
+  const updatesWorkflowOwner =
+    relationMaster?.instanceId && relationMaster?.workId && needUpdateControls.some(c => c.controlId === 'ownerid');
   worksheetApi.updateWorksheetRows(getFilledRequestParams(args, _.get(searchArgs, 'requestParams'))).then(data => {
-    if (data.isSuccess) {
+    if (data.isSuccess && !(updatesWorkflowOwner && data.successCount === 0)) {
       clearSelect();
       hideEditRecord();
       if (data.successCount === selectedRows.length) {

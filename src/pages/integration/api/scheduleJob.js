@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const scheduleJob = {
+var scheduleJob = {
   /**
    * 获得定时任务
    *
@@ -111,6 +111,20 @@ const scheduleJob = {
     base.ajaxOptions.url = base.server(options) + 'scheduleJob/pauseAll';
     base.ajaxOptions.type = 'POST';
     return mdyAPI(controllerName, 'scheduleJobpauseAll', JSON.stringify(args), $.extend(base, options));
+  },
+
+  /**
+   * 删除定时任务
+   *
+   * @param {Object} args 请求参数
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  delete: function (args, options) {
+    base.ajaxOptions.url = base.server(options) + 'scheduleJob/delete';
+    base.ajaxOptions.type = 'DELETE';
+    return mdyAPI(controllerName, 'scheduleJobdelete', JSON.stringify(args), $.extend(base, options));
   },
 
   /**

@@ -7,7 +7,7 @@ import appManagementAjax from 'src/api/appManagement';
 import PageTableCon from 'src/pages/Admin/components/PageTableCon';
 import SearchApp from 'src/pages/Admin/components/SearchApp';
 import SelectUser from 'src/pages/Admin/components/SelectUser';
-import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import AppDisplay from './modules/AppDisplay';
 
 const SearchWrap = styled.div`
@@ -202,7 +202,17 @@ export default function ExportRecords({ projectId, type }) {
         width: 180,
         ellipsis: true,
         render: createTime => {
-          return <div>{createTime ? dateConvertToUserZone(createTime) : '-'}</div>;
+          return (
+            <div>
+              {createTime
+                ? formatProjectDate(createTime, projectId, {
+                    timeFormat: 'HH:mm:ss',
+                    toUserZone: true,
+                    fallbackFormat: 'YYYY-MM-DD',
+                  })
+                : '-'}
+            </div>
+          );
         },
       },
       {

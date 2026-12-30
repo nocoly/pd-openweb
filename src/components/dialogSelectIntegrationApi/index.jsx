@@ -1,20 +1,21 @@
-import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment, useEffect } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { LoadDiv, ScrollView, SvgIcon } from 'ming-ui';
 import { Modal, Tooltip } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getRgbaByColor } from 'src/utils/platform/theme/color';
 import './index.less';
 
-const LINK_TYPES = [
+const getLinkTypes = () => [
   { text: _l('自定义'), value: 1 },
   { text: _l('安装'), value: 2 },
   { text: _l('授权'), value: 3 },
 ];
-const totalItem = [{ id: '', name: _l('全部'), iconName: 'icon-apps' }];
+const getTotalItem = () => [{ id: '', name: _l('全部'), iconName: 'icon-apps' }];
 const pageSize = 100;
 const MODAL_STYLES = { body: { padding: 0 }, container: { padding: 0 } };
 
@@ -83,7 +84,7 @@ export class SelectIntegrationApi extends Component {
 
     this.postList.then(res => {
       const resultList =
-        pageIndex === 1 ? (linkType === 3 || keyword ? [] : totalItem).concat(res) : linkList.concat(res);
+        pageIndex === 1 ? (linkType === 3 || keyword ? [] : getTotalItem()).concat(res) : linkList.concat(res);
       this.setState(
         {
           linkList: resultList,
@@ -196,33 +197,35 @@ export class SelectIntegrationApi extends Component {
         <div className="linkContent">
           <div className="title">{_l('选择API')}</div>
           <div className="linkBox">
-            {LINK_TYPES.filter(l => !excludeTypes.includes(l.value)).map(l => (
-              <div
-                key={l.value}
-                className={cx('linkItem', { active: linkType === l.value })}
-                onClick={() =>
-                  this.setState(
-                    {
-                      linkType: l.value,
-                      pageIndex: 1,
-                      pageApiIndex: 1,
-                      isMore: false,
-                      isApiMore: false,
-                      keyword: '',
-                      apiKeyword: '',
-                      relationId: '',
-                      apiList: [],
-                      linkList: [],
-                    },
-                    () => {
-                      this.getLinkList();
-                    },
-                  )
-                }
-              >
-                {l.text}
-              </div>
-            ))}
+            {getLinkTypes()
+              .filter(l => !excludeTypes.includes(l.value))
+              .map(l => (
+                <div
+                  key={l.value}
+                  className={cx('linkItem', { active: linkType === l.value })}
+                  onClick={() =>
+                    this.setState(
+                      {
+                        linkType: l.value,
+                        pageIndex: 1,
+                        pageApiIndex: 1,
+                        isMore: false,
+                        isApiMore: false,
+                        keyword: '',
+                        apiKeyword: '',
+                        relationId: '',
+                        apiList: [],
+                        linkList: [],
+                      },
+                      () => {
+                        this.getLinkList();
+                      },
+                    )
+                  }
+                >
+                  {l.text}
+                </div>
+              ))}
           </div>
 
           {this.renderSearch('link')}
@@ -339,42 +342,41 @@ export class SelectIntegrationApi extends Component {
   }
 }
 
-export function dialogSelectIntegrationApi(options = {}) {
-  let modal;
-  const handlePopState = () => modal.destroy();
-
-  const handleClose = () => {
-    if (_.isFunction(options.onClose)) {
-      options.onClose();
-    }
-  };
+function SelectIntegrationApiDialog({ visible, onClose, onDismiss, onOk, overlayClosable, zIndex, ...options }) {
+  useEffect(() => {
+    window.addEventListener('popstate', onDismiss);
+    return () => window.removeEventListener('popstate', onDismiss);
+  }, [onDismiss]);
 
   const handleSelect = (...args) => {
-    const result = _.isFunction(options.onOk) ? options.onOk(...args) : undefined;
+    const result = _.isFunction(onOk) ? onOk(...args) : undefined;
 
-    modal.destroy();
-    handleClose();
+    onClose();
 
     return result;
   };
 
-  modal = Modal.info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    className: 'selectIntegrationApi',
-    content: <SelectIntegrationApi {...options} onSelect={handleSelect} />,
-    footer: null,
-    mask: { closable: options.overlayClosable !== false },
-    onCancel: handleClose,
-    styles: MODAL_STYLES,
-    title: null,
-    width: 880,
-    zIndex: options.zIndex,
-  });
-
-  window.addEventListener('popstate', handlePopState);
-
-  return modal;
+  return (
+    <Modal
+      open={visible}
+      centered
+      keyboard
+      className="selectIntegrationApi"
+      footer={null}
+      mask={{ closable: overlayClosable !== false }}
+      onCancel={onClose}
+      styles={MODAL_STYLES}
+      title={null}
+      width={880}
+      zIndex={zIndex}
+    >
+      <SelectIntegrationApi {...options} onSelect={handleSelect} />
+    </Modal>
+  );
 }
 
-export default dialogSelectIntegrationApi;
+const getSelectIntegrationApiProps = (options = {}) => ({ ...options, closeFnName: 'onDismiss' });
+
+export function useDialogSelectIntegrationApi() {
+  return useFunctionWrapComponent(SelectIntegrationApiDialog, getSelectIntegrationApiProps);
+}

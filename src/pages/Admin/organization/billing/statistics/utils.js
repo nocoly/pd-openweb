@@ -1,4 +1,5 @@
 import moment from 'moment';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { CREDIT_TYPES, getAITypeLabel } from '../config';
 
 // 将消费类型值转换为展示文案，未知类型统一显示占位符。
@@ -85,7 +86,7 @@ export const aggregateColumnData = (data, granularity, startDate, endDate) => {
 };
 
 // 格式化柱状图坐标和 tooltip 日期，并将首尾周期裁剪到用户实际选择范围内。
-export const formatColumnDate = (date, { granularity, startDate, endDate, full = false }) => {
+export const formatColumnDate = (date, { granularity, startDate, endDate, full = false, projectId }) => {
   const periodStart = moment(date).startOf('day');
   const periodEnd =
     granularity === 'week'
@@ -104,6 +105,6 @@ export const formatColumnDate = (date, { granularity, startDate, endDate, full =
     return actualStart.format('YYYY/M');
   }
 
-  if (granularity === 'day') return actualStart.format('YYYY/M/D');
-  return `${actualStart.format('YYYY/M/D')}–${actualEnd.format('YYYY/M/D')}`;
+  if (granularity === 'day') return formatProjectDate(actualStart, projectId, { fallbackFormat: 'YYYY/M/D' });
+  return `${formatProjectDate(actualStart, projectId, { fallbackFormat: 'YYYY/M/D' })}–${formatProjectDate(actualEnd, projectId, { fallbackFormat: 'YYYY/M/D' })}`;
 };

@@ -5,10 +5,8 @@ import PropTypes from 'prop-types';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import Icon from 'ming-ui/components/Icon';
 import Progress from 'ming-ui/components/Progress';
-import { addLinkFile } from 'ming-ui/functions';
 import attachmentAjax from 'src/api/attachment';
 import kcService from 'src/pages/kc/api/service';
-import folderDg from 'src/components/kc/folderSelectDialog/folderSelectDialog';
 import saveToKnowledge from 'src/components/kc/saveToKnowledge/saveToKnowledge';
 import { formatFileSize, formatMediaDuration, getFileExtends, isDocument } from 'src/utils/core/file';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
@@ -26,6 +24,9 @@ const shouldPreserveImageUrl = (url, ext) => /^\.(heic|heif)$/i.test(ext) || /[?
 
 export default class FileComponent extends Component {
   static propTypes = {
+    hideMore: PropTypes.bool,
+    openFolderSelectDialog: PropTypes.func,
+    openShareAttachment: PropTypes.func,
     onReplaceAttachment: PropTypes.func,
   };
   static default = {};
@@ -136,25 +137,24 @@ export default class FileComponent extends Component {
       };
     }
 
-    import('src/components/shareAttachment/shareAttachment').then(share => {
-      const params = {
-        attachmentType,
-      };
-      const isPicture = RegExpValidator.fileIsPicture('.' + attachment.ext.slice(attachment.ext.indexOf('.') + 1));
-      params.id = attachment.id;
-      params.name = attachment.name;
-      params.ext = `.${attachment.ext}`;
-      params.size = attachment.size || 0; // 临时
-      params.imgSrc = isPicture
-        ? `${attachment.previewUrl.replace(/imageView2\/\d\/w\/\d+\/h\/\d+(\/q\/\d+)?/, 'imageView2/2/w/490')}`
-        : undefined;
-      params.qiniuPath = attachment.path;
-      params.isKcFolder = data.attachmentType === 5;
-      // params.node = attachment;
+    const params = {
+      attachmentType,
+      openCreateShare: this.props.openCreateShare,
+    };
+    const isPicture = RegExpValidator.fileIsPicture('.' + attachment.ext.slice(attachment.ext.indexOf('.') + 1));
+    params.id = attachment.id;
+    params.name = attachment.name;
+    params.ext = `.${attachment.ext}`;
+    params.size = attachment.size || 0; // 临时
+    params.imgSrc = isPicture
+      ? `${attachment.previewUrl.replace(/imageView2\/\d\/w\/\d+\/h\/\d+(\/q\/\d+)?/, 'imageView2/2/w/490')}`
+      : undefined;
+    params.qiniuPath = attachment.path;
+    params.isKcFolder = data.attachmentType === 5;
+    // params.node = attachment;
 
-      share.default(params, {
-        performUpdateItem: () => {},
-      });
+    this.props.openShareAttachment(params, {
+      performUpdateItem: () => {},
     });
   };
   handleSaveToKc = (event, isDownload) => {
@@ -186,13 +186,14 @@ export default class FileComponent extends Component {
       sourceData.fileID = data.fileID;
     }
 
-    folderDg({
-      dialogTitle: _l('选择路径'),
-      isFolderNode: 1,
-      selectedItems: null,
-    })
+    this.props
+      .openFolderSelectDialog({
+        dialogTitle: _l('选择路径'),
+        isFolderNode: 1,
+        selectedItems: null,
+      })
       .then(result => {
-        saveToKnowledge(nodeType, sourceData)
+        saveToKnowledge(nodeType, sourceData, { openCreateShare: this.props.openCreateShare })
           .save(result)
           .then(function () {
             alert(_l('保存成功'));
@@ -207,7 +208,7 @@ export default class FileComponent extends Component {
     const _this = this;
     const { data } = this.props;
 
-    addLinkFile({
+    this.props.openAddLinkFile({
       isEdit: true,
       data: {
         name: data.originalFilename,
@@ -859,6 +860,7 @@ export default class FileComponent extends Component {
                 !hideDownload ||
                 (isMDLink && fileResponse.accountId === md.global.Account.accountId)) &&
                 !md.global.Account.isPortal &&
+                !this.props.hideMore &&
                 !_.get(window, 'shareState.shareId') && (
                   <Dropdown
                     trigger={['click']}

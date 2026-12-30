@@ -36,13 +36,18 @@ export default function Departments(props) {
           return;
         }
 
-        onChange({
-          values: isMultiple
-            ? isCancel
-              ? valueRef.current.filter(l => l.organizeId !== data[0].organizeId)
-              : _.uniqBy([...valueRef.current, ...data], 'organizeId')
-            : data,
-        });
+        if (!isMultiple) {
+          onChange({ values: data });
+          return;
+        }
+
+        const currentValues = valueRef.current;
+        const nextValues = isCancel
+          ? currentValues.filter(l => l.organizeId !== data[0].organizeId)
+          : _.uniqBy([...currentValues, ...data], 'organizeId');
+        if (_.isEqual(currentValues, nextValues)) return;
+        valueRef.current = nextValues;
+        onChange({ values: nextValues });
       }}
     >
       <Select

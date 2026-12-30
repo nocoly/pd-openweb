@@ -118,7 +118,7 @@ const AppSectionItem = props => {
 
   const handleCreateAppItem = (type, args) => {
     const singleRef = getAppSectionRef(item.workSheetId);
-    singleRef.dispatch(
+    const request = singleRef.dispatch(
       createAppItem({
         appId: ids.appId,
         groupId: item.workSheetId,
@@ -126,7 +126,8 @@ const AppSectionItem = props => {
         ...args,
       }),
     );
-    setCreateType('');
+    if (args.createType !== 2) setCreateType('');
+    return request;
   };
 
   const handleAddSubGroup = () => {
@@ -391,9 +392,12 @@ const AppSectionItem = props => {
       )}
       {!!createType && (
         <CreateNew
+          appId={ids.appId}
+          groupId={item.workSheetId}
+          projectId={projectId}
           type={createType}
-          onImportExcel={() => {
-            setDialogImportExcel(true);
+          onImportExcel={file => {
+            setDialogImportExcel(file);
             setPopupVisible(false);
             setCreateType('');
           }}
@@ -404,6 +408,7 @@ const AppSectionItem = props => {
       {dialogImportExcel && (
         <Suspense fallback={null}>
           <LoadableDialogImportExcelCreate
+            initialFile={typeof dialogImportExcel === 'object' ? dialogImportExcel : undefined}
             projectId={projectId}
             appId={ids.appId}
             groupId={item.workSheetId}
@@ -457,7 +462,7 @@ const LeftAppGroup = props => {
     }
     if (!appId) return;
     setLoading(true);
-    getAllAppSectionDetail(appId, () => {
+    return getAllAppSectionDetail(appId, () => {
       setLoading(false);
     });
   };

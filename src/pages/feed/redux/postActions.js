@@ -44,6 +44,9 @@ function loadPosts(options, pageOptions, currentCount = 0) {
         fType: pageOptions.fromType,
         gID: pageOptions.groupId,
         aId: pageOptions.accountId,
+        accountIds: _.isEmpty(pageOptions.filterAccounts)
+          ? null
+          : pageOptions.filterAccounts.map(account => account.accountId),
         tagId: pageOptions.tagId,
         catId: pageOptions.catId,
         projectId: pageOptions.projectId,
@@ -208,6 +211,7 @@ const defaultOptions = {
   projectId: null,
   groupId: null, // gID
   accountId: null, // aId
+  filterAccounts: null, // 按人员筛选所选人员，不选时为 null
   startDate: null,
   endDate: null,
   postType: postEnum.POST_TYPE.all,

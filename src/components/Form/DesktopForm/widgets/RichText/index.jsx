@@ -9,6 +9,7 @@ import { useWidgetEvent } from '../../../core/useFormEventManager';
 const RichTextWidget = props => {
   const {
     disabled,
+    controlName,
     value,
     onChange,
     recordId,
@@ -99,6 +100,7 @@ const RichTextWidget = props => {
 
   return (
     <RichText
+      fullscreenTitle={controlName}
       ref={richTextInstanceRef}
       projectId={projectId}
       appId={appId}
@@ -155,8 +157,8 @@ RichTextWidget.propTypes = {
 const RichTextWrapper = memo(
   props => <RichTextWidget {...props} />,
   (prevProps, nextProps) => {
-    // 记录切换必须刷新，哪怕 value 一样（否则会出现“慢一步”）
-    if (prevProps.recordId !== nextProps.recordId) {
+    // 记录切换或字段名称变更必须刷新，避免全屏标题停留在旧值。
+    if (prevProps.recordId !== nextProps.recordId || prevProps.controlName !== nextProps.controlName) {
       return false;
     }
 

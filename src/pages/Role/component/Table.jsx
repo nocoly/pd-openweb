@@ -294,6 +294,7 @@ export default function PorTalTable(props) {
             let isChecked = props.selectedIds.includes(itemId) || !!props.selectedAll;
             return (
               <WrapLi
+                key={itemId}
                 className={cx('flexRow alignItemsCenter Font14', {
                   checkLi: isChecked && !(props.ownerNoOption && item.isOwner),
                   Hand: !!clickRow,
@@ -350,7 +351,7 @@ export default function PorTalTable(props) {
                       : null;
 
                   return (
-                    <div className={cx('wrapTr', o.className)} {...pram}>
+                    <div key={o.id} className={cx('wrapTr', o.className)} {...pram}>
                       {o.render ? o.render('', item) : item[o.id]}
                     </div>
                   );

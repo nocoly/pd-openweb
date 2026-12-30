@@ -61,6 +61,12 @@ export default function (props) {
     projectId,
     appId,
     maxCount,
+    scoreItems,
+    getType,
+    parentWorksheetId,
+    relationViewId,
+    pageId,
+    filterGroupId,
   } = props;
 
   const formatSetting = () => {
@@ -131,13 +137,20 @@ export default function (props) {
     }
 
     if (isSameType([28], controlInfo)) {
-      const list = [...new Array(parseInt(_.get(controlInfo, ['advancedSetting', 'max']) || '1', 10))].map(
-        (o, i) => i + 1 + '',
-      );
+      const list = scoreItems
+        ? scoreItems.map(item => item.key)
+        : [...new Array(parseInt(_.get(controlInfo, ['advancedSetting', 'max']) || '1', 10))].map((o, i) => i + 1 + '');
       formatSettingData(list);
     }
 
     if (isSameType([29], controlInfo)) {
+      const useChooseRelationRows = getType && getType !== 1;
+
+      if (!controlInfo.dataSource) {
+        setState({ loading: false });
+        return;
+      }
+
       const worksheetId = controlInfo.dataSource;
       const args = {
         worksheetId,
@@ -148,12 +161,33 @@ export default function (props) {
         status: 1,
         keyWords,
         isGetWorksheet: true,
-        getType: 7,
+        getType: getType || 7,
+        controlId: controlInfo.controlId,
         filterControls: [],
       };
-      sheetAjax.getFilterRows(args).then(res => {
-        formatSettingData(res.data);
-      });
+
+      if (parentWorksheetId) {
+        args.relationWorksheetId = parentWorksheetId;
+      }
+
+      if (relationViewId) {
+        args.relationViewId = relationViewId;
+      }
+
+      if (pageId) {
+        args.pageId = pageId;
+      }
+
+      if (filterGroupId) {
+        args.filterGroupId = filterGroupId;
+      }
+
+      const request = useChooseRelationRows ? sheetAjax.chooseRelationRows : sheetAjax.getFilterRows;
+      request(args)
+        .then(res => {
+          formatSettingData(Array.isArray(res?.data) ? res.data : []);
+        })
+        .catch(() => setState({ loading: false }));
     }
   };
 
@@ -321,6 +355,12 @@ export default function (props) {
               onAdd={onAddSettingItem}
               onDelete={onDeleteSettingItem}
               controlInfo={controlInfo} //分组字段信息
+              scoreItems={scoreItems}
+              getType={getType}
+              parentWorksheetId={parentWorksheetId}
+              relationViewId={relationViewId}
+              pageId={pageId}
+              filterGroupId={filterGroupId}
             />
           )}
         </div>
@@ -369,7 +409,13 @@ export default function (props) {
             </RoleSelectPopover>
           ) : (
             <DropCon
+              getType={getType}
+              parentWorksheetId={parentWorksheetId}
+              relationViewId={relationViewId}
+              pageId={pageId}
+              filterGroupId={filterGroupId}
               controlInfo={controlInfo}
+              scoreItems={scoreItems}
               currentList={setting}
               disabled={isAddDisabled}
               onChange={item => onAddSettingItem(item)}

@@ -143,7 +143,10 @@ export const parsePhoneValue = ({ value, defaultCountry, code }) => {
     const parsedCode = `+${parsed.countryCallingCode || getCountryCallingCode(parsed.country || defaultCountry)}`;
     return {
       code: parseDialCode({ value, defaultCountry, currentCode: code || parsedCode }),
-      numberValue: parsed.nationalNumber,
+      // 保留用户输入的本地前导 0，避免聚焦后失焦时把原值改成号码库的标准化号码。
+      numberValue: String(value).startsWith(parsedCode)
+        ? String(value).slice(parsedCode.length).trim()
+        : parsed.nationalNumber,
     };
   }
 
@@ -174,4 +177,15 @@ export const parseFullNumberInput = ({ inputValue, defaultCountry, fallbackCode 
     numberValue: parsed.nationalNumber || '',
     e164: parsed.number || raw,
   };
+};
+
+// 同时提供展示用的本地号码和提交用的完整号码，不保存隐式区号状态。
+export const normalizePhoneInput = (value, defaultCountry, currentCode) => {
+  const raw = String(value || '').trim();
+  const parsed = parseFullNumberInput({ inputValue: raw, defaultCountry, fallbackCode: currentCode });
+  const code = parsed?.code || parseDialCode({ value: raw, defaultCountry, currentCode });
+  const numberValue = parsed?.numberValue ?? (raw.startsWith(code) ? raw.slice(code.length) : raw);
+  const localNumber = numberValue.replace(/\s+/g, '');
+  const number = !localNumber || localNumber.startsWith('+') ? localNumber : `${code}${localNumber}`;
+  return { code, numberValue, number };
 };

@@ -20,9 +20,10 @@ const MULTI_SELECT_DISPLAY = [
   },
 ];
 
-export default function DisplayOptions({ data, onChange }) {
+export default function DisplayOptions({ data, onChange, capabilities }) {
   const { direction = '2', width = '200' } = getAdvanceSetting(data);
   const [tempWidth, setTempWidth] = useState(width);
+  const has = capability => !capabilities || capabilities.includes(capability);
 
   useEffect(() => {
     if (width !== tempWidth) {
@@ -32,16 +33,18 @@ export default function DisplayOptions({ data, onChange }) {
 
   return (
     <Fragment>
-      <SettingItem $hide={isCustomWidget(data)}>
-        <div className="settingItemTitle">{_l('排列方式')}</div>
-        <Select
-          className="w100"
-          value={direction}
-          options={MULTI_SELECT_DISPLAY}
-          onChange={value => onChange(handleAdvancedSettingChange(data, { direction: value }))}
-        />
-      </SettingItem>
-      {direction === '0' && (
+      {has('optionDirection') && (
+        <SettingItem $hide={isCustomWidget(data)}>
+          <div className="settingItemTitle">{_l('排列方式')}</div>
+          <Select
+            className="w100"
+            value={direction}
+            options={MULTI_SELECT_DISPLAY}
+            onChange={value => onChange(handleAdvancedSettingChange(data, { direction: value }), 'optionDirection')}
+          />
+        </SettingItem>
+      )}
+      {has('optionLabelWidth') && direction === '0' && (
         <SettingItem>
           <div className="settingItemTitle">{_l('标签长度')}</div>
           <div className="labelWrap flexCenter">

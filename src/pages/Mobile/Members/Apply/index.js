@@ -1,9 +1,8 @@
 import React from 'react';
 import { connect } from 'react-redux';
-import { ActionSheet, Input, SpinLoading } from 'antd-mobile';
+import { ActionSheet, Dialog, Input, SpinLoading } from 'antd-mobile';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
 import { WithoutRows } from 'mobile/RecordList/SheetRows';
 import Back from '../../components/Back';
 import * as actions from './redux/actions';
@@ -29,6 +28,7 @@ class ApplyList extends React.Component {
     const { roleList } = this.props.applyData;
     const { params } = this.props.match;
     this.actionSheetHandler = ActionSheet.show({
+      className: 'mobileApplyRoleActionSheet',
       actions: roleList.map(item => {
         return {
           key: item.roleId,
@@ -88,13 +88,18 @@ class ApplyList extends React.Component {
                         <span
                           className="InlineBlock toBeBtn rejectBtn"
                           onClick={() => {
-                            Modal.confirm({
+                            let remark = '';
+
+                            Dialog.confirm({
                               title: _l('拒绝'),
                               content: (
                                 <div className="TxtCenter">
                                   {_l('请填写拒绝的原因')}
                                   <Input
                                     className="mTop10 pAll5 rejectConfirmInput"
+                                    onChange={value => {
+                                      remark = value;
+                                    }}
                                     style={{
                                       borderRadius: 4,
                                       border: '1px solid var(--color-border-secondary)',
@@ -104,15 +109,14 @@ class ApplyList extends React.Component {
                                 </div>
                               ),
                               cancelText: _l('取消'),
-                              okText: _l('确认'),
-                              onOk: () => {
-                                const el = document.querySelector('.rejectConfirmInput input');
+                              confirmText: _l('确认'),
+                              onConfirm: () => {
                                 this.props.dispatch(
                                   actions.editAppApplyStatus({
                                     ids: [item.id],
                                     appId: params.appId,
                                     status: 3,
-                                    remark: el.value,
+                                    remark,
                                   }),
                                 );
                               },

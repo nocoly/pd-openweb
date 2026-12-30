@@ -6,6 +6,7 @@ import { any, bool, func, number, object, string } from 'prop-types';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Popover } from 'ming-ui/antd-components';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
 import NoData from 'ming-ui/functions/dialogSelectUser/GeneralSelect/NoData';
 import departmentController from 'src/api/department';
 import {
@@ -17,7 +18,6 @@ import {
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { createControllableOpenHandler, getMergedTriggerEventHandlers } from 'src/utils/platform/react/interaction';
 import { checkPermission } from 'src/utils/services/security/permission';
-import dialogSelectDept from '../dialogSelectDept';
 
 const PAGE_SIZE = 100;
 const DEFAULT_IDS = [];
@@ -95,6 +95,10 @@ export function DeptSelect(props) {
     appointedDepartmentIds = DEFAULT_IDS,
     appointedUserIds = DEFAULT_IDS,
     immediate = true,
+    showNullItem = false,
+    nullItemName = _l('为空'),
+    emptyDepartmentRange = false,
+    openDialogSelectDept,
     onClose = () => {},
     selectFn = () => {},
   } = props;
@@ -317,17 +321,25 @@ export function DeptSelect(props) {
   }, []);
 
   useEffect(() => {
+    // 快速筛选的指定范围为空时，不将空 ID 列表发送给接口。
+    if (emptyDepartmentRange) {
+      requestRef.current?.abort();
+      requestRef.current = undefined;
+      searchRequestRef.current = undefined;
+      return;
+    }
+
     const searchRequest = _.debounce(fetchData, 500);
     searchRequestRef.current = searchRequest;
 
     return () => {
       searchRequest.cancel();
     };
-  }, [fetchData]);
+  }, [fetchData, emptyDepartmentRange]);
 
   useEffect(() => {
     searchRequestRef.current && searchRequestRef.current();
-  }, [fetchData, keywords]);
+  }, [fetchData, keywords, emptyDepartmentRange]);
 
   const fetchSubDepartment = id => {
     let departmentTree = [...list];
@@ -506,8 +518,8 @@ export function DeptSelect(props) {
 
   const openDialog = () => {
     onClose();
-    dialogSelectDept({
-      ..._.pick(props, [
+    openDialogSelectDept(
+      _.pick(props, [
         'className',
         'title',
         'width',
@@ -528,7 +540,7 @@ export function DeptSelect(props) {
         'appointedUserIds',
         'onClose',
       ]),
-    });
+    );
   };
 
   const onExpend = item => {
@@ -588,6 +600,8 @@ export function DeptSelect(props) {
   };
 
   const renderContent = () => {
+    if (emptyDepartmentRange) return null;
+
     if (loading && rootPageIndex <= 1) {
       return <LoadDiv />;
     } else if (list && list.length) {
@@ -638,13 +652,19 @@ export function DeptSelect(props) {
         )}
       </div>
       <ScrollView className="quickDeptContent" style={{ height: minHeight }}>
-        <div className="selectDepartmentContent">{renderContent()}</div>
+        <div className="selectDepartmentContent">
+          {showNullItem &&
+            (!keywords || nullItemName.includes(keywords)) &&
+            renderList([{ departmentId: 'isEmpty', departmentName: nullItemName }])}
+          {renderContent()}
+        </div>
       </ScrollView>
     </DeptSelectWrap>
   );
 }
 
 export const DeptSelectPopover = forwardRef(function DeptSelectPopover(props, ref) {
+  const { open: openDialogSelectDept, holder: dialogSelectDeptHolder } = useDialogSelectDept();
   const {
     align,
     arrow = false,
@@ -700,26 +720,29 @@ export const DeptSelectPopover = forwardRef(function DeptSelectPopover(props, re
   };
 
   return (
-    <Popover
-      ref={ref}
-      align={mergedAlign}
-      arrow={arrow}
-      destroyOnHidden={destroyOnHidden}
-      getPopupContainer={getPopupContainer}
-      open={!!mergedVisible}
-      onOpenChange={handleOpenChange}
-      placement={placement}
-      noPadding
-      styles={{
-        ..._.omit(styles, 'body'),
-        container: { ...styles.body, ...styles.container },
-      }}
-      trigger={trigger}
-      zIndex={zIndex}
-      content={<DeptSelect {...deptSelectProps} onClose={handleClose} />}
-    >
-      {triggerNode}
-    </Popover>
+    <React.Fragment>
+      {dialogSelectDeptHolder}
+      <Popover
+        ref={ref}
+        align={mergedAlign}
+        arrow={arrow}
+        destroyOnHidden={destroyOnHidden}
+        getPopupContainer={getPopupContainer}
+        open={!!mergedVisible}
+        onOpenChange={handleOpenChange}
+        placement={placement}
+        noPadding
+        styles={{
+          ..._.omit(styles, 'body'),
+          container: { ...styles.body, ...styles.container },
+        }}
+        trigger={trigger}
+        zIndex={zIndex}
+        content={<DeptSelect {...deptSelectProps} openDialogSelectDept={openDialogSelectDept} onClose={handleClose} />}
+      >
+        {triggerNode}
+      </Popover>
+    </React.Fragment>
   );
 });
 

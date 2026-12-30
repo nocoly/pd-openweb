@@ -14,6 +14,7 @@ import TodoEntrustModal from 'src/pages/workflow/MyProcess/TodoEntrust/TodoEntru
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { isPasswordValid } from 'src/utils/domain/security/verification';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { encrypt } from 'src/utils/services/security/encryption';
 import { hasPermission } from 'src/utils/services/security/permission';
 import * as currentActions from '../../actions/current';
@@ -252,7 +253,7 @@ class UserItem extends Component {
   cancelInviteAndRemove = () => {
     const { projectId, user = {} } = this.props;
 
-    Modal.confirm({
+    this.props.openConfirm({
       className: 'deleteNodeConfirm',
       title: <span className="textError">{_l('确认取消邀请该用户吗')}</span>,
       content: '',
@@ -592,15 +593,15 @@ class UserItem extends Component {
           {isHideCurrentColumn('joinDate', columnsInfo) && typeCursor === 0 && (
             <td className="joinDateTh">
               {user.addProjectTime
-                ? createTimeSpan(dateConvertToUserZone(user.addProjectTime))
-                : createTimeSpan(dateConvertToUserZone(user.createTime))}
+                ? formatProjectTimeSpan(dateConvertToUserZone(user.addProjectTime), projectId)
+                : formatProjectTimeSpan(dateConvertToUserZone(user.createTime), projectId)}
             </td>
           )}
           {!isMinSc && typeCursor === 3 && (
             <Fragment>
               {isHideCurrentColumn('applyDate', columnsInfo) && (
                 <td className="dateTh overflow_ellipsis WordBreak">
-                  {createTimeSpan(dateConvertToUserZone(user.createTime))}
+                  {formatProjectTimeSpan(dateConvertToUserZone(user.createTime), projectId)}
                 </td>
               )}
               {isHideCurrentColumn('operator', columnsInfo) && (

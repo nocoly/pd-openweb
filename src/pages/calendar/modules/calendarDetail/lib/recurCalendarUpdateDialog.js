@@ -1,9 +1,9 @@
 ﻿import React from 'react';
 import _ from 'lodash';
-import { Button, Modal } from 'ming-ui/antd-components';
+import { Button } from 'ming-ui/antd-components';
 
 export default function recurCalendarUpdate(
-  { operatorTitle, recurTitle, recurCalendarUpdateFun, danger = false },
+  { operatorTitle, recurTitle, recurCalendarUpdateFun, danger = false, openConfirm },
   { isChildCalendar, isRecurChange, originRecur },
   { directRun, isEdit, callback } = {},
 ) {
@@ -23,7 +23,7 @@ export default function recurCalendarUpdate(
       recurCalendarUpdateFun(isAllCalendar);
     };
 
-    modal = Modal.confirm({
+    modal = openConfirm({
       wrapClassName: 'repeatCalendarOperator',
       width: 410,
       title: recurTitle,
@@ -62,7 +62,7 @@ export default function recurCalendarUpdate(
     // fullCalendar 拖拽
     recurCalendarUpdateFun(!isChildCalendar);
   } else {
-    Modal.confirm({
+    openConfirm({
       wrapClassName: 'repeatCalendarOperator',
       width: 420,
       title: operatorTitle,

@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import { ActionSheet } from 'antd-mobile';
+import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
@@ -14,6 +15,15 @@ import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getSearchData } from 'src/utils/services/worksheet/view';
 import Zoom from './Zoom';
+
+const TIME_MODE_SELECT_STYLES = {
+  popup: { listItem: { paddingInlineStart: 'var(--hap-control-padding-horizontal)' } },
+};
+
+const getTimeModeOptions = () => [
+  { value: 'actualAndPlan', label: _l('实际与计划') },
+  { value: 'plan', label: _l('计划') },
+];
 
 const ToolBarWrap = styled.div(
   ({ $isMobile }) => `
@@ -66,19 +76,10 @@ let ToolBar = class ToolBar extends Component {
   };
 
   renderPeriodSelect() {
-    const { periodType, changeViewType, isMobile } = this.props;
+    const { periodType, changeViewType } = this.props;
     return (
       <Select
-        styles={{
-          root: {
-            width: isMobile ? 60 : 85,
-          },
-          popup: {
-            root: {
-              width: 120,
-            },
-          },
-        }}
+        popupMatchSelectWidth={120}
         suffixIcon={<Icon className="Font12 textTertiary" icon="arrow-down" />}
         defaultActiveFirstOption={false}
         defaultOpen={false}
@@ -95,11 +96,11 @@ let ToolBar = class ToolBar extends Component {
   }
 
   changeMobileViewType = () => {
-    const { changeViewType } = this.props;
+    const { periodType, changeViewType } = this.props;
     this.actionSheetHandler = ActionSheet.show({
       actions: PERIODS.map(item => ({
         key: item.value,
-        text: item.name,
+        text: <span className={cx({ colorPrimary: item.value === periodType })}>{item.name}</span>,
       })),
       extra: (
         <div className="flexRow header">
@@ -117,8 +118,63 @@ let ToolBar = class ToolBar extends Component {
     });
   };
 
+  changeMobileTimeMode = () => {
+    const { viewConfig, changeTimeMode } = this.props;
+    this.actionSheetHandler?.close();
+    this.actionSheetHandler = ActionSheet.show({
+      actions: getTimeModeOptions().map(item => ({
+        key: item.value,
+        text: (
+          <span className={cx({ colorPrimary: item.value === (viewConfig.timeMode || 'actualAndPlan') })}>
+            {item.label}
+          </span>
+        ),
+      })),
+      extra: (
+        <div className="flexRow header">
+          <span className="Font13">{_l('选择时间块显示内容')}</span>
+          <div className="closeIcon" onClick={() => this.actionSheetHandler.close()}>
+            <Icon icon="close" />
+          </div>
+        </div>
+      ),
+      onAction: action => {
+        changeTimeMode(action.key);
+        this.actionSheetHandler.close();
+      },
+    });
+  };
+
+  renderTimeModeSelect() {
+    const { isMobile, viewConfig, changeTimeMode } = this.props;
+    const options = getTimeModeOptions();
+    const timeMode = viewConfig.timeMode || 'actualAndPlan';
+
+    if (isMobile) {
+      return (
+        <div className="mLeft12" aria-label={_l('选择时间块显示内容')} onClick={this.changeMobileTimeMode}>
+          {(options.find(item => item.value === timeMode) || options[0]).label}
+          <Icon className="Font12 textTertiary mLeft6" icon="arrow-down" />
+        </div>
+      );
+    }
+
+    return (
+      <Select
+        aria-label={_l('选择时间块显示内容')}
+        value={timeMode}
+        variant="borderless"
+        popupMatchSelectWidth={190}
+        styles={TIME_MODE_SELECT_STYLES}
+        suffixIcon={<Icon className="Font12 textTertiary" icon="arrow-down" />}
+        onChange={changeTimeMode}
+        options={[{ label: _l('选择时间块显示内容'), options }]}
+      />
+    );
+  }
+
   render() {
-    const { searchData, isMobile, mobileViewType, periodType } = this.props;
+    const { searchData, isMobile, mobileViewType, isPortalBottomNav, periodType, viewConfig } = this.props;
     const isMobileSingleView = mobileViewType == 'single';
     return (
       <ToolBarWrap $isMobile={isMobile} className="flexRow valignWrapper toolBarWrap">
@@ -130,12 +186,19 @@ let ToolBar = class ToolBar extends Component {
         ) : (
           this.renderPeriodSelect()
         )}
+        {viewConfig.enablePlanTime && this.renderTimeModeSelect()}
         {isMobile && <div className="line"></div>}
         <Zoom />
         {isMobile && <div className="line"></div>}
         {isMobile && (
           <SearchRecord
-            popupClassName={isMobileSingleView ? 'singleViewSearchRecordDropdown' : 'mobileSearchRecordDropdown'}
+            popupClassName={
+              isMobileSingleView
+                ? 'singleViewSearchRecordDropdown'
+                : isPortalBottomNav
+                  ? 'portalBottomNavSearchRecordDropdown'
+                  : 'mobileSearchRecordDropdown'
+            }
             queryKey={searchData.queryKey}
             data={searchData.data}
             onSearch={record => {
@@ -147,6 +210,12 @@ let ToolBar = class ToolBar extends Component {
           >
             <Icon className="textSecondary Font18 pLeft2 mLeft16" icon="search" />
           </SearchRecord>
+        )}
+        {isMobile && this.props.mobileQuickFilterElement && (
+          <>
+            <div className="line"></div>
+            {this.props.mobileQuickFilterElement}
+          </>
         )}
         {!isMobile && (
           <Tooltip title={this.props.loading ? _l('正在加载，请稍后导出') : _l('导出为图片')}>
@@ -165,9 +234,13 @@ let ToolBar = class ToolBar extends Component {
 ToolBar = connect(
   state => ({
     ..._.pick(state.sheet, ['base', 'filters', 'quickFilter']),
-    ..._.pick(state.sheet.gunterView, ['periodType', 'loading']),
+    ..._.pick(state.sheet.gunterView, ['periodType', 'viewConfig', 'loading']),
     searchData: browserIsMobile() ? getSearchData(state.sheet) : {},
     mobileViewType: _.get(state.mobile, ['base', 'type']),
+    isPortalBottomNav:
+      md.global.Account.isPortal &&
+      _.get(state.mobile, ['appDetail', 'detail', 'appNaviStyle']) === 2 &&
+      location.href.includes('mobile/app'),
   }),
   dispatch => bindActionCreators(actions, dispatch),
 )(ToolBar);

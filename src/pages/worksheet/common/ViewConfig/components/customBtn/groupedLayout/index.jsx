@@ -2,6 +2,7 @@ import React, { Fragment } from 'react';
 import { useDragLayer } from 'react-dnd-latest';
 import cx from 'classnames';
 import { Icon } from 'ming-ui';
+import { Modal } from 'ming-ui/antd-components';
 import { ITEM_TYPE_GROUP } from './constants';
 import { GroupedLayoutDragLayer, GroupedLayoutDropIndicatorCleanup } from './DragLayer';
 import { DropGap, EmptyGroupDropTarget, SegmentBlockDropTarget, SegmentBoundaryGap } from './dropTargets';
@@ -82,7 +83,9 @@ export default function CustomBtnGroupedLayout({
   toggleEnable = () => {},
   isListOption,
 }) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
+    dialogSelectIconHolder,
     segments,
     btnById,
     layoutDragStateRef,
@@ -124,6 +127,8 @@ export default function CustomBtnGroupedLayout({
 
   return (
     <React.Fragment>
+      {modalContextHolder}
+      {dialogSelectIconHolder}
       <GroupedLayoutDragLayer layoutDragStateRef={layoutDragStateRef} />
       <GroupedLayoutDropIndicatorCleanup
         clearActiveDropPlacement={clearActiveDropPlacement}
@@ -176,6 +181,7 @@ export default function CustomBtnGroupedLayout({
                 >
                   {isGroup && (
                     <GroupHeader
+                      openConfirm={confirmModal.confirm}
                       segmentIndex={si}
                       layoutId={layoutId}
                       name={seg.name}
@@ -214,6 +220,7 @@ export default function CustomBtnGroupedLayout({
                       })}
                     >
                       <SegmentList
+                        openConfirm={confirmModal.confirm}
                         segmentIndex={si}
                         segment={seg}
                         layoutId={layoutId}

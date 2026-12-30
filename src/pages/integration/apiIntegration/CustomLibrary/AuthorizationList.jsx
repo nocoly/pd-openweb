@@ -5,6 +5,7 @@ import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Drawer } from 'ming-ui/antd-components';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const AuthListDrawer = styled(({ className, rootClassName, width, height, size, ...props }) => (
   <Drawer
@@ -184,7 +185,11 @@ export default function AuthorizationList(props) {
         </div>
       ),
     },
-    { dataIndex: 'createdDate', title: _l('申请时间') },
+    {
+      dataIndex: 'createdDate',
+      title: _l('申请时间'),
+      render: item => formatProjectDate(item.createdDate, companyId, { timeFormat: 'HH:mm:ss' }),
+    },
     {
       dataIndex: 'status',
       title: _l('状态'),
@@ -236,7 +241,7 @@ export default function AuthorizationList(props) {
         <ScrollView className="flex" onScrollEnd={onScrollEnd}>
           {authorizationList.map((dataItem, i) => {
             return (
-              <ListItem>
+              <ListItem key={dataItem.id}>
                 {columns
                   .filter(item => hasManageAuth || !_.includes(['applyUser', 'operate'], item.dataIndex))
                   .map((item, j) => {

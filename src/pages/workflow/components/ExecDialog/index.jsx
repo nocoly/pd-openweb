@@ -15,10 +15,18 @@ import { STATUS_ERROR_MESSAGE } from './config';
 import Header from './Header';
 import StepHeader from './StepHeader';
 import Steps from './Steps';
+import { getCurrentFlowNodeIds } from './utils';
 
 const AutoSizeRecordInfoWrapper = autoSize(RecordInfoWrapper);
 
 const WorkflowHistory = props => {
+  const currentNodeIds = getCurrentFlowNodeIds({
+    status: props.data.status,
+    currentWorkIds: props.data.currentWorkIds,
+    currentWork: props.currentWork,
+    currentWorkItem: props.currentWorkItem,
+    works: props.works,
+  });
   return (
     <div className="flexColumn h100">
       <StepHeader
@@ -26,6 +34,9 @@ const WorkflowHistory = props => {
         processId={props.data.processId}
         instanceId={props.instanceId}
         processName={props.data.processName}
+        currentWork={props.currentWork}
+        currentNodeIds={currentNodeIds}
+        works={props.works}
         isApproval={props.data.isApproval}
         hideStep={props.hideStep}
       />

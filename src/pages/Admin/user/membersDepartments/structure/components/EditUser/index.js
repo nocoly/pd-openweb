@@ -100,6 +100,7 @@ export default class EditUser extends Component {
           baseInfo: {
             jobNumber: user.jobNumber || '',
             contactPhone: user.contactPhone || '',
+            workDuty: user.workDuty || '',
             workSiteId: user.workSiteId,
             departmentIds: user.departmentInfos.map(it => it.departmentId),
             jobIds: typeCursor === 3 ? this.state.jobIds : (user.jobInfos || []).map(item => item.jobId),
@@ -193,10 +194,17 @@ export default class EditUser extends Component {
       jobNumber,
       workSiteId,
       contactPhone,
+      workDuty = '',
       orgRoles,
       useMultiJobs,
       departmentJobInfos = [],
     } = this.baseFormInfo.state;
+
+    if (workDuty && workDuty.length < 10) {
+      this.setState({ errors: { ...this.state.errors, workDuty: true } });
+      alert(_l('工作职责至少输入10字'), 3);
+      return;
+    }
 
     if (useMultiJobs && !!departmentJobInfos.filter(item => !item.departmentId).length) {
       alert(_l('多任职信息中部门不能为空'), 3);
@@ -212,6 +220,7 @@ export default class EditUser extends Component {
           departmentIds: departmentInfos.map(it => it.departmentId),
           jobNumber,
           contactPhone,
+          workDuty,
           workSiteId,
           orgRoleIds: orgRoles.map(l => l.id),
           useMultiJobs,
@@ -240,6 +249,7 @@ export default class EditUser extends Component {
       const mobilePhoneAdapter = this.getMobilePhoneAdapter();
       const errors = {
         ...this.state.errors,
+        workDuty: false,
         userName: !!checkForm['userName'](userName),
         mobilePhone: mobilePhone && !!checkForm['mobilePhone'](mobilePhone, mobilePhoneAdapter),
         email: email && !!checkForm['email'](email),
@@ -265,6 +275,7 @@ export default class EditUser extends Component {
         projectId,
         workSiteId,
         contactPhone,
+        workDuty,
         orgRoleIds: orgRoles.map(l => l.id),
         useMultiJobs,
         departmentJobIdMaps: departmentJobInfos.map(item => ({

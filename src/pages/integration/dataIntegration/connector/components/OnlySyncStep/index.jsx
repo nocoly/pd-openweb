@@ -3,13 +3,14 @@ import { useSetState } from 'react-use';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Checkbox, Input, Modal, Radio, Select, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Input, Modal, Radio, Select, Space, Tooltip } from 'ming-ui/antd-components';
 import dataSourceApi from '../../../../api/datasource';
 import worksheetApi from 'src/api/worksheet';
 import { getIconByType } from 'src/utils/domain/control/metadata';
 import FieldMappingList from '../../../components/FieldsMappingList/index';
 import SelectTables from '../../../components/SelectTables';
 import TimingSetting from '../../../components/TimingSetting';
+import WorksheetRecordSyncTip from '../../../components/WorksheetRecordSyncTip';
 import {
   CREATE_TYPE,
   CREATE_TYPE_RADIO_LIST,
@@ -105,6 +106,7 @@ const NoDataContent = styled.div`
 `;
 
 export default function OnlySyncStep(props) {
+  const [modal, modalContextHolder] = Modal.useModal();
   const { onClose, source, dest, setSubmitData, currentProjectId } = props;
   const [currentTab, setCurrentTab] = useState({});
   const [optionList, setOptionList] = useSetState({ dbOptionList: [], sheetOptionList: [] });
@@ -649,7 +651,7 @@ export default function OnlySyncStep(props) {
             onChange={event => {
               const checked = !event.target.checked;
               !checked
-                ? Modal.confirm({
+                ? modal.confirm({
                     title: <span className="textError">{_l('清空目标表数据')}</span>,
                     content: _l('在本次同步任务前，清空目的地表数据，清空后无法恢复。'),
                     okButtonProps: {
@@ -797,6 +799,7 @@ export default function OnlySyncStep(props) {
 
   return (
     <OnlySyncWrapper>
+      {modalContextHolder}
       <div className="tabNav" onClick={onClose}>
         <span>{_l('仅同步数据')}</span>
       </div>
@@ -898,7 +901,16 @@ export default function OnlySyncStep(props) {
                         />
                       )}
                     <div>
-                      <p className="mBottom8 bold">{isDestAppType ? _l('工作表名称') : _l('数据表名称')}</p>
+                      <div className="mBottom8 bold">
+                        {isDestAppType ? (
+                          <Space size={4}>
+                            {_l('工作表名称')}
+                            <WorksheetRecordSyncTip type="dest" />
+                          </Space>
+                        ) : (
+                          _l('数据表名称')
+                        )}
+                      </div>
                       <div className="sheetNameWidth">
                         {_.get(sheetData, [currentTab.db, currentTab.table, 'sheetCreateType']) ===
                         CREATE_TYPE.SELECT_EXIST ? (

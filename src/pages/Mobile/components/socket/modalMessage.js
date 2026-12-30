@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Dialog, Popup } from 'antd-mobile';
 import cx from 'classnames';
 import styled from 'styled-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const ModalWrap = styled(Popup)`
   overflow: hidden;
@@ -215,6 +215,8 @@ function MessageComp(props) {
   );
 }
 
-const modalMessage = props => functionWrap(MessageComp, { ...props, closeFnName: 'hideModalMessage' });
+const getModalMessageProps = props => ({ ...props, closeFnName: 'hideModalMessage' });
 
-export default modalMessage;
+export function useModalMessage() {
+  return useFunctionWrapComponent(MessageComp, getModalMessageProps);
+}

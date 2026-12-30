@@ -3,7 +3,7 @@ import cx from 'classnames';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
-import { Skeleton } from 'ming-ui/antd-components';
+import { Modal, Skeleton } from 'ming-ui/antd-components';
 import ScrollView from 'ming-ui/components/ScrollView';
 import useAutoLoadUntilScrollable from 'ming-ui/hooks/useAutoLoadUntilScrollable';
 import { fetchAgentSessionPage } from 'src/components/Agent/agentService';
@@ -155,6 +155,7 @@ export default function HistorySide({
   onExpand = () => {},
   onDeleted = () => {},
 }) {
+  const [modal, contextHolder] = Modal.useModal();
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -247,6 +248,7 @@ export default function HistorySide({
         'un-expand': !visible,
       })}
     >
+      {contextHolder}
       <div className="side-header t-flex t-items-center t-justify-between">
         <a href={pathCompletion('/')} className="t-flex t-items-center">
           <img className="brand-wordmark" src={md.global.SysSettings.aiBrandLogoUrl || mingoLogo} alt="mingo" />
@@ -282,6 +284,7 @@ export default function HistorySide({
               <SessionRow
                 key={item.sessionId}
                 item={item}
+                modal={modal}
                 active={currentSessionId && item.sessionId === currentSessionId}
                 onSelect={onSelect}
                 onRenamed={handleRenamed}

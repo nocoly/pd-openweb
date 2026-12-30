@@ -8,13 +8,17 @@ import moment from 'moment';
 import PropTypes from 'prop-types';
 import qs from 'query-string';
 import { Icon, ScrollView } from 'ming-ui';
-import { Divider, Dropdown, Input, Menu, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Divider, Dropdown, Input, Menu, Tooltip, useDeleteReconfirm } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { useQuickSelectUser } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import service from '../../api/service';
 import MDLeftNav from 'src/pages/feed/components/common/mdLeftNav';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { PICK_TYPE, ROOT_FILTER_TYPE, ROOT_PERMISSION_TYPE } from '../../constant/enum';
 import * as kcActions from '../../redux/actions/kcAction';
 import { getRootByPath, humanFileSize, shallowEqual } from '../../utils';
+import { useKcConfirm } from '../useKcConfirm';
 import { addNewRoot, editRoot, removeRoot } from './rootHandler';
 import { getRootLog } from './rootLog';
 import './KcLeft.less';
@@ -277,16 +281,22 @@ class KcLeft extends Component {
   };
 
   handleAddNewRoot = () => {
-    addNewRoot(root => {
-      if (this._isMounted) {
-        this.setState({
-          roots: this.state.roots.unshift(root),
-          settingsOption: '',
-          folderSetting: '',
-        });
-        navigateTo('/apps/kc/' + root.id);
-      }
-    });
+    addNewRoot(
+      {},
+      root => {
+        if (this._isMounted) {
+          this.setState({
+            roots: this.state.roots.unshift(root),
+            settingsOption: '',
+            folderSetting: '',
+          });
+          navigateTo('/apps/kc/' + root.id);
+        }
+      },
+      this.props.openDialogSelectUser,
+      this.props.openQuickSelectUser,
+      this.props.openConfirm,
+    );
   };
 
   handleEditRoot = rootId => {
@@ -318,21 +328,30 @@ class KcLeft extends Component {
           this.performUpdateItem(root);
         }
       },
+      this.props.openDialogSelectUser,
+      this.props.openQuickSelectUser,
+      this.props.openConfirm,
     );
   };
 
   handleRemoveRoot = (item, isCreator, isPermanent) => {
     this.setState({ settingsOption: null });
-    removeRoot(item, isCreator, isPermanent, rootId => {
-      const roots = this.state.roots;
-      this.setState(
-        {
-          roots: roots.remove(roots.findIndex(root => root.id === rootId)),
-        },
-        this.returnAllFolder,
-      );
-      navigateTo('/apps/kc/my');
-    });
+    removeRoot(
+      item,
+      isCreator,
+      isPermanent,
+      rootId => {
+        const roots = this.state.roots;
+        this.setState(
+          {
+            roots: roots.remove(roots.findIndex(root => root.id === rootId)),
+          },
+          this.returnAllFolder,
+        );
+        navigateTo('/apps/kc/my');
+      },
+      this.props.openDeleteConfirm,
+    );
   };
 
   handleStarRoot = rootItem => {
@@ -375,7 +394,7 @@ class KcLeft extends Component {
         icon: <Icon icon="knowledge-log" />,
         label: _l('文件夹日志'),
         onClick: () => {
-          getRootLog(root.name, root.id);
+          getRootLog(root.name, root.id, this.props.openConfirm);
           this.setState({ settingsOption: '', isClick: false });
         },
       },
@@ -404,7 +423,7 @@ class KcLeft extends Component {
       icon: <Icon icon="knowledge-log" />,
       label: _l('文件夹日志'),
       onClick: () => {
-        getRootLog(_l('我的文件'), PICK_TYPE.MY);
+        getRootLog(_l('我的文件'), PICK_TYPE.MY, this.props.openConfirm);
         this.setState({ settingsOption: '', isClick: false });
       },
     },
@@ -547,13 +566,13 @@ class KcLeft extends Component {
   usageDialog = usage => {
     const percent = (usage.used / usage.total) * 100;
 
-    Modal.confirm({
+    this.props.openConfirm({
       width: 410,
       className: 'kcDialogBox',
       title: _l('使用详情'),
       styles: { body: { overflow: 'hidden' } },
       content: (
-        <div class="usageList">
+        <div className="usageList">
           <span>
             {_l('本月上传流量已用')}
             <Tooltip
@@ -566,10 +585,10 @@ class KcLeft extends Component {
               }
               placement="bottom"
             >
-              <i class="icon-help colorPrimaryLight"></i>
+              <i className="icon-help colorPrimaryLight"></i>
             </Tooltip>
           </span>
-          <span class="usageSize">
+          <span className="usageSize">
             {`${humanFileSize(usage.used)} (${(percent > 100 ? 100 : percent).toFixed(2)}%)/${humanFileSize(usage.total)}`}
           </span>
         </div>
@@ -784,4 +803,9 @@ const mapDispatchToProps = dispatch => ({
   searchNodes: bindActionCreators(kcActions.searchNodes, dispatch),
 });
 
-export default connect(mapStateToProps, mapDispatchToProps)(KcLeft);
+export default withOpeners(connect(mapStateToProps, mapDispatchToProps)(KcLeft), {
+  openConfirm: useKcConfirm,
+  openDeleteConfirm: useDeleteReconfirm,
+  openDialogSelectUser: useDialogSelectUser,
+  openQuickSelectUser: useQuickSelectUser,
+});

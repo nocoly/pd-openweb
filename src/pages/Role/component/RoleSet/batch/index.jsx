@@ -149,7 +149,7 @@ export default function (props) {
           {actionList.length > 0 &&
             actionList.map(o => {
               return (
-                <div className="rolePermissionInlineRow">
+                <div key={o.key} className="rolePermissionInlineRow">
                   <Checkbox
                     checked={(sheet[o.key] || {}).enable}
                     onChange={() => {
@@ -251,6 +251,7 @@ export default function (props) {
             <div className="flexRow alignItemsCenter">
               {(type === 'read' ? dataPermissionOptions : operationPermissionOptions).map(option => (
                 <Radio
+                  key={option.value}
                   className="InlineFlex cascaderRadio textPrimary"
                   checked={option.value === value}
                   onChange={() => {

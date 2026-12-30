@@ -70,6 +70,7 @@ export default function (props) {
         }}
       >
         <EditIntro
+          fullscreenTitle={data.controlName}
           description={value}
           permissionType={100} //可编辑的权限
           isEditing={true}

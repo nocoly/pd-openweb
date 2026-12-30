@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import _ from 'lodash';
 import { Icon, UpgradeIcon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import Search from 'src/pages/workflow/components/Search';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -11,6 +11,8 @@ import VarAddOrEditModal from './VarAddOrEditModal';
 import '../index.less';
 
 export default function GlobalVarRight(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { projectId, activeItem, loading, varList, onRefreshVarList } = props;
   const [keyWord, setKeyWord] = useState('');
   const [addOrEditVar, setAddOrEditVar] = useState({ visible: false, isEdit: false });
@@ -30,6 +32,7 @@ export default function GlobalVarRight(props) {
 
   return (
     <div className="globalVarRight flexColumn overflowHidden">
+      {buriedUpgradeVersionHolder}
       <div className="rightHeader">
         <Search
           className="varSearch"

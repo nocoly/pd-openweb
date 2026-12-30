@@ -93,6 +93,11 @@ export const renderFieldStyleValue = (controlType, controlValue) => {
     return _l('关联表');
   }
 
+  // 文本展示模式直接返回名称，只有字段样式的 JSON 对象需要解析。
+  if (_.isString(controlValue) && !controlValue.trim().startsWith('{')) {
+    return controlValue;
+  }
+
   if (controlType === WIDGETS_TO_API_TYPE_ENUM.DEPARTMENT) {
     const { departmentName } = window.safeParse(controlValue);
     return departmentName || controlValue;

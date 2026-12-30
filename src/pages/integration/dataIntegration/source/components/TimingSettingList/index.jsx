@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useSetState } from 'react-use';
 import _ from 'lodash';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Drawer, Modal } from 'ming-ui/antd-components';
 import scheduleConfigApi from 'src/pages/integration/api/scheduleConfig.js';
 import TimingSetting from 'src/pages/integration/dataIntegration/components/TimingSetting';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const TimingSettingListWrapper = styled.div`
   background: var(--color-background-primary);
@@ -84,6 +84,7 @@ const NoDataWrapper = styled.div`
 `;
 
 export default function TimingSettingList({ projectId, sourceId, onViewUseDetail }) {
+  const [modal, modalContextHolder] = Modal.useModal();
   const [timingList, setTimingList] = useState([]);
   const [fetchState, setFetchState] = useSetState({ loading: true, pageNo: 0, noMore: false });
   const [settingDetail, setSettingDetail] = useState(null);
@@ -113,7 +114,7 @@ export default function TimingSettingList({ projectId, sourceId, onViewUseDetail
   };
 
   const onDelete = scheduleConfigId => {
-    Modal.confirm({
+    modal.confirm({
       title: <span className="textError">{_l('删除')}</span>,
       content: _l('删除后，再使用此数据源表创建同步任务的时候，将会耗费更多的时间。'),
       okButtonProps: {
@@ -131,7 +132,7 @@ export default function TimingSettingList({ projectId, sourceId, onViewUseDetail
               setTimingList(timingList.filter(item => item.id !== scheduleConfigId));
             } else {
               if (res.resultCode === 800017) {
-                const errorModal = Modal.confirm({
+                const errorModal = modal.confirm({
                   title: <span className="textError">{_l('删除失败')}</span>,
                   content: (
                     <React.Fragment>
@@ -168,6 +169,7 @@ export default function TimingSettingList({ projectId, sourceId, onViewUseDetail
   return (
     <ScrollView onScrollEnd={onScrollEnd}>
       <TimingSettingListWrapper>
+        {modalContextHolder}
         <div className="listItem">
           <div className="tableName">{_l('表名称')}</div>
           <div className="dbName">{_l('数据库')}</div>
@@ -195,7 +197,7 @@ export default function TimingSettingList({ projectId, sourceId, onViewUseDetail
                     : _l('依据字段 %0 更新数据', _.get(timingItem, 'config.basisField.name'))}
                 </div>
                 <div className="lastReadDate">
-                  {timingItem.lastReadTime ? moment(timingItem.lastReadTime).format('YYYY-MM-DD HH:mm:ss') : '-'}
+                  {timingItem.lastReadTime ? formatProjectDate(timingItem.lastReadTime, projectId, 'HH:mm:ss') : '-'}
                 </div>
                 <div className="operateColumn">
                   <Icon icon="trash" className="Font16" onClick={() => onDelete(timingItem.id)} />

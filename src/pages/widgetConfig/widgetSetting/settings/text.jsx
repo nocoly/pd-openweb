@@ -29,7 +29,7 @@ const DISPLAY_OPTIONS = [
 const MarkdownTipsWrap = styled.div`
   width: 350px;
   .text {
-    color: var(--color-text-primary);
+    color: var(--color-text-inverse);
     font-weight: bold;
   }
   .imgContainer {
@@ -69,6 +69,7 @@ export default function Text(props) {
           {DISPLAY_OPTIONS.map(item => {
             return (
               <Popover
+                key={item.value}
                 arrow={true}
                 color="black"
                 classNames={{ root: 'textMarkdownTipsContainer' }}

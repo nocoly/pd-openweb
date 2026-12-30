@@ -2,54 +2,30 @@ import React from 'react';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import copy from 'copy-to-clipboard';
-import update from 'immutability-helper';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import {
-  Button,
-  Checkbox,
-  Drawer,
-  Input,
-  Modal,
-  Radio,
-  Segmented,
-  Select,
-  Tabs,
-  Tooltip,
-} from 'ming-ui/antd-components';
-import { H1, H3, Hr, Tip75, Tipbd, TipBlock } from 'worksheet/components/Basics';
+import { Button, Checkbox, Drawer, Modal, Radio, Segmented, Tabs, Tooltip } from 'ming-ui/antd-components';
+import { H3, TipBlock } from 'worksheet/components/Basics';
 import { SHARECARDTYPS } from 'src/components/ShareCardConfig/config';
 import {
   BUTTON_POSITION_OPTIONS,
   DISPLAY_CONTENT_OPTIONS,
   FILL_OBJECT_OPTIONS,
-  PUBLISH_CONFIG_TABS,
+  getPublishConfigTabs,
   TIME_PERIOD_TYPE,
   TIME_TYPE,
   WECHAT_FIELD_KEY,
 } from '../../enum';
+import { getLinkParams, SOURCE_FIELD_KEYS } from '../../linkParams';
 import * as actions from '../../PublicWorksheetConfig/redux/actions';
-import AddControlDialog from '../components/AddControlDialog';
-import SourceKeys from '../components/SourceKeys';
 import AbilityExpandSettings from './AbilityExpandSettings';
 import DataCollectionSettings from './DataCollectionSettings';
+import ExtensionSettings from './ExtensionSettings';
 import FillSettings from './FillSettings';
 import ReceiptSettings from './ReceiptSettings';
 import SectionTitle from './SectionTitle';
 import WeChatEnhance from './WeChatEnhance';
-
-const NewDropdown = styled(Select)`
-  width: 250px;
-`;
-const DEFAULT_TEXT = {
-  ipControlId: _l('IP地址'),
-  browserControlId: _l('浏览器'),
-  deviceControlId: _l('设备'),
-  systemControlId: _l('系统'),
-  extendSourceId: _l('扩展值'),
-};
 
 class PublicConfig extends React.Component {
   static propTypes = {
@@ -68,7 +44,6 @@ class PublicConfig extends React.Component {
     const settings = props.worksheetSettings;
     this.cacheSettings = props.worksheetSettings;
     this.state = {
-      addControlVisible: false,
       activeTab: 1,
       sourceKeys: settings.extends || [],
       isEditing: false,
@@ -118,6 +93,7 @@ class PublicConfig extends React.Component {
       buttonPosition: 'center',
     };
     this.shareCardSetRef = React.createRef();
+    this.extensionRef = React.createRef();
   }
 
   getTimeRange = settings => {
@@ -450,65 +426,34 @@ class PublicConfig extends React.Component {
     });
   };
 
-  handleChange = (key, value, cb = () => {}) => {
-    const changed = {};
-    changed[key] = value;
-    this.setState(changed, () => {
-      cb();
-      this.saveSetting();
-    });
-  };
-
   handleLinkSettingChange = (stateObj, changeSettingChange = true) => {
     this.setState({ ...stateObj, settingChanged: changeSettingChange || this.state.settingChanged });
   };
 
-  handleGenUrl = () => {
-    const { sourceKeys, extendDatas } = this.state;
-    const value = this.keyinput.value;
+  handleUpdateExpandDatas = value => {
+    this.setState(state => ({ extendDatas: { ...state.extendDatas, ...value }, settingChanged: true }));
+  };
 
-    if (value.trim() === '') {
-      alert(_l('参数不能为空'), 3);
-      return;
+  handleExtensionSaved = settings => {
+    this.cacheSettings = { ...this.cacheSettings, ...settings };
+    this.setState({
+      ..._.pick(settings, SOURCE_FIELD_KEYS),
+      sourceKeys: settings.extends,
+      extendDatas: settings.extendDatas,
+    });
+  };
+
+  handleLeave = tabValue => {
+    const leave = () => (tabValue ? this.setState({ activeTab: tabValue }) : this.props.onClose());
+
+    if (this.state.activeTab === 3 && this.extensionRef.current) {
+      return this.extensionRef.current.finish(leave);
     }
 
-    const configs = safeParse(extendDatas?.pageConfigs);
-    this.handleChange('sourceKeys', update(sourceKeys, { $push: [value] }), () => {
-      this.keyinput.value = '';
-    });
-    this.handleUpdateExpandDatas({ pageConfigs: JSON.stringify(configs.concat({ ...configs[0], key: value })) }, true);
-  };
-
-  handleRemoveUrl = index => {
-    const { sourceKeys } = this.state;
-    this.handleChange('sourceKeys', update(sourceKeys, { $splice: [[index, 1]] }));
-  };
-
-  handleShowControl = key => {
-    this.setState({ addControlVisible: true, activeSourceKey: key });
-  };
-
-  handleAddControl = controlName => {
-    const { addWorksheetControl } = this.props;
-    const { activeSourceKey } = this.state;
-    addWorksheetControl(controlName, control => {
-      if (activeSourceKey) {
-        this.handleChange(activeSourceKey, control.controlId);
-        this.setState({
-          activeSourceKey: undefined,
-        });
-      }
-    });
-  };
-
-  handleUpdateExpandDatas = (value, immediately = false) => {
-    const { extendDatas } = this.state;
-    const newValue = { ...extendDatas, ...value };
-
-    if (immediately) {
-      this.handleChange('extendDatas', newValue);
+    if ([1, 2].includes(this.state.activeTab) && this.state.settingChanged) {
+      this.setState({ confirmDialog: { visible: true, tabValue, isOnClose: !tabValue } });
     } else {
-      this.setState({ extendDatas: newValue, settingChanged: true });
+      leave();
     }
   };
 
@@ -519,42 +464,6 @@ class PublicConfig extends React.Component {
     const title = displayContent.includes(3) ? '' : `&title=no`;
     const description = displayContent.includes(4) ? '' : `&description=no`;
     return `${this.props.shareUrl}?bg=no&submit=${buttonPosition}${coverPic}${logo}${title}${description}`;
-  }
-
-  getDropdownControls(key) {
-    const { originalControls, worksheetSettings } = this.props;
-    const { extendSourceId, ipControlId, browserControlId, deviceControlId, systemControlId, weChatSetting } =
-      this.state;
-    const wxMapControlIds = Object.values(weChatSetting.fieldMaps || {});
-    const needFilterIds = [extendSourceId, ipControlId, browserControlId, deviceControlId, systemControlId]
-      .concat(wxMapControlIds)
-      .concat(worksheetSettings.boundControlIds);
-
-    return originalControls
-      .filter(
-        control =>
-          control.type === 2 &&
-          (!_.find(needFilterIds, id => control.controlId === id) || control.controlId === this.state[key]),
-      )
-      .map(control => ({
-        label: <span>{control.controlName}</span>,
-        value: control.controlId,
-      }))
-      .concat({
-        style: {
-          borderTop: '1px solid var(--color-border-primary)',
-          display: 'flex',
-          alignItems: 'center',
-          height: '36px',
-        },
-        label: (
-          <div className="flexRow alignItemsCenter hand colorPrimary">
-            <i className="icon icon-plus mRight5 colorPrimary"></i>
-            {_l('新建文本字段')}
-          </div>
-        ),
-        value: 'add',
-      });
   }
 
   render() {
@@ -568,11 +477,8 @@ class PublicConfig extends React.Component {
       worksheetInfo,
     } = this.props;
     const {
-      addControlVisible,
       activeTab,
-      sourceKeys,
       extendSourceId,
-      activeSourceKey,
       ipControlId,
       browserControlId,
       deviceControlId,
@@ -582,11 +488,11 @@ class PublicConfig extends React.Component {
       abilityExpand = {},
       confirmDialog,
       titleFolded,
-      settingChanged,
       extendDatas,
       displayContent,
       buttonPosition,
     } = this.state;
+    const linkParamIds = getLinkParams(extendDatas).map(item => item.controlId);
 
     return (
       <Drawer
@@ -597,23 +503,14 @@ class PublicConfig extends React.Component {
         open
         push={false}
         closeIcon={<i className="icon-close Font18" />}
-        onClose={() => {
-          settingChanged
-            ? this.setState({ confirmDialog: { visible: true, isOnClose: true }, settingChanged: false })
-            : onClose();
-        }}
+        onClose={() => this.handleLeave()}
       >
         <Tabs
           className="headerTab"
           centered
           activeKey={String(activeTab)}
-          items={PUBLISH_CONFIG_TABS.map(tab => ({ key: String(tab.value), label: tab.text }))}
-          onChange={key => {
-            const nextTab = _.find(PUBLISH_CONFIG_TABS, tab => String(tab.value) === key) || {};
-            [1, 2].includes(activeTab) && settingChanged
-              ? this.setState({ confirmDialog: { visible: true, tabValue: nextTab.value } })
-              : this.setState({ activeTab: nextTab.value });
-          }}
+          items={getPublishConfigTabs().map(tab => ({ key: String(tab.value), label: tab.text }))}
+          onChange={key => this.handleLeave(Number(key))}
         />
         <div className="settingContent">
           {activeTab === 1 && (
@@ -652,6 +549,7 @@ class PublicConfig extends React.Component {
               )}
 
               <DataCollectionSettings
+                projectId={worksheetInfo.projectId}
                 data={_.pick(this.state, [
                   'linkSwitchTime',
                   'limitWriteTime',
@@ -678,7 +576,7 @@ class PublicConfig extends React.Component {
                     'weChatSetting',
                     'extendDatas',
                   ]),
-                  originalControls,
+                  originalControls: originalControls.filter(control => !linkParamIds.includes(control.controlId)),
                   controls,
                 }}
                 setState={this.handleLinkSettingChange}
@@ -690,7 +588,7 @@ class PublicConfig extends React.Component {
                 <AbilityExpandSettings
                   data={{
                     abilityExpand,
-                    originalControls,
+                    originalControls: originalControls.filter(control => !linkParamIds.includes(control.controlId)),
                     writeScope,
                     weChatSetting,
                     extendSourceId,
@@ -724,7 +622,7 @@ class PublicConfig extends React.Component {
                 deviceControlId,
                 systemControlId,
                 titleFolded,
-                boundControlIds: worksheetSettings.boundControlIds,
+                boundControlIds: (worksheetSettings.boundControlIds || []).concat(linkParamIds),
               }}
               shareConfig={_.get(extendDatas, 'shareConfig')}
               setState={this.handleLinkSettingChange}
@@ -734,77 +632,16 @@ class PublicConfig extends React.Component {
             />
           )}
           {activeTab === 3 && (
-            <React.Fragment>
-              <H1>{_l('扩展参数')}</H1>
-              <Tip75>
-                {_l(
-                  '为链接地址添加扩展值，并将扩展值记录到工作表字段（文本字段）中。如：表单将会被发布到N个渠道，你可以设置N个带有对应扩展值的表单链接进行发布，来标识收集到的数据的来源渠道。',
-                )}
-              </Tip75>
-              <H3>{_l('选择记录扩展值的文本字段')}</H3>
-              <NewDropdown
-                allowClear={Boolean(extendSourceId)}
-                value={extendSourceId}
-                labelRender={({ label }) => label || <Tipbd>{_l('请选择...')}</Tipbd>}
-                options={this.getDropdownControls('extendSourceId')}
-                onChange={value =>
-                  value === 'add'
-                    ? this.handleShowControl('extendSourceId')
-                    : this.handleChange('extendSourceId', value || '')
-                }
-              />
-              <H3>{_l('生成地址')}</H3>
-              <Tip75 className="mBottom10">
-                {_l(
-                  '可以在下方输入生成带扩展值的链接。或自己拼接扩展值，拼接方法https://......?source=微博。https://...为公开表单链接，微博为设置的扩展值',
-                )}
-              </Tip75>
-              <Input
-                id="publicConfig_extendInput"
-                ref={input => {
-                  this.keyinput = input?.input;
-                }}
-                placeholder={_l('输入参数')}
-                style={{ width: 250, verticalAlign: 'middle' }}
-              />
-              <Button type="primary" className="mLeft10" onClick={this.handleGenUrl}>
-                {_l('生成地址')}
-              </Button>
-              <div className="mTop16"></div>
-              <SourceKeys
-                sourceKeys={sourceKeys}
-                url={shareUrl}
-                pageConfigs={_.get(extendDatas, 'pageConfigs')}
-                onDelete={this.handleRemoveUrl}
-                handleUpdateExpandDatas={value => this.handleUpdateExpandDatas(value, true)}
-              />
-              <Hr />
-              <H1>{_l('设备信息')}</H1>
-              <Tip75>
-                {_l('将用户填写表单时的IP地址、浏览器、填写设备、操作系统记录到工作表字段中（文本字段）。')}
-              </Tip75>
-              <H3>{_l('选择记录设备信息的文本字段')}</H3>
-              {[
-                { name: _l('IP地址'), key: 'ipControlId' },
-                { name: _l('浏览器'), key: 'browserControlId' },
-                { name: _l('设备'), key: 'deviceControlId' },
-                { name: _l('系统'), key: 'systemControlId' },
-              ].map(item => (
-                <React.Fragment>
-                  <div className="mBottom8">{item.name}</div>
-                  <NewDropdown
-                    allowClear={Boolean(this.state[item.key])}
-                    className="mBottom10"
-                    value={this.state[item.key]}
-                    labelRender={({ label }) => label || <Tipbd>{_l('请选择...')}</Tipbd>}
-                    options={this.getDropdownControls(item.key)}
-                    onChange={value => {
-                      value === 'add' ? this.handleShowControl(item.key) : this.handleChange(item.key, value || '');
-                    }}
-                  />
-                </React.Fragment>
-              ))}
-            </React.Fragment>
+            <ExtensionSettings
+              ref={this.extensionRef}
+              settings={worksheetSettings}
+              originalControls={originalControls}
+              shareUrl={shareUrl}
+              updateSettings={this.props.updateSettings}
+              hideControl={this.props.hideControl}
+              addWorksheetControl={addWorksheetControl}
+              onSaved={this.handleExtensionSaved}
+            />
           )}
           {activeTab === 4 && (
             <React.Fragment>
@@ -877,16 +714,6 @@ class PublicConfig extends React.Component {
               </Button>
             </div>
           </div>
-        )}
-
-        {addControlVisible && (
-          <AddControlDialog
-            defaultText={DEFAULT_TEXT[activeSourceKey] || ''}
-            onOk={this.handleAddControl}
-            onClose={() => {
-              this.setState({ addControlVisible: false });
-            }}
-          />
         )}
 
         {confirmDialog.visible && (

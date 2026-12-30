@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import MarkdownIt from 'markdown-it';
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import { CodeBlock } from './CodeBlock';
 
 // GFM 任务列表（- [ ] / - [x]）：markdown-it 核心不支持，内联实现避免引第三方依赖。
@@ -36,6 +36,40 @@ const md = new MarkdownIt({
 
 md.use(taskListsPlugin);
 
+// 完整链接和图片优先走内置规则。流式末尾的地址还没收完时只展示标题，避免长 URL 撑开多行再回缩。
+md.inline.ruler.after('image', 'streaming-link', (state, silent) => {
+  const { env, src, pos, posMax } = state;
+  if (silent || !env.streaming || posMax !== src.length) return false;
+
+  const start = src[pos] === '!' ? pos + 1 : pos;
+  if (src[start] !== '[') return false;
+  const end = state.md.helpers.parseLinkLabel(state, start);
+  if (end < 0 || src[end + 1] !== '(' || !env.source.endsWith(src.slice(start))) return false;
+  if (/\s/.test(src.slice(end + 2))) return false;
+
+  state.pos = start + 1;
+  state.posMax = end;
+  state.md.inline.tokenize(state);
+  state.pos = posMax;
+  state.posMax = posMax;
+  return true;
+});
+
+// 流式表格等换行后再显示整行，避免半截链接和单元格反复撑开列宽。流结束时正常渲染末行。
+md.core.ruler.before('inline', 'streaming-table-row', ({ tokens, env, src }) => {
+  if (!env.streaming || src.endsWith('\n')) return;
+
+  let end = tokens.length - 1;
+  while (tokens[end]?.nesting === -1 && tokens[end].type !== 'tbody_close') end--;
+  if (tokens[end]?.type !== 'tbody_close') return;
+
+  for (let i = end - 1; i >= 0; i--) {
+    if (tokens[i].type !== 'tr_open') continue;
+    if (tokens[i].map[1] === src.split('\n').length) tokens.splice(i, end - i);
+    break;
+  }
+});
+
 // 所有 markdown 链接统一在新标签页打开，并补 rel 防止 opener 反向控制
 const defaultLinkOpen =
   md.renderer.rules.link_open || ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
@@ -46,6 +80,11 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
   token.attrSet('rel', 'noopener noreferrer');
   return defaultLinkOpen(tokens, idx, options, env, self);
 };
+
+const revealTail = keyframes`
+  from { opacity: 0.85; }
+  to { opacity: 0; }
+`;
 
 const Root = styled.div`
   color: var(--color-text-primary);
@@ -63,6 +102,33 @@ const Root = styled.div`
     }
     > *:last-child {
       margin-bottom: 0;
+    }
+  }
+
+  /* 伪元素的静态位置跟随行尾，向左覆盖末行。停笔后自动淡出，不拆分文字或测量行宽。 */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (mask-image: linear-gradient(to right, transparent, currentColor)) and (overflow: clip) {
+      .md-body[data-streaming] > :is(p, ul, ol):last-child {
+        overflow: clip;
+      }
+
+      .md-body[data-streaming] > p:last-child,
+      .md-body[data-streaming] > :is(ul, ol):last-child > li:last-child {
+        position: relative;
+
+        &::after {
+          content: '';
+          position: absolute;
+          bottom: 0;
+          width: 100%;
+          height: 24px;
+          transform: translateX(-100%);
+          pointer-events: none;
+          background: var(--color-background-primary);
+          mask-image: linear-gradient(to right, var(--color-mingo-transparent) calc(100% - 6em), currentColor);
+          animation: ${revealTail} 360ms ease-out both;
+        }
+      }
     }
   }
 
@@ -210,6 +276,10 @@ const Root = styled.div`
     text-align: left;
     color: var(--color-text-primary);
   }
+  /* 限制长文本对自动列宽的影响，避免新增一行挤窄其他列，让之前的行重新换行。 */
+  .agentMessageRow & td {
+    max-width: 32em;
+  }
   th {
     background: var(--color-background-tertiary);
     font-weight: 600;
@@ -286,7 +356,13 @@ export function MarkdownText({ children, className, streaming = false }) {
           <div
             key={`text-${index}`}
             className="md-body"
-            dangerouslySetInnerHTML={{ __html: md.render(segment.value) }}
+            data-streaming={streaming && index === segments.length - 1 ? '' : undefined}
+            dangerouslySetInnerHTML={{
+              __html: md.render(segment.value, {
+                streaming: streaming && index === segments.length - 1,
+                source: segment.value,
+              }),
+            }}
           />
         ),
       )}

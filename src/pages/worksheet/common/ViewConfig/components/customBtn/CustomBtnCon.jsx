@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Button, Modal, Radio } from 'ming-ui/antd-components';
+import { Button, Flex, Modal, Radio } from 'ming-ui/antd-components';
 import sheetAjax from 'src/api/worksheet';
+import { MingoCreationInput as CreationInput } from 'src/components/Agent/host';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { WORKSHEET_BTN_OPTION_TYPE } from './config';
 import CustomBtnList from './CustomBtnList.jsx';
 import CustomBtnGroupedLayout from './groupedLayout';
@@ -28,6 +30,7 @@ const deleteStr = isAllView => {
 };
 
 function CustomBtnCon(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     worksheetId,
     appId,
@@ -69,7 +72,7 @@ function CustomBtnCon(props) {
   const deleteBtn = (id, isAllView) => {
     let value = isAllView ? 1 : 0;
 
-    Modal.confirm({
+    confirmModal.confirm({
       className: 'deleteCustomBtnDialog',
       title: <span className="textError">{_l('删除按钮')}</span>,
       content: (
@@ -145,6 +148,7 @@ function CustomBtnCon(props) {
 
   return (
     <React.Fragment>
+      {modalContextHolder}
       <div className="customBtnBox mTop13">
         <div>
           {btnData && (
@@ -163,7 +167,7 @@ function CustomBtnCon(props) {
             />
           )}
         </div>
-        <div className="addBtnWrapper mTop10 Relative">
+        <Flex className="addBtnWrapper customActionAdd mTop10 Relative" align="center">
           <Button
             block
             className="Bold Font13"
@@ -176,6 +180,17 @@ function CustomBtnCon(props) {
           >
             {_l('动作')}
           </Button>
+          {!isSandboxEnvironment() && (
+            <CreationInput
+              appId={appId}
+              projectId={projectId}
+              worksheetId={worksheetId}
+              worksheetName={props.worksheetName}
+              objectType="custom_action"
+              existingObjects={btnList}
+              iconOnly
+            />
+          )}
           {showBtn && (
             <CustomBtnList
               btnList={btnList}
@@ -190,7 +205,7 @@ function CustomBtnCon(props) {
               onShowCreateCustomBtn={onShowCustomBtn}
             />
           )}
-        </div>
+        </Flex>
       </div>
     </React.Fragment>
   );

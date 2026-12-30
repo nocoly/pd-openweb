@@ -8,8 +8,10 @@ import { RichText as RichTextComponent } from 'ming-ui';
 import { updateWidget } from 'src/pages/customPage/redux/action';
 
 const ContentWrap = styled.div`
+  box-sizing: border-box;
   border-radius: 3px;
   border: 1px dashed transparent !important;
+  background-color: var(--widget-color, var(--color-background-primary));
   .ck.ck-editor__top {
     width: 100%;
     position: absolute;
@@ -27,25 +29,32 @@ const ContentWrap = styled.div`
   .ck.ck-content.ck-blurred {
     border-color: transparent !important;
   }
-  .ck.ck-content {
-    border-radius: 6px !important;
-    background: var(--widget-color) !important;
+  .ck.ck-editor__main > .ck.ck-content,
+  .ck.ck-editor__main > .ck-source-editing-area > textarea {
+    background: transparent !important;
+  }
+  &:not(.transparent) {
+    .ck.ck-editor__main > .ck.ck-content,
+    .ck.ck-editor__main > .ck-source-editing-area > textarea {
+      --color-text-primary: var(--widget-title-color, var(--ck-color-base-text));
+      color: var(--color-text-primary);
+    }
   }
   &.focusedWrap {
     border-color: var(--color-primary) !important;
   }
   &.transparent {
-    .ck.ck-content {
-      background: transparent !important;
-    }
+    background-color: transparent;
   }
 `;
 
 const getContainerForCard = (event, widgetId) => {
   const tabContainers = document.querySelectorAll('.widgetContent.richText');
+  // 全屏切换会移动工具栏节点；事件冒泡时仍需按点击发生时的路径判断归属。
+  const eventPath = event.composedPath?.() || [];
 
   for (let container of tabContainers) {
-    if (container.contains(event.target)) {
+    if (eventPath.includes(container) || container.contains(event.target)) {
       return container.querySelector(`.richText-${widgetId}`);
     }
   }
@@ -110,7 +119,8 @@ export const EditRichText = props => {
 
   useEffect(() => {
     const handleResize = () => {
-      if (elementRef.current) {
+      // 全屏会隐藏原画布，保留上次有效尺寸，避免因高度归零而卸载编辑器。
+      if (elementRef.current && elementRef.current.offsetHeight && elementRef.current.offsetWidth) {
         setHeight(elementRef.current.offsetHeight);
         setWidth(elementRef.current.offsetWidth);
       }

@@ -20,6 +20,7 @@ export const listConfigStr = {
   24: _l('编辑'), //
   26: _l('复制'), //
   23: _l('系统默认打印'), //
+  53: _l('打印模板'),
   27: _l('导出'), //
   28: _l('删除'), //
   29: _l('执行自定义动作'), //
@@ -37,13 +38,13 @@ export const listConfigStr = {
   40: _l('系统字段'),
   41: _l('审批流转详情'),
 };
-export const batch = [24, 26, 23, 27, 28, 29]; //批量操作下的操作
+export const batch = [24, 26, 23, 53, 27, 28, 29]; //批量操作下的操作
 export const statisticsConst = 500; //统计
 export const statistics = [50, 51]; //统计下的操作
-export const noRangeList = [25, 40, statisticsConst]; //没有范围选择
+export const noRangeList = [25, 40, 53, statisticsConst]; //没有范围选择
 export const hasChild = [25, statisticsConst]; //有下级
 export const hasRangeList = [
-  ...batch,
+  ...batch.filter(type => type !== 53),
   10,
   11,
   12,
@@ -87,7 +88,7 @@ export const tipStr = {
       {_l('可以在看板、层级、画廊和详情视图的卡片上直接修改文本类标题和检查框')}
     </div>
   ),
-  23: _l('仅控制系统默认的条形码/二维码打印功能。不包含配置的打印模板'),
+  23: _l('仅控制系统默认打印、条形码/二维码打印功能。不包含配置的打印模板'),
   32: _l('仅控制系统默认提供的打印方式，不包含打印模版'),
   33: _l('可以控制附件的下载、分享、保存到知识（不包含用户自行上传的附件）'),
   37: (

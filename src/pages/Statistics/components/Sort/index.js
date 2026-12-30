@@ -5,6 +5,7 @@ import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView, SortableList } from 'ming-ui';
 import { Modal, Popover } from 'ming-ui/antd-components';
 import reportConfig from 'statistics/api/reportConfig';
+import { filterSankeySorts, getSankeyLevels, getSankeySortIds } from 'statistics/Charts/SankeyChart/config';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { isDisplayModes, isTimeControl, renderFieldStyleValue } from '../../common/controlUtils';
 import { formatSorts, getSortData, isCustomSort } from '../../common/reportConfigUtils';
@@ -24,7 +25,7 @@ const SortContent = styled.div`
     border-radius: 5px;
     margin-top: 8px;
     .item {
-      width: 80px;
+      min-width: 80px;
       color: var(--color-text-secondary);
       background-color: var(--color-background-card);
       text-align: center;
@@ -70,15 +71,9 @@ const CustomSortIconWrapper = styled.div`
   }
 `;
 
-const defaultSort = {
-  value: 0,
-  text: _l('不排序'),
-};
+const getDefaultSort = () => ({ value: 0, text: _l('不排序') });
 
-const customSort = {
-  value: 3,
-  text: _l('自定义'),
-};
+const getCustomSort = () => ({ value: 3, text: _l('自定义') });
 
 const Y_AXIS_SORT_SUFFIX = '-yaxis';
 const RIGHT_AXIS_SORT_SUFFIX = '-right';
@@ -194,6 +189,8 @@ export default class Sort extends Component {
       .filter(item => item);
   };
   getReportSortIds = () => {
+    if (this.props.currentReport.reportType === reportTypes.SankeyChart)
+      return getSankeySortIds(this.props.currentReport);
     const { reportType, currentReport } = this.props;
     const { xaxes = {}, yaxisList = [], split = {}, rightY, pivotTable } = currentReport;
     const isPivotTable = reportType === reportTypes.PivotTable;
@@ -214,6 +211,8 @@ export default class Sort extends Component {
     return [xaxesId, ...yList, splitId, ...rightYList, rightYSplitId];
   };
   getSorts = () => {
+    if (this.props.currentReport.reportType === reportTypes.SankeyChart)
+      return filterSankeySorts(this.props.currentReport);
     const { sorts = [] } = this.props.currentReport;
 
     return this.normalizeSorts(sorts, this.getReportSortIds());
@@ -231,7 +230,16 @@ export default class Sort extends Component {
       return item;
     });
   };
+  handleChangeSankeySort = (value, { controlId }) => {
+    const sorts = this.getSorts().filter(item => this.getSortKey(item) !== controlId);
+    this.handleChangeSorts(value ? [...sorts, { [controlId]: value }] : sorts);
+  };
   handleChangeSorts = sorts => {
+    if (this.props.currentReport.reportType === reportTypes.SankeyChart) {
+      this.props.onChangeCurrentReport({ sorts: filterSankeySorts(this.props.currentReport, sorts) });
+      return;
+    }
+
     const { reportType, currentReport } = this.props;
     const isPivotTable = reportType === reportTypes.PivotTable;
     const { xaxes, yaxisList, rightY, split = {} } = currentReport;
@@ -266,7 +274,9 @@ export default class Sort extends Component {
     const sortListKey = _.isNumber(customSortValue) ? customSortValue : sortList.map(item => item.originalName);
     const isPivotTable = reportType === reportTypes.PivotTable;
 
-    if (isPivotTable) {
+    if (reportType === reportTypes.SankeyChart) {
+      this.handleChangeSankeySort(sortListKey, { controlId: currentCustomSort });
+    } else if (isPivotTable) {
       this.handleChangePivotTableSort(sortListKey, { controlId: currentCustomSort });
     } else {
       const xaxesId = this.getAxisSortId(xaxes);
@@ -427,6 +437,8 @@ export default class Sort extends Component {
     }
   };
   handleChangeYSort = (value, { controlId }) => {
+    if (this.props.currentReport.reportType === reportTypes.SankeyChart)
+      return this.handleChangeSankeySort(value, { controlId });
     const { reportType, currentReport } = this.props;
     const { yaxisList, split, xaxes, displaySetup } = currentReport;
     const sorts = this.getSorts();
@@ -510,6 +522,8 @@ export default class Sort extends Component {
   };
   renderItem(item, fn, index) {
     const sorts = this.getSorts();
+    const defaultSort = getDefaultSort();
+    const customSort = getCustomSort();
     const sortData = isCustomSort(item) && index !== 3 ? [...getSortData(item), customSort] : getSortData(item);
     const sortsItem = _.find(sorts, sort => _.has(sort, item.controlId));
     const value = sortsItem ? sortsItem[item.controlId] : 0;
@@ -568,6 +582,14 @@ export default class Sort extends Component {
     const { xaxes = {}, yaxisList = [], split, rightY, pivotTable } = currentReport;
     return (
       <SortContent className="displaySetupPanel">
+        {reportType === reportTypes.SankeyChart &&
+          getSankeyLevels(currentReport).map(axis =>
+            this.renderItem(
+              { ...axis, originalControlId: axis.controlId, controlId: this.getAxisSortId(axis) },
+              this.handleChangeSankeySort,
+              0,
+            ),
+          )}
         {xaxes.controlId &&
           ![reportTypes.PivotTable, reportTypes.TopChart].includes(reportType) &&
           this.renderItem(
@@ -648,6 +670,10 @@ export default class Sort extends Component {
       reportTypes.LineChart,
       reportTypes.BarChart,
       reportTypes.PieChart,
+      reportTypes.RoseChart,
+      reportTypes.TreemapChart,
+      reportTypes.WaterfallChart,
+      reportTypes.SankeyChart,
       reportTypes.RadarChart,
       reportTypes.FunnelChart,
       reportTypes.DualAxes,

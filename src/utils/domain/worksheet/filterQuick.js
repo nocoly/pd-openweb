@@ -2,8 +2,27 @@ import _ from 'lodash';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { FILTER_CONDITION_TYPE } from './filterConstants';
 
+/** 将快速筛选等级值归一化为字符串集合。 */
+export function formatQuickFilterScoreValues(values = []) {
+  return (_.isArray(values) ? values : [])
+    .filter(value => value !== undefined && value !== null && value !== '')
+    .map(String);
+}
+
+/** 为动态联动提供等级集合，比较模式从单值生成。 */
+export function getQuickFilterScoreValues(condition = {}) {
+  return [FILTER_CONDITION_TYPE.GTE, FILTER_CONDITION_TYPE.LTE].includes(Number(condition.filterType))
+    ? formatQuickFilterScoreValues([condition.value])
+    : formatQuickFilterScoreValues(condition.values);
+}
+
 /** 将快速筛选条件转换为控件值。 */
 export function formatQuickFilterValueToControlValue(type, condition) {
+  if (type === WIDGETS_TO_API_TYPE_ENUM.SCORE) {
+    const scoreValues = getQuickFilterScoreValues(condition);
+    return scoreValues.length === 1 ? scoreValues[0] : '';
+  }
+
   if (
     _.includes(
       [
@@ -113,6 +132,27 @@ export function getType(control) {
 /** 判断快速筛选条件是否具有有效值。 */
 export function validate(condition) {
   let dataType = getType({ type: condition.dataType });
+
+  if (dataType === WIDGETS_TO_API_TYPE_ENUM.ATTACHMENT) {
+    return _.includes([FILTER_CONDITION_TYPE.ISNULL, FILTER_CONDITION_TYPE.HASVALUE], condition.filterType);
+  }
+
+  if (dataType === WIDGETS_TO_API_TYPE_ENUM.SCORE) {
+    if ([FILTER_CONDITION_TYPE.GTE, FILTER_CONDITION_TYPE.LTE].includes(condition.filterType)) {
+      return (
+        condition.value !== '' &&
+        condition.value != null &&
+        Number.isFinite(Number(condition.value)) &&
+        Number(condition.value) > 0
+      );
+    }
+
+    return (
+      condition.filterType === FILTER_CONDITION_TYPE.EQ &&
+      condition.values &&
+      condition.values.filter(_.identity).length
+    );
+  }
 
   if (
     _.includes(

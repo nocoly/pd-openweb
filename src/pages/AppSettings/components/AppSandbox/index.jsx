@@ -8,7 +8,7 @@ import { useSandboxProjectAccess } from 'src/components/AppSandbox/hooks/useSand
 import { useSandboxDeployment } from 'src/components/AppSandbox/hooks/useSandboxDeployment';
 import SandboxGuide from 'src/components/AppSandbox/SandboxGuide';
 import { VERSION_STATUS } from 'src/components/AppSandbox/version/constants';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { isAppSandboxEnabled, isSandboxEnvironment, isSandboxSupportedProject } from 'src/utils/domain/app/sandbox';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import Overview from './components/Overview';
@@ -25,21 +25,23 @@ const Page = styled.main`
   background-color: var(--color-background-secondary);
 `;
 
-const DEFAULT_APP_NAME = _l('应用');
-
 export default function AppSandbox({
   appId,
-  appName = DEFAULT_APP_NAME,
+  appName = _l('应用'),
   projectId,
   sandboxStatus,
   sandboxRecordId,
   onChangeData,
+  onUpgradeStatusChange,
 }) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const [versionListRefreshKey, setVersionListRefreshKey] = useState(0);
   const [versionListState, setVersionListState] = useState({
     appId: '',
     hasPendingVersion: true,
     latestVersionNo: '',
+    upgrading: false,
   });
   const { checking: accessChecking, canAccess } = useSandboxProjectAccess(projectId);
   const { checking: deployChecking, deployed } = useSandboxDeployment(canAccess ? projectId : undefined);
@@ -53,18 +55,22 @@ export default function AppSandbox({
   const actionDisabled = activation.initializing || deployChecking || !deployed;
   // 列表尚未返回或存在待审核/待升级版本时，禁止继续发布新版本。
   const publishDisabled = !sandboxSupported || versionListState.appId !== appId || versionListState.hasPendingVersion;
+  const upgrading = versionListState.appId === appId && versionListState.upgrading;
   const handleVersionsChange = useCallback(
     versions => {
+      const upgrading = !isSandboxEnvironment() && Boolean(versions[0]?.upgrading);
       setVersionListState({
         appId,
+        upgrading,
         // 版本列表按申请时间倒序返回，首条即当前最新版本。
         latestVersionNo: versions[0]?.versionNo || '',
         hasPendingVersion: versions.some(version =>
           [VERSION_STATUS.PENDING_APPROVAL, VERSION_STATUS.PENDING_UPDATE].includes(version.status),
         ),
       });
+      onUpgradeStatusChange?.(appId, upgrading);
     },
-    [appId],
+    [appId, onUpgradeStatusChange],
   );
 
   const openSandbox = () => {
@@ -80,6 +86,7 @@ export default function AppSandbox({
 
   return (
     <>
+      {buriedUpgradeVersionHolder}
       {accessChecking || (canAccess && deployChecking) ? (
         <Page>
           <LoadDiv className="mTop10" />
@@ -94,20 +101,23 @@ export default function AppSandbox({
         />
       ) : sandboxEnabled && deployed ? (
         <Page>
-          <Overview
-            appId={appId}
-            appName={appName}
-            latestVersionNo={versionListState.appId === appId ? versionListState.latestVersionNo : ''}
-            publishDisabled={publishDisabled}
-            onChangeData={onChangeData}
-            onVersionPublished={() => {
-              setVersionListState(current => ({ ...current, appId, hasPendingVersion: true }));
-              setVersionListRefreshKey(current => current + 1);
-            }}
-          />
+          {!upgrading && (
+            <Overview
+              appId={appId}
+              appName={appName}
+              latestVersionNo={versionListState.appId === appId ? versionListState.latestVersionNo : ''}
+              publishDisabled={publishDisabled}
+              onChangeData={onChangeData}
+              onVersionPublished={() => {
+                setVersionListState(current => ({ ...current, appId, hasPendingVersion: true }));
+                setVersionListRefreshKey(current => current + 1);
+              }}
+            />
+          )}
           <VersionList
             key={`${appId}-${versionListRefreshKey}`}
             appId={appId}
+            projectId={projectId}
             onVersionsChange={handleVersionsChange}
           />
         </Page>
@@ -148,4 +158,5 @@ AppSandbox.propTypes = {
   sandboxStatus: PropTypes.number,
   sandboxRecordId: PropTypes.string,
   onChangeData: PropTypes.func.isRequired,
+  onUpgradeStatusChange: PropTypes.func,
 };

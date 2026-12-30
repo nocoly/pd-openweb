@@ -515,6 +515,7 @@ export default class GetMoreRecord extends Component {
 
     return (
       <FilterAndSort
+        multipleSort={data.actionId === ACTION_ID.FROM_WORKSHEET}
         key={cacheKey}
         companyId={this.props.companyId}
         processId={this.props.processId}
@@ -651,6 +652,8 @@ export default class GetMoreRecord extends Component {
           appList={data.flowNodeList}
           selectNodeId={data.selectNodeId}
           selectNodeObj={data.selectNodeObj}
+          sandboxAppId={data.appId}
+          sandboxAppType={data.appType}
           onChange={selectNodeId => {
             const { data } = this.state;
             const selectNodeObj = _.find(data.flowNodeList, item => item.nodeId === selectNodeId);
@@ -710,6 +713,8 @@ export default class GetMoreRecord extends Component {
           appList={data.flowNodeList}
           selectNodeId={data.selectNodeId}
           selectNodeObj={data.selectNodeObj}
+          sandboxAppId={data.appId}
+          sandboxAppType={data.appType}
           onChange={selectNodeId => {
             const { data } = this.state;
             const selectNodeObj = _.find(data.flowNodeList, item => item.nodeId === selectNodeId);

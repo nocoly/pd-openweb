@@ -1,11 +1,11 @@
 import React, { Fragment, useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
-import { find, get } from 'lodash';
+import { find, get, uniqBy } from 'lodash';
 import { TagTextarea } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import { getConcatenateControls } from 'src/utils/domain/control/controlSelection';
 import { filterOnlyShowField } from 'src/utils/domain/control/filters';
-import { ROW_ID_CONTROL, SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
+import { ROW_ID_CONTROL, SYSTEM_CONTROL, WORKFLOW_SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
 import { ControlTag, SettingItem } from '../../styled';
 import SelectControl from './SelectControl';
 
@@ -23,7 +23,15 @@ export default function Concatenate({
   const [visible, setVisible] = useState(false);
   const availableControls = !withSYS
     ? [...getConcatenateControls(allControls, data)]
-    : [...SYSTEM_CONTROL, ...ROW_ID_CONTROL, ...getConcatenateControls(allControls, data)];
+    : uniqBy(
+        [
+          ...SYSTEM_CONTROL,
+          ...ROW_ID_CONTROL,
+          ...WORKFLOW_SYSTEM_CONTROL,
+          ...getConcatenateControls(allControls, data),
+        ],
+        'controlId',
+      );
   useEffect(() => {
     $tagtextarea.current.setValue(dataSource || '');
   }, [controlId]);

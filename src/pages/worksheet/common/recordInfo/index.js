@@ -1,6 +1,5 @@
 import React from 'react';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import useFunctionWrapComponent, { openFunctionWrapComponent } from 'ming-ui/hooks/useFunctionWrapComponent';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import RecordInfo from './RecordInfoWrapper';
 
 const getRecordInfoProps = props => ({
@@ -20,8 +19,4 @@ export default class Record extends React.Component {
 
 export function useRecordInfo() {
   return useFunctionWrapComponent(RecordInfo, getRecordInfoProps);
-}
-
-export function openGlobalRecordInfo(props) {
-  openFunctionWrapComponent(functionWrap, RecordInfo, props, getRecordInfoProps);
 }

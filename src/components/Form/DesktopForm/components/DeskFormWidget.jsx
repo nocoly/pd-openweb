@@ -3,18 +3,19 @@ import cx from 'classnames';
 import _, { isFunction } from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { isUnTextWidget } from 'src/utils/domain/control/capabilities';
+import { withSystemDateFormat } from 'src/utils/domain/control/date';
 import { ADD_EVENT_ENUM } from 'src/utils/domain/control/formEnum';
 import { isCustomWidget } from 'src/utils/domain/control/metadata';
 import { controlState } from 'src/utils/domain/control/state';
 import { getValueStyle } from 'src/utils/domain/control/style';
 import { isRelateRecordTableControl } from 'src/utils/domain/control/type';
-import { addBehaviorLog } from 'src/utils/services/project';
+import { addBehaviorLog, getCurrentProject } from 'src/utils/services/project';
 import FreeField from '../../components/FreeField';
 import WidgetsDesc from '../../components/WidgetsDesc';
 import { FROM, MASK_ADVANCEDSETTING } from '../../core/config';
 import { createWidgetPropsEqual } from '../../core/renderDataUtils';
 import { convertControl, getControlDisabled, showRefreshBtn } from '../../core/utils';
-import { CustomFormItemControlWrap } from '../style';
+import { CustomFormItemControlWrap } from '../styles/dynamicStyles';
 import widgets from '../widgets';
 import RefreshBtn from './RefreshBtn';
 
@@ -96,8 +97,12 @@ function DeskFormWidget(props) {
       newItem.type = newItem.sourceControlType === 3 ? 2 : newItem.sourceControlType;
       newItem.enumDefault = newItem.sourceControlType === 3 ? 2 : newItem.enumDefault;
       newItem.disabled = true;
+
       newItem.advancedSetting = {
-        ...((newItem.sourceControl || {}).advancedSetting || {}),
+        ...(withSystemDateFormat(
+          { ...newItem.sourceControl, controlId: newItem.sourceControlId || newItem.sourceControl?.controlId },
+          getCurrentProject(projectId).dateFormat,
+        )?.advancedSetting || {}),
         ..._.pick(originItem.advancedSetting, MASK_ADVANCEDSETTING),
       };
       if (newItem.type === 46) {
@@ -108,7 +113,7 @@ function DeskFormWidget(props) {
     }
 
     return originItem;
-  }, [originItem]);
+  }, [originItem, projectId]);
 
   const { advancedSetting = {}, controlId } = item;
   const eventItemRef = useRef(item);
@@ -356,7 +361,6 @@ function DeskFormWidget(props) {
     return (
       <CustomFormItemControlWrap
         className={cx('customFormItemControl', {
-          customFormItemControlCreate: isCreated,
           customFormItemTabFocus: tabFocusActive,
         })}
         $height={itemValueStyle.height}

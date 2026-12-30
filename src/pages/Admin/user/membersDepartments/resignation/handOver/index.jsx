@@ -6,6 +6,8 @@ import { LoadDiv, UserCard, UserHead } from 'ming-ui';
 import { Input, Modal } from 'ming-ui/antd-components';
 import transferController from 'src/api/transfer';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Empty from '../../../../common/TableEmpty';
 import PaginationWrap from '../../../../components/PaginationWrap';
 import Detail from './detail';
@@ -173,7 +175,11 @@ export default class HandOver extends React.Component {
               <div className="flexRow originalCharger alignItemsCenter">{this.renderUser(item.originalChargeUser)}</div>
             </div>
             <div className="tableWork">
-              <span className="overflow_ellipsis TxtMiddle textPrimary Font14">{item.createTime}</span>
+              <span className="overflow_ellipsis TxtMiddle textPrimary Font14">
+                {getCurrentProject(this.props.projectId).dateFormat
+                  ? formatProjectDate(item.createTime, this.props.projectId, 'HH:mm:ss')
+                  : item.createTime}
+              </span>
             </div>
             <div className="tableDays overflowHidden">
               <span className="ellipsis TxtMiddle color_b Font13 InlineBlock w100">

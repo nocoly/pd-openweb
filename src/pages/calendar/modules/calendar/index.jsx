@@ -5,8 +5,9 @@ import interactionPlugin from '@fullcalendar/interaction';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import classNames from 'classnames';
 import moment from 'moment';
+import { Modal } from 'ming-ui/antd-components';
 import calendarAjax from 'src/api/calendar';
-import createCalendar from 'src/components/createCalendar/load';
+import useCreateCalendar from 'src/components/createCalendar/useCreateCalendar';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import afterRefreshOp from '../calendarDetail/lib/afterRefreshOp';
 import recurCalendarUpdate from '../calendarDetail/lib/recurCalendarUpdateDialog';
@@ -69,6 +70,8 @@ export default function CalendarView({
   onPositionChange,
   refreshToken,
 }) {
+  const [modal, contextHolder] = Modal.useModal();
+  const { open: openCreateCalendar, holder: createCalendarHolder } = useCreateCalendar();
   const calendarRef = useRef(null);
   const calendarContainerRef = useRef(null);
   const pendingEventIdsRef = useRef(new Set());
@@ -225,7 +228,7 @@ export default function CalendarView({
           End: start.clone().add(30, 'minutes').format(),
           AllDay: false,
         };
-    createCalendar({ ...settings, callback: refresh });
+    openCreateCalendar({ ...settings, callback: refresh });
   };
 
   const handleSelect = info => {
@@ -237,7 +240,7 @@ export default function CalendarView({
     }
 
     selectedRangeRef.current = null;
-    createCalendar({
+    openCreateCalendar({
       Start: moment(info.start).format(),
       End: moment(info.end)
         .subtract(info.allDay ? 1 : 0, 'day')
@@ -253,7 +256,7 @@ export default function CalendarView({
     if (!selectedRange) return;
 
     calendarRef.current?.getApi().unselect();
-    createCalendar({
+    openCreateCalendar({
       Start: moment(selectedRange.start).format(),
       End: moment(selectedRange.end)
         .subtract(selectedRange.allDay ? 1 : 0, 'day')
@@ -304,6 +307,7 @@ export default function CalendarView({
     const saveEventTime = (reInvite, directRun) => {
       recurCalendarUpdate(
         {
+          openConfirm: modal.confirm,
           operatorTitle: _l('您确定更改日程信息吗?'),
           recurTitle: _l('您确定编辑重复日程吗?'),
           recurCalendarUpdateFun: isAllCalendar => {
@@ -345,7 +349,7 @@ export default function CalendarView({
     };
 
     if (eventData.hasMember) {
-      afterRefreshOp((reInvite, directRun) => saveEventTime(reInvite, directRun), cancelChange);
+      afterRefreshOp((reInvite, directRun) => saveEventTime(reInvite, directRun), cancelChange, modal.confirm);
     } else {
       saveEventTime(false, false);
     }
@@ -353,11 +357,13 @@ export default function CalendarView({
 
   return (
     <div className="reactCalendarRoot">
+      {contextHolder}
+      {createCalendarHolder}
       <CalendarToolbar
         calendarRef={calendarRef}
         title={title}
         view={view}
-        onCreate={() => createCalendar({ callback: refresh })}
+        onCreate={() => openCreateCalendar({ callback: refresh })}
         onRefresh={refresh}
         onViewChange={handleViewChange}
         onOpenSettings={() => {
@@ -379,6 +385,7 @@ export default function CalendarView({
       )}
       {view === 'list' ? (
         <CalendarList
+          onCreate={() => openCreateCalendar({ callback: refresh })}
           filters={filters}
           refreshToken={`${refreshToken}-${listRefreshToken}`}
           onOpenDetail={onOpenDetail}

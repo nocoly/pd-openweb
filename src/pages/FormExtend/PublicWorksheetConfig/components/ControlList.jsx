@@ -3,7 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { Checkbox } from 'ming-ui/antd-components';
+import { Checkbox, Tooltip } from 'ming-ui/antd-components';
 
 const Wrapper = styled.div`
   .expandIcon {
@@ -28,6 +28,17 @@ const Wrapper = styled.div`
     display: inline-block;
     left: 7px;
     top: -9px;
+  }
+`;
+
+const PermissionTip = styled.div`
+  font-weight: normal;
+  ul {
+    color: inherit;
+    padding-inline-start: 1.5em;
+  }
+  li {
+    list-style: disc;
   }
 `;
 
@@ -92,6 +103,30 @@ export default function ({ controls, hidedControlIds, disabledControlIds, onAdd 
                 >
                   {c.controlName || _l('未命名')}
                 </Checkbox>
+                {c.type === 29 && c.advancedSetting?.searchrange === '0' && (
+                  <Tooltip
+                    placement="bottomLeft"
+                    arrow={false}
+                    maxWidth={300}
+                    title={
+                      <PermissionTip>
+                        {_l('当前字段的选择范围为【有权限的记录】，在公开表单中填写时仍受权限限制：')}
+                        <ul>
+                          <li>
+                            <strong>{_l('填写人群为“公开”：')}</strong>
+                            {_l('此字段不可用（如需公开选择，请前往编辑表单中将选择范围改为“所有记录”）；')}
+                          </li>
+                          <li>
+                            <strong>{_l('填写人群为“平台用户”或“组织内成员”（需登录后填写）：')}</strong>
+                            {_l('按填写人的实际权限选择。')}
+                          </li>
+                        </ul>
+                      </PermissionTip>
+                    }
+                  >
+                    <Icon icon="error1" className="Font16 textWarning" />
+                  </Tooltip>
+                )}
                 {c.type === 52 && (
                   <div>
                     <Icon

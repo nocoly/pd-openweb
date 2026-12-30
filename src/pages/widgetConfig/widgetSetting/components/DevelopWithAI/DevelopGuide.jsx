@@ -12,7 +12,7 @@ const Con = styled.div`
   padding: 0px 0px 40px;
 `;
 
-const mdParts = [
+const getMdParts = () => [
   _l('自定义字段是一个支持使用 React 语法对当前字段进行样式和交互上的自定义的新字段。'),
   _l('字段分为存储类型和引用类型'),
   _l('存储类型基于现有控件，支持存储值。引用类型只是用于呈现已有的数据，自身无法存储值。'),
@@ -64,13 +64,11 @@ function NameDisplay({ formData, env }) {
   _l('`onChange` [仅存储类型存在]: 更新字段值'),
   _l('`currentControl`: 当前字段'),
   _l(
-    '`env`: 环境变量，引用的字段 id 存储在这里，通过 `env.别名` 来获取，此外还包括 isMobile(是否是移动端) 和 isDisabled(是否禁用) 两个属性。',
+    '`env`: 通过 `env.别名` 获取引用字段 ID。可读取 `appId`（应用）、`worksheetId`（工作表）、`viewId`（视图）、`recordId`（记录）、`projectId`（组织）、`from`（表单来源，默认 0）、`isMobile`（移动端）和 `isDisabled`（禁用）。缺失的 ID 和临时记录 ID 返回空字符串。请避免使用同名别名。',
   ),
   _l('`formData`: 引用的字段数据，{ [controlId]: control } 格式，通过 `formData[env.别名]`来获取。'),
   '[1]: https://lucide.dev/guide/packages/lucide-react',
 ];
-
-const md = mdParts.join('\n\n');
 
 const mdRemarkable = new Remarkable({
   breaks: true,
@@ -89,7 +87,7 @@ export default function DevelopGuide() {
           <Con>
             <MarkdownWithCSS
               dangerouslySetInnerHTML={{
-                __html: mdRemarkable.render(md),
+                __html: mdRemarkable.render(getMdParts().join('\n\n')),
               }}
             />
           </Con>

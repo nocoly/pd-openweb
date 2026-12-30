@@ -4,17 +4,29 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
 import { Icon } from 'ming-ui';
-import { Divider, Dropdown, Modal, Select, Tooltip } from 'ming-ui/antd-components';
+import { Divider, Dropdown, Input, Select, Tooltip } from 'ming-ui/antd-components';
 import { DeptSelectPopover } from 'ming-ui/functions/quickSelectDept';
 import { RoleSelectPopover } from 'ming-ui/functions/quickSelectRole';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentController from 'src/api/department';
 import jobAjax from 'src/api/job';
 import workSiteController from 'src/api/workSite';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { hasPermission } from 'src/utils/services/security/permission';
 import { getEllipsisDep } from '../../constant';
 import TextInput from '../TextInput';
+
+const RESPONSIBILITY_COUNT = {
+  max: 300,
+  show: ({ count, maxLength }) => _l('%0/%1字', count, maxLength),
+};
+
+const RESPONSIBILITY_STYLES = {
+  textarea: { minHeight: 132, padding: '12px 12px 28px', resize: 'none' },
+  count: { bottom: 8, insetInlineEnd: 12 },
+};
 
 const RoleTagsWrap = styled.div`
   display: flex;
@@ -48,13 +60,14 @@ const DelIconWrap = styled.div`
   }
 `;
 
-export default class BaseFormInfo extends Component {
+class BaseFormInfo extends Component {
   constructor(props) {
     super(props);
     this.state = {
       jobIds: [],
       worksiteList: [],
       orgRoles: [],
+      workDuty: '',
       useMultiJobs: false,
       departmentJobInfos: [],
       departmentInfos: props.actType === 'add' && props.departmentInfos ? [props.departmentInfos] : [],
@@ -100,6 +113,7 @@ export default class BaseFormInfo extends Component {
         'worksiteList',
         'orgRoles',
         'useMultiJobs',
+        'workDuty',
       ]),
       departmentIds: depIds,
       jobIds: [2, 3].includes(typeCursor) ? jobInfos.map(it => it.id || it.jobId) : baseInfo.jobIds,
@@ -132,7 +146,7 @@ export default class BaseFormInfo extends Component {
             ];
 
     if (!useMultiJobs) {
-      Modal.confirm({
+      this.props.openConfirm({
         width: 520,
         title: _l('添加多任职'),
         content: (
@@ -605,17 +619,19 @@ export default class BaseFormInfo extends Component {
   };
 
   render() {
-    const { typeCursor, projectId, authority = [] } = this.props;
+    const { typeCursor, actType, projectId, authority = [], errors = {} } = this.props;
     const {
       worksiteList = [],
       workSiteId,
       worksiteKeywords = '',
       jobNumber,
       contactPhone,
+      workDuty,
       orgRoles = [],
       useMultiJobs,
       departmentJobInfos = [],
     } = this.state;
+    const responsibilityError = errors.workDuty && workDuty && workDuty.length < 10;
 
     let worksiteResult = [...worksiteList];
 
@@ -756,7 +772,25 @@ export default class BaseFormInfo extends Component {
           onChange={e => this.changeFormInfo(e, 'contactPhone')}
           maxLength="32"
         />
+        {actType !== 'add' && typeCursor !== 2 && typeCursor !== 3 && (
+          <div className="formGroup">
+            <div className="formLabel">{_l('工作职责')}</div>
+            <Input.TextArea
+              className="w100"
+              value={workDuty}
+              status={responsibilityError ? 'error' : undefined}
+              placeholder={_l('例如：主要负责销售与客户管理，跟进线索转化、销售订单及合同审批流程。')}
+              maxLength={300}
+              count={RESPONSIBILITY_COUNT}
+              styles={RESPONSIBILITY_STYLES}
+              onChange={e => this.changeFormInfo(e, 'workDuty')}
+            />
+            {responsibilityError && <div className="Block Red LineHeight25 Hidden">{_l('工作职责至少输入10字')}</div>}
+          </div>
+        )}
       </Fragment>
     );
   }
 }
+
+export default withOpeners(BaseFormInfo, { openConfirm: useAdminConfirm });

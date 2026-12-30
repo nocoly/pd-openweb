@@ -3,6 +3,11 @@ import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import { ScrollView } from 'ming-ui';
+import { Modal } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import MessageLayoutContext from '../../components/Message/MessageLayoutContext';
+import { useOpenCardMessage } from '../../components/Message/useOpenCardMessage';
 import * as actions from '../../redux/actions';
 import * as utils from '../../utils';
 import * as ajax from '../../utils/ajax';
@@ -16,6 +21,13 @@ class MessageView extends Component {
   constructor(props) {
     super(props);
     this.lastScrollHeight = 0;
+    // 定位、翻页和回到最新消息共用请求版本，避免旧响应写入新的消息区间。
+    this.messageRequestId = 0;
+    this.loadingMessages = false;
+    this.pendingGotoMessageId = '';
+    this.retryMessageRequest = null;
+    this.messageAnchor = null;
+    this.isReadingLocatedMessage = false;
     this.state = {
       isMore: true,
       loading: true,
@@ -37,6 +49,7 @@ class MessageView extends Component {
     return false;
   }
   componentDidMount() {
+    this.isUnmounted = false;
     const { session, sessionList } = this.props;
     const topUnread = sessionList.filter(item => item.value == session.id)[0];
     const type = session.isGroup ? Constant.SESSIONTYPE_GROUP : Constant.SESSIONTYPE_USER;
@@ -50,27 +63,31 @@ class MessageView extends Component {
         num: topUnread ? (unreadCount > config.MSG_LENGTH_MORE ? unreadCount : 0) : 0,
       },
       'up',
-    ).then(res => {
-      res = _.isArray(res) ? res.reverse() : [];
-      const isAddUnreadLine = topUnread && unreadCount;
+      res => {
+        res = _.isArray(res) ? res.reverse() : [];
+        const isAddUnreadLine = topUnread && unreadCount;
 
-      if (isAddUnreadLine && res[res.length - unreadCount]) {
-        res[res.length - unreadCount].unreadLine = true;
-      }
+        if (isAddUnreadLine && res[res.length - unreadCount]) {
+          res[res.length - unreadCount].unreadLine = true;
+        }
 
-      if (session.accountId && !session.isContact) {
-        const remind = Object.assign({}, res[res.length - 1]);
-        remind.id = Date.now();
-        remind.isContact = false;
-        remind.sysType = Constant.MSGTYPE_SYSTEM_ERROR;
-        res.push(remind);
-      }
+        if (session.accountId && !session.isContact) {
+          const remind = Object.assign({}, res[res.length - 1]);
+          remind.id = Date.now();
+          remind.isContact = false;
+          remind.sysType = Constant.MSGTYPE_SYSTEM_ERROR;
+          res.push(remind);
+        }
 
-      this.props.dispatch(actions.setMessage(session.id, utils.formatMessages(res)));
-    });
+        this.props.dispatch(actions.setMessage(session.id, utils.formatMessages(res)));
+      },
+    );
   }
   componentWillUnmount() {
     const { session } = this.props;
+    this.messageRequestId += 1;
+    this.isUnmounted = true;
+    this.stopMessageAnchor();
     delete window[`scrollView-${session.id}`];
   }
 
@@ -115,9 +132,10 @@ class MessageView extends Component {
       return;
     } // 加载一页
 
-    if (newMessages.length - prevMessage.length >= config.MSG_LENGTH_MORE && direction == 'up') {
+    if (prevMessage.length && newMessages.indexOf(prevMessage[0]) > 0 && direction == 'up') {
+      const requestId = this.messageRequestId;
       setTimeout(() => {
-        if (!this.scrollView) return;
+        if (!this.scrollView || this.isUnmounted || requestId !== this.messageRequestId) return;
         const { scrollTo, getScrollInfo } = this.scrollView;
         const { scrollHeight } = getScrollInfo();
         scrollTo({
@@ -162,31 +180,101 @@ class MessageView extends Component {
     }
   }
   handleScrollEnd() {
+    if (this.messageAnchor || this.pendingGotoMessageId) return;
     const { session } = this.props;
     utils.scrollEnd(session.id, true);
   }
-  getMessage(param, direction) {
+  stopMessageAnchor = () => {
+    if (!this.messageAnchor) return;
+    this.messageAnchor.observer?.disconnect();
+    if (this.messageAnchor.frame != null) {
+      window.cancelAnimationFrame(this.messageAnchor.frame);
+    }
+
+    this.messageAnchor = null;
+  };
+  handleAnchorKeyDown = event => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) {
+      this.stopMessageAnchor();
+    }
+  };
+  alignMessageAnchor = () => {
+    const anchor = this.messageAnchor;
+    if (!anchor) return;
+    const { session, currentSession } = this.props;
+
+    if (this.isUnmounted || currentSession.value !== session.id || !anchor.viewport.contains(anchor.element)) {
+      this.stopMessageAnchor();
+      return;
+    }
+
+    const { scrollTop, clientHeight } = this.scrollView.getScrollInfo();
+    const messageRect = anchor.element.getBoundingClientRect();
+    const viewportRect = anchor.viewport.getBoundingClientRect();
+    // 超高消息对齐顶部，普通消息保持居中；每次从实际布局计算，避免累积偏移。
+    const offset = messageRect.top - viewportRect.top - Math.max(0, (clientHeight - messageRect.height) / 2);
+    if (Math.abs(offset) > 1) this.scrollView.scrollTo({ top: Math.max(0, scrollTop + offset) });
+  };
+  scheduleMessageAnchor = () => {
+    const anchor = this.messageAnchor;
+    if (!anchor || anchor.frame != null) return;
+    anchor.frame = window.requestAnimationFrame(() => {
+      if (this.messageAnchor !== anchor) return;
+      anchor.frame = null;
+      this.alignMessageAnchor();
+    });
+  };
+  startMessageAnchor(id) {
+    this.stopMessageAnchor();
+    const { viewport } = this.scrollView.getScrollInfo();
+    const element = viewport?.ownerDocument.getElementById(`Message-${id}`);
+    if (!element || !viewport.contains(element)) return;
+    this.isReadingLocatedMessage = true;
+    const observer = new ResizeObserver(this.scheduleMessageAnchor);
+    this.messageAnchor = { viewport, element, observer, frame: null };
+    observer.observe(viewport);
+    // 同时覆盖图片预加载占位、图片失败回退以及知识中心图片的异步布局。
+    viewport.querySelectorAll('[id^="Message-"]').forEach(message => observer.observe(message));
+    this.alignMessageAnchor();
+  }
+  handleImageLayout = messageLength => {
+    if (this.messageAnchor) {
+      this.scheduleMessageAnchor();
+    } else if (!this.isReadingLocatedMessage && !this.pendingGotoMessageId && !this.state.isDownLoadingMessage) {
+      utils.scrollEnd(this.props.session.id, messageLength <= config.MSG_LENGTH_MORE);
+    }
+  };
+  getMessage(param, direction, onSuccess) {
+    this.stopMessageAnchor();
+    const requestId = ++this.messageRequestId;
+    this.loadingMessages = true;
+    this.pendingGotoMessageId = '';
+    this.retryMessageRequest = null;
     this.setState({
       loading: true,
       errorParam: false,
+      gotoMessageId: '',
       direction,
     });
-    return new Promise(resolve => {
-      ajax
-        .getMessage(param)
-        .then(res => {
-          this.setState({
-            loading: false,
-            isMore: !(res.length < config.MSG_LENGTH_MORE),
-          });
-          resolve(res);
-        })
-        .catch(() => {
-          this.setState({
-            errorParam: param,
-          });
+    return ajax
+      .getMessage(param)
+      .then(res => {
+        if (this.isUnmounted || requestId !== this.messageRequestId) return;
+        const isMore = res.length >= config.MSG_LENGTH_MORE;
+        onSuccess(res);
+        if (this.isUnmounted || requestId !== this.messageRequestId) return;
+        this.loadingMessages = false;
+        this.setState({
+          loading: false,
+          ...(direction === 'up' ? { isMore } : {}),
         });
-    });
+      })
+      .catch(() => {
+        if (this.isUnmounted || requestId !== this.messageRequestId) return;
+        this.loadingMessages = false;
+        this.retryMessageRequest = () => this.getMessage(param, direction, onSuccess);
+        this.setState({ loading: false, errorParam: param });
+      });
   }
   handleGotoMessage(id) {
     const { session, messages } = this.props;
@@ -194,21 +282,30 @@ class MessageView extends Component {
     const message = _.find(currentMessage, { id });
 
     if (message && message.id) {
+      // 点击已加载的消息也应使尚未返回的其他定位请求失效。
+      if (this.pendingGotoMessageId) {
+        this.messageRequestId += 1;
+        this.pendingGotoMessageId = '';
+        this.loadingMessages = false;
+        this.setState({ loading: false, errorParam: false });
+      }
+
       const { gotoMessageId } = this.state;
-      const messageEl = $(`#Message-${message.id}`);
-      const { scrollTo, getScrollInfo } = this.scrollView;
-      const { clientHeight, scrollTop } = getScrollInfo();
 
       if (gotoMessageId) {
         this.setState({ gotoMessageId: '', isDownLoadingMessage: true });
       }
 
-      // 指定的消息在不在可视区
-      scrollTo({
-        top: scrollTop + messageEl.position().top - (clientHeight - messageEl.height()) / 2,
-      });
+      this.startMessageAnchor(id);
       utils.highlightMessage(id);
     } else {
+      if (this.pendingGotoMessageId === id) return;
+      this.stopMessageAnchor();
+      const requestId = ++this.messageRequestId;
+      this.pendingGotoMessageId = id;
+      this.loadingMessages = true;
+      this.retryMessageRequest = null;
+      this.setState({ loading: true, errorParam: false, gotoMessageId: '' });
       const type = session.isGroup ? Constant.SESSIONTYPE_GROUP : Constant.SESSIONTYPE_USER;
       ajax
         .getMessageById({
@@ -218,15 +315,28 @@ class MessageView extends Component {
           num: config.MSG_LENGTH_MORE,
         })
         .then(res => {
+          if (this.isUnmounted || requestId !== this.messageRequestId) return;
           this.props.dispatch(actions.resetMessage(session.id, utils.formatMessages(res)));
+          this.pendingGotoMessageId = '';
+          this.loadingMessages = false;
           this.setState({
-            gotoMessageId: id,
+            loading: false,
+            isMore: true,
+            isDownLoadingMessage: true,
+            gotoMessageId: res.some(message => message.id === id) ? id : '',
           });
+        })
+        .catch(() => {
+          if (this.isUnmounted || requestId !== this.messageRequestId) return;
+          this.pendingGotoMessageId = '';
+          this.loadingMessages = false;
+          this.setState({ loading: false });
+          alert(_l('加载失败，请重试'), 2);
         });
     }
   }
   handleScroll = event => {
-    if (!this.scrollView) return;
+    if (!this.scrollView || this.messageAnchor) return;
     const { scrollTop } = event;
     const { getScrollInfo } = this.scrollView;
     const { clientHeight, maxScrollTop, scrollHeight } = getScrollInfo();
@@ -238,11 +348,12 @@ class MessageView extends Component {
     const isBottom = $ChatPanel.data('isBottom') == undefined ? true : $ChatPanel.data('isBottom');
     const bottomUnread = bottomUnreadMessage[session.id] || [];
     const diff = maxScrollTop - scrollTop;
+    if (diff <= 1 && !isDownLoadingMessage) this.isReadingLocatedMessage = false;
 
     if (scrollTop === 0 && isMore) {
       const { time } = messageList[0] || {};
 
-      if (loading || !time) {
+      if (this.loadingMessages || loading || !time) {
         return;
       }
 
@@ -254,33 +365,31 @@ class MessageView extends Component {
           id: session.id,
         },
         'up',
-      ).then(res => {
-        res = _.isArray(res) ? res.reverse() : [];
-        this.props.dispatch(actions.addPageMessage(session.id, utils.formatMessages(res)));
-      });
+        res => {
+          res = _.isArray(res) ? res.reverse() : [];
+          this.props.dispatch(actions.addPageMessage(session.id, utils.formatMessages(res)));
+        },
+      );
     } else if (Math.ceil(scrollTop) === maxScrollTop && isDownLoadingMessage) {
       const { time } = messageList[messageList.length - 1] || {};
 
-      if (loading || !time) {
+      if (this.loadingMessages || loading || !time) {
         return;
       }
 
-      this.setState({
-        loading: true,
-        direction: 'down',
-      });
-      ajax
-        .getMessage({
+      this.getMessage(
+        {
           sincetime: time,
           type,
           id: session.id,
           direction: 1,
-        })
-        .then(res => {
-          this.setState({
-            loading: false,
-          });
-          if (res.length) {
+        },
+        'down',
+        res => {
+          const currentMessages = this.props.messages[session.id] || [];
+          const hasNewMessages = res.some(message => !currentMessages.some(current => current?.id === message.id));
+
+          if (hasNewMessages) {
             this.props.dispatch(actions.pushPageMessage(session.id, utils.formatMessages(res)));
           } else {
             this.setState({
@@ -288,7 +397,8 @@ class MessageView extends Component {
             });
             this.props.dispatch(actions.removeBottomUnreadMessage(session.id));
           }
-        });
+        },
+      );
     }
 
     if (maxScrollTop - scrollTop > clientHeight) {
@@ -320,9 +430,11 @@ class MessageView extends Component {
     }
   };
   handleBottomEnd() {
+    this.stopMessageAnchor();
+    this.isReadingLocatedMessage = false;
     const { isDownLoadingMessage } = this.state;
 
-    if (isDownLoadingMessage) {
+    if (isDownLoadingMessage || this.pendingGotoMessageId) {
       const { session } = this.props;
       const type = session.isGroup ? Constant.SESSIONTYPE_GROUP : Constant.SESSIONTYPE_USER;
       this.setState({ isDownLoadingMessage: false });
@@ -333,10 +445,11 @@ class MessageView extends Component {
           id: session.id,
         },
         'up',
-      ).then(res => {
-        res = _.isArray(res) ? res.reverse() : [];
-        this.props.dispatch(actions.resetMessage(session.id, utils.formatMessages(res)));
-      });
+        res => {
+          res = _.isArray(res) ? res.reverse() : [];
+          this.props.dispatch(actions.resetMessage(session.id, utils.formatMessages(res)));
+        },
+      );
     } else {
       this.handleScrollEnd();
     }
@@ -402,10 +515,13 @@ class MessageView extends Component {
       const { isForbidInvite, isAdmin } = session;
 
       if (isAdmin || !isForbidInvite) {
-        addGroupMembers({
-          id: session.id,
-          type: Constant.SESSIONTYPE_GROUP,
-        });
+        addGroupMembers(
+          {
+            id: session.id,
+            type: Constant.SESSIONTYPE_GROUP,
+          },
+          this.props.openDialogSelectUser,
+        );
       } else {
         alert(_l('当前仅允许群主及管理员邀请新成员'), 2);
         return false;
@@ -436,21 +552,12 @@ class MessageView extends Component {
     );
   }
   handleLoadMore(direction) {
-    const { session, messages } = this.props;
     const { loading, errorParam } = this.state;
-    const messageList = messages[session.id] || [];
+    if (this.loadingMessages || loading) return;
 
-    if (errorParam && direction === 'up') {
-      this.getMessage(errorParam, 'up').then(res => {
-        res = _.isArray(res) ? res.reverse() : [];
-        if (messageList.length) {
-          this.props.dispatch(actions.addPageMessage(session.id, utils.formatMessages(res)));
-        } else {
-          this.props.dispatch(actions.setMessage(session.id, utils.formatMessages(res)));
-        }
-      });
+    if (errorParam && direction === this.state.direction && this.retryMessageRequest) {
+      this.retryMessageRequest();
     } else {
-      if (loading) return;
       if (direction === 'up') {
         this.handleScroll({
           scrollTop: 0,
@@ -479,7 +586,11 @@ class MessageView extends Component {
         className="ChatPanel-messageInfo ChatPanel-messageLoading colorPrimary"
         onClick={this.handleLoadMore.bind(this, direction)}
       >
-        {loading ? (errorParam ? _l('加载失败，点击重新加载') : _l('加载中...')) : _l('加载更多')}
+        {errorParam && direction === this.state.direction
+          ? _l('加载失败，点击重新加载')
+          : loading
+            ? _l('加载中...')
+            : _l('加载更多')}
       </div>
     );
   }
@@ -543,7 +654,13 @@ class MessageView extends Component {
     const { id } = session;
     const messageList = (messages[id] || []).filter(item => _.isObject(item));
     return (
-      <div className="ChatPanel-sessionList">
+      <div
+        className="ChatPanel-sessionList"
+        onWheelCapture={this.stopMessageAnchor}
+        onTouchStartCapture={this.stopMessageAnchor}
+        onPointerDownCapture={this.stopMessageAnchor}
+        onKeyDownCapture={this.handleAnchorKeyDown}
+      >
         {this.renderTopUnread()}
         <ScrollView
           onScroll={this.handleScroll}
@@ -552,17 +669,21 @@ class MessageView extends Component {
           }}
         >
           {isMore ? this.renderLoading('up') : this.renderTopInfo()}
-          {messageList.map((item, index) => (
-            <Message
-              key={item.id || item.waitingId}
-              message={item}
-              nextMessage={messageList[index - 1] || {}}
-              session={session}
-              onGotoMessage={this.handleGotoMessage.bind(this)}
-              onRequestTextareaFocus={this.props.onRequestTextareaFocus}
-            />
-          ))}
-          {isMore && isDownLoadingMessage ? this.renderLoading('down') : undefined}
+          <MessageLayoutContext.Provider value={this.handleImageLayout}>
+            {messageList.map((item, index) => (
+              <Message
+                modal={this.props.modal}
+                openCardMessage={this.props.openCardMessage}
+                key={item.id || item.waitingId}
+                message={item}
+                nextMessage={messageList[index - 1] || {}}
+                session={session}
+                onGotoMessage={this.handleGotoMessage.bind(this)}
+                onRequestTextareaFocus={this.props.onRequestTextareaFocus}
+              />
+            ))}
+          </MessageLayoutContext.Provider>
+          {isDownLoadingMessage ? this.renderLoading('down') : undefined}
         </ScrollView>
         {bottomUnread.length ? this.renderBottomUnread() : undefined}
         {this.renderIconBottom()}
@@ -571,7 +692,7 @@ class MessageView extends Component {
   }
 }
 
-export default connect(state => {
+const ConnectedMessageView = connect(state => {
   const { currentSession, messages, sessionList, gotoMessage, bottomUnreadMessage } = state.chat;
 
   return {
@@ -582,3 +703,18 @@ export default connect(state => {
     bottomUnreadMessage,
   };
 })(MessageView);
+
+const MessageViewWithOpeners = withOpeners(ConnectedMessageView, {
+  openDialogSelectUser: useDialogSelectUser,
+  openCardMessage: useOpenCardMessage,
+});
+
+export default React.forwardRef(function MessageViewWithModal(props, ref) {
+  const [modal, contextHolder] = Modal.useModal();
+  return (
+    <>
+      {contextHolder}
+      <MessageViewWithOpeners {...props} modal={modal} ref={ref} />
+    </>
+  );
+});

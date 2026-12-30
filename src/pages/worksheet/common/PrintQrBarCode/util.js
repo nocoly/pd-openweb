@@ -2,6 +2,7 @@ import JsBarcode from 'jsbarcode';
 import _ from 'lodash';
 import { renderText as renderCellText } from 'src/utils/domain/control/display';
 import { generateQrDataUrl as genQrDataURL } from 'src/utils/platform/browser/qrCode';
+import { getQrCodeSize, getQrTopTextNum } from './codeSize';
 import {
   BAR_LABEL_SIZE,
   BAR_LABEL_SIZES,
@@ -16,13 +17,21 @@ import {
   QR_POSITION,
   SOURCE_TYPE,
 } from './enum';
+import {
+  getQrTextLineHeight,
+  getShowControlName,
+  getTextLineHeight,
+  getTextLineHeightMm,
+  wrapLabelTexts,
+} from './textConfig';
 
-export function getDefaultText({ printType, sourceType, sourceControlId, controls = [] } = {}) {
+export function getDefaultText({ printType, sourceType, sourceControlId, controls = [], showControlName = true } = {}) {
   if (sourceType === SOURCE_TYPE.URL) {
     return {
       type: 1,
       value: (_.find(controls, { attribute: 1 }) || {}).controlId,
       forceInLine: false,
+      showControlName,
       name: '',
     };
   } else if (sourceType === SOURCE_TYPE.CONTROL && sourceControlId && printType === PRINT_TYPE.BAR) {
@@ -30,6 +39,7 @@ export function getDefaultText({ printType, sourceType, sourceControlId, control
       type: 2,
       value: (_.find(controls, { controlId: sourceControlId }) || {}).controlName,
       forceInLine: false,
+      showControlName,
       name: '',
     };
   } else if (sourceType === SOURCE_TYPE.CONTROL && sourceControlId) {
@@ -37,6 +47,7 @@ export function getDefaultText({ printType, sourceType, sourceControlId, control
       type: 1,
       value: sourceControlId,
       forceInLine: false,
+      showControlName,
       name: '',
     };
   }
@@ -44,7 +55,7 @@ export function getDefaultText({ printType, sourceType, sourceControlId, control
   return;
 }
 
-const DPI_MM = 8;
+export const DPI_MM = 8;
 
 export function createQrLabeObjectFromConfig(config = {}, url, texts = [], options = {}) {
   let width, height;
@@ -69,10 +80,15 @@ export function createQrLabeObjectFromConfig(config = {}, url, texts = [], optio
 
   const labelObject = new QrLabel({
     type: layout,
-    size: (config.layout === QR_LAYOUT.PORTRAIT ? PORTRAIT_QR_CODE_SIZE : LANDSCAPE_QR_CODE_SIZE).shorts[
-      Number(config.codeSize)
-    ],
+    size: ((config.useLegacyLayout ? config.layout === QR_LAYOUT.PORTRAIT : layout === 'p')
+      ? PORTRAIT_QR_CODE_SIZE
+      : LANDSCAPE_QR_CODE_SIZE
+    ).shorts[Number(config.codeSize)],
+    qrCodeSizeMm: config.qrCodeSizeMm,
     fontSize: config.fontSize,
+    lineHeight: getTextLineHeight(config.lineHeight),
+    lineHeightMm: config.printType === PRINT_TYPE.QR ? getTextLineHeightMm(config) : undefined,
+    useLegacyLayout: config.useLegacyLayout,
     width,
     height,
     firstIsTitle: config.firstIsBold,
@@ -108,7 +124,7 @@ function sliceByByteLength(str = '', length = 0) {
   return result;
 }
 
-export function getCodeTexts({ showTexts, firstIsBold, showControlName, controls } = {}, data = {}) {
+export function getCodeTexts({ appId, dateFormat, showTexts, firstIsBold, showControlName, controls } = {}, data = {}) {
   return (
     showTexts
       .map((item, i) => {
@@ -129,13 +145,12 @@ export function getCodeTexts({ showTexts, firstIsBold, showControlName, controls
             return { ...newItem, text: '' };
           }
 
-          const controlText = renderCellText({ ...matchedControl, value: data[item.value] });
+          const controlText = renderCellText({ ...matchedControl, value: data[item.value] }, { appId, dateFormat });
           return {
             ...newItem,
-            text:
-              showControlName && !(firstIsBold && i === 0)
-                ? `${item.name || matchedControl.controlName}: ${controlText}`
-                : controlText,
+            text: getShowControlName(item, i, { showControlName, firstIsBold })
+              ? `${item.name || matchedControl.controlName}: ${controlText}`
+              : controlText,
           };
         }
       })
@@ -144,7 +159,17 @@ export function getCodeTexts({ showTexts, firstIsBold, showControlName, controls
   );
 }
 
-export function getCodeContent({ printType, sourceType, sourceControlId, row = {}, urls = {}, index, controls }) {
+export function getCodeContent({
+  appId,
+  dateFormat,
+  printType,
+  sourceType,
+  sourceControlId,
+  row = {},
+  urls = {},
+  index,
+  controls,
+}) {
   let content = '';
 
   if (sourceType === SOURCE_TYPE.URL) {
@@ -153,7 +178,7 @@ export function getCodeContent({ printType, sourceType, sourceControlId, row = {
     const matchedControl = _.find(controls, { controlId: sourceControlId });
 
     if (matchedControl && row[sourceControlId]) {
-      content = renderCellText({ ...matchedControl, value: row[sourceControlId] });
+      content = renderCellText({ ...matchedControl, value: row[sourceControlId] }, { appId, dateFormat });
     }
   }
 
@@ -186,6 +211,8 @@ export function createBarLabeObjectFromConfig(config = {}, value, texts = [], { 
     height,
     firstIsTitle: config.firstIsBold,
     fontSize: config.fontSize,
+    lineHeight: getTextLineHeight(config.lineHeight),
+    lineHeightMm: config.useLegacyLayout ? undefined : getTextLineHeightMm(config),
     showBarValue: config.showBarValue,
     codePosition: {
       [BAR_POSITION.TOP]: 'top',
@@ -286,6 +313,8 @@ export class BarLabel {
     width = 100,
     height = 100,
     fontSize = 1,
+    lineHeight = 1,
+    lineHeightMm,
     firstIsTitle = false,
     showBarValue = true,
     codePosition = 'top',
@@ -300,6 +329,8 @@ export class BarLabel {
       width,
       height,
       fontSize: fontSize || 1,
+      lineHeight: getTextLineHeight(lineHeight),
+      lineHeightMm,
       size,
       firstIsTitle,
       codePosition,
@@ -349,9 +380,13 @@ export class BarLabel {
     this.ctx.fillStyle = '#fff';
     this.ctx.fillRect(0, 0, _width, _height);
     this.unitSize = _width > _height ? _height / 30 : _width / 30;
-    this.maxLineNumber = Math.floor(
-      (_height - (this.layout.paddingY + this.layout.height + 2) * this.unitSize) /
-        (this.layout.fontSize * this.unitSize),
+    this.textLineHeight =
+      Number.isFinite(this.options.lineHeightMm) && this.options.lineHeightMm > 0
+        ? this.options.lineHeightMm * DPI_MM * pixelRadio
+        : this.layout.fontSize * this.unitSize * this.options.lineHeight;
+    this.maxLineNumber = Math.max(
+      0,
+      Math.floor((_height - (this.layout.paddingY + this.layout.height + 2) * this.unitSize) / this.textLineHeight),
     );
   }
   async render() {
@@ -508,7 +543,8 @@ export class BarLabel {
     const textY =
       codePosition === 'top' ? (paddingY + height + (showBarValue ? 2 : 0)) * this.unitSize : paddingY * this.unitSize;
     const textWidth = this._width - 2 * paddingX * this.unitSize;
-    const textHeight = fontSize * this.unitSize;
+    const textHeight = this.textLineHeight;
+    const baseFontSize = fontSize * this.unitSize;
     texts = _.flatten(
       texts.map(({ text, forceInLine } = {}, i) =>
         forceInLine
@@ -518,7 +554,7 @@ export class BarLabel {
               isBold: firstIsTitle && i === 0,
             }
           : this.cutTextByWidth(
-              textHeight * 0.6 * (firstIsTitle && i === 0 ? 1 : this.options.fontSize),
+              baseFontSize * 0.6 * (firstIsTitle && i === 0 ? 1 : this.options.fontSize),
               text,
               this._width - paddingX * 2 * this.unitSize,
             ).map(t => ({
@@ -537,7 +573,7 @@ export class BarLabel {
         return;
       }
 
-      let textFontSize = textHeight * 0.6 * this.options.fontSize;
+      let textFontSize = baseFontSize * 0.6 * this.options.fontSize;
       const isCenter = !titleIsSplitted && isBold && i === 0;
 
       if (forceInLine) {
@@ -601,25 +637,25 @@ export class QrLabel {
       paddingY: 2,
       fontSize: 5,
     };
-    if (this.options.type === 'p') {
-      this.layout.codeSize = {
-        s: 11,
-        m: 16,
-        l: 20,
-        h: 24,
-      }[size];
-    } else {
-      this.layout.codeSize = {
-        s: 13,
-        m: 16,
-        l: 20,
-        h: 24,
-      }[size];
+    if (this.options.useLegacyLayout) {
+      // 保留旧版布局单位，避免毫米换算的浮点误差改变可容纳行数。
+      this.layout.codeSize = { s: this.options.type === 'p' ? 11 : 13, m: 16, l: 20, h: 24 }[size];
+      return;
     }
+
+    const unitSizeMm = Math.min(this.width, this.height) / (DPI_MM * this.pixelRadio) / 30;
+    this.layout.codeSize =
+      getQrCodeSize(
+        size,
+        this.width / (DPI_MM * this.pixelRadio),
+        this.height / (DPI_MM * this.pixelRadio),
+        this.options.qrCodeSizeMm,
+        this.options.type,
+      ) / unitSizeMm;
   }
   init() {
     const { type } = this.options;
-    const { paddingY, codeSize, fontSize } = this.layout;
+    const { paddingY, codeSize } = this.layout;
     const canvas = this.canvas || document.createElement('canvas');
     canvas.width = this.width;
     canvas.height = this.height;
@@ -629,10 +665,26 @@ export class QrLabel {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, this.width, this.height);
     this.unitSize = Math.min(this.width, this.height) / 30;
-    this.maxLineNumber =
+    const textLineHeight =
+      !this.options.useLegacyLayout && Number.isFinite(this.options.lineHeightMm) && this.options.lineHeightMm > 0
+        ? (this.options.lineHeightMm * DPI_MM * this.pixelRadio) / this.unitSize
+        : getQrTextLineHeight(this.fontSize, this.options.lineHeight, this.options.useLegacyLayout);
+    this.textLineHeight = textLineHeight * this.unitSize;
+    if (this.options.useLegacyLayout) {
+      this.maxLineNumber =
+        type === 'p' ? Math.floor((this.height - (paddingY + codeSize + 2) * this.unitSize) / this.textLineHeight) : 5;
+      return;
+    }
+
+    const sideWidth = this.width - (this.layout.paddingX * 2 + codeSize + 2) * this.unitSize;
+    this.maxLineNumber = Math.max(
+      0,
       type === 'p'
-        ? Math.floor((this.height - (paddingY + codeSize + 2) * this.unitSize) / (fontSize * this.unitSize))
-        : 5;
+        ? Math.floor((this.height - (paddingY + codeSize + 2) * this.unitSize) / this.textLineHeight)
+        : sideWidth > 0
+          ? Math.floor(25 / textLineHeight)
+          : 0,
+    );
   }
   // 处理文字换行
   cutTextByWidth(fontSize, context, maxWidth, isBold) {
@@ -688,7 +740,11 @@ export class QrLabel {
 
     this.ctx.textAlign = isCenter && !forceInLine ? 'center' : 'left';
     this.ctx.fillStyle = color;
-    this.ctx.fillText(content, isCenter && !forceInLine ? x + width / 2 : x, y + (fontSize - textFontSize) / 2);
+    this.ctx.fillText(
+      content,
+      isCenter && !forceInLine ? x + width / 2 : x,
+      y + (this.textLineHeight - textFontSize) / 2,
+    );
   }
   renderVerticalTexts({ x = 0, y = 0, fontSize, textList, color = '#222', width, firstIsBold }) {
     const { isPreview } = this.options;
@@ -708,7 +764,7 @@ export class QrLabel {
       const textIsBold = firstIsBold && isBold;
 
       if (text === '' || _.isUndefined(text)) {
-        textTop += fontSize;
+        textTop += this.textLineHeight;
         return;
       }
 
@@ -728,10 +784,10 @@ export class QrLabel {
         this.ctx.strokeStyle = '#ccc';
         this.ctx.lineWidth = lineWidth;
         this.ctx.setLineDash([lineWidth * 2, lineWidth * 4]);
-        this.ctx.strokeRect(-1 * lineWidth, textTop, this.width + 2 * lineWidth, fontSize);
+        this.ctx.strokeRect(-1 * lineWidth, textTop, this.width + 2 * lineWidth, this.textLineHeight);
       }
 
-      textTop += fontSize;
+      textTop += this.textLineHeight;
     });
   }
   drawImageUrl(url, { x, y, width, height } = {}) {
@@ -775,14 +831,60 @@ export class QrLabel {
     }
   }
   async renderLandscape() {
+    if (this.options.useLegacyLayout) return this.renderLegacyLandscape();
+    const { texts, qrPos, url, correctLevel } = this.options;
+    const { paddingX, paddingY, fontSize, codeSize } = this.layout;
+    const topTextNum = getQrTopTextNum(
+      this.height / (DPI_MM * this.pixelRadio),
+      this.unitSize / (DPI_MM * this.pixelRadio),
+      this.textLineHeight / (DPI_MM * this.pixelRadio),
+      (codeSize * this.unitSize) / (DPI_MM * this.pixelRadio),
+    );
+    const fullWidth = this.width - paddingX * 2 * this.unitSize;
+    const sideWidth = fullWidth - (codeSize + 2) * this.unitSize;
+    const lines = wrapLabelTexts(
+      texts.map((item, i) => ({ ...item, isBold: this.firstIsTitle && i === 0 })),
+      {
+        maxLines: this.maxLineNumber,
+        getWidth: index => (index < topTextNum ? fullWidth : sideWidth),
+        measureText: (text, item) => {
+          this.ctx.font = `${item.isBold ? 'bold ' : ''}${fontSize * this.unitSize * 0.55 * this.fontSize}px sans-serif`;
+          return this.ctx.measureText(text).width;
+        },
+      },
+    );
+    lines.forEach((line, index) => {
+      this.renderVerticalTexts({
+        textList: [{ ...line, forceInLine: true }],
+        x:
+          index >= topTextNum && qrPos === 'left'
+            ? (paddingX + codeSize + 2) * this.unitSize
+            : paddingX * this.unitSize,
+        y: paddingY * this.unitSize + this.textLineHeight * index,
+        width: line.width,
+        fontSize: fontSize * this.unitSize,
+        firstIsBold: line.isBold,
+      });
+    });
+    const qrDataUrl = genQrDataURL({ value: url, correctLevel });
+
+    if (qrDataUrl) {
+      await this.drawImageUrl(qrDataUrl, {
+        x: qrPos === 'left' ? paddingX * this.unitSize : this.width - (paddingX + codeSize) * this.unitSize,
+        y:
+          topTextNum === 0
+            ? (this.height - codeSize * this.unitSize) / 2
+            : (paddingY + 2) * this.unitSize + this.textLineHeight * topTextNum,
+        width: codeSize * this.unitSize,
+        height: codeSize * this.unitSize,
+      });
+    }
+  }
+
+  async renderLegacyLandscape() {
     const { size, texts, qrPos, url, correctLevel } = this.options;
     const { paddingX, paddingY, fontSize, codeSize } = this.layout;
-    let topTextNum = {
-      s: 2,
-      m: 1,
-      l: 0,
-      h: 0,
-    }[size];
+    const topTextNum = { s: 2, m: 1, l: 0, h: 0 }[size];
     this.renderVerticalTexts({
       textList: texts.slice(0, topTextNum).slice(0, this.maxLineNumber),
       x: paddingX * this.unitSize,

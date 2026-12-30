@@ -57,9 +57,13 @@ const VerifySettingItem = styled(SettingItem)`
 `;
 
 export default function WidgetVerify(props) {
-  const { data = {}, onChange, fromPortal, globalSheetInfo = {}, from } = props;
+  const { data = {}, onChange, fromPortal, globalSheetInfo = {}, from, batchActive = [], batchMode } = props;
   const isSubList = from === 'subList';
   const { type, options = [], required = false, unique = false, enumDefault } = data;
+  const batchControls = batchActive.length ? batchActive : [data];
+  const isRequiredAll = batchMode ? batchControls.every(item => item.required) : required;
+  const isRequiredNotAll = batchMode && !isRequiredAll && batchControls.some(item => item.required);
+  const showSwitchRequiredText = type === 36 && (!batchMode || batchControls.every(item => item.type === 36));
   const Comp = CompConfig[type] || null;
   const {
     max = '',
@@ -83,8 +87,17 @@ export default function WidgetVerify(props) {
         {/**必填 */}
         <div className="labelWrap">
           <Checkbox
-            checked={required}
+            checked={isRequiredAll}
+            indeterminate={isRequiredNotAll}
             onChange={event => {
+              if (batchMode) {
+                onChange(
+                  { required: event.target.checked },
+                  { sourceData: { ...data, required: !event.target.checked } },
+                );
+                return;
+              }
+
               const checked = !event.target.checked;
               return onChange({
                 ...handleAdvancedSettingChange(data, {
@@ -95,11 +108,11 @@ export default function WidgetVerify(props) {
             }}
             size="small"
           >
-            {type === 36 ? SWITCH_TYPE_TO_TEXT[showtype || '0'] : _l('必填')}
+            {showSwitchRequiredText ? SWITCH_TYPE_TO_TEXT[showtype || '0'] : _l('必填')}
           </Checkbox>
         </div>
         {/**写入时强制校验必填 */}
-        {required && from !== 'portal' && !_.includes([34], type) && (
+        {!batchMode && required && from !== 'portal' && !_.includes([34], type) && (
           <div className="labelWrap">
             <Checkbox
               checked={forceReCheck === '1'}
@@ -127,7 +140,7 @@ export default function WidgetVerify(props) {
           </div>
         )}
         {/**不允许重复输入 */}
-        {!fromPortal && !isSubList && canAsUniqueWidget(data) && !_.includes([9, 10, 11], data.type) && (
+        {!batchMode && !fromPortal && !isSubList && canAsUniqueWidget(data) && !_.includes([9, 10, 11], data.type) && (
           <div className="labelWrap">
             <Checkbox
               checked={unique}
@@ -172,7 +185,7 @@ export default function WidgetVerify(props) {
           </div>
         )}
 
-        {(_.includes([2, 8, 10], type) || (type === 6 && !_.includes(['1', '2'], showtype))) && (
+        {!batchMode && (_.includes([2, 8, 10], type) || (type === 6 && !_.includes(['1', '2'], showtype))) && (
           <div className="labelWrap">
             <Checkbox
               checked={checkrange === '1'}
@@ -196,7 +209,7 @@ export default function WidgetVerify(props) {
           </div>
         )}
 
-        {checkrange === '1' && (
+        {!batchMode && checkrange === '1' && (
           <NumberRange>
             <InputValue
               type={type}
@@ -239,7 +252,8 @@ export default function WidgetVerify(props) {
         )}
       </div>
 
-      {_.includes([9, 10, 11], type) &&
+      {!batchMode &&
+        _.includes([9, 10, 11], type) &&
         showtype !== '2' &&
         _.find(options, i => i && i.key === 'other' && !i.isDeleted) && (
           <div className="labelWrap dropLabel">
@@ -262,7 +276,7 @@ export default function WidgetVerify(props) {
             </Checkbox>
           </div>
         )}
-      {_.includes([10], type) && _.find(options, i => i && i.key === 'other' && !i.isDeleted) && (
+      {!batchMode && _.includes([10], type) && _.find(options, i => i && i.key === 'other' && !i.isDeleted) && (
         <div className="labelWrap dropLabel">
           <Checkbox
             checked={chooseothertype === '1'}
@@ -284,8 +298,10 @@ export default function WidgetVerify(props) {
         </div>
       )}
 
-      {((type === 50 && enumDefault === 2) || (type === 2 && enumDefault !== 3)) && <TextVerify {...props} />}
-      {Comp && <Comp {...props} />}
+      {!batchMode && ((type === 50 && enumDefault === 2) || (type === 2 && enumDefault !== 3)) && (
+        <TextVerify {...props} />
+      )}
+      {!batchMode && Comp && <Comp {...props} />}
     </VerifySettingItem>
   );
 }

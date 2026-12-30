@@ -3,15 +3,18 @@ import { useSetState } from 'react-use';
 import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
-import { LoadDiv, UserHead, VerifyPasswordConfirm } from 'ming-ui';
+import { LoadDiv, UserHead } from 'ming-ui';
 import { Button, Flex, Modal, Select, Tooltip } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import appManagementAjax from 'src/api/appManagement';
+import AdminConfirmScope from 'src/pages/Admin/components/AdminConfirmScope';
 import CustomTableCom from 'src/pages/Admin/components/CustomTableCom';
 import SelectUser from 'src/pages/Admin/components/SelectUser';
 import { downloadFile } from 'src/pages/Admin/util';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const DialogContent = styled.div`
   font-size: 13px;
@@ -37,6 +40,8 @@ const DialogContent = styled.div`
 `;
 
 export default function ViewInactive({ projectId }) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
   const [
     {
       users,
@@ -125,15 +130,23 @@ export default function ViewInactive({ projectId }) {
         title: _l('最后使用应用时间'),
         className: 'width150',
         sorter: true,
+        render: item =>
+          getCurrentProject(projectId).dateFormat
+            ? formatProjectDate(item.lastUseAppTime, projectId, 'HH:mm:ss')
+            : item.lastUseAppTime,
       },
       {
         dataIndex: 'lastLoginTime',
         title: _l('最后登录平台时间'),
         className: 'width150',
         sorter: true,
+        render: item =>
+          getCurrentProject(projectId).dateFormat
+            ? formatProjectDate(item.lastLoginTime, projectId, 'HH:mm:ss')
+            : item.lastLoginTime,
       },
     ];
-  }, []);
+  }, [projectId]);
 
   const getIsFirstInactiveUsers = () => {
     appManagementAjax
@@ -184,7 +197,7 @@ export default function ViewInactive({ projectId }) {
     if (exportLoading || loading) return;
 
     setState({ exportLoading: true });
-    VerifyPasswordConfirm.confirm({
+    openVerifyPasswordConfirm({
       allowNoVerify: false,
       isRequired: false,
       closeImageValidation: false,
@@ -228,8 +241,8 @@ export default function ViewInactive({ projectId }) {
     }
   }, []);
 
-  const renderConfirmDialog = () => {
-    Modal.confirm({
+  const renderConfirmDialog = (openConfirm = confirmModal.confirm) => {
+    openConfirm({
       title: _l('查询非活跃成员'),
       content: (
         <span>
@@ -257,6 +270,8 @@ export default function ViewInactive({ projectId }) {
 
   return (
     <Fragment>
+      {modalContextHolder}
+      {verifyPasswordConfirmHolder}
       <div
         className="colorPrimary Hand"
         onClick={() => (isFirstInactiveUsers ? renderConfirmDialog() : setState({ inactiveDialogVisible: true }))}
@@ -273,7 +288,14 @@ export default function ViewInactive({ projectId }) {
         title={
           <Flex gap="small" align="center">
             {_l('查询非活跃成员')}
-            <div className="textSecondary Font13">{_l('当前列表为 %0 之前的数据', queryDate)}</div>
+            <div className="textSecondary Font13">
+              {_l(
+                '当前列表为 %0 之前的数据',
+                getCurrentProject(projectId).dateFormat
+                  ? formatProjectDate(queryDate, projectId, 'HH:mm:ss')
+                  : queryDate,
+              )}
+            </div>
           </Flex>
         }
         footer={null}
@@ -309,9 +331,13 @@ export default function ViewInactive({ projectId }) {
             />
             <div className="flex"></div>
             <Flex gap="small" align="center">
-              <div className="colorPrimary Hand Font14 Normal" onClick={renderConfirmDialog}>
-                {_l('重新查询')}
-              </div>
+              <AdminConfirmScope>
+                {openConfirm => (
+                  <div className="colorPrimary Hand Font14 Normal" onClick={() => renderConfirmDialog(openConfirm)}>
+                    {_l('重新查询')}
+                  </div>
+                )}
+              </AdminConfirmScope>
               <Button
                 type="primary"
                 className="mLeft30 pLeft24 pRight24"
@@ -336,6 +362,7 @@ export default function ViewInactive({ projectId }) {
             </div>
           ) : (
             <CustomTableCom
+              rowKey="accountId"
               className="flex mHeigh0"
               dataSource={users}
               columns={columns}

@@ -1,23 +1,20 @@
 import React from 'react';
 import _ from 'lodash';
 import certImg from 'staticfiles/images/cert.png';
-import { Modal } from 'ming-ui/antd-components';
+import { Flex, Modal } from 'ming-ui/antd-components';
 import certificationApi from 'src/api/certification';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getAccountPersonalUrl, pathCompletion } from 'src/utils/platform/navigation/path';
 import { getCurrentProject } from 'src/utils/services/project';
 
-export const identityInterception = (projectId, isPersonal) => {
+// 保留存量页面的调用契约；React 调用方逐步改用 useCheckCertification。
+export const identityInterception = (projectId, isPersonal, modal = Modal) => {
   const isMobile = browserIsMobile();
 
-  Modal.confirm({
+  modal.confirm({
     title: _l('认证提示'),
     className: 'identityDialogContainer',
     width: isMobile ? 320 : 480,
-    styles: {
-      header: { padding: '56px 24px 30px' },
-      footer: { paddingBottom: 50, textAlign: 'center' },
-    },
     content: (
       <div className="flexColumn justifyContentCenter alignItemsCenter">
         <img src={certImg} width={100} />
@@ -32,6 +29,11 @@ export const identityInterception = (projectId, isPersonal) => {
     ),
     okText: !isMobile ? _l('立即认证') : _l('确定'),
     okButtonProps: { style: { borderRadius: 18 } },
+    footer: (_, { OkBtn }) => (
+      <Flex justify="center" style={{ paddingBlockEnd: 30 }}>
+        <OkBtn />
+      </Flex>
+    ),
     onOk: () => {
       if (!isMobile) {
         location.href = isPersonal ? getAccountPersonalUrl() : pathCompletion(`/admin/certinfo/${projectId}`);
@@ -46,7 +48,7 @@ export const identityInterception = (projectId, isPersonal) => {
 };
 
 export const checkCertification = props => {
-  const { projectId, checkSuccess, isPersonal, forceCheck = false, authType = 1 } = props;
+  const { projectId, checkSuccess, isPersonal, forceCheck = false, authType = 1, modal } = props;
   const paidProjects = (_.get(md, 'global.Account.projects') || []).filter(
     project => _.get(project, 'licenseType') === 1,
   );
@@ -57,8 +59,14 @@ export const checkCertification = props => {
       { ajaxOptions: { sync: true } },
     );
 
-    !isCert ? identityInterception(projectId, isPersonal) : checkSuccess();
+    !isCert ? identityInterception(projectId, isPersonal, modal) : checkSuccess();
   } else {
     checkSuccess();
   }
 };
+
+export function useCheckCertification() {
+  const [modal, holder] = Modal.useModal();
+  const open = React.useCallback(options => checkCertification({ ...options, modal }), [modal]);
+  return { open, holder };
+}

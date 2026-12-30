@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import worksheetAjax from 'src/api/worksheet';
 import { createRequestPool } from 'worksheet/api/standard';
 import { getTreeExpandSize, handleUpdateTreeNodeExpansion, treeDataUpdater } from 'worksheet/common/TreeTableHelper';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { postWithToken } from 'src/utils/services/request/authenticated';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 

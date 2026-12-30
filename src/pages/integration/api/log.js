@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const log = {
+var log = {
   /**
    * 根据jobId获取完整的异常日志
    *

@@ -5,16 +5,19 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import {
   addSubordinates,
   fetchSubordinates,
   loadMore,
   removeStructure,
   replaceStructure,
+  toggleBranchSelection,
   updateCollapse,
 } from '../actions';
-import { selectUser } from '../common';
+import { selectMoveTarget, selectUser } from '../common';
 import Item from './item';
 import NoData from './noData';
 
@@ -54,6 +57,10 @@ class Node extends Component {
       onChangeData,
       disableMore = false,
       sourceData = [],
+      batchMode,
+      selectedIds = [],
+      // 当前节点是否有已选中的祖先，不包含当前节点自身。
+      hasSelectedAncestor,
     } = this.props;
 
     if (subordinates && !collapsed) {
@@ -73,6 +80,10 @@ class Node extends Component {
               isFirst: index === 0,
               isLast: index === sortSubordinates.length - 1,
               auth,
+              batchMode,
+              selectedIds,
+              // 当前节点或其祖先被选中时，所有子节点都继承“祖先已选中”的状态。
+              hasSelectedAncestor: hasSelectedAncestor || selectedIds.includes(id),
             };
 
             if (dataFromProps) {
@@ -81,7 +92,14 @@ class Node extends Component {
               _props.dataFromProps = dataFromProps;
             }
 
-            return <ConnectedNode {..._props} key={_props.id} />;
+            return (
+              <ConnectedNode
+                {..._props}
+                key={_props.id}
+                openDialogSelectUser={this.props.openDialogSelectUser}
+                openConfirm={this.props.openConfirm}
+              />
+            );
           })}
           {!disableMore && subTotalCount > sortSubordinates.length && (
             <div
@@ -129,6 +147,7 @@ class Node extends Component {
   add() {
     const { id, dispatch, dataFromProps, onChangeData } = this.props;
     selectUser({
+      openDialogSelectUser: this.props.openDialogSelectUser,
       title: _l('添加下属'),
       accountId: id,
       callback: accounts => {
@@ -146,6 +165,7 @@ class Node extends Component {
   replace() {
     const { id, parentId, dispatch, onChangeData, dataFromProps } = this.props;
     selectUser({
+      openDialogSelectUser: this.props.openDialogSelectUser,
       title: _l('替换成员'),
       accountId: id,
       unique: true,
@@ -167,7 +187,7 @@ class Node extends Component {
 
   remove() {
     const { id, parentId, fullname, dispatch, dataFromProps, onChangeData } = this.props;
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('确认移除 %0 ?', fullname)}</span>,
       content: _l('移除后，其下属成员也将从汇报关系中移除'),
       onOk: () => {
@@ -175,6 +195,7 @@ class Node extends Component {
           parentId,
           accountId: id,
         };
+
         if (dataFromProps) {
           param.callback = () =>
             onChangeData({
@@ -183,6 +204,7 @@ class Node extends Component {
               values: id,
             });
         }
+
         dispatch(removeStructure(param));
       },
     });
@@ -202,6 +224,12 @@ class Node extends Component {
       isHighLight,
       auth,
       subTotalCount,
+      batchMode: this.props.batchMode,
+      checked: this.props.hasSelectedAncestor || this.props.selectedIds?.includes(id),
+      // 被祖先选中而连带勾选的下级不能单独取消；自行选中的分支根节点仍可取消。
+      selectionDisabled: this.props.hasSelectedAncestor,
+      onSelect: () => this.props.dispatch(toggleBranchSelection(id)),
+      move: () => selectMoveTarget([id], this.props.openDialogSelectUser, this.props.dispatch),
       add: this.add.bind(this),
       replace: this.replace.bind(this),
       remove: this.remove.bind(this),
@@ -215,9 +243,9 @@ class Node extends Component {
   }
 
   render() {
-    const { isFirst, isLast, id, subordinates, auth, isLoading, pageIndex } = this.props;
+    const { isFirst, isLast, id, subordinates, auth, isLoading } = this.props;
 
-    if (isLoading && !id && pageIndex === 1) {
+    if (isLoading && !id && !this.props.dataFromProps) {
       return (
         <LoadWrap>
           <LoadDiv />
@@ -231,7 +259,7 @@ class Node extends Component {
           <div className="Font24 pLeft8">
             <Icon icon="business" className="TxtMiddle textTertiary" />
             <span className="Font16 TxtMiddle mLeft10 mRight10">{this.props.fullname}</span>
-            {auth ? (
+            {auth && !this.props.batchMode ? (
               <span className="Hand Font14 TxtMiddle textTertiary" onClick={this.add.bind(this)}>
                 <Icon className="Font24 mRight10 TxtMiddle" icon="add-member2" />
                 <span className="TxtMiddle">{_l('添加下属')}</span>
@@ -265,6 +293,7 @@ const ConnectedNode = connect((state, ownProps) => {
     highLightId,
     isLoading,
     firstLevelLoading,
+    restoreExpandedPages,
   } = state;
   const id = _.isUndefined(ownProps.id) ? '' : ownProps.id;
   const level = _.isUndefined(ownProps.level) ? 0 : ownProps.level;
@@ -281,10 +310,13 @@ const ConnectedNode = connect((state, ownProps) => {
     id,
     level,
     isHighLight: highLightId === id,
-    isLoading,
+    isLoading: isLoading || Boolean(restoreExpandedPages),
     firstLevelLoading: ownProps.dataFromProps ? ownProps.firstLevelLoading : firstLevelLoading,
     projectId: ownProps.projectId,
   };
 })(Node);
 
-export default ConnectedNode;
+export default withOpeners(ConnectedNode, {
+  openConfirm: useAdminConfirm,
+  openDialogSelectUser: useDialogSelectUser,
+});

@@ -7,8 +7,8 @@ import { createParser } from 'eventsource-parser';
 import _ from 'lodash';
 import styled from 'styled-components';
 import filterXss from 'xss';
-import { ScrollView, Textarea } from 'ming-ui';
-import { Checkbox, Modal, Tooltip } from 'ming-ui/antd-components';
+import { ScrollView } from 'ming-ui';
+import { Checkbox, Input, Modal, Tooltip } from 'ming-ui/antd-components';
 import Remarkable, { escapeHtml, replaceEntities } from 'ming-ui/components/Remarkable';
 import agentApi from 'src/api/agent';
 import codeAjax from 'src/api/code';
@@ -35,6 +35,8 @@ const Null = styled.div`
     animation: fadeInUp 0.3s ease-in-out forwards;
   }
 `;
+
+const CHAT_TEXTAREA_STYLE = { minHeight: 0, maxHeight: 240, paddingTop: 16, paddingBottom: 16 };
 
 const Footer = styled.div`
   textarea {
@@ -475,15 +477,14 @@ export default ({ processId, nodeId, codeType = 1, onSave = () => {}, onClose = 
               {_l('停止')}
             </div>
           )}
-          <Textarea
+          <Input.TextArea
+            autoSize
             className="flex"
-            isFocus
-            minHeight={0}
-            style={{ paddingTop: 16, paddingBottom: 16 }}
-            maxHeight={240}
+            autoFocus
+            style={CHAT_TEXTAREA_STYLE}
             placeholder={_l('请输入…')}
             value={keywords}
-            onChange={setKeywords}
+            onChange={event => setKeywords(event.target.value)}
             onKeyDown={event => {
               if (!event.shiftKey && event.keyCode === 13 && !controller) {
                 if (event.target.value.trim().replace(/\r\n/, '')) {

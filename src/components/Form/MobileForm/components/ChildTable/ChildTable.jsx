@@ -9,15 +9,15 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
 import { Skeleton } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
 import { createRequestPool } from 'worksheet/api/standard';
-import { mobileSelectRecord } from 'mobile/components/RecordCardListDialog';
+import { useMobileSelectRecord } from 'mobile/components/RecordCardListDialog';
 import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
 import { FORM_ERROR_TYPE_TEXT, FROM } from 'src/components/Form/core/config';
 import DataFormat from 'src/components/Form/core/DataFormat';
 import { ADD_EVENT_ENUM } from 'src/pages/widgetConfig/widgetSetting/components/CustomEvent/config.js';
 import * as actions from 'src/pages/worksheet/components/ChildTable/redux/actions';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
 import { parseAdvancedSetting } from 'src/utils/domain/control/advancedSetting';
 import { updateOptionsOfControls } from 'src/utils/domain/control/options';
 import { sortControlByIds } from 'src/utils/domain/control/sort';
@@ -26,6 +26,7 @@ import { canAsUniqueWidget } from 'src/utils/domain/control/style';
 import { isRelateRecordTableControl } from 'src/utils/domain/control/type';
 import { checkCellIsEmpty, WIDGET_VALUE_ID } from 'src/utils/domain/control/value';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { SHEET_VIEW_HIDDEN_TYPES, SYSTEM_CONTROLS } from 'src/utils/domain/worksheet/constants';
 import {
   copySublistRow,
@@ -143,7 +144,6 @@ class ChildTable extends React.Component {
       pageSize: this.settings.rownum,
       headHeight: 34,
       rowsLoadingStatus: {},
-      showLoadingMask: false,
       h5height: props.control.advancedSetting.h5height || '0',
       showExpand: false,
       // 全屏显示子表
@@ -165,7 +165,7 @@ class ChildTable extends React.Component {
     this.deleteConformAction = null;
     this.dataFormatCacheMap = new Map();
     props.registerCell(this);
-    this.rowsLoading = {};
+    this.pendingRowLoads = new Set();
     this.viewportResizeTimer = null;
     this.expandPaginationFrame = null;
   }
@@ -195,6 +195,7 @@ class ChildTable extends React.Component {
       const isAddRecord = !this.props.recordId;
       const valueChanged = !_.isEqual(control.value, nextControl.value);
       if (this.props.recordId !== prevProps.recordId) {
+        this.clearPendingRowLoads(control);
         this.refresh(this.props, {
           needResetControls: false,
         });
@@ -248,7 +249,9 @@ class ChildTable extends React.Component {
       !_.isEqual(this.props.control.relationControls, nextProps.control.relationControls) ||
       !_.isEqual(this.props.control.fieldPermission, nextProps.control.fieldPermission) ||
       !_.isEqual(this.props.filterControls, nextProps.filterControls) ||
+      this.props.isDirty !== nextProps.isDirty ||
       this.props.refreshFlag !== nextProps.refreshFlag ||
+      this.props.flag !== nextProps.flag ||
       this.props.recordId !== nextProps.recordId ||
       !_.isEqual(this.props.control.value, nextProps.control.value) ||
       this.props.control.controlId !== nextProps.control.controlId ||
@@ -258,6 +261,7 @@ class ChildTable extends React.Component {
   }
   componentWillUnmount() {
     const { mode, control } = this.props;
+    this.clearPendingRowLoads(control);
     if (mode !== 'dialog' && _.isFunction(control.addRefreshEvents)) {
       control.addRefreshEvents(control.controlId, undefined);
     }
@@ -266,6 +270,12 @@ class ChildTable extends React.Component {
     this.removeViewportResizeListener();
     clearTimeout(this.viewportResizeTimer);
     window.cancelAnimationFrame && window.cancelAnimationFrame(this.expandPaginationFrame);
+  }
+  clearPendingRowLoads(control) {
+    if (this.pendingRowLoads.size) {
+      control.onChildTableLoadingMaskChange?.(control.controlId, false, this);
+    }
+    this.pendingRowLoads = new Set();
   }
   searchRef = React.createRef();
   addViewportResizeListener = () => {
@@ -362,6 +372,11 @@ class ChildTable extends React.Component {
       worksheetInfo.worksheetId,
       (newControls || get(base, 'controls') || props.controls).map(c => ({
         ...c,
+        ...([29, 35].includes(c.type) && {
+          masterWorksheetId: props.masterData?.worksheetId,
+          masterControlId: control.controlId,
+        }),
+        ...(isWorkflow && [29, 35].includes(c.type) ? { instanceId, workId } : {}),
         ...(isWorkflow
           ? {
               // 刷新行接口返回的是工作表权限，审批节点权限以初始化时的工作项字段为准。
@@ -640,7 +655,7 @@ class ChildTable extends React.Component {
           .map(c => _.assign({}, c));
     return columns;
   }
-  newRow = (defaultRow, { isDefaultValue, isCreate, isQueryWorksheetFill, isImportFromExcel } = {}) => {
+  newRow = (defaultRow, { isDefaultValue, isCreate, isQueryWorksheetFill, isImportFromExcel, trackLoading } = {}) => {
     const tempRowId = !isDefaultValue ? `temp-${uuidv4()}` : `default-${uuidv4()}`;
     const row = this.rowUpdate(
       {
@@ -651,6 +666,7 @@ class ChildTable extends React.Component {
         isCreate,
         isQueryWorksheetFill,
         isImportFromExcel,
+        trackLoading,
       },
     );
     return {
@@ -691,11 +707,13 @@ class ChildTable extends React.Component {
   };
   rowUpdate(
     { row, controlId, value, rowId } = {},
-    { isCreate = false, isQueryWorksheetFill = false, isImportFromExcel } = {},
+    { isCreate = false, isQueryWorksheetFill = false, isImportFromExcel, trackLoading = false } = {},
   ) {
-    const { masterData, recordId } = this.props;
+    const { control, masterData, recordId } = this.props;
     const { projectId, rules = [] } = this.worksheetInfo;
     const { searchConfig } = this;
+    const pendingRowLoads = this.pendingRowLoads;
+    const loadingSource = trackLoading && Symbol();
     const asyncUpdateCell = (cid, newValue) => {
       this.handleUpdateCell(
         {
@@ -746,28 +764,17 @@ class ChildTable extends React.Component {
       masterRecordRowId: recordId,
       noAutoSubmit: true,
       updateLoadingItems: loadingInfo => {
-        if (!row || !row.needShowLoading) return;
-        this.rowsLoading[rowId] = !_.every(Object.values(loadingInfo), b => !b);
-        const newShowLoadingMask = !Object.values(this.rowsLoading).every(v => v === false);
-        if (newShowLoadingMask !== this.showLoadingMask) {
-          this.setState({
-            showLoadingMask: newShowLoadingMask,
-          });
+        if (!loadingSource || pendingRowLoads !== this.pendingRowLoads) return;
+        const wasLoading = pendingRowLoads.size > 0;
+        if (Object.values(loadingInfo).some(Boolean)) pendingRowLoads.add(loadingSource);
+        else pendingRowLoads.delete(loadingSource);
+        const isLoading = pendingRowLoads.size > 0;
+        if (wasLoading !== isLoading) {
+          control.onChildTableLoadingMaskChange?.(control.controlId, isLoading, this);
         }
-        this.showLoadingMask = newShowLoadingMask;
       },
-      onAsyncChange: (changes, dataFormat) => {
+      onAsyncChange: changes => {
         flushSync(() => {
-          if (rowId && row && row.needShowLoading) {
-            this.rowsLoading[rowId] = !_.every(Object.values(dataFormat.loadingInfo), b => !b);
-            const newShowLoadingMask = !Object.values(this.rowsLoading).every(v => v === false);
-            if (newShowLoadingMask !== this.showLoadingMask) {
-              this.setState({
-                showLoadingMask: newShowLoadingMask,
-              });
-            }
-            this.showLoadingMask = newShowLoadingMask;
-          }
           if (!_.isEmpty(changes.controlIds)) {
             changes.controlIds.forEach(cid => {
               asyncUpdateCell(cid, changes.value);
@@ -802,7 +809,7 @@ class ChildTable extends React.Component {
     const maxCount = this.settings.maxCount;
     const controlPermission = controlState(control, from);
     const disabled = !controlPermission.editable || control.disabled;
-    let { allowadd } = parseAdvancedSetting(control.advancedSetting);
+    let { allowadd, h5showtype = '1' } = parseAdvancedSetting(control.advancedSetting);
     const filteredRows = filterEmptyChildTableRows(rows);
     const disabledNew = filteredRows.length >= maxCount || disabled || !allowadd;
     if (disabledNew) {
@@ -810,7 +817,15 @@ class ChildTable extends React.Component {
     }
     this.updateDefsourceOfControl();
     const row = this.newRow();
+
+    if (window.isMingDaoApp) {
+      this.setState({ scanRowId: ['1', '3'].includes(h5showtype) ? row.rowid : undefined });
+    }
+
     addRow(row);
+  };
+  handleScanStarted = rowId => {
+    this.setState(state => (state.scanRowId === rowId ? { scanRowId: undefined } : null));
   };
   handleAddRowsFromRelateRecord = batchAddControls => {
     const { addRows, control, rows, appId } = this.props;
@@ -832,7 +847,7 @@ class ChildTable extends React.Component {
     });
     const { controls } = this.state;
     const tempRow = this.newRow();
-    mobileSelectRecord({
+    this.props.openMobileSelectRecord({
       layerId: `mobileSelectRecord-${control.controlId}`,
       entityName,
       appId,
@@ -863,11 +878,16 @@ class ChildTable extends React.Component {
         }
         addRows(
           selectedRecords.slice(0, this.settings.maxCount - rowsLength).map(selectedRecord => {
-            const row = this.rowUpdate({
-              row: this.newRow(),
-              controlId: relateRecordControl.controlId,
-              value: JSON.stringify(formatRecordToRelateRecord(relateRecordControl.relationControls, [selectedRecord])),
-            });
+            const row = this.rowUpdate(
+              {
+                row: this.newRow(undefined, { trackLoading: true }),
+                controlId: relateRecordControl.controlId,
+                value: JSON.stringify(
+                  formatRecordToRelateRecord(relateRecordControl.relationControls, [selectedRecord]),
+                ),
+              },
+              { trackLoading: true },
+            );
             return row;
           }),
         );
@@ -995,13 +1015,28 @@ class ChildTable extends React.Component {
         if (!saveOptions.hasError) {
           this.handleClearCellError(row.rowid, updatedControlIds, saveOptions);
         }
+
+        const currentRow = previewRowIndex > -1 ? _.find(this.props.rows, { rowid: row.rowid }) : undefined;
+
         if (previewRowIndex > -1) {
+          // 详情关闭或切行仍需完成校验，但未修改的已有行无需回写，避免主表被标记为已修改。
+          if (saveOptions.validateAll && _.isEmpty(updatedControlIds) && currentRow && !currentRow.empty) {
+            return;
+          }
+
           updateRow({
             rowid: row.rowid,
             value: row,
           });
         } else {
           addRow(row);
+        }
+
+        if (
+          saveOptions.triggerChangeEvent &&
+          (previewRowIndex < 0 || (currentRow && (currentRow.empty || !_.isEmpty(updatedControlIds))))
+        ) {
+          this.triggerCustomEvent();
         }
       },
     );
@@ -1189,6 +1224,7 @@ class ChildTable extends React.Component {
       showSearch,
       masterData,
       isDraft,
+      isDirty,
       filterControls = [],
       pagination = {},
       updatePagination = () => {},
@@ -1277,6 +1313,43 @@ class ChildTable extends React.Component {
     const isHorizontalPortrait = isExpandTable && viewportSize.width <= viewportSize.height;
     const isInitialEmpty =
       !keywords && _.isEmpty(filterEmptyChildTableRows(originRows.filter(row => !row.isSubListFooter)));
+    const canAddRowsFromRelateRecord = mobileIsEdit && !disabledNew && !isExceed && addRowFromRelateRecords;
+    const canAddRowByLine = mobileIsEdit && !disabledNew && !isExceed && allowAddByLine;
+    const renderAddActions = () => {
+      if (!canAddRowsFromRelateRecord && !canAddRowByLine) return null;
+
+      return (
+        <div className="operate valignWrapper mTop12">
+          {canAddRowsFromRelateRecord && (
+            <span
+              className="addRowByDialog h5 ellipsis mRight10 mobileFormAddButton"
+              onClick={() => this.handleAddRowsFromRelateRecord(batchAddControls)}
+            >
+              <i className="icon icon-done_all mRight5 Font16" />
+              <span className="content ellipsis" style={{ maxWidth: 200 }}>
+                {_l('选择%0', batchAddControls[0] && batchAddControls[0].controlName)}
+              </span>
+            </span>
+          )}
+          {canAddRowByLine && (
+            <span
+              className="addRowByLine h5 customFormButton mobileFormAddButton"
+              onClick={() => {
+                this.handleAddRowByLine();
+                this.setState({
+                  previewRowIndex: keywords ? originRows.length : tableRows.length,
+                  recordVisible: h5showtype === '2' ? false : true,
+                  isAddRowByLine: true,
+                });
+              }}
+            >
+              <i className="icon icon-add mRight5 Font16" />
+              {_l('添加')}
+            </span>
+          )}
+        </div>
+      );
+    };
     const renderOperateComp = () => (
       <div className="operates">
         {showSearch && (
@@ -1342,9 +1415,17 @@ class ChildTable extends React.Component {
           </span>
         )}
         {!isMobileSearchFocus && recordId && (
-          <span className="mLeft12" onClick={() => this.refresh()}>
+          <span
+            className="mLeft12"
+            aria-disabled={isDirty}
+            onClick={() => {
+              if (!this.props.store.getState().changes.isDirty) {
+                this.refresh();
+              }
+            }}
+          >
             <div className="operateBtnBox">
-              <i className="icon icon-task-later" />
+              <i className={cx('icon icon-task-later', { textDisabled: isDirty })} />
             </div>
           </span>
         )}
@@ -1367,7 +1448,7 @@ class ChildTable extends React.Component {
             </div>
           </span>
         )}
-        {!isMobileSearchFocus && !mobileIsEdit && !keywords && (
+        {!isMobileSearchFocus && !keywords && (
           <Fragment>
             {!showExpand && h5showtype !== '3' && (
               <span
@@ -1450,6 +1531,7 @@ class ChildTable extends React.Component {
             }))}
             onOpen={this.openDetail}
             isEdit={mobileIsEdit}
+            flag={this.props.flag}
             onDelete={this.deleteRecord}
             showNumber={!hidenumber}
             h5abstractids={h5abstractids}
@@ -1510,43 +1592,12 @@ class ChildTable extends React.Component {
             </div>
           ))}
 
-        <div className="operate valignWrapper mTop12">
-          {mobileIsEdit && !disabledNew && !isExceed && addRowFromRelateRecords && (
-            <span
-              className="addRowByDialog h5 ellipsis mRight10"
-              onClick={() => this.handleAddRowsFromRelateRecord(batchAddControls)}
-            >
-              <i className="icon icon-done_all mRight5 Font16"></i>
-              <span
-                className="content ellipsis"
-                style={{
-                  maxWidth: 200,
-                }}
-              >
-                {_l('选择%0', batchAddControls[0] && batchAddControls[0].controlName)}
-              </span>
-            </span>
-          )}
-          {mobileIsEdit && !disabledNew && !isExceed && allowAddByLine && (
-            <span
-              className="addRowByLine h5 customFormButton"
-              onClick={() => {
-                this.handleAddRowByLine();
-                this.setState({
-                  previewRowIndex: keywords ? originRows.length : tableRows.length,
-                  recordVisible: h5showtype === '2' ? false : true,
-                  isAddRowByLine: true,
-                });
-              }}
-            >
-              <i className="icon icon-add mRight5 Font16"></i>
-              {_l('添加')}
-            </span>
-          )}
-        </div>
+        {renderAddActions()}
 
         {recordVisible && (
           <RowDetailMobile
+            scanRowId={['1', '3'].includes(expandH5ShowType) && !isEditCurrentRow ? this.state.scanRowId : undefined}
+            onScanStarted={this.handleScanStarted}
             mobileApprovalRecordInfo={mobileApprovalRecordInfo}
             widgetStyle={this.worksheetInfo.advancedSetting}
             isEditCurrentRow={isEditCurrentRow}
@@ -1673,6 +1724,7 @@ const mapStateToProps = state => ({
   cellErrors: state.cellErrors,
   pagination: state.pagination,
   filterControls: state.filterControls,
+  isDirty: !!state.changes.isDirty,
 });
 const mapDispatchToProps = dispatch => ({
   loadRows: bindActionCreators(actions.loadRows, dispatch),
@@ -1687,4 +1739,6 @@ const mapDispatchToProps = dispatch => ({
   updatePagination: bindActionCreators(actions.updatePagination, dispatch),
   setFilterControls: bindActionCreators(actions.setFilterControls, dispatch),
 });
-export default connect(mapStateToProps, mapDispatchToProps)(ChildTable);
+export default withOpeners(connect(mapStateToProps, mapDispatchToProps)(ChildTable), {
+  openMobileSelectRecord: useMobileSelectRecord,
+});

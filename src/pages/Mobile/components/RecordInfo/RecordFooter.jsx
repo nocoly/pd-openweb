@@ -425,6 +425,9 @@ export default class RecordFooter extends Component {
   renderContent() {
     const {
       editable,
+      isDefaultEditMode,
+      editLockRejected,
+      hideEditButtonOnLock = false,
       isSubList,
       getDataType,
       hideOtherOperate,
@@ -439,6 +442,9 @@ export default class RecordFooter extends Component {
     const { onEditRecord, onSubmitRecord } = this.props;
     const { loading, customBtns, aiActionBtns, printList = [] } = this.state;
     const allowEdit = recordInfo.allowEdit || editable;
+    const editDisabled = !!(editLockedUser || editLockRejected);
+    const showEditButton =
+      (allowEdit || isDraft) && !isRecordLock && !isDefaultEditMode && !(hideEditButtonOnLock && editDisabled);
     const allowDelete =
       (isOpenPermit(permitList.recordDelete, recordInfo.switchPermit, recordBase.viewId) && recordInfo.allowDelete) ||
       (isSubList && editable);
@@ -468,7 +474,8 @@ export default class RecordFooter extends Component {
 
     return (
       <Fragment>
-        {(allowEdit || isDraft) && !isRecordLock && (
+        {/* 默认编辑模式下字段可直接编辑，不再展示重复的“编辑”入口。 */}
+        {showEditButton && (
           <Button
             className={cx('mRight6 Font13 flex-shrink-0', {
               flex: !customBtns.length,
@@ -477,7 +484,7 @@ export default class RecordFooter extends Component {
               width: customBtns.length ? 100 : 'unset',
             }}
             onClick={onEditRecord}
-            disabled={!!editLockedUser}
+            disabled={editDisabled}
           >
             <Icon icon="edit" className={`Font15 mRight6 ${!editLockedUser ? 'colorPrimary' : 'textTertiary'}`} />
             <span className={`bold ${!editLockedUser ? 'colorPrimary' : 'textTertiary'}`}>{_l('编辑')}</span>
@@ -528,7 +535,7 @@ export default class RecordFooter extends Component {
             !customBtns.length &&
             !hideOtherOperate ? (
               <Button
-                className="flex mLeft6 Font13"
+                className="flex mLeft6 Font13 recordMoreAction"
                 color="primary"
                 onClick={() =>
                   this.setState({

@@ -10,6 +10,8 @@ import api from '../../api/instance';
 import instanceVersion from '../../api/instanceVersion';
 import process from '../../api/process';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { APP_TYPE, OPERATION_TYPE } from '../enum';
 import HistoryStatus from './components/HistoryStatus';
 import { useWorkflowLogDialog } from './components/logDialog';
@@ -27,6 +29,7 @@ import {
 class HistoryDetail extends Component {
   static propTypes = {
     isPlugin: bool,
+    projectId: string,
     id: string,
     moduleType: number,
     onClick: func,
@@ -91,6 +94,7 @@ class HistoryDetail extends Component {
 
   renderOperationInfo = (item, isLast) => {
     const { cause, causeMsg, causeAccount } = this.state.data.instanceLog;
+    const { upstream } = this.state.data;
     const {
       flowNode,
       workItems,
@@ -182,6 +186,22 @@ class HistoryDetail extends Component {
                     </span>
                   ))}
                 </div>
+
+                {type === 0 && upstream?.processId && (
+                  <div className="personInfoLine flexRow alignItemsCenter">
+                    <span>{_l('触发流程：')}</span>
+                    <a
+                      className="colorPrimary hoverColorPrimaryDark"
+                      href={pathCompletion(`/workflowedit/${upstream.processId}/2/${upstream.instanceId || ''}`, {
+                        hasDomain: false,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {_l('查看')}
+                    </a>
+                  </div>
+                )}
 
                 {!!ccNames.length && (
                   <div className="personInfoLine">
@@ -386,7 +406,8 @@ class HistoryDetail extends Component {
   }
 
   render() {
-    const { onClick, id, openNodeDetail, isPlugin, moduleType } = this.props;
+    const { onClick, id, openNodeDetail, isPlugin, moduleType, projectId } = this.props;
+    const { dateFormat } = getCurrentProject(projectId);
     const { data, isRetry, processInfo } = this.state;
 
     if (_.isEmpty(data)) return <LoadDiv />;
@@ -430,7 +451,9 @@ class HistoryDetail extends Component {
               </div>
             </div>
             <div className="time">
-              <div className="Font15 textSecondary">{createDate}</div>
+              <div className="Font15 textSecondary">
+                {dateFormat ? formatProjectDate(createDate, projectId, 'HH:mm:ss') : createDate}
+              </div>
               {this.renderRetryBtn('header')}
             </div>
           </div>
@@ -440,7 +463,12 @@ class HistoryDetail extends Component {
               {_.includes(data.debugEvents, -1) && <div className="Font13 Normal">{_l('编辑版测试')} </div>}
               {!_.isEmpty(processInfo) && !_.includes(data.debugEvents, -1) && (
                 <div className="Font13 Normal">
-                  {_l('版本：%0', moment(processInfo.lastPublishDate).format('YYYY-MM-DD HH:mm'))}
+                  {_l(
+                    '版本：%0',
+                    dateFormat
+                      ? formatProjectDate(processInfo.lastPublishDate, projectId, 'HH:mm')
+                      : moment(processInfo.lastPublishDate).format('YYYY-MM-DD HH:mm'),
+                  )}
                   <span
                     className="mLeft5 colorPrimary hoverColorPrimaryDark pointer"
                     onClick={() => {
@@ -459,6 +487,10 @@ class HistoryDetail extends Component {
                 const { flowNode, startDate, endDate, status, logs, multipleLevelType, sort, app } = item;
                 const { name, alias, resultTypeId, appType } = flowNode;
                 const { type } = NODE_TYPE[flowNode.child && flowNode.type === 0 ? 16 : flowNode.type] || {};
+                const recordId =
+                  index === 0 && appType === APP_TYPE.SHEET && typeof item.sourceId === 'string'
+                    ? item.sourceId.split('_')[0]
+                    : '';
 
                 return (
                   <li key={index}>
@@ -519,7 +551,12 @@ class HistoryDetail extends Component {
                         </div>
                         {alias && <div className="textSecondary Font13 ellipsis">{_l('别名：%0', alias)}</div>}
                         {app && appType !== APP_TYPE.EVENT_PUSH && (
-                          <div className="textSecondary Font13 ellipsis">{_l('工作表 “%0”', app.name)}</div>
+                          <div className="textSecondary Font13 ellipsis">{_l('工作表：%0', app.name)}</div>
+                        )}
+                        {recordId && (
+                          <div className="textSecondary Font13 ellipsis" title={recordId}>
+                            {_l('记录ID：%0', recordId)}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -535,13 +572,9 @@ class HistoryDetail extends Component {
                     </div>
 
                     <div className="operationTime textSecondary">
-                      <div className="enterTime">{`${_l('进入:')} ${moment(startDate).format(
-                        'YYYY-MM-DD HH:mm:ss',
-                      )}`}</div>
+                      <div className="enterTime">{`${_l('进入:')} ${dateFormat ? formatProjectDate(startDate, projectId, 'HH:mm:ss') : moment(startDate).format('YYYY-MM-DD HH:mm:ss')}`}</div>
                       {endDate && (
-                        <div className="leaveTime">{`${_l('离开:')} ${moment(endDate).format(
-                          'YYYY-MM-DD HH:mm:ss',
-                        )}`}</div>
+                        <div className="leaveTime">{`${_l('离开:')} ${dateFormat ? formatProjectDate(endDate, projectId, 'HH:mm:ss') : moment(endDate).format('YYYY-MM-DD HH:mm:ss')}`}</div>
                       )}
                     </div>
                   </li>

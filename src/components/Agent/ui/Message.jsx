@@ -62,6 +62,7 @@ const Content = styled.div`
   ${({ $role }) =>
     $role === 'user'
       ? css`
+          margin-top: 16px;
           padding: 8px 10px;
           border-radius: ${radii.userBubble};
           background: ${colors.brandSoftLight};
@@ -121,6 +122,11 @@ const Action = styled.button`
 
 const Response = styled.div`
   color: ${colors.text};
+
+  .mingo-build-progress + & {
+    /* 进度卡已有 4px 底部内边距，与总结正文共留出 20px。 */
+    padding-block-start: 16px;
+  }
 `;
 
 // 信用点用量：贴在 assistant 气泡下方的一行小字。最新一条始终显示（$always），旧消息默认透明、hover 整条消息才显现。

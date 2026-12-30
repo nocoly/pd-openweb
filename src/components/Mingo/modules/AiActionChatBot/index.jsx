@@ -920,7 +920,9 @@ function MingoContent(props, ref) {
   );
 }
 
-MingoContent.propTypes = {
+const ForwardedMingoContent = forwardRef(MingoContent);
+
+ForwardedMingoContent.propTypes = {
   className: PropTypes.string,
   maxWidth: PropTypes.number,
   allowResize: PropTypes.bool,
@@ -928,4 +930,4 @@ MingoContent.propTypes = {
   onWidthChange: PropTypes.func,
 };
 
-export default forwardRef(MingoContent);
+export default ForwardedMingoContent;

@@ -27,7 +27,7 @@ const TopStyle = props => {
   const { style, onChangeStyle } = props;
   const { topStyle } = style || {};
   return (
-    <div className="chartTypeImageSelect flexRow valignWrapper mBottom16">
+    <div className="chartTypeImageSelect flexRow valignWrapper">
       {styles.map(item => (
         <div
           key={item.value}
@@ -52,7 +52,7 @@ const ValueProgressVisible = props => {
   return (
     <div className="flexRow valignWrapper">
       <Checkbox
-        className="mLeft0 mBottom16"
+        className="mLeft0"
         checked={valueProgressVisible}
         onChange={() => {
           onChangeStyle({ valueProgressVisible: !valueProgressVisible });

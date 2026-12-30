@@ -52,12 +52,12 @@ const getSnapshot = ({ cache, appId, contrastId, worksheetId, requestKey }) => {
   return promise;
 };
 
-/** 同一原始快照只规范化一次；正式环境下接口两侧含义相反，需要交换后再生成差异。 */
-const getNormalizedSnapshot = (snapshotCache, requestKey, detail) => {
+/** 按本次对比方向规范化快照，发布与历史版本预览分别缓存。 */
+const getNormalizedSnapshot = (snapshotCache, requestKey, detail, reverse) => {
   const cacheEntry = snapshotCache.get(requestKey) || { detail };
 
   if (!cacheEntry.normalized) {
-    cacheEntry.normalized = normalizeWorksheetContrastDetail(detail, { reverse: !isSandboxEnvironment() });
+    cacheEntry.normalized = normalizeWorksheetContrastDetail(detail, { reverse });
   }
 
   touchCache(snapshotCache, requestKey, cacheEntry);
@@ -68,10 +68,16 @@ const getNormalizedSnapshot = (snapshotCache, requestKey, detail) => {
  * 选中工作表更新项后按整体对比批次获取两侧配置快照。
  * 组件卸载只阻止 setState，不中止共享请求，以便同一快照的后续访问继续复用结果。
  */
-export default function useWorksheetContrastDetail({ appId, contrastId, worksheetId, enabled }) {
+export default function useWorksheetContrastDetail({
+  appId,
+  contrastId,
+  worksheetId,
+  enabled,
+  reverse = !isSandboxEnvironment(),
+}) {
   // 缓存随 ChangeDetailPanel 实例创建和释放；弹层关闭卸载后不会跨下次打开复用。
   const [snapshotCache] = useState(() => new Map());
-  const snapshotKey = appId && contrastId && worksheetId ? `${appId}:${contrastId}:${worksheetId}` : '';
+  const snapshotKey = appId && contrastId && worksheetId ? `${appId}:${contrastId}:${worksheetId}:${reverse}` : '';
   const requestKey = snapshotKey;
   const [result, setResult] = useState(EMPTY_RESULT);
   const currentResult = result.requestKey === requestKey ? result : EMPTY_RESULT;
@@ -95,7 +101,7 @@ export default function useWorksheetContrastDetail({ appId, contrastId, workshee
 
         setResult({
           requestKey,
-          data: getNormalizedSnapshot(snapshotCache, snapshotKey, detail),
+          data: getNormalizedSnapshot(snapshotCache, snapshotKey, detail, reverse),
           error: null,
         });
       })
@@ -112,7 +118,7 @@ export default function useWorksheetContrastDetail({ appId, contrastId, workshee
     return () => {
       canceled = true;
     };
-  }, [appId, contrastId, enabled, requestKey, snapshotCache, snapshotKey, worksheetId]);
+  }, [appId, contrastId, enabled, requestKey, reverse, snapshotCache, snapshotKey, worksheetId]);
 
   return {
     data: currentResult.data,

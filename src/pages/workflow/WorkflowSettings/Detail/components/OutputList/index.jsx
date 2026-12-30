@@ -4,7 +4,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { v4 as uuidv4, validate } from 'uuid';
 import { Icon } from 'ming-ui';
-import { Input, Select } from 'ming-ui/antd-components';
+import { Checkbox, Input, Select } from 'ming-ui/antd-components';
 import { FIELD_TYPE_LIST } from '../../../enum';
 
 const SELECT_FIELD_NAMES = { label: 'text', value: 'value' };
@@ -31,13 +31,14 @@ const OutputListItem = styled.div(
 `,
 );
 
-const getDefaultParameters = () => {
+const getDefaultParameters = outputType => {
   return {
     controlId: uuidv4(),
     type: 2,
     controlName: '',
     dataSource: '',
     value: '',
+    ...(outputType === OUTPUT_TYPE.AGENT ? { required: false } : {}),
   };
 };
 
@@ -60,6 +61,7 @@ export default class OutputList extends Component {
           <div className="width150 mRight10">{_l('参数名称')}</div>
           <div className="width120 mRight10">{_l('类型')}</div>
           <div className="flex mRight10">{outputType === OUTPUT_TYPE.JSON_PARSE ? 'JSON Path' : _l('参数说明')} </div>
+          {outputType === OUTPUT_TYPE.AGENT && <div className="width50 TxtCenter">{_l('必填')}</div>}
           <div className="width50" />
         </OutputListItem>
 
@@ -162,6 +164,21 @@ export default class OutputList extends Component {
                 />
               )}
             </div>
+            {outputType === OUTPUT_TYPE.AGENT && (
+              <div className="width50 TxtCenter">
+                <Checkbox
+                  checked={item.required === true}
+                  aria-label={_l('必填')}
+                  onChange={event =>
+                    this.props.updateSource({
+                      outputs: data.outputs.map(output =>
+                        output.controlId === item.controlId ? { ...output, required: event.target.checked } : output,
+                      ),
+                    })
+                  }
+                />
+              </div>
+            )}
             <div className="width50">
               <Icon
                 type="trash"
@@ -259,7 +276,7 @@ export default class OutputList extends Component {
    * 添加参数
    */
   addParameters({ type, dataSource, controlId }) {
-    const { data, updateSource } = this.props;
+    const { data, updateSource, outputType } = this.props;
     const { outputs } = data;
     let index = 0;
 
@@ -270,9 +287,13 @@ export default class OutputList extends Component {
     });
 
     if (type === 10000008 || dataSource) {
-      outputs.splice(index + 1, 0, Object.assign({}, getDefaultParameters(), { dataSource: dataSource || controlId }));
+      outputs.splice(
+        index + 1,
+        0,
+        Object.assign({}, getDefaultParameters(outputType), { dataSource: dataSource || controlId }),
+      );
     } else {
-      outputs.splice(index + 1, 0, getDefaultParameters());
+      outputs.splice(index + 1, 0, getDefaultParameters(outputType));
     }
 
     updateSource({ outputs });
@@ -288,6 +309,7 @@ export default class OutputList extends Component {
       controlName: 'string',
       dataSource,
       jsonPath: '@',
+      ...(this.props.outputType === OUTPUT_TYPE.AGENT ? { required: false } : {}),
     };
   }
 
@@ -302,7 +324,7 @@ export default class OutputList extends Component {
             className="InlineBlock pointer colorPrimary hoverColorPrimaryDark Font13"
             onClick={() =>
               updateSource({
-                outputs: (data.outputs || []).concat([getDefaultParameters()]),
+                outputs: (data.outputs || []).concat([getDefaultParameters(outputType)]),
               })
             }
           >

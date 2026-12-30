@@ -1,6 +1,7 @@
 import React from 'react';
 import _ from 'lodash';
 import DynamicDefaultValue from 'src/pages/widgetConfig/widgetSetting/components/DynamicDefaultValue';
+import { sanitizeStaticDefsource } from './staticValue';
 
 export default function Input(props) {
   // [1, 2, 5].includes(type); //文本、邮箱
@@ -26,7 +27,9 @@ export default function Input(props) {
       console.log(error);
     }
 
-    if (data.type === 34 && defsource.length <= 0) {
+    if (props.staticOnly) {
+      return { ...advancedSetting, defsource: sanitizeStaticDefsource(advancedSetting.defsource, data.type) };
+    } else if (data.type === 34 && defsource.length <= 0) {
       //子表 默认值清空呈现异化
       return { ...advancedSetting, defaulttype: '' };
     } else {
@@ -34,14 +37,31 @@ export default function Input(props) {
     }
   };
 
-  return (
+  const content = (
     <DynamicDefaultValue
-      {..._.pick(props, ['allControls', 'globalSheetInfo', 'onChange', 'titleControl'])}
+      {..._.pick(props, ['allControls', 'globalSheetInfo', 'titleControl'])}
       data={{ ...props.data, advancedSetting: getAdvancedSetting() }}
       from={1}
       writeObject={props.writeObject}
-      showEmpty={true}
+      staticOnly={props.staticOnly}
+      showEmpty={!props.staticOnly}
       emptyTip={props.emptyTip}
+      onChange={data => {
+        if (!props.staticOnly) {
+          props.onChange(data);
+          return;
+        }
+
+        props.onChange({
+          ...data,
+          advancedSetting: {
+            ...data.advancedSetting,
+            defsource: sanitizeStaticDefsource(data.advancedSetting?.defsource, data.type),
+          },
+        });
+      }}
     />
   );
+
+  return props.staticOnly ? <div className="staticOnlyDefaultValue w100">{content}</div> : content;
 }

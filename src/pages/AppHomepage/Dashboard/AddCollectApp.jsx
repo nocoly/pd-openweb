@@ -17,7 +17,6 @@ const ContentWrapper = styled.div`
     display: flex;
     position: relative;
     height: 36px;
-    margin-top: 8px;
 
     input {
       flex: 1;
@@ -174,14 +173,13 @@ function AddCollectApp(props) {
 
     return (
       <div className="appList">
-        {appList.map((app, index) => {
+        {appList.map(app => {
           const isExpand = _.includes(expandIds, app.id);
           const isAppChecked = !!_.find(selectedItems, item => item.appId === app.id && !item.type);
           const appName = _.get(_.find(appLang, { key: app.id }), 'value') || app.name;
           return (
-            <React.Fragment>
+            <React.Fragment key={app.id}>
               <Item
-                key={index}
                 onClick={() => {
                   const newSelected = isAppChecked
                     ? selectedItems.filter(i => !!i.type || i.appId !== app.id)
@@ -213,6 +211,7 @@ function AddCollectApp(props) {
                     _.get(_.find(appLang, { key: item.workSheetId }), 'value') || item.workSheetName;
                   return (
                     <Item
+                      key={item.workSheetId}
                       className="isItem"
                       onClick={() => {
                         const newSelected = isItemChecked
@@ -247,7 +246,7 @@ function AddCollectApp(props) {
       mask={{ closable: true }}
       keyboard
       type="fixed"
-      width={480}
+      width={640}
       title={_l('添加')}
       okText={_l('确认')}
       onOk={() => {

@@ -8,6 +8,7 @@ import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import DeleteDialog from './DelateDialog';
 
 export default function MoreOption(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     data = {},
     colorful,
@@ -45,7 +46,7 @@ export default function MoreOption(props) {
   };
 
   const toOptionList = () => {
-    Modal.confirm({
+    modal.confirm({
       title: _l('转为选项集'),
       width: 480,
       content: (
@@ -79,6 +80,7 @@ export default function MoreOption(props) {
 
   return (
     <Fragment>
+      {contextHolder}
       <Dropdown
         trigger={['click']}
         placement="bottomRight"

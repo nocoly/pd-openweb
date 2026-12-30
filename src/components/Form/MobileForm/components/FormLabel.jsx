@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
-import { Icon } from 'ming-ui';
+import { Icon, LoadDiv } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import { HAVE_VALUE_STYLE_WIDGET } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
@@ -54,6 +54,16 @@ const ControlLabel = styled.div`
       const valueHeight = $valuesize !== '0' ? (parseInt($valuesize) - 1) * 2 + 40 : 36;
       return `${valueHeight - 12}px !important`;
     }};
+  }
+  .subListTitle {
+    position: relative;
+  }
+  .subListTitleLoading {
+    display: flex;
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 4px);
+    transform: translateY(-50%);
   }
   .filledByAi {
     color: var(--color-mingo);
@@ -145,7 +155,7 @@ const getLoading = ({ loading, loadingItems = {}, item = {} }) =>
 const arePropsEqual = (prevProps, nextProps) => {
   const prevError = getCurrentErrorItem(prevProps);
   const nextError = getCurrentErrorItem(nextProps);
-  const keys = ['from', 'recordId', 'disabled', 'formDisabled', 'isFirstItem'];
+  const keys = ['from', 'recordId', 'disabled', 'formDisabled', 'isFirstItem', 'showLockIcon'];
 
   return (
     keys.every(key => Object.is(prevProps[key], nextProps[key])) &&
@@ -168,6 +178,7 @@ const FormLabel = ({
   widgetStyle = {},
   disabled,
   formDisabled,
+  showLockIcon,
   isFirstItem,
   updateErrorState = () => {},
 }) => {
@@ -225,7 +236,7 @@ const FormLabel = ({
   if (!showTitle) {
     return (
       <div ref={labelRef} className={cx({ 'customFormItemLabel mTop20': item.type === 34 })}>
-        {!item.showTitle && item.required && !item.disabled && isEditable && (
+        {!item.showTitle && item.required && !item.disabled && !showLockIcon && isEditable && (
           <span
             style={{
               margin: item.desc && !_.includes([FROM.H5_ADD], from) ? '0px 0px 0px -8px' : '0px 0px 0px -13px',
@@ -288,7 +299,7 @@ const FormLabel = ({
       />
       <ControlLabel
         ref={labelRef}
-        className="customFormItemLabel"
+        className={cx('customFormItemLabel', { recordInlineReadonlyLabel: showLockIcon })}
         $item={item}
         $showTitle={showTitle}
         $displayRow={widgetStyle.displayRow}
@@ -302,21 +313,22 @@ const FormLabel = ({
         $hasContent={showDesc || showOtherIcon || showTitle}
         $withSearchInput={withSearchInput}
       >
-        {isLoading ? (
+        {isLoading && item.type !== 34 && (
           <div className="requiredBtnBox">
             <i className="icon-loading_button customFormItemLoading textTertiary" />
           </div>
-        ) : (
+        )}
+        {!isLoading &&
           item.required &&
           !item.disabled &&
+          !showLockIcon &&
           !isSheetDisplay(item) &&
           !_.includes([51], item.type) &&
           isEditable && (
             <div className="requiredBtnBox">
               <div className="requiredBtn">*</div>
             </div>
-          )
-        )}
+          )}
 
         {item.type !== 34 ? (
           <div title={item.controlName} className="controlLabelName WordBreak">
@@ -325,7 +337,8 @@ const FormLabel = ({
               (item.type === 51 ? <RelationSearchCount control={item} recordId={recordId} /> : renderCount(item))}
           </div>
         ) : (
-          <div title={item.controlName} className="controlLabelName flexRow">
+          <div title={item.controlName} className="controlLabelName subListTitle flexRow">
+            {isLoading && <LoadDiv size={12} className="subListTitleLoading" />}
             <div className="flex ellipsis">{item.controlName}</div>
             {showCount && renderCount(item)}
           </div>

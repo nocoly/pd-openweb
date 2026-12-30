@@ -29,6 +29,7 @@ const tabs = [
 ];
 
 function ApprovalContent(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     projectId,
     userStatus,
@@ -44,7 +45,7 @@ function ApprovalContent(props) {
   // 批准加入
   const approve = () => {
     if (_.isEmpty(selectedAccountIds)) return;
-    Modal.confirm({
+    confirmModal.confirm({
       title: _l('批准用户加入'),
       content: (
         <div className="textPrimary">
@@ -101,9 +102,11 @@ function ApprovalContent(props) {
 
   return (
     <Fragment>
+      {modalContextHolder}
       <TabWrap>
         {tabs.map(item => (
           <div
+            key={item.type}
             className={cx('item Hand', { active: item.type === userStatus })}
             onClick={() => {
               updateApplyDateOrderBy(11);

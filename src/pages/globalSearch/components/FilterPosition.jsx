@@ -190,7 +190,7 @@ export default function FilterPosition(props) {
                     if (data[listKey].length === 0) return null;
                     const list = data[listKey];
                     return (
-                      <Fragment>
+                      <Fragment key={listKey}>
                         <div className="listTitle">{listKey === 'app' ? _l('应用') : _l('工作表')}</div>
                         {list.map(item => (
                           <div className="listItem" key={`filterAppListItem-${item.itemId}`}>

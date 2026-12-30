@@ -11,6 +11,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { antAlert, destroyAlert } from 'ming-ui/functions/alert';
 import loginApi from 'src/api/login';
 import versionApi from 'src/api/version';
+import { loadLanguage } from 'src/common/runtime/loadLanguage';
 import { PUBLIC_KEY } from 'src/utils/domain/shared/securityConstants';
 import { getPssId } from 'src/utils/platform/auth/pssId';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
@@ -84,12 +85,14 @@ window.getCurrentLang = () => {
  * 获取当前语言code
  */
 window.getCurrentLangCode = lang => {
-  return (_.find(langConfig, o => o.key === (lang || getCurrentLang())) || {}).code;
+  const key = lang || getCurrentLang();
+  return langConfig.find(item => item.key === key)?.code;
 };
 
 //获取默认语言
 window.getDefaultLangKey = () => {
-  return (_.find(langConfig, item => item.code === get(md, 'global.SysSettings.defaultLang')) || {}).key || 'zh-Hans';
+  const code = window.md?.global?.SysSettings?.defaultLang;
+  return langConfig.find(item => item.code === code)?.key || 'zh-Hans';
 };
 
 //获取可设置的语言列表
@@ -130,43 +133,7 @@ window._l = function (key, ...args) {
   return content.replace(/\\/g, '');
 };
 
-/**
- * 加载多语言文件
- */
-(function () {
-  const pages = [
-    '/auth/workwx',
-    '/auth/chatTools',
-    '/auth/welink',
-    '/auth/feishu',
-    '/auth/microsoft',
-    '/sso/dingding',
-    '/sso/sso',
-    '/sso/workweixin',
-  ];
-
-  if (pages.includes(getPathWithoutSubPath(location.pathname))) {
-    return;
-  }
-
-  const currentLang = langConfig.find(item => item.key === getCurrentLang());
-
-  if (currentLang) {
-    const xhrObj = new XMLHttpRequest();
-    const script = document.createElement('script');
-    const path =
-      (!location.href.match(/mingdao\.com|share\.mingdao\.net|theportal\.cn/)
-        ? currentLang.path
-        : currentLang.path.replace('/staticfiles/lang', 'https://alifile.mingdaocloud.com/lang/HAP')) +
-      `?${moment().format('YYYY_MM_DD_') + Math.floor(moment().hour() / 6)}`;
-
-    xhrObj.open('GET', path, false);
-    xhrObj.send('');
-    script.type = 'text/javascript';
-    script.text = xhrObj.responseText;
-    document.head.appendChild(script);
-  }
-})();
+loadLanguage();
 
 const ua = window.navigator.userAgent.toLowerCase();
 
@@ -854,9 +821,9 @@ window.mdyAPI = (controllerName, actionName, requestData, options = {}) => {
         responseType,
       })
         .then(response => {
-          // Agent 服务不走标准契约，直接返回后端响应体（与 customParseResponse 一致）
+          // Agent 默认直接返回响应体，文件下载还需要响应头中的文件名。
           if (customParseResponse || isAgent) {
-            resolve(response.data);
+            resolve(isAgent && responseType === 'blob' ? response : response.data);
             return;
           }
 
@@ -873,7 +840,7 @@ window.mdyAPI = (controllerName, actionName, requestData, options = {}) => {
             resolve(data);
           }
         })
-        .catch(error => {
+        .catch(async error => {
           if (customParseResponse) {
             reject(error.response);
             return;
@@ -888,21 +855,24 @@ window.mdyAPI = (controllerName, actionName, requestData, options = {}) => {
           }
 
           if (isAgent) {
-            const status = get(error, 'response.status');
-            const respData = get(error, 'response.data');
+            const { response } = error;
+            const status = response?.status;
+            const isFileRequest = responseType === 'blob';
 
-            if (status === 429 && respData?.errorMessage) {
-              alert(respData.errorMessage, 2);
-            } else {
-              getErrorMessage(
-                error.response,
-                baseAxios.isCancel(error) ? 'abort' : '',
-                respData?.exception,
-                options.silent,
-              );
+            // 文件请求的 JSON 错误体会被 Axios 包装为 Blob。
+            if (isFileRequest && response?.data instanceof Blob && response.data.type.includes('application/json')) {
+              response.data = safeParse(await response.data.text().catch(() => ''));
             }
 
-            reject(error.response || error);
+            const respData = response?.data;
+
+            if (status === 429 && (respData?.errorMessage || isFileRequest)) {
+              alert(respData?.errorMessage || _l('请求过于频繁，请稍后再试'), 2);
+            } else if (!isFileRequest) {
+              getErrorMessage(response, baseAxios.isCancel(error) ? 'abort' : '', respData?.exception, options.silent);
+            }
+
+            reject(response || error);
             return;
           }
 
@@ -949,13 +919,14 @@ window.mdyAPI = (controllerName, actionName, requestData, options = {}) => {
  * @param  {String}  options.url         接口路径，如 /api/agent/execute
  * @param  {String}  options.method      'GET' | 'POST'，默认 'POST'
  * @param  {Boolean} options.isStream    SSE 流式：直接返回 fetch Response
+ * @param  {String}  options.responseType 'blob' 时返回包含文件和响应头的 Axios 响应
  * @param  {Boolean} options.silent      错误不弹层
  * @param  {Object}  options.header      额外请求头
  * @param  {AbortController} options.abortController
- * @return {Promise}                     非流式 resolve 后端响应体（axios response.data）
+ * @return {Promise}                     默认返回后端响应体（Axios response.data）
  */
 window.agentAPI = (args = {}, options = {}) => {
-  const { url, method = 'POST', isStream, silent, header, abortController } = options;
+  const { url, method = 'POST', isStream, responseType, silent, header, abortController } = options;
 
   const agentHost = (_.get(md, 'global.Config.AgentUrl') || '').replace(/\/$/, '');
   const fullUrl = window.isProduction && agentHost && url && url.startsWith('/') ? agentHost + url : url;
@@ -980,6 +951,6 @@ window.agentAPI = (args = {}, options = {}) => {
     silent,
     abortController,
     isReadableStream: isStream,
-    ajaxOptions: { url: fullUrl, type: method, header },
+    ajaxOptions: { url: fullUrl, type: method, header, responseType },
   });
 };

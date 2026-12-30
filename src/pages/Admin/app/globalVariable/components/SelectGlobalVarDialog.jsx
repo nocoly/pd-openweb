@@ -99,6 +99,7 @@ function SelectGlobalVar(props) {
             .filter(o => appId || (!appId && o.value === 'project'))
             .map(item => (
               <div
+                key={item.value}
                 className={cx('tabItem Hand', { active: item.value === currentTab })}
                 onClick={() => setCurrentTab(item.value)}
               >

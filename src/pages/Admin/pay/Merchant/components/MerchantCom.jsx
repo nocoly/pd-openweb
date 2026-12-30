@@ -4,16 +4,20 @@ import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, UserHead } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import orderController from 'src/api/order';
 import paymentAjax from 'src/api/payment';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import PageTableCon from 'src/pages/Admin/components/PageTableCon';
 import PurchaseExpandPack from 'src/pages/Admin/components/PurchaseExpandPack';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import EmptyIndexContent from 'src/pages/Admin/pay/components/EmptyIndexContent';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { hasPermission } from 'src/utils/services/security/permission';
-import { isMerchantWithdrawVisible, PAY_CHANNEL_TXT, PAY_CHANNEL_TYPE, STATUS } from '../../config';
+import { isMerchantWithdrawVisible, PAY_CHANNEL_TXT, PAY_CHANNEL_TYPE, STATUS, STRIPE_PAY_METHOD } from '../../config';
+import { isStripeAuthReturn } from '../../util';
 import CreateMerchant from './CreateMerchant';
 import WithdrawalsRecord from './WithdrawalsRecord';
 
@@ -29,9 +33,6 @@ const TableWrap = styled(PageTableCon)`
     background: var(--color-warning);
     border-radius: 50%;
     margin-right: 3px;
-  }
-  .mRight52 {
-    margin-right: 52px !important;
   }
 `;
 
@@ -76,7 +77,7 @@ function SuccessDialog(props) {
   );
 }
 
-export default class MerchantCom extends Component {
+class MerchantCom extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -85,12 +86,29 @@ export default class MerchantCom extends Component {
       merchantList: [],
       createStep: 0,
       merchantUsage: {},
+      stripeAuthVisible: false,
+      stripeConnecting: {},
     };
+    this.stripeRequests = new Set();
   }
 
   componentDidMount() {
+    this.unmounted = false;
     this.getDataList();
     this.getMerchantUsage();
+
+    if (window.platformENV.isOverseas && !window.platformENV.isLocal && isStripeAuthReturn()) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('stripeAuthReturn');
+      url.searchParams.delete('iscreate');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      this.props.changeShowHeader(true);
+      this.setState({ createMerchantVisible: false, stripeAuthVisible: true });
+    }
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
   }
 
   getDataList = ({ pageIndex = 1 } = {}) => {
@@ -125,7 +143,58 @@ export default class MerchantCom extends Component {
     });
   };
 
+  // 新建与重新授权共用 OAuth，重新授权只传本地商户号，不占用新增商户额度。
+  connectStripe = async (merchantNo = '') => {
+    if (!window.platformENV.isOverseas || window.platformENV.isLocal) return;
+
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+    const { projectId, featureType, myPermissions } = this.props;
+
+    if (this.stripeRequests.has(merchantNo)) return;
+    if (!hasPermission(myPermissions, PERMISSION_ENUM.MANAGE_MERCHANT)) return;
+
+    if (featureType === '2') {
+      buriedUpgradeVersionDialog(projectId, VersionProductType.PAY);
+      return;
+    }
+
+    this.stripeRequests.add(merchantNo);
+    this.setState(prev => ({ stripeConnecting: { ...prev.stripeConnecting, [merchantNo]: true } }));
+
+    let redirecting = false;
+
+    try {
+      const url = await paymentAjax.getStripeConnectAuthorizationUrl({ projectId, merchantNo });
+
+      if (this.unmounted || (!merchantNo && !this.state.createMerchantVisible)) return;
+
+      // 清理创建入口参数，返回或后退时展示列表；保留部署子路径和其他页面参数。
+      const returnUrl = new URL(window.location.href);
+
+      returnUrl.searchParams.delete('iscreate');
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${returnUrl.pathname}${returnUrl.search}${returnUrl.hash}`,
+      );
+      window.location.assign(url);
+      redirecting = true;
+    } catch {
+      // 接口失败由 mdyAPI 统一提示，不自动重试授权请求。
+    } finally {
+      // 跳转发起后保持 loading 和请求锁，直到页面离开。
+      if (!redirecting) {
+        this.stripeRequests.delete(merchantNo);
+        if (!this.unmounted) {
+          this.setState(prev => ({ stripeConnecting: { ...prev.stripeConnecting, [merchantNo]: false } }));
+        }
+      }
+    }
+  };
+
   onClickTrial = record => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId, featureType } = this.props;
 
     if (featureType === '2') {
@@ -133,7 +202,7 @@ export default class MerchantCom extends Component {
       return;
     }
 
-    Modal.confirm({
+    this.props.openConfirm({
       width: 560,
       title: _l('您确定开通试用？'),
       content: (
@@ -166,6 +235,8 @@ export default class MerchantCom extends Component {
   };
 
   changeCreateMerchant = (key, visible) => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId, featureType } = this.props;
     const { currentMerchantInfo, merchantUsage = {} } = this.state;
 
@@ -194,6 +265,8 @@ export default class MerchantCom extends Component {
   };
 
   openCreateMerchant = (step, record) => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId, featureType } = this.props;
 
     if (featureType === '2') {
@@ -207,6 +280,8 @@ export default class MerchantCom extends Component {
 
   // 删除商户
   deleteMerchant = record => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId, featureType } = this.props;
     const { merchantList, count } = this.state;
 
@@ -215,7 +290,7 @@ export default class MerchantCom extends Component {
       return;
     }
 
-    Modal.confirm({
+    this.props.openConfirm({
       width: 560,
       title: <span className="textError">{_l('是否删除当前商户')}</span>,
       okText: _l('确认'),
@@ -253,7 +328,7 @@ export default class MerchantCom extends Component {
   renderExplain = () => {
     return (
       <ExplainWrap>
-        {window.platformENV.isOverseas || window.platformENV.isLocal ? (
+        {window.platformENV.isLocal ? (
           <Fragment>
             <div>{_l('1.功能服务费：按商户号收取，年费999元/商户。')}</div>
             <div>{_l('2.支付渠道：支持微信支付、支付宝支付，费率以签约渠道为准。')}</div>
@@ -274,7 +349,29 @@ export default class MerchantCom extends Component {
     );
   };
 
+  renderStripeAuthModal = () => {
+    if (!this.state.stripeAuthVisible) return null;
+
+    const closeStripeAuthorization = () => {
+      this.setState({ stripeAuthVisible: false });
+    };
+
+    return (
+      <Modal
+        open
+        width={480}
+        title={_l('已完成 Stripe 授权？')}
+        onOk={closeStripeAuthorization}
+        onCancel={closeStripeAuthorization}
+      >
+        <div className="Font14 textSecondary">{_l('如果授权过程遇到问题或者授权失败，请联系您的专属顾问')}</div>
+      </Modal>
+    );
+  };
+
   render() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId, featureType, myPermissions } = this.props;
     const {
       createMerchantVisible,
@@ -286,18 +383,19 @@ export default class MerchantCom extends Component {
       count,
       success = false,
       successDialogVisible = false,
+      stripeConnecting,
     } = this.state;
     const hasManageMerchantAuth = hasPermission(myPermissions, PERMISSION_ENUM.MANAGE_MERCHANT);
     const hasWithdrawAuth = hasPermission(myPermissions, PERMISSION_ENUM.WITHDRAW);
 
     const columns = [
-      { title: _l('商户编号'), dataIndex: 'merchantNo', width: 200, fixed: 'left' },
-      { title: _l('商户简称'), dataIndex: 'shortName', ellipsis: true, width: 220, fixed: 'left' },
+      { title: _l('商户编号'), dataIndex: 'merchantNo', width: 160, fixed: 'left' },
+      { title: _l('商户简称'), dataIndex: 'shortName', ellipsis: true, width: 200, fixed: 'left' },
       {
-        title: _l('支付通道'),
+        title: _l('支付渠道'),
         dataIndex: 'merchantPaymentChannel',
         ellipsis: true,
-        width: 200,
+        width: 120,
         render: (text, record) => {
           const { merchantPaymentChannel } = record;
           return PAY_CHANNEL_TXT[merchantPaymentChannel] || '';
@@ -306,7 +404,7 @@ export default class MerchantCom extends Component {
       {
         title: _l('状态'),
         dataIndex: 'status',
-        width: 140,
+        width: 120,
         render: (text, record) => {
           return (
             <Fragment>
@@ -322,7 +420,7 @@ export default class MerchantCom extends Component {
       {
         title: _l('付费状态'),
         dataIndex: 'subscribeMerchant',
-        width: 140,
+        width: 120,
         render: (value, record) => {
           return (
             <span style={{ color: value ? 'var(--color-success)' : 'var(--color-primary)' }}>
@@ -334,17 +432,35 @@ export default class MerchantCom extends Component {
       {
         title: _l('到期时间'),
         dataIndex: 'planExpiredTime',
-        width: 180,
+        width: 120,
         render: (value, record) => {
-          return <span>{record.status === 3 && !!value ? moment(value).format('YYYY.MM.DD') : '-'}</span>;
+          return (
+            <span>
+              {record.status === 3 && !!value
+                ? formatProjectDate(value, projectId, { fallbackFormat: 'YYYY.MM.DD' })
+                : '-'}
+            </span>
+          );
         },
       },
       {
-        title: _l('支付渠道'),
+        title: _l('支付方式'),
         dataIndex: 'paymentMethod',
-        width: 160,
+        width: 200,
         render: (text, record) => {
-          const { aliPayStatus, wechatPayStatus } = record;
+          const { aliPayStatus, wechatPayStatus, merchantPaymentChannel, stripeAccountInfo } = record;
+
+          if (merchantPaymentChannel === PAY_CHANNEL_TYPE.STRIPE) {
+            return stripeAccountInfo?.paymentMethodTypes?.length ? (
+              <span>
+                {stripeAccountInfo.paymentMethodTypes
+                  .map(type => STRIPE_PAY_METHOD.find(item => item.type === type)?.label || type)
+                  .join('、')}
+              </span>
+            ) : (
+              '-'
+            );
+          }
 
           if (_.includes([1, 2], aliPayStatus) && _.includes([1, 2], wechatPayStatus)) {
             return <span>{_l('微信、支付宝')}</span>;
@@ -383,28 +499,42 @@ export default class MerchantCom extends Component {
       {
         title: _l('操作'),
         dataIndex: 'accountId',
-        width: 300,
+        width: 'fit-content',
         fixed: 'right',
         render: (text, record) => {
           const { status, merchantPaymentChannel } = record;
+          const isStripe = merchantPaymentChannel === PAY_CHANNEL_TYPE.STRIPE;
+          const stripeReconnect = hasManageMerchantAuth &&
+            isStripe &&
+            record.stripeAccountInfo?.isConnected === false && (
+              <span
+                className="Hand colorPrimary mRight24 Hover_51"
+                aria-disabled={stripeConnecting[record.merchantNo]}
+                aria-busy={stripeConnecting[record.merchantNo]}
+                onClick={() => this.connectStripe(record.merchantNo)}
+              >
+                {stripeConnecting[record.merchantNo] ? _l('授权中...') : _l('重新授权')}
+              </span>
+            );
 
           if (merchantPaymentChannel === PAY_CHANNEL_TYPE.AGGREGATE) return null;
 
           // 0-注册中 1-待开通 2-开通中 3-已开通 4-已禁用
-          if (window.platformENV.isOverseas || window.platformENV.isLocal) {
+          if (window.platformENV.isLocal) {
             return (
               hasManageMerchantAuth && (
                 <Fragment>
-                  {merchantPaymentChannel !== PAY_CHANNEL_TYPE.LAKALA && _.includes([0, 3], status) && (
+                  {stripeReconnect}
+                  {!isStripe && merchantPaymentChannel !== PAY_CHANNEL_TYPE.LAKALA && _.includes([0, 3], status) && (
                     <span
                       className="Hand colorPrimary mRight24 Hover_51"
-                      onClick={() => this.openCreateMerchant(status == 0 ? 1 : status, record)}
+                      onClick={() => this.openCreateMerchant(status === 0 ? 1 : status, record)}
                     >
                       {_l('商户详情')}
                     </span>
                   )}
                   {(_.includes([0, 1, 2], status) ||
-                    (_.includes([PAY_CHANNEL_TYPE.ALIPAY, PAY_CHANNEL_TYPE.WECHAT], record.merchantPaymentChannel) &&
+                    (_.includes([PAY_CHANNEL_TYPE.ALIPAY, PAY_CHANNEL_TYPE.WECHAT], merchantPaymentChannel) &&
                       !record.subscribeMerchant)) && (
                     <span className="Hand Red" onClick={() => this.deleteMerchant(record)}>
                       {_l('删除')}
@@ -420,7 +550,8 @@ export default class MerchantCom extends Component {
               return (
                 hasManageMerchantAuth && (
                   <Fragment>
-                    {merchantPaymentChannel !== PAY_CHANNEL_TYPE.LAKALA && (
+                    {stripeReconnect}
+                    {!isStripe && merchantPaymentChannel !== PAY_CHANNEL_TYPE.LAKALA && (
                       <span
                         className="Hand colorPrimary mRight24 Hover_51"
                         onClick={() => this.openCreateMerchant(1, record)}
@@ -439,12 +570,15 @@ export default class MerchantCom extends Component {
               return (
                 hasManageMerchantAuth && (
                   <Fragment>
-                    <span
-                      className="Hand colorPrimary mRight52 Hover_51"
-                      onClick={() => this.openCreateMerchant(2, record)}
-                    >
-                      {status === 2 ? _l('签约') : _l('开通')}
-                    </span>
+                    {stripeReconnect}
+                    {!isStripe && (
+                      <span
+                        className="Hand colorPrimary mRight24 Hover_51"
+                        onClick={() => this.openCreateMerchant(2, record)}
+                      >
+                        {status === 2 ? _l('签约') : _l('开通')}
+                      </span>
+                    )}
                     <span className="Hand Red" onClick={() => this.deleteMerchant(record)}>
                       {_l('删除')}
                     </span>
@@ -454,7 +588,8 @@ export default class MerchantCom extends Component {
             case 3:
               return (
                 <Fragment>
-                  {hasManageMerchantAuth && merchantPaymentChannel !== PAY_CHANNEL_TYPE.LAKALA && (
+                  {stripeReconnect}
+                  {hasManageMerchantAuth && !isStripe && merchantPaymentChannel !== PAY_CHANNEL_TYPE.LAKALA && (
                     <span
                       className="Hand colorPrimary mRight24 Hover_51"
                       onClick={() => this.openCreateMerchant(3, record)}
@@ -496,7 +631,7 @@ export default class MerchantCom extends Component {
                           }
                         />
                       )}
-                      {_.includes([PAY_CHANNEL_TYPE.ALIPAY, PAY_CHANNEL_TYPE.WECHAT], record.merchantPaymentChannel) &&
+                      {_.includes([PAY_CHANNEL_TYPE.ALIPAY, PAY_CHANNEL_TYPE.WECHAT], merchantPaymentChannel) &&
                         !record.subscribeMerchant && (
                           <span className="Hand Red mLeft24" onClick={() => this.deleteMerchant(record)}>
                             {_l('删除')}
@@ -506,6 +641,8 @@ export default class MerchantCom extends Component {
                   )}
                 </Fragment>
               );
+            default:
+              return stripeReconnect;
           }
         },
       },
@@ -532,6 +669,8 @@ export default class MerchantCom extends Component {
           projectId={projectId}
           createStep={createStep}
           currentMerchantInfo={currentMerchantInfo}
+          stripeConnecting={stripeConnecting['']}
+          onStripeConnect={this.connectStripe}
           changeCreateMerchant={visible => this.changeCreateMerchant('createMerchantVisible', visible)}
           getDataList={this.getDataList}
           updateCurrentMerchant={merchant => {
@@ -562,9 +701,7 @@ export default class MerchantCom extends Component {
           <TableWrap
             loading={loading}
             columns={columns.filter(v =>
-              window.platformENV.isOverseas || window.platformENV.isLocal
-                ? !_.includes(['subscribeMerchant', 'paymentMethod'], v.dataIndex)
-                : true,
+              window.platformENV.isLocal ? !_.includes(['subscribeMerchant', 'paymentMethod'], v.dataIndex) : true,
             )}
             dataSource={merchantList}
             count={count}
@@ -576,7 +713,13 @@ export default class MerchantCom extends Component {
           loading={!success}
           onCancel={() => this.setState({ successDialogVisible: false, success: false })}
         />
+        {this.renderStripeAuthModal()}
       </Fragment>
     );
   }
 }
+
+export default withOpeners(MerchantCom, {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openConfirm: useAdminConfirm,
+});

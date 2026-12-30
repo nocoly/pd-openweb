@@ -5,14 +5,16 @@ import PropTypes from 'prop-types';
 import { FORM_ERROR_TYPE_TEXT } from 'src/components/Form/core/config';
 import DataFormat from 'src/components/Form/core/DataFormat';
 import { onValidator } from 'src/components/Form/core/formUtils';
-import 'src/components/Form/DesktopForm/style.less';
+import 'src/components/Form/DesktopForm/styles/index.less';
 import { accDiv } from 'src/utils/core/arithmetic';
+import { withSystemDateFormat } from 'src/utils/domain/control/date';
 import { getControlStateAndCheckSectionControl } from 'src/utils/domain/control/state';
 import { checkIsTextControl } from 'src/utils/domain/control/type';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { RELATE_RECORD_SHOW_TYPE, ROW_HEIGHT } from 'src/utils/domain/worksheet/constants';
 import { WORKSHEETTABLE_FROM_MODULE } from 'src/utils/domain/worksheet/constants';
 import { isKeyBoardInputChar } from 'src/utils/platform/browser/dom';
+import { getCurrentProject } from 'src/utils/services/project';
 import SheetContext from '../../common/Sheet/SheetContext';
 import Area from './Area';
 import Attachments from './Attachments';
@@ -995,7 +997,7 @@ export default class CellControl extends React.Component {
     }
 
     if (cell.type === 36) {
-      cellContent = <Switch {...props} />;
+      cellContent = <Switch key={isSubList ? props.recordId : undefined} {...props} />;
     }
 
     if (cell.type === 30) {
@@ -1005,9 +1007,18 @@ export default class CellControl extends React.Component {
           className={'control-30 ' + props.className}
           cell={Object.assign({}, cell, {
             type: cell.sourceControlType,
-            advancedSetting: Object.assign(_.get(cell, 'sourceControl.advancedSetting') || {}, {
-              datamask: cell.advancedSetting.datamask,
-            }),
+            advancedSetting: Object.assign(
+              {},
+              withSystemDateFormat(
+                { ...cell.sourceControl, controlId: cell.sourceControlId || cell.sourceControl?.controlId },
+                getCurrentProject(projectId).dateFormat,
+              )?.advancedSetting,
+              {
+                datamask: cell.advancedSetting.datamask,
+                // 他表附件只支持查看，不继承源附件的在线编辑权限。
+                ...(cell.sourceControlType === 14 ? { allowedit: '0' } : {}),
+              },
+            ),
           })}
           editable={false}
         />

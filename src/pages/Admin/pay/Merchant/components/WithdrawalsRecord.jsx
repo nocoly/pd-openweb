@@ -4,12 +4,15 @@ import styled from 'styled-components';
 import { Icon, LoadDiv, UserHead, UserName } from 'ming-ui';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import paymentAjax from 'src/api/payment';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import PageTableCon from 'src/pages/Admin/components/PageTableCon';
 import SearchWrap from 'src/pages/Admin/components/SearchWrap';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Empty from '../../../common/TableEmpty';
 import { BALANCE_INFO } from '../../config';
+import { formatCurrencyAmount } from '../../currencyAmount';
 import withdrawalsEmptyImg from '../../images/withdrawals.png';
 import { useWithdrawReimburseDialog } from './WithdrawReimburseDialog';
 
@@ -64,7 +67,7 @@ class WithdrawalsRecord extends Component {
         dataIndex: 'amount',
         width: 160,
         render: text => {
-          return <div style={{ color: 'var(--color-success)' }}>{text}</div>;
+          return <div style={{ color: 'var(--color-success)' }}>{formatCurrencyAmount(text)}</div>;
         },
       },
       {
@@ -105,9 +108,14 @@ class WithdrawalsRecord extends Component {
           );
         },
       },
-      { title: _l('提现时间'), dataIndex: 'updateTime', width: 220 },
-      { title: _l('手续费'), dataIndex: 'taxAmount', width: 160 },
-      { title: _l('到账金额'), dataIndex: 'settlementAmount', width: 160 },
+      {
+        title: _l('提现时间'),
+        dataIndex: 'updateTime',
+        width: 220,
+        render: value => formatProjectDate(value, this.props.projectId, { timeFormat: 'HH:mm:ss' }),
+      },
+      { title: _l('手续费'), dataIndex: 'taxAmount', width: 160, render: text => formatCurrencyAmount(text) },
+      { title: _l('到账金额'), dataIndex: 'settlementAmount', width: 160, render: text => formatCurrencyAmount(text) },
     ];
   }
 
@@ -164,6 +172,8 @@ class WithdrawalsRecord extends Component {
 
   // 提现
   handleWithdraw = () => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId, currentMerchantInfo = {}, featureType } = this.props;
     const { banlance } = this.state;
 
@@ -278,6 +288,7 @@ class WithdrawalsRecord extends Component {
                   },
                   {
                     key: 'withdrawTimeInfo',
+                    dateFormat: getCurrentProject(projectId).dateFormat,
                     type: 'selectTime',
                     label: _l('提现时间'),
                     placeholder: _l('选择日期范围'),
@@ -323,5 +334,6 @@ class WithdrawalsRecord extends Component {
 }
 
 export default withOpeners(WithdrawalsRecord, {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
   openWithdrawReimburseDialog: useWithdrawReimburseDialog,
 });

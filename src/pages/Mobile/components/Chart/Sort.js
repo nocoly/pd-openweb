@@ -1,20 +1,15 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
+import { filterSankeySorts, getSankeyLevels, getSankeySortIds } from 'statistics/Charts/SankeyChart/config';
 import { isTimeControl } from 'statistics/common/controlUtils';
 import { formatSorts, getSortData } from 'statistics/common/reportConfigUtils';
 import { timeParticleSizeDropdownData } from 'statistics/common/timeUtils';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 
-const defaultSort = {
-  value: 0,
-  text: _l('不排序'),
-};
+const getDefaultSort = () => ({ value: 0, text: _l('不排序') });
 
-const customSort = {
-  value: 3,
-  text: _l('自定义'),
-};
+const getCustomSort = () => ({ value: 3, text: _l('自定义') });
 
 const Y_AXIS_SORT_SUFFIX = '-yaxis';
 const RIGHT_AXIS_SORT_SUFFIX = '-right';
@@ -110,6 +105,8 @@ export default class ChartSort extends Component {
       .filter(item => item);
   };
   getReportSortIds = () => {
+    if (this.props.currentReport.reportType === reportTypes.SankeyChart)
+      return getSankeySortIds(this.props.currentReport);
     const {
       xaxes = {},
       yaxisList = [],
@@ -136,6 +133,8 @@ export default class ChartSort extends Component {
     return [xaxesId, ...yList, splitId, ...rightYList, rightYSplitId];
   };
   getSorts = () => {
+    if (this.props.currentReport.reportType === reportTypes.SankeyChart)
+      return filterSankeySorts(this.props.currentReport);
     const { sorts = [] } = this.props.currentReport;
 
     return this.normalizeSorts(sorts, this.getReportSortIds());
@@ -153,7 +152,16 @@ export default class ChartSort extends Component {
       return item;
     });
   };
+  handleChangeSankeySort = (value, { controlId }) => {
+    const sorts = this.getSorts().filter(item => this.getSortKey(item) !== controlId);
+    this.handleChangeSorts(value ? [...sorts, { [controlId]: value }] : sorts);
+  };
   handleChangeSorts = sorts => {
+    if (this.props.currentReport.reportType === reportTypes.SankeyChart) {
+      this.props.onChangeCurrentReport({ sorts: filterSankeySorts(this.props.currentReport, sorts) });
+      return;
+    }
+
     const {
       xaxes = {},
       yaxisList = [],
@@ -192,7 +200,9 @@ export default class ChartSort extends Component {
     const sortListKey = sortList.map(item => item.originalName);
     const isPivotTable = reportType === reportTypes.PivotTable;
 
-    if (isPivotTable) {
+    if (reportType === reportTypes.SankeyChart) {
+      this.handleChangeSankeySort(sortListKey, { controlId: currentCustomSort });
+    } else if (isPivotTable) {
       this.handleChangePivotTableSort(sortListKey, { controlId: currentCustomSort });
     } else {
       const xaxesId = this.getAxisSortId(xaxes);
@@ -263,6 +273,8 @@ export default class ChartSort extends Component {
     }
   };
   handleChangeYSort = (value, { controlId }) => {
+    if (this.props.currentReport.reportType === reportTypes.SankeyChart)
+      return this.handleChangeSankeySort(value, { controlId });
     const { currentReport } = this.props;
     const { yaxisList, split, xaxes, displaySetup, reportType } = currentReport;
     const sorts = this.getSorts();
@@ -344,6 +356,8 @@ export default class ChartSort extends Component {
     }
   };
   renderItem(item, fn) {
+    const defaultSort = getDefaultSort();
+    const customSort = getCustomSort();
     const sorts = this.getSorts();
     const sortData = getSortData(item);
     const sortsItem = _.find(sorts, sort => _.has(sort, item.controlId));
@@ -387,8 +401,16 @@ export default class ChartSort extends Component {
     const rightYSplitId = _.get(rightY, ['split', 'controlId']);
     return (
       <div className="sortWrapper pAll15">
+        {reportType === reportTypes.SankeyChart &&
+          getSankeyLevels(currentReport).map(axis =>
+            this.renderItem(
+              { ...axis, originalControlId: axis.controlId, controlId: this.getAxisSortId(axis) },
+              this.handleChangeSankeySort,
+              0,
+            ),
+          )}
         {xaxes &&
-          reportType !== reportTypes.PivotTable &&
+          ![reportTypes.PivotTable, reportTypes.SankeyChart].includes(reportType) &&
           this.renderItem(
             {
               ...xaxes,

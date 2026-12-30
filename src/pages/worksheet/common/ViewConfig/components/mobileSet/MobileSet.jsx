@@ -275,6 +275,7 @@ export default class MobileSet extends React.Component {
             {[1, 2, 0].map(it => {
               return (
                 <li
+                  key={it}
                   className={cx('mTop12 Hand', {
                     current: appshowtype === it + '',
                     mRight12: it === 1,

@@ -44,7 +44,7 @@ const getVisibleGroupFilters = (filterGroup = {}, data = [], recordId, from) => 
   return { ...filterGroup, groupFilters: _.flatten(groupFilters) };
 };
 
-export const checkValueAvailable = (rule = {}, data = [], recordId, from) => {
+export const checkValueAvailable = (rule = {}, data = [], recordId, from, { useInitializedChildTableRows } = {}) => {
   let isAvailable = false;
   let filterControlIds = {};
   let availableControlIds = {};
@@ -77,6 +77,7 @@ export const checkValueAvailable = (rule = {}, data = [], recordId, from) => {
             data,
             recordId,
             appTimeZone: rule.appTimeZone,
+            useInitializedChildTableRows,
           });
           childItemAvailable = getResult(filterGroup.groupFilters, filterIndex, result, childItemAvailable);
 

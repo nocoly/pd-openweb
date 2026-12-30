@@ -8,6 +8,12 @@ import { NODE_TYPE } from '../../../enum';
 
 const READ_TYPE = [20, 22, 25, 30, 31, 32, 33, 34, 37, 38, 45, 47, 51, 52, 53, 54, 10010];
 
+const canConfigureRelationOwner = (item, nodeType) =>
+  [NODE_TYPE.WRITE, NODE_TYPE.APPROVAL].includes(nodeType) &&
+  !item.detailTable &&
+  ['2', '5', '6'].includes(item.showType) &&
+  _.includes(item.showControls, 'ownerid');
+
 const Box = styled.ul`
   > li {
     align-items: center;
@@ -44,6 +50,7 @@ export default class WriteFields extends Component {
     showCard: false,
     addNotAllowView: false,
     allowExport: false,
+    hideControlSettings: false,
   };
 
   state = {
@@ -61,6 +68,7 @@ export default class WriteFields extends Component {
 
     if (
       _.includes(READ_TYPE.concat(readonlyControlTypes), item.type) ||
+      (item.id === 'ownerid' && type === 'REQUIRED') ||
       item.type > 10000 ||
       (item.type === 29 &&
         _.includes(['2', '5', '6'], item.showType) &&
@@ -80,9 +88,13 @@ export default class WriteFields extends Component {
     const { data, updateSource } = this.props;
     const { showTableControls, selectItem } = this.state;
     const formProperties = _.cloneDeep(showTableControls ? selectItem.subFormProperties : data);
+    const fields =
+      showTableControls && !_.includes(selectItem.showControls, 'ownerid')
+        ? formProperties.filter(field => field.id !== 'ownerid')
+        : formProperties;
 
     if (key === 'LOOK') {
-      formProperties.forEach(item => {
+      fields.forEach(item => {
         if (!checked) {
           item.property = 4;
           item.showCard = 0;
@@ -93,7 +105,7 @@ export default class WriteFields extends Component {
     }
 
     if (key === 'EDIT') {
-      formProperties.forEach(item => {
+      fields.forEach(item => {
         if (!this.isDisabled(item)) {
           if (!checked) {
             item.property = 1;
@@ -106,7 +118,7 @@ export default class WriteFields extends Component {
     }
 
     if (key === 'REQUIRED') {
-      formProperties.forEach(item => {
+      fields.forEach(item => {
         if (!this.isDisabled(item, 'REQUIRED')) {
           if (!checked) {
             item.property = 2;
@@ -120,7 +132,7 @@ export default class WriteFields extends Component {
     }
 
     if (key === 'DECRYPT') {
-      formProperties.forEach(item => {
+      fields.forEach(item => {
         if (item.datamask === '1' && _.includes([1, 4], item.property)) {
           item.isdecrypt = checked;
 
@@ -389,22 +401,41 @@ export default class WriteFields extends Component {
                 {item.datamask === '1' && !_.includes(hideTypes, 1) && (
                   <DecryptBox className="mLeft5">{_l('脱敏')}</DecryptBox>
                 )}
-                {item.type === 29 && !!(item.subFormProperties || []).length && selectNodeType !== NODE_TYPE.CC && (
-                  <Tooltip title={_l('设置子表操作和列权限')} placement="bottomRight">
-                    <div
-                      className="mLeft5 textSecondary hoverColorPrimary pointer pointerEventsAuto"
-                      style={{ display: 'inline-flex' }}
-                      onClick={() =>
-                        this.setState({
-                          showTableControls: true,
-                          selectItem: item,
-                        })
-                      }
+                {!isChildTable &&
+                  item.type === 29 &&
+                  (!!(item.subFormProperties || []).length || canConfigureRelationOwner(item, selectNodeType)) &&
+                  selectNodeType !== NODE_TYPE.CC &&
+                  (!this.props.hideControlSettings || item.detailTable) && (
+                    <Tooltip
+                      title={item.detailTable ? _l('设置子表操作和列权限') : _l('设置关联记录操作和字段权限')}
+                      placement="bottomRight"
                     >
-                      <Icon type="settings" className="Font16" />
-                    </div>
-                  </Tooltip>
-                )}
+                      <div
+                        className="mLeft5 textSecondary hoverColorPrimary pointer pointerEventsAuto"
+                        style={{ display: 'inline-flex' }}
+                        onClick={() => {
+                          const subFormProperties = item.subFormProperties || [];
+                          const addOwner =
+                            canConfigureRelationOwner(item, selectNodeType) &&
+                            !subFormProperties.some(field => field.id === 'ownerid');
+                          this.setState({
+                            showTableControls: true,
+                            selectItem: addOwner
+                              ? {
+                                  ...item,
+                                  subFormProperties: [
+                                    ...subFormProperties,
+                                    { id: 'ownerid', name: _l('拥有者'), type: 26, property: 4 },
+                                  ],
+                                }
+                              : item,
+                          });
+                        }}
+                      >
+                        <Icon type="settings" className="Font16" />
+                      </div>
+                    </Tooltip>
+                  )}
               </div>
               <div className="mLeft16">
                 {!_.includes(hideTypes, 1) && (
@@ -485,8 +516,11 @@ export default class WriteFields extends Component {
   }
 
   render() {
-    const { data, addNotAllowView, showCard, updateSource, hideTypes, allowExport } = this.props;
+    const { data, addNotAllowView, showCard, updateSource, hideTypes, allowExport, selectNodeType } = this.props;
     const { showTableControls, selectItem } = this.state;
+    const visibleTableFields = showTableControls
+      ? selectItem.subFormProperties.filter(field => _.includes(selectItem.showControls, field.id))
+      : [];
 
     return (
       <Fragment>
@@ -522,13 +556,23 @@ export default class WriteFields extends Component {
           <Modal
             open
             width={680}
-            title={_l('子表操作和列权限')}
+            title={selectItem.detailTable ? _l('子表操作和列权限') : _l('关联记录操作和字段权限')}
             onCancel={() => this.setState({ showTableControls: false })}
             onOk={() => {
               updateSource({
                 formProperties: data.map(item => {
                   if (item.id === selectItem.id) {
-                    item = Object.assign({}, item, selectItem);
+                    const { subFormProperties } = selectItem;
+                    return {
+                      ...item,
+                      ...selectItem,
+                      subFormProperties:
+                        !canConfigureRelationOwner(selectItem, selectNodeType) ||
+                        selectItem.workflow ||
+                        (item.subFormProperties || []).some(field => field.id === 'ownerid')
+                          ? subFormProperties
+                          : subFormProperties.filter(field => field.id !== 'ownerid'),
+                    };
                   }
 
                   return item;
@@ -554,7 +598,9 @@ export default class WriteFields extends Component {
               />
             </div>
             <div className="Font13 textSecondary mTop5">
-              {_l('未开启时按照子表本身权限，开启后可配置子表的细分操作和列权限')}
+              {selectItem.detailTable
+                ? _l('未开启时按照子表本身权限，开启后可配置子表的细分操作和列权限')
+                : _l('未开启时按照用户在关联工作表中的权限操作；开启后可单独配置关联记录的操作权限和字段权限。')}
             </div>
 
             {selectItem.workflow && (
@@ -563,9 +609,15 @@ export default class WriteFields extends Component {
                   <Fragment>
                     <div className="flexRow">
                       {[
-                        { text: _l('可新增明细'), key: 'allowAdd' },
-                        { text: _l('可编辑已有明细'), key: 'allowEdit' },
-                        { text: _l('可删除已有明细'), key: 'allowCancel' },
+                        { text: selectItem.detailTable ? _l('可新增明细') : _l('可新增关联记录'), key: 'allowAdd' },
+                        {
+                          text: selectItem.detailTable ? _l('可编辑已有明细') : _l('可编辑已有关联记录'),
+                          key: 'allowEdit',
+                        },
+                        {
+                          text: selectItem.detailTable ? _l('可删除已有明细') : _l('可删除已有关联记录'),
+                          key: 'allowCancel',
+                        },
                       ]
                         .concat(allowExport ? { text: _l('允许导出'), key: 'allowExport' } : [])
                         .map(item => (
@@ -588,13 +640,14 @@ export default class WriteFields extends Component {
                   </Fragment>
                 )}
 
-                <div className="bold Font14 mTop25" style={{ marginBottom: -5 }}>
-                  {_l('列权限')}
-                </div>
-                {this.renderContent({
-                  data: selectItem.subFormProperties.filter(o => _.includes(selectItem.showControls, o.id)),
-                  isChildTable: true,
-                })}
+                {!!visibleTableFields.length && (
+                  <Fragment>
+                    <div className="bold Font14 mTop25" style={{ marginBottom: -5 }}>
+                      {_l('列权限')}
+                    </div>
+                    {this.renderContent({ data: visibleTableFields, isChildTable: true })}
+                  </Fragment>
+                )}
               </Fragment>
             )}
           </Modal>

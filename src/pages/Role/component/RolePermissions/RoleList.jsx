@@ -58,6 +58,7 @@ export default class Con extends React.Component {
             // item, dataList, onAction, roleId, onChoose, isForPortal
             return (
               <ItemCon
+                key={o.roleId}
                 appId={appId}
                 item={o}
                 onChoose={roleId => {

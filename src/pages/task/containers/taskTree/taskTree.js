@@ -5,9 +5,12 @@ import doT from 'dot';
 import _ from 'lodash';
 import { LoadDiv, UserHead } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { useQuickSelectUser } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
 import quickCreateTask from '../../components/quickCreateTask/quickCreateTask';
 import config from '../../config/config';
 import { updateTaskCharge } from '../../redux/actions';
@@ -61,7 +64,12 @@ class TaskTree extends Component {
 
       nextConfig.projectId = '';
       currentConfig.projectId = '';
-      if ((this.props.taskConfig.folderId && !_.isEqual(nextConfig, currentConfig)) || config.isGetData || isUpdate) {
+      if (
+        (this.props.taskConfig.folderId && !_.isEqual(nextConfig, currentConfig)) ||
+        this.props.taskRefreshVersion !== prevProps.taskRefreshVersion ||
+        config.isGetData ||
+        isUpdate
+      ) {
         // 解决props未更新问题
         setTimeout(() => {
           this.init();
@@ -90,14 +98,19 @@ class TaskTree extends Component {
    * 初始化事件
    */
   bindEvents() {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     const $taskList = $('#taskList');
     const that = this;
 
     // 绑定创建新任务
     $taskList.on('click', '.creatNewContent', event => {
       quickCreateTask.init({
+        openExpireDialogAsync: expireDialogAsync,
         folderId: that.props.taskConfig.folderId === 1 ? '' : that.props.taskConfig.folderId,
         projectId: that.props.taskConfig.projectId,
+        openDialogSelectUser: that.props.openDialogSelectUser,
+        openQuickSelectUser: that.props.openQuickSelectUser,
       });
 
       event.stopPropagation();
@@ -178,7 +191,13 @@ class TaskTree extends Component {
             });
 
             import('../batchTask/batchTask').then(batchTask => {
-              batchTask.default.shiftCtrlKey($singleTreeTask, metaKeyType);
+              batchTask.default.shiftCtrlKey(
+                $singleTreeTask,
+                metaKeyType,
+                that.props.openDialogSelectUser,
+                that.props.openQuickSelectUser,
+                that.props.openBatchConfirm,
+              );
             });
 
             return false;
@@ -242,7 +261,7 @@ class TaskTree extends Component {
   updateCharge(accountId, taskId, projectId, ele) {
     const { taskConfig } = this.props;
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       sourceId: taskConfig.folderId,
       showMoreInvite: false,
       fromType: 2,
@@ -851,4 +870,8 @@ class TaskTree extends Component {
   }
 }
 
-export default connect(state => state.task)(TaskTree);
+export default withOpeners(connect(state => state.task)(TaskTree), {
+  openExpireDialogAsync: useExpireDialogAsync,
+  openDialogSelectUser: useDialogSelectUser,
+  openQuickSelectUser: useQuickSelectUser,
+});

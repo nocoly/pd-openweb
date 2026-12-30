@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, QiniuUpload, Slider, SortableList } from 'ming-ui';
 import { Button, Drawer, Input, Modal, Radio, Switch } from 'ming-ui/antd-components';
 import projectSettingApi from 'src/api/projectSetting';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getRgbaByColor } from 'src/utils/platform/theme/color';
 import BulletinSetting from './BulletinSetting';
 import { DASHBOARD_MODULES, normalizeSortModuleIds, themeColors } from './utils';
@@ -225,6 +225,8 @@ const renderItem = ({ item }) => {
 };
 
 export default function DashboardSetting(props) {
+  const { open: upgradeVersionDialog, holder: upgradeVersionHolder } = useUpgradeVersionDialog();
+
   const {
     currentProject = {},
     platformSetting = {},
@@ -239,12 +241,22 @@ export default function DashboardSetting(props) {
     hasBasicSettingAuth,
   } = props;
   const { slogan, bulletinBoards, color, boardSwitch, logoSwitch, logo, logoHeight } = platformSetting;
-  const { markedAppDisplay, displayCommonApp, rowCollect, todoDisplay, displayApp, displayChart, sortItems } =
-    homeSetting;
+  const {
+    mergeDisplay = true,
+    markedAppDisplay,
+    displayCommonApp,
+    rowCollect,
+    todoDisplay,
+    displayApp,
+    displayChart,
+    sortItems,
+  } = homeSetting;
   const [bulletinSetVisible, setBulletinSetVisible] = useState(false);
   const [enableSlider, setEnableSlider] = useState(false);
   const [sortVisible, setSortVisible] = useState(false);
   const [sortModuleIds, setSortModuleIds] = useState(normalizeSortModuleIds(sortItems));
+  const [mergeSaving, setMergeSaving] = useState(false);
+  const mergePending = useRef(false);
 
   const currentColor = _.isEmpty(currentTheme)
     ? !color || !_.includes(themeColors, color)
@@ -260,8 +272,23 @@ export default function DashboardSetting(props) {
     });
   };
 
+  // 合并开关沿用首页设置的保存及回滚，等待请求结束后再允许切换。
+  const updateMergeDisplay = async checked => {
+    if (mergePending.current) return;
+
+    mergePending.current = true;
+    setMergeSaving(true);
+    try {
+      await updateHomeSetting({ mergeDisplay: checked });
+    } finally {
+      mergePending.current = false;
+      setMergeSaving(false);
+    }
+  };
+
   return (
     <React.Fragment>
+      {upgradeVersionHolder}
       <SettingDrawer
         open
         styles={{ mask: { backgroundColor: 'transparent' } }}
@@ -452,6 +479,23 @@ export default function DashboardSetting(props) {
             {_l('排序')}
           </Button>
         </div>
+        <SettingItem>
+          <div className="settingHeader">
+            <div className="titleText">{_l('合并显示')}</div>
+            <Switch
+              size="small"
+              checked={mergeDisplay}
+              aria-label={_l('合并显示')}
+              loading={mergeSaving}
+              onChange={updateMergeDisplay}
+            />
+          </div>
+          <div className="settingHeader">
+            <div className="descriptionText">
+              {_l('开启后，应用收藏、记录收藏与最近使用 合并到一起分Tab显示，仅 PC 端生效')}
+            </div>
+          </div>
+        </SettingItem>
         <SettingItem>
           <div className="settingHeader">
             <div className="titleText">{_l('流程待办')}</div>

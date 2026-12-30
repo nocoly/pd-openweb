@@ -135,7 +135,7 @@ const getPlugins = alonePath => {
       removeFullPathAutoPrefix: true,
     }),
     new MomentLocalesPlugin({
-      localesToKeep: ['es-us', 'zh-cn', 'zh-tw', 'ja', 'th', 'ms'],
+      localesToKeep: ['es-us', 'zh-cn', 'zh-tw', 'ja', 'th', 'ms', 'es', 'ko'],
     }),
   ];
 

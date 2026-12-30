@@ -82,6 +82,7 @@ export default {
   /**
    * 查询账务中心信用点概览。
    * @param {Object} args 请求参数
+   * @param {boolean} args.isReload 为 true 时强制刷新当前组织和时间范围的统计缓存，默认使用缓存。
    * @param {string} args.projectId 组织 Id。
    * @param {string} args.createdFrom 统计开始时间，必须为带显式时区偏移的 ISO 8601 时间。
    * @param {string} args.createdTo 统计结束时间；时分秒全为零时包含当天，否则为排他终点。
@@ -95,6 +96,7 @@ export default {
   /**
    * 查询账务中心信用点统计页面的四项固定聚合结果。
    * @param {Object} args 请求参数
+   * @param {boolean} args.isReload 为 true 时强制刷新当前组织和时间范围的统计缓存，默认使用缓存。
    * @param {string} args.projectId 组织 Id。
    * @param {string} args.createdFrom 统计开始时间，必须为带显式时区偏移的 ISO 8601 时间。
    * @param {string} args.createdTo 统计结束时间；时分秒全为零时包含当天，否则为排他终点。
@@ -108,6 +110,7 @@ export default {
   /**
    * 查询应用固定分类的信用点消费统计。
    * @param {Object} args 请求参数
+   * @param {boolean} args.isReload 为 true 时刷新当前 Top 50 查询缓存；指定应用时始终实时查询。
    * @param {string} args.projectId 组织 Id。
    * @param {string} args.createdFrom 统计开始时间，必须为带显式时区偏移的 ISO 8601 时间。
    * @param {string} args.createdTo 统计结束时间；时分秒全为零时包含当天，否则为排他终点。

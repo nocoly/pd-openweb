@@ -9,7 +9,7 @@ import { useSelectRecords } from 'src/components/SelectRecords';
 import { getTitleTextFromControls } from 'src/utils/domain/control/display';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import CustomReference from '../CustomWidget/CustomReference';
-import { getFormData } from './util';
+import { getEnv, getFormData } from './util';
 
 const Con = styled.div`
   position: relative;
@@ -186,12 +186,10 @@ function getValueToShow({ formData, reference, control, envIsMobile, envIsDisabl
     });
   }
 
-  const envValue = { isMobile: envIsMobile, isDisabled: envIsDisabled };
   reference.forEach(refItem => {
     const refControl = find(formData, { controlId: refItem.cid });
 
     if (refControl) {
-      envValue[refItem.name || 'undefined'] = refItem.cid;
       result.push({
         text: `env.${refItem.name || 'undefined'}[${refControl.controlName}]`,
         value: refControl.controlId,
@@ -203,7 +201,7 @@ function getValueToShow({ formData, reference, control, envIsMobile, envIsDisabl
   result.push({
     text: _l('env[环境参数]'),
     value: 'env',
-    valueToShow: JSON.stringify({ isMobile: envIsMobile, isDisabled: envIsDisabled, ...envValue }, null, 2),
+    valueToShow: JSON.stringify(getEnv(reference, { isMobile: envIsMobile, isDisabled: envIsDisabled }), null, 2),
     type: SHOW_TYPE.ORIGIN,
   });
   return result;

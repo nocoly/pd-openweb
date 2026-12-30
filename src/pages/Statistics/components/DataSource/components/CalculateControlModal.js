@@ -8,7 +8,7 @@ import { Dropdown, Input, InputNumber, Modal, Popover } from 'ming-ui/antd-compo
 import { isNumberControl } from 'statistics/common/controlUtils';
 import { textNormTypes } from 'statistics/common/reportConfigUtils';
 import SelectControls from 'worksheet/common/WorkSheetFilter/components/SelectControls';
-import { normTypes } from '../../../enum';
+import { getNormTypes } from '../../../enum';
 
 const ControlTag = styled.div`
   line-height: 24px;
@@ -24,12 +24,13 @@ const ControlTag = styled.div`
   }
 `;
 
-const calculateControlNormTypes = normTypes.map(item => {
-  return {
-    ...item,
-    text: item.alias || item.text,
-  };
-});
+const getCalculateControlNormTypes = () =>
+  getNormTypes().map(item => {
+    return {
+      ...item,
+      text: item.alias || item.text,
+    };
+  });
 
 const textControlNormTypes = textNormTypes.filter(n => n.value !== 7);
 
@@ -145,6 +146,7 @@ class CalculateControl extends Component {
   };
   getControlTypeMenuItems({ controlId, type, enumDefault }, norm) {
     const isNumber = isNumberControl(type) || enumDefault === 1;
+    const calculateControlNormTypes = getCalculateControlNormTypes();
 
     return (isNumber ? calculateControlNormTypes : textControlNormTypes).map(item => ({
       key: item.value,
@@ -165,6 +167,7 @@ class CalculateControl extends Component {
     const invalid = _.isEmpty(control);
     const type = id.replace(/\w+-/, '');
     const isNumber = isNumberControl(control.type) || control.enumDefault === 1;
+    const calculateControlNormTypes = getCalculateControlNormTypes();
     const norm = _.find(isNumber ? calculateControlNormTypes : textControlNormTypes, { value: Number(type) });
     return (
       <ControlTag className={cx('flexRow valignWrapper', { invalid })}>
@@ -184,6 +187,7 @@ class CalculateControl extends Component {
     const control = _.find(this.props.axisControls, { controlId: showDropdownId.replace(/-\w/, '') }) || {};
     const type = showDropdownId.replace(/\w+-/, '');
     const isNumber = isNumberControl(control.type) || control.enumDefault === 1;
+    const calculateControlNormTypes = getCalculateControlNormTypes();
     const norm = _.find(isNumber ? calculateControlNormTypes : textControlNormTypes, { value: Number(type) }) || {};
 
     if (showDropdownId) {

@@ -9,7 +9,7 @@ export default props => {
     { text: _l('全额退款'), desc: _l('系统将退还该订单已支付的全部金额'), value: '1' },
     { text: _l('部分退款'), desc: _l('部分退款金额(动态值)不得大于订单实付金额'), value: '2' },
   ];
-  const refundType = data.fields.find(o => o.fieldId === 'refundType').fieldValue;
+  const refundType = data.fields.find(o => o.fieldId === 'refundType')?.fieldValue;
 
   return (
     <Fragment>
@@ -26,7 +26,7 @@ export default props => {
         appList={data.flowNodeList}
         selectNodeId={data.selectNodeId}
         selectNodeObj={data.selectNodeObj}
-        onChange={SelectNodeObjectChange}
+        onChange={selectNodeId => SelectNodeObjectChange(selectNodeId)}
       />
 
       <div className="Font13 bold mTop20">{_l('退款金额')}</div>

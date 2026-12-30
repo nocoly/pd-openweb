@@ -9,7 +9,6 @@ import * as MemberListReducers from 'mobile/Members/List/redux/reducers';
 import * as MemberReducers from 'mobile/Members/redux/reducers';
 import * as RecordListReducers from 'mobile/RecordList/redux/reducers';
 import * as RelationRowReducers from 'mobile/RelationRow/redux/reducers';
-import * as SearchRecordReducers from 'mobile/SearchRecord/redux/reducers';
 
 export default combineReducers({
   ...AppHome,
@@ -19,7 +18,6 @@ export default combineReducers({
   ...RoleListReducers,
   ...ApplyListReducers,
   ...RecordListReducers,
-  ...SearchRecordReducers,
   ...DiscussReducers,
   ...RelationRowReducers,
   ...CustomPageReducers,

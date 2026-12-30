@@ -6,8 +6,9 @@ import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView, Support } from 'ming-ui';
 import { Checkbox, Input, Radio, Select, Switch, Tooltip } from 'ming-ui/antd-components';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import process from '../../api/process';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -46,7 +47,7 @@ const CHECKBOX_LABEL_STYLES = {
   label: { paddingInlineEnd: 0 },
 };
 
-class ProcessConfig extends Component {
+class ProcessConfigBase extends Component {
   state = {
     data: {},
     showWorkflow: false,
@@ -193,6 +194,8 @@ class ProcessConfig extends Component {
   }
 
   renderProcessContent() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { flowInfo } = this.props;
     const { data, showSelectUserDialog, showWorkflow } = this.state;
     const dateArr = [
@@ -820,6 +823,8 @@ class ProcessConfig extends Component {
   }
 
   renderResponseType() {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { flowInfo } = this.props;
     const { data, errorItems } = this.state;
     const exportData = data.processVariables.filter(item => item.processVariableType === 2);
@@ -1186,5 +1191,6 @@ class ProcessConfig extends Component {
     );
   }
 }
+const ProcessConfig = withOpeners(ProcessConfigBase, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });
 
 export default connect(state => state.workflow)(ProcessConfig);

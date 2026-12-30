@@ -3,6 +3,7 @@ import DocumentTitle from 'react-document-title';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Tooltip } from 'ming-ui/antd-components';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
 import { SYS, WORKFLOW_SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
@@ -152,18 +153,19 @@ class WorksheetListShare extends React.Component {
             )}
           </div>
           <div className="recordCardList">
-            {rowsList.map((record, i) => {
+            {rowsList.map(record => {
               return (
-                <Suspense fallback={null}>
+                <Suspense key={record.rowid} fallback={null}>
                   <LoadableRecordCard
                     disableDownload={!recordAttachmentSwitch}
-                    key={i}
                     from={window.innerWidth > 600 ? 2 : 3}
                     disabled={true}
                     coverCid={coverCidData.length ? coverCidData[0].controlId : null}
                     showControls={window.innerWidth > 600 ? showControlsData : showControlsMin}
                     controls={Controls.filter(o => !['uaid', 'daid'].includes(o.controlId))}
                     data={record}
+                    appId={appId}
+                    worksheetId={worksheetId}
                     shareId={shareId}
                     selected={false}
                     onClick={() =>
@@ -213,4 +215,10 @@ class WorksheetListShare extends React.Component {
   }
 }
 
-export default WorksheetListShare;
+export default function WorksheetListShareWithPreview(props) {
+  return (
+    <PreviewAttachmentsProvider>
+      <WorksheetListShare {...props} />
+    </PreviewAttachmentsProvider>
+  );
+}

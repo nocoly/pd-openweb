@@ -1,4 +1,5 @@
 import React from 'react';
+import cx from 'classnames';
 import PropTypes from 'prop-types';
 import styled, { createGlobalStyle } from 'styled-components';
 import { Icon } from 'ming-ui';
@@ -18,7 +19,11 @@ const ICON_SIZE_MAP = {
   '1.8em': 36,
 };
 const ICON_PADDING = 6;
+
+const NOOP = () => {};
+
 export const CLEAR_ICON_SAFE_AREA = 36;
+
 export const CLEAR_ICON_SAFE_CLASS = 'clearValueIconSafeArea';
 
 const getIconSize = size => ICON_SIZE_MAP[size] || ICON_SIZE_MAP['1em'];
@@ -57,8 +62,7 @@ const ClearIconSafeAreaStyle = createGlobalStyle`
   }
 `;
 
-export default function ClearValueIcon(props) {
-  const { className, onClear, size } = props;
+export default function ClearValueIcon({ className, onClear = NOOP, size = '1em' }) {
   const iconSize = getIconSize(size);
 
   const handleClear = event => {
@@ -71,7 +75,7 @@ export default function ClearValueIcon(props) {
     <React.Fragment>
       <ClearIconSafeAreaStyle />
       <ClearIconWrap
-        className={className}
+        className={cx('clearValueIcon', className)}
         style={{ top: getIconTop(size), width: iconSize, height: iconSize, fontSize: getIconFontSize(size) }}
         title={_l('清空内容')}
         onMouseDown={event => event.preventDefault()}
@@ -87,9 +91,4 @@ ClearValueIcon.propTypes = {
   className: PropTypes.string,
   onClear: PropTypes.func,
   size: PropTypes.string,
-};
-
-ClearValueIcon.defaultProps = {
-  onClear: () => {},
-  size: '1em',
 };

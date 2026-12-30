@@ -1,5 +1,6 @@
+import { isValidPhoneNumber } from 'libphonenumber-js/max';
 import _ from 'lodash';
-import { MDIntlTelInput } from './DialCodeSelect';
+import { buildCountryOptions, getDefaultCode, normalizePhoneInput } from './DialCodeSelect/utils';
 
 export const getDefaultCountry = () => {
   return window.localStorage.getItem('DefaultCountry') || _.get(md, 'global.Config.DefaultRegion') || 'cn';
@@ -21,36 +22,24 @@ export const getPreferredCountries = () => {
   return _.get(md, 'global.Config.DefaultConfig.preferredCountries') || [getDefaultCountry()];
 };
 
-export const createIntlTelInput = (element, options = {}) => {
-  return MDIntlTelInput(element, {
-    initialCountry: getDefaultCountry(),
+export const getPhoneCountryData = (value, dialCode) => {
+  const { code } = normalizePhoneInput(value, getDefaultCountry(), dialCode);
+  const country = buildCountryOptions({
     preferredCountries: getPreferredCountries(),
     locale: getPhoneInputLocale(),
-    ...options,
-  });
+  }).find(item => item.code === code);
+  return {
+    name: country?.localName || '',
+    iso2: country?.iso2.toLowerCase() || '',
+    dialCode: country?.dialCode || '',
+  };
 };
 
-export const initIntlTelInput = () => {
-  if (window.initIntlTelInput) {
-    return window.initIntlTelInput;
-  }
-
-  const con = document.createElement('div');
-  const input = document.createElement('input');
-  con.style.display = 'none';
-  con.appendChild(input);
-  document.body.appendChild(con);
-
-  window.initIntlTelInput = createIntlTelInput(input);
-
-  return window.initIntlTelInput;
-};
-
-export const telIsValidNumber = value => {
-  const iti = initIntlTelInput();
-  iti.setNumber(value);
-
-  return iti.isValidNumber() && _.get(iti.getSelectedCountryData(), 'dialCode') === '86'
+export const telIsValidNumber = (value, dialCode) => {
+  const defaultCountry = getDefaultCountry();
+  const { code, number } = normalizePhoneInput(value, defaultCountry, dialCode || getDefaultCode(defaultCountry));
+  const valid = !!number && isValidPhoneNumber(number);
+  return valid && code === '+86'
     ? specialTelVerify(_.startsWith(value, '+86') ? value : '+86' + value)
-    : iti.isValidNumber() || specialTelVerify(value);
+    : valid || specialTelVerify(value);
 };

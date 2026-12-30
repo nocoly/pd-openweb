@@ -57,6 +57,8 @@ function Setting(props) {
   };
 
   useEffect(() => {
+    let active = true;
+
     if (value) {
       sheetApi
         .getWorksheetInfo({
@@ -65,21 +67,34 @@ function Setting(props) {
           getViews: true,
           appId,
         })
-        .then(res => {
-          const { views = [] } = res;
-          setDataSource({
-            views: getShowViews(views).map(({ viewId, name, viewType, advancedSetting }) => ({
-              label: getTranslateInfo(appId, null, viewId).name || name,
-              value: viewId,
-              viewType: String(viewType),
-              advancedSetting,
-            })),
-          });
-        });
+        .then(
+          res => {
+            if (!active) return;
+            const { views = [] } = res;
+            setDataSource({
+              appId,
+              worksheetId: value,
+              views: getShowViews(views).map(({ viewId, name, viewType, advancedSetting }) => ({
+                label: getTranslateInfo(appId, null, viewId).name || name,
+                value: viewId,
+                viewType: String(viewType),
+                advancedSetting,
+              })),
+            });
+          },
+          () => {
+            // 请求失败时无法确认视图是否存在，保留当前显示。
+          },
+        );
     }
+
+    return () => {
+      active = false;
+    };
   }, [appId, value]);
 
   const view = _.find(views, { value: viewId });
+  const isViewMissing = value && viewId && dataSource.worksheetId === value && dataSource.appId === appId && !view;
 
   return (
     <Wrap>
@@ -121,6 +136,9 @@ function Setting(props) {
           <Select
             disabled={!value}
             value={viewId || undefined}
+            labelRender={({ label, value: selectedValue }) =>
+              isViewMissing ? _l('视图不存在或者已删除') : (label ?? selectedValue)
+            }
             options={views.map(v => ({ ...v, disabled: viewIds.includes(v.value) }))}
             onChange={value => {
               const view = _.find(views, { value });

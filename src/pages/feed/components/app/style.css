@@ -40,10 +40,15 @@
 }
 
 .postCard .postContent .postContentBody {
+  --post-preview-limit: 330px;
   overflow: hidden;
-  max-height: 330px;
+  max-height: var(--post-preview-limit);
   word-wrap: break-all;
   /*white-space: pre-wrap;*/
+}
+
+.postCard .postContent .postContentBodyInner {
+  display: flow-root;
 }
 
 .postCard .postContent [class^='emotion'],
@@ -60,6 +65,10 @@
 
 .postCard .postContent .postContentBody.isFullHeight {
   max-height: none;
+}
+
+.topPostList .postCard .postContent .postContentBody {
+  --post-preview-limit: 66px;
 }
 
 .topPostList .postContentBody {

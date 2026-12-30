@@ -153,8 +153,8 @@ export default class Delay extends Component {
   renderDelayFor() {
     const { data } = this.state;
     const TYPES = [
-      { key: 'numberFieldValue', text: _l('天') },
-      { key: 'hourFieldValue', text: _l('小时') },
+      { key: 'numberFieldValue', text: _l('天%26129') },
+      { key: 'hourFieldValue', text: _l('小时%26129') },
       { key: 'minuteFieldValue', text: _l('分钟') },
       { key: 'secondFieldValue', text: _l('秒钟') },
     ];

@@ -121,14 +121,19 @@ export const supportSettingCollapse = (props, key) => {
         case 34:
           return mode === 'relate' ? true : !advancedSetting.layercontrolid;
         case 37:
+          if (enumDefault2 === 16 && _.includes([2, 3], enumDefault) && _.isEmpty(props.batchActive)) return true;
+
           const parsedDataSource = parseDataSource(dataSource);
           const { relationControls = [] } = getControlByControlId(allControls, parsedDataSource);
           const selectedControl = getControlByControlId(relationControls, sourceControlId);
           return isShowUnitConfig(data, selectedControl);
+        case 38:
+          if (enumDefault === 2) return _.includes(['1', '3'], data.unit);
+          return enumDefault !== 1 || !_.includes(['4', '5', '6'], data.unit);
         case 51:
           return enumDefault === 2 && advancedSetting.querytype !== '1';
         case 53:
-          return _.includes([2, 6], enumDefault2);
+          return _.includes([2, 6, 16], enumDefault2);
         default:
           if (_.includes([2, 6, 46, 10], type) && isCustom) return false;
           return _.includes(HAVE_HIGH_SETTING_WIDGET, type);
@@ -144,7 +149,7 @@ export const supportSettingCollapse = (props, key) => {
         currentControl = parsedControl;
       }
 
-      if (_.includes([2, 6], currentControl.type) && isCustomWidget(currentControl)) return false;
+      if (_.includes([2, 6], currentControl.type) && isCustomWidget(currentControl) && type !== 2) return false;
 
       return (
         HAVE_MASK_WIDGET.includes(currentControl.type) ||

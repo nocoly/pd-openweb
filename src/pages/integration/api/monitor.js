@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const monitor = {
+var monitor = {
   /**
    * 获取任务算力使用数据
    *

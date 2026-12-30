@@ -19,6 +19,7 @@ function DepartmentSelect(props) {
     advancedSetting = {},
     value,
     onChange = () => {},
+    renderAsRecordInfo,
   } = props;
   const rawDepartments = useMemo(() => safeParse(value || '[]', 'array'), [value]);
   const selectDepartments = useMemo(
@@ -71,7 +72,7 @@ function DepartmentSelect(props) {
         )}
         {item.deleteCount > 1 && <span className="textPrimary mLeft5">{item.deleteCount}</span>}
 
-        {!isUnique && !disabled && (
+        {!isUnique && !disabled && !renderAsRecordInfo && (
           <i className="icon-minus-square capsuleDel" onClick={() => removeDepartment(item.departmentId)} />
         )}
       </span>
@@ -84,8 +85,9 @@ function DepartmentSelect(props) {
         controlEditReadonly: !formDisabled && hasSelectedDepartments && disabled,
         controlDisabled: formDisabled,
         customFormControlNoBorder: !isUnique,
+        recordInlineMultiSelect: renderAsRecordInfo && !isUnique,
       })}
-      onClick={isUnique ? pickDepartment : () => {}}
+      onClick={isUnique || renderAsRecordInfo ? pickDepartment : () => {}}
     >
       {isUnique ? (
         <div className="flexRow alignItemsCenter" style={{ width: '100%' }}>
@@ -99,7 +101,11 @@ function DepartmentSelect(props) {
       ) : (
         <Fragment>
           {selectDepartments.map(item => renderItem(item))}
-          {!disabled && (
+          {renderAsRecordInfo && !hasSelectedDepartments && <div className="flex textDisabled">{_l('请选择')}</div>}
+          {renderAsRecordInfo && !disabled && (
+            <i className="icon icon-arrow-right-border Font16 textDisabled recordInlineSelectArrow" />
+          )}
+          {!disabled && !renderAsRecordInfo && (
             <div className="TxtCenter customFormAddBtn" onClick={pickDepartment}>
               <i className="icon-add icon" />
             </div>
@@ -141,11 +147,12 @@ DepartmentSelect.propTypes = {
   value: PropTypes.string,
   onChange: PropTypes.func,
   triggerCustomEvent: PropTypes.func,
+  renderAsRecordInfo: PropTypes.bool,
 };
 
 export default memo(DepartmentSelect, (prevProps, nextProps) => {
   return _.isEqual(
-    _.pick(prevProps, ['value', 'disabled', 'formDisabled']),
-    _.pick(nextProps, ['value', 'disabled', 'formDisabled']),
+    _.pick(prevProps, ['value', 'disabled', 'formDisabled', 'renderAsRecordInfo']),
+    _.pick(nextProps, ['value', 'disabled', 'formDisabled', 'renderAsRecordInfo']),
   );
 });

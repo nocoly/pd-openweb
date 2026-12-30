@@ -1,14 +1,14 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import { useRef } from 'react';
 import _ from 'lodash';
-import { FunctionWrap } from 'ming-ui';
 import { Input, Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import addressBookController from 'src/api/addressBook';
 import userController from 'src/api/user';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import './css/style.css';
 
-function AddFriendConfirm(props) {
+export function AddFriendConfirm(props) {
   const { accountId, callback, onClose } = props;
   const [data, setData] = useState(null);
   const contentRef = useRef();
@@ -71,7 +71,7 @@ function AddFriendConfirm(props) {
 
   return (
     <Modal
-      open
+      open={props.visible}
       className="addFriendConfirm"
       width={480}
       title={_l('添加为好友')}
@@ -138,6 +138,6 @@ function AddFriendConfirm(props) {
   );
 }
 
-export default props => {
-  FunctionWrap(AddFriendConfirm, { ...props, onClose: () => {} });
-};
+export function useAddFriendConfirm() {
+  return useFunctionWrapComponent(AddFriendConfirm);
+}

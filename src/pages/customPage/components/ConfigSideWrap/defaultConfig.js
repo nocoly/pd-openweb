@@ -14,6 +14,7 @@ export const defaultConfig = {
   shareVisible: true,
   chartShare: true,
   chartExportExcel: true,
+  chartPrint: true,
   downloadVisible: true,
   fullScreenVisible: true,
   customColors: [],

@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import { LoadDiv, Support, SvgIcon } from 'ming-ui';
 import { Checkbox, Modal } from 'ming-ui/antd-components';
 import appManagementAjax from 'src/api/appManagement';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 
 const CreateBackupCon = styled.div`
   font-size: 13px;
@@ -45,6 +46,7 @@ export default function CreateBackupModal(props) {
   const [countLoading, setCountLoading] = useState(true);
   const [containData, setContainData] = useState(false);
   const [countInfo, setCountInfo] = useState({});
+  const sandboxEnvironment = isSandboxEnvironment();
 
   useEffect(() => {
     if (!appId) return;
@@ -87,7 +89,7 @@ export default function CreateBackupModal(props) {
     appManagementAjax
       .backup({
         appId,
-        containData,
+        containData: !sandboxEnvironment && containData,
       })
       .then(res => {
         if (res === 1) {
@@ -134,7 +136,7 @@ export default function CreateBackupModal(props) {
               <div className="textTertiary Font12 mTop3">{_l('共有 %0 个应用项', countInfo.appItemTotal)}</div>
             </div>
           </div>
-          {(window.platformENV.isHap || md.global.SysSettings.enableBackupWorksheetData) && (
+          {!sandboxEnvironment && (window.platformENV.isHap || md.global.SysSettings.enableBackupWorksheetData) && (
             <Fragment>
               <div className="flexRow alignItemsCenter">
                 <Checkbox

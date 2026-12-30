@@ -1,10 +1,11 @@
-import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment, useCallback } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import { FunctionWrap, Icon } from 'ming-ui';
+import { Icon } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import account from 'src/api/account';
-import { checkCertification } from 'src/components/checkCertification';
+import { useCheckCertification } from 'src/components/checkCertification';
 import { getCurrentProjectId } from 'src/pages/globalSearch/utils';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -25,6 +26,16 @@ const ADD_FRIENDS_MODAL_STYLES = {
 const INVITE_MODAL_STYLES = {
   body: { paddingInlineEnd: 0 },
 };
+
+function CertificationTabs({ renderTabs }) {
+  const { open: checkCertification, holder } = useCheckCertification();
+  return (
+    <>
+      {holder}
+      {renderTabs(checkCertification)}
+    </>
+  );
+}
 
 class AddFriends extends Component {
   constructor(props) {
@@ -130,7 +141,7 @@ class AddFriends extends Component {
     );
   };
 
-  renderTabs = () => {
+  renderTabs = checkCertification => {
     const { selectTab, myPermissions = [] } = this.state;
     const { fromType, projectId } = this.props;
     const isPersonal = fromType === FROM_TYPE.PERSONAL;
@@ -209,7 +220,7 @@ class AddFriends extends Component {
         <div className="dialogAddFriendsContainer">
           {this.renderHeader()}
           {this.showCertification && (
-            <div class="safeWarning">
+            <div className="safeWarning">
               {_l(
                 '近期有不法分子利用平台进行诈骗活动。为了保护平台安全，此功能需要完成身份认证后才能使用。对您使用造成的不便，深表歉意！',
               )}
@@ -225,7 +236,7 @@ class AddFriends extends Component {
               </span>
             </div>
           )}
-          {this.renderTabs()}
+          <CertificationTabs renderTabs={this.renderTabs} />
           {this.renderContent()}
         </div>
 
@@ -263,7 +274,7 @@ class SelectProject extends Component {
   };
 
   onSelect(projectId) {
-    FunctionWrap(AddFriends, { ...this.props, onClose: () => {}, fromType: projectId ? 4 : 0, projectId });
+    this.props.openAddFriends({ ...this.props, onClose: () => {}, fromType: projectId ? 4 : 0, projectId });
   }
 
   render() {
@@ -317,10 +328,27 @@ class SelectProject extends Component {
   }
 }
 
-export default function (options) {
-  if (options.selectProject && md.global.Account.projects.length) {
-    FunctionWrap(SelectProject, Object.assign({ friendVisible: true }, options));
-  } else {
-    FunctionWrap(AddFriends, Object.assign({ projectId: '', fromType: 0 }, options));
-  }
+export function useAddFriends() {
+  const { open: openAddFriends, holder: addFriendsHolder } = useFunctionWrapComponent(AddFriends);
+  const { open: openSelectProject, holder: selectProjectHolder } = useFunctionWrapComponent(SelectProject);
+  const open = useCallback(
+    (options = {}) => {
+      if (options.selectProject && md.global.Account.projects.length) {
+        openSelectProject({ friendVisible: true, ...options, openAddFriends });
+      } else {
+        openAddFriends({ projectId: '', fromType: 0, ...options });
+      }
+    },
+    [openAddFriends, openSelectProject],
+  );
+
+  return {
+    open,
+    holder: (
+      <Fragment>
+        {selectProjectHolder}
+        {addFriendsHolder}
+      </Fragment>
+    ),
+  };
 }

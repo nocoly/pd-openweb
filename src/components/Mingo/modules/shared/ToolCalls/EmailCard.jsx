@@ -115,7 +115,7 @@ function EmailCard({ chatbotId, conversationId, functionData = {} }) {
           <div className="data-item-label">{_l('收件人')}</div>
           <div className="data-item-value users">
             {data.receiverList.map(receiver => (
-              <div className="user">
+              <div key={JSON.stringify(receiver.value)} className="user">
                 {receiver.type === 'account' ? get(receiver, 'value.fullName') : receiver.value}
               </div>
             ))}
@@ -133,7 +133,9 @@ function EmailCard({ chatbotId, conversationId, functionData = {} }) {
           <div className="data-item-label">{_l('发件人')}</div>
           <div className="data-item-value users">
             {data.senderList.map(sender => (
-              <div className="user">{sender.type === 'account' ? get(sender, 'value.fullName') : sender.value}</div>
+              <div key={JSON.stringify(sender.value)} className="user">
+                {sender.type === 'account' ? get(sender, 'value.fullName') : sender.value}
+              </div>
             ))}
           </div>
         </div>

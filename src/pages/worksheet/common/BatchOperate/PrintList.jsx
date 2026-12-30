@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import _ from 'lodash';
 import { v4 as uuidv4 } from 'uuid';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Dropdown } from 'ming-ui/antd-components';
+import { Dropdown, Modal } from 'ming-ui/antd-components';
 import webCacheAjax from 'src/api/webCache';
 import worksheetAjax from 'src/api/worksheet';
 import { usePrintQrBarCode } from 'worksheet/common/PrintQrBarCode';
@@ -15,8 +15,9 @@ import {
 } from 'worksheet/common/recordInfo/RecordForm/RecordPrint/recordPrintActions';
 import IconText from 'worksheet/components/IconText';
 import { sendCloudPrint } from 'src/components/print/sendCloudPrint';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PRINT_TEMP, PRINT_TYPE, PRINT_TYPE_STYLE } from 'src/pages/Print/core/config';
+import { getDownLoadUrl } from 'src/pages/Print/core/util';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { addBehaviorLog, getFeatureStatus } from 'src/utils/services/project';
@@ -33,7 +34,7 @@ const PRINT_MENU_ICON_STYLE = {
 const PRINT_FILE_ICON_STYLE = { width: 13, minWidth: 13, height: 15 };
 const PRINT_MENU_MESSAGE_STYLE = { cursor: 'default', opacity: 1 };
 
-const codePrintList = [
+const getCodePrintList = () => [
   {
     name: _l('打印二维码%02056'),
     printType: CODE_PRINT_TYPE.QR,
@@ -48,13 +49,11 @@ const codePrintList = [
 
 // 批量系统打印最大条数
 const MAX_SYSTEM_PRINT_COUNT = 50;
-const ALL_ROWS_PRINT_TYPES = [
-  PRINT_TYPE.SYS_PRINT,
-  PRINT_TYPE.QR_CODE_PRINT,
-  PRINT_TYPE.BAR_CODE_PRINT,
-  PRINT_TYPE.CLOUD_PRINT,
-];
-const SELECTED_ROWS_PRINT_TYPES = [
+// Word/Excel 模板打印（含后台作业）的单次记录数上限。
+const MAX_TEMPLATE_PRINT_COUNT = 1000;
+// Word/Excel 模板直接预览打印的记录数上限，超过后走后台作业。
+const WORD_EXCEL_PREVIEW_LIMIT = 200;
+const BATCH_PRINT_TYPES = [
   PRINT_TYPE.SYS_PRINT,
   PRINT_TYPE.WORD_PRINT,
   PRINT_TYPE.EXCEL_PRINT,
@@ -66,24 +65,31 @@ const CODE_TEMPLATE_TYPES = [PRINT_TYPE.QR_CODE_PRINT, PRINT_TYPE.BAR_CODE_PRINT
 const BATCH_PRECHECK_PRINT_TYPES = [PRINT_TYPE.SYS_PRINT, PRINT_TYPE.WORD_PRINT, PRINT_TYPE.EXCEL_PRINT];
 
 export default function PrintList(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const {
     disabled,
     isCharge,
     showCodePrint,
     showSystemPrint,
+    showTemplatePrint,
     appId,
     projectId,
     worksheetId,
     viewId,
+    downLoadUrl = md.global.Config.WorksheetDownUrl,
     controls,
     selectedRows,
     selectedRowIds,
     allowLoadMore,
     count,
+    pageSize,
     filterControls,
     fastFilters,
     navGroupFilters,
-    selectedLength = 0,
+    searchType = 1,
+    keyWords = '',
+    selectedLength,
     children,
   } = props;
   const uniqueSelectedRows = _.uniqBy((selectedRows || []).filter(isPrintableRecord), 'rowid');
@@ -91,46 +97,52 @@ export default function PrintList(props) {
   const rowIds = _.uniq(
     (idsFromSelectedRows.length ? idsFromSelectedRows : selectedRowIds || []).filter(isPrintableRowId),
   );
+  const selectedCount = selectedLength ?? rowIds.length;
+  // 只有跨页全选（含总数未知）使用筛选范围；超过预览上限的明确记录仍按 ID 提交后台作业。
+  const isCrossPageAll = allowLoadMore && (count > pageSize || selectedCount === -1);
+  const needsBackgroundJob = isCrossPageAll || selectedCount > WORD_EXCEL_PREVIEW_LIMIT;
+  const filterRows = {
+    isAll: true,
+    filterControls: filterControls || [],
+    fastFilters: fastFilters || [],
+    navGroupFilters: navGroupFilters || [],
+    searchType,
+    keyWords,
+  };
   const [printListLoading, setPrintListLoading] = useState(true);
   const [menuVisible, setMenuVisible] = useState(false);
   const [loadedTemplateList, setLoadedTemplateList] = useState([]);
-  const loading = !props.templateList && printListLoading;
-  const templateList = props.templateList || loadedTemplateList;
+  const loading = showTemplatePrint && !props.templateList && printListLoading;
+  const templateList = showTemplatePrint ? props.templateList || loadedTemplateList : [];
   const featureType = getFeatureStatus(projectId, VersionProductType.wordPrintTemplate);
   const printCountFeatureAvailable = getFeatureStatus(projectId, VersionProductType.printCountLimit) !== '2';
   const [printLoading, setPrintLoading] = useState(false);
   const [templateId, setTemplateId] = useState('');
   const [precheckError, setPrecheckError] = useState();
+  const [modal, contextHolder] = Modal.useModal();
   const { open: generatePdf, holder: generatePdfHolder } = useGeneratePdf();
   const { open: printQrBarCode, holder: printQrBarCodeHolder } = usePrintQrBarCode();
 
   function loadPrintList() {
+    if (!showTemplatePrint) return;
     setPrintListLoading(true);
     worksheetAjax
       .getPrintList({
         worksheetId,
         viewId,
-        rowIds,
+        rowIds: isCrossPageAll ? [] : rowIds,
+        ...(isCrossPageAll ? { filterRows } : {}),
       })
       .then(data => {
         setPrintListLoading(false);
         setLoadedTemplateList(
-          allowLoadMore
-            ? data
-                .filter(d => ALL_ROWS_PRINT_TYPES.includes(d.type) && !d.disabled)
-                .sort(
-                  (a, b) =>
-                    PRINT_TEMP[_.findKey(PRINT_TYPE, l => l === a.type)] -
-                    PRINT_TEMP[_.findKey(PRINT_TYPE, l => l === b.type)],
-                )
-            : data
-                .filter(d => SELECTED_ROWS_PRINT_TYPES.includes(d.type) && !d.disabled)
-                .sort((a, b) => {
-                  return (
-                    PRINT_TEMP[_.findKey(PRINT_TYPE, l => l === a.type)] -
-                    PRINT_TEMP[_.findKey(PRINT_TYPE, l => l === b.type)]
-                  );
-                }),
+          data
+            .filter(d => BATCH_PRINT_TYPES.includes(d.type) && !d.disabled)
+            .sort(
+              (a, b) =>
+                PRINT_TEMP[_.findKey(PRINT_TYPE, l => l === a.type)] -
+                PRINT_TEMP[_.findKey(PRINT_TYPE, l => l === b.type)],
+            ),
         );
       });
   }
@@ -149,11 +161,6 @@ export default function PrintList(props) {
     }
 
     const disablePrint = !window.isChrome && !window.isFirefox && !window.isSafari;
-
-    if (window.isMDClient) {
-      alert(_l('客户端不支持此功能，请使用Chrome、Firefox或其他国产浏览器'), 3);
-      return;
-    }
 
     if (disablePrint) {
       alert(_l('当前浏览器不支持此功能，请使用Chrome、Firefox或其他国产浏览器'), 3);
@@ -244,6 +251,22 @@ export default function PrintList(props) {
             <span className="textTertiary Font12">{getPrintCardInfoOfTemplate(template).text}</span>
           ) : undefined,
           onClick: async () => {
+            if ([PRINT_TYPE.WORD_PRINT, PRINT_TYPE.EXCEL_PRINT].includes(template.type) && featureType === '2') {
+              buriedUpgradeVersionDialog(projectId, VersionProductType.wordPrintTemplate);
+              return;
+            }
+
+            if (
+              [PRINT_TYPE.WORD_PRINT, PRINT_TYPE.EXCEL_PRINT].includes(template.type) &&
+              (selectedCount === -1 || (isCrossPageAll ? count : selectedCount) > MAX_TEMPLATE_PRINT_COUNT)
+            ) {
+              alert(_l('单次最多打印 %0 条', MAX_TEMPLATE_PRINT_COUNT), 3);
+              return;
+            }
+
+            const isBackgroundPrint =
+              needsBackgroundJob && [PRINT_TYPE.WORD_PRINT, PRINT_TYPE.EXCEL_PRINT].includes(template.type);
+
             let printableRowIds = rowIds;
             let currentPrecheckError;
             const hasCompleteRowSet = !allowLoadMore || rowIds.length === count;
@@ -265,9 +288,10 @@ export default function PrintList(props) {
                   worksheetId,
                   printId: template.id,
                   rowIds,
+                  ...(isBackgroundPrint && isCrossPageAll ? { viewId, rowIds: [], filterRows } : {}),
                 });
 
-                if (rowIds.length === 1 && failedRows.length) {
+                if (!isBackgroundPrint && rowIds.length === 1 && failedRows.length) {
                   alert(_l('当前模板已达到打印上限'), 2);
                   return;
                 }
@@ -312,6 +336,7 @@ export default function PrintList(props) {
               });
             } else if (template.type === PRINT_TYPE.SYS_PRINT) {
               handleTemplateRecordPrint({
+                openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
                 template,
                 worksheetId,
                 viewId,
@@ -329,6 +354,7 @@ export default function PrintList(props) {
               setPrintLoading(true);
               setTemplateId(template.id);
               sendCloudPrint({
+                openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
                 id: template.id,
                 projectId,
                 appId,
@@ -339,14 +365,9 @@ export default function PrintList(props) {
                   setTemplateId('');
                 },
               });
-            } else {
-              if (featureType === '2') {
-                buriedUpgradeVersionDialog(projectId, VersionProductType.wordPrintTemplate);
-                return;
-              }
-
+            } else if ([PRINT_TYPE.WORD_PRINT, PRINT_TYPE.EXCEL_PRINT].includes(template.type)) {
               let printId = template.id;
-              const uniquePrintableRowIds = _.uniq(printableRowIds);
+              const uniquePrintableRowIds = isBackgroundPrint && isCrossPageAll ? [] : _.uniq(printableRowIds);
               let printData = {
                 printId,
                 isDefault: false, // word模板
@@ -362,7 +383,40 @@ export default function PrintList(props) {
                 fileTypeNum: template.type,
                 allowDownloadPermission: template.allowDownloadPermission,
                 allowEditAfterPrint: template.allowEditAfterPrint,
+                ...(isBackgroundPrint && isCrossPageAll ? { filterRows } : {}),
               };
+
+              if (isBackgroundPrint) {
+                setMenuVisible(false);
+                modal.confirm({
+                  width: 600,
+                  title:
+                    selectedCount === -1 ? _l('生成所选记录的打印文件') : _l('生成 %0 条记录的打印文件', selectedCount),
+                  content: (
+                    <div>
+                      <div className="textPrimary WordBreak">
+                        {template.type === PRINT_TYPE.WORD_PRINT
+                          ? _l('Word模板：%0', template.name || template.formName || _l('未命名'))
+                          : _l('Excel模板：%0', template.name || template.formName || _l('未命名'))}
+                      </div>
+                      <div className="mTop16 textSecondary">
+                        {_l('确认后将生成打印文件。你可以继续进行其他操作，文件生成后将通过系统消息通知你。')}
+                      </div>
+                    </div>
+                  ),
+                  okText: _l('确定'),
+                  cancelText: _l('取消'),
+                  onOk: async () => {
+                    const result = await getDownLoadUrl(downLoadUrl, printData);
+
+                    if (result === 'error') {
+                      return Promise.reject();
+                    }
+                  },
+                });
+                return;
+              }
+
               let printKey = uuidv4();
 
               try {
@@ -413,7 +467,7 @@ export default function PrintList(props) {
       : []),
     ...(!showCodePrint
       ? []
-      : codePrintList.map(item => ({
+      : getCodePrintList().map(item => ({
           key: item.key,
           label: item.name,
           onClick: () => handlePrintQrCode({ printType: item.printType }),
@@ -431,7 +485,7 @@ export default function PrintList(props) {
           },
         ]
       : []),
-    ...(!loading && !!featureType && templateList.length === 0 && !showCodePrint
+    ...(showTemplatePrint && !loading && !!featureType && templateList.length === 0 && !showCodePrint
       ? [
           {
             key: 'empty',
@@ -457,13 +511,17 @@ export default function PrintList(props) {
 
   const handleMenuOpenChange = open => {
     setMenuVisible(open);
-    if (open && !props.templateList) {
+    if (open && showTemplatePrint && !props.templateList) {
       loadPrintList();
     }
   };
 
+  if (!showSystemPrint && !showTemplatePrint) return null;
+
   return (
     <div>
+      {contextHolder}
+      {buriedUpgradeVersionHolder}
       {generatePdfHolder}
       {printQrBarCodeHolder}
       <Dropdown

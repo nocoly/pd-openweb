@@ -1,7 +1,10 @@
 export const getMaxControlsCount = () => (window.platformENV.isLocal ? 2000 : 200);
 
-/** 读取指定应用的运行时时区偏移。 */
-export const getAppTimeZone = appId => window[`timeZone_${appId}`];
+/** 读取指定应用的分钟偏移；配置值 1 表示跟随当前设备时区。 */
+export const getAppTimeZone = appId => {
+  const timeZone = window[`timeZone_${appId}`];
+  return timeZone === 1 ? new Date().getTimezoneOffset() * -1 : timeZone;
+};
 
 /** 读取附件重建所需的平台及文件存储配置。 */
 export const getAttachmentRuntimeConfig = () => ({
@@ -21,3 +24,6 @@ export const hasAppLangData = appId => Boolean(window[`langData-${appId}`]);
 
 /** 判断当前账户是否为外部门户账户。 */
 export const isPortalAccount = () => Boolean(md.global.Account.isPortal);
+
+/** 判断系统是否开启 Compute。 */
+export const isComputeEnabled = () => Boolean(md.global.SysSettings.enableCompute);

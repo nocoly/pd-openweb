@@ -4,6 +4,7 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
+import { MobileConfirmPopup } from 'ming-ui/antd-mobile-components';
 import Amap from 'ming-ui/components/amap/Amap';
 import { Gmap } from 'ming-ui/components/amap/components/GoogleMap';
 import MDMap from 'ming-ui/components/amap/MDMap';
@@ -59,6 +60,12 @@ export default class Widgets extends Component {
   state = {
     visible: false,
     staticMapFallbackValue: null,
+    deleteConfirmVisible: false,
+  };
+
+  removeLocation = () => {
+    this.props.onChange('');
+    this.setState({ deleteConfirmVisible: false });
   };
 
   locationFailed = () => {
@@ -381,8 +388,9 @@ export default class Widgets extends Component {
   };
 
   render() {
-    const { disabled, value, enumDefault, enumDefault2, advancedSetting, onChange, strDefault } = this.props;
-    const { visible, staticMapFallbackValue } = this.state;
+    const { disabled, value, enumDefault, enumDefault2, advancedSetting, onChange, strDefault, renderAsRecordInfo } =
+      this.props;
+    const { visible, staticMapFallbackValue, deleteConfirmVisible } = this.state;
     const onlyCanAppUse = (typeof strDefault === 'string' ? strDefault : '00')[0] === '1';
     let location = null;
 
@@ -473,6 +481,11 @@ export default class Widgets extends Component {
                   className="icon icon-cancel removeBtn"
                   onClick={evt => {
                     evt.stopPropagation();
+                    if (renderAsRecordInfo) {
+                      this.setState({ deleteConfirmVisible: true });
+                      return;
+                    }
+
                     onChange('');
                   }}
                 />
@@ -526,6 +539,16 @@ export default class Widgets extends Component {
             }}
           />
         )}
+
+        <MobileConfirmPopup
+          confirmText={_l('删除')}
+          confirmType="delete"
+          title={_l('你确定要删除定位信息吗？')}
+          closeOnMaskClick
+          visible={deleteConfirmVisible}
+          onCancel={() => this.setState({ deleteConfirmVisible: false })}
+          onConfirm={this.removeLocation}
+        />
 
         {this.props.default === '1' && <div className="hidden" ref={container => (this._mapContainer = container)} />}
       </Fragment>

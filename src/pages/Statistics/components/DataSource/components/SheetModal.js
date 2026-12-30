@@ -69,6 +69,8 @@ export default class SheetModal extends Component {
     super(props);
     this.state = {
       myApps: [],
+      myAppsLoading: true,
+      myAppsLoaded: false,
       sheets: [],
       sheetsLoading: true,
       aggregationSheets: [],
@@ -98,18 +100,24 @@ export default class SheetModal extends Component {
   }
   getMyApps() {
     const { appId, projectId } = this.props;
-    appManagementApi
+    this.setState({ myAppsLoading: true, myAppsLoaded: false });
+    return appManagementApi
       .getManagerApps({
         projectId,
       })
-      .then(data => {
-        this.setState({
-          myApps: data.map(app => ({
-            label: appId === app.appId ? `${app.appName} (${_l('本应用')})` : app.appName,
-            value: app.appId,
-          })),
-        });
-      });
+      .then(
+        data => {
+          this.setState({
+            myApps: data.map(app => ({
+              label: appId === app.appId ? `${app.appName} (${_l('本应用')})` : app.appName,
+              value: app.appId,
+            })),
+            myAppsLoading: false,
+            myAppsLoaded: true,
+          });
+        },
+        () => this.setState({ myAppsLoading: false }),
+      );
   }
   getSheets(appId) {
     this.setState({ sheetsLoading: true });
@@ -267,6 +275,8 @@ export default class SheetModal extends Component {
     const {
       appId,
       myApps,
+      myAppsLoading,
+      myAppsLoaded,
       sheets,
       sheetsLoading,
       views,
@@ -288,7 +298,14 @@ export default class SheetModal extends Component {
               classNames={{ popup: { root: 'statisticsSelectWorksheetDropdownMenu' } }}
               placeholder={_l('请选择你作为管理员或开发者的应用')}
               notFoundContent={_l('没有可选的应用')}
-              defaultValue={appId}
+              value={appId}
+              loading={myAppsLoading}
+              labelRender={({ label, value }) => {
+                if (label != null || !value) return label;
+                if (myAppsLoading) return _l('加载中...');
+                if (!myAppsLoaded) return _l('加载失败');
+                return <span className="textError">{_l('应用无权限或已删除')}</span>;
+              }}
               optionFilterProp="label"
               options={myApps}
               onChange={value => {

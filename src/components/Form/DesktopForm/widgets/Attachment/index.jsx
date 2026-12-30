@@ -12,6 +12,7 @@ import { UploadFileWrapper } from 'mobile/components/AttachmentFiles';
 import { checkValueByFilterRegex } from 'src/components/Form/core/formUtils';
 import GenScanUploadQr from 'src/components/GenScanUploadQr';
 import UploadFilesTrigger from 'src/components/UploadFilesTrigger';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
@@ -97,7 +98,9 @@ export default class Widgets extends Component {
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
       if (this.props.value !== prevProps.value) {
+        this.attachmentRequest = null;
         if (shouldLoadAttachmentDetails(this.props.value)) {
+          this.setState({ loading: true });
           this.loadAttachments(this.props);
         } else if (prevProps.flag !== this.props.flag) {
           const initMobileFiles = {
@@ -106,11 +109,13 @@ export default class Widgets extends Component {
             mobileCameraFiles: [],
           };
           this.setState({
+            loading: false,
             value: this.props.value,
             ...initMobileFiles,
           });
         } else {
           this.setState({
+            loading: false,
             value: this.props.value,
           });
         }
@@ -120,6 +125,10 @@ export default class Widgets extends Component {
         this.detectionShowType();
       }
     }
+  }
+
+  componentWillUnmount() {
+    this.attachmentRequest = null;
   }
 
   detectionShowType = () => {
@@ -172,12 +181,15 @@ export default class Widgets extends Component {
       args.type = 21;
     }
 
-    attachmentApi
-      .getAttachmentToList(args)
+    const request = attachmentApi.getAttachmentToList(args);
+    this.attachmentRequest = request;
+    request
       .then(data => {
+        if (this.attachmentRequest !== request) return;
         this.setState({ loading: false, value: JSON.stringify(data) });
       })
       .catch(err => {
+        if (this.attachmentRequest !== request) return;
         console.log(err);
         this.setState({ loading: false, value: '' });
       });
@@ -700,7 +712,8 @@ export default class Widgets extends Component {
       controlType: otherSheetControlType,
       viewMore: !!recordId,
       allowDownload: allowDownload && (!!_.get(window, 'shareState.shareId') || recordAttachmentSwitch),
-      allowShare: allowDownload && !_.get(window, 'shareState.shareId') && !md.global.Account.isPortal,
+      allowShare:
+        allowDownload && !_.get(window, 'shareState.shareId') && !md.global.Account.isPortal && !isSandboxEnvironment(),
       allowSort: showType === '4' ? false : enumDefault === 3 && !pcDisabled,
       allowEditName: !pcDisabled && !_.get(window, 'shareState.shareId'),
       allowEditOnline: controlState(this.props, from).editable && !disabled,

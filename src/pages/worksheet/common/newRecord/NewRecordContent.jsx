@@ -7,14 +7,14 @@ import styled from 'styled-components';
 import { EditingBar, ScrollView } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
 import publicWorksheetAjax from 'src/api/publicWorksheet';
-import { openGlobalRecordInfo } from 'worksheet/common/recordInfo';
+import { useRecordInfo } from 'worksheet/common/recordInfo';
 import RecordForm from 'worksheet/common/recordInfo/RecordForm';
 import { getFormDataForNewRecord, submitNewRecord } from 'worksheet/controllers/record';
 import { getDynamicValue } from 'src/components/Form/core/formUtils';
 import { formatControlToServer } from 'src/components/Form/core/utils';
 import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { handleAPPScanCode } from 'src/pages/Mobile/components/RecordInfo/preScanCode';
-import { openMobileRecordInfo } from 'src/pages/Mobile/Record';
+import { useMobileRecordInfo } from 'src/pages/Mobile/Record';
 import { useWorkSheetDraftModal } from 'src/pages/worksheet/common/WorksheetDraft';
 import { updateDraftTotalInfo } from 'src/pages/worksheet/common/WorksheetDraft/utils';
 import Share from 'src/pages/worksheet/components/Share';
@@ -30,6 +30,7 @@ import {
 } from 'src/utils/domain/worksheet/record';
 import { browserIsMobile, getRequest } from 'src/utils/platform/browser/device';
 import { emitter } from 'src/utils/platform/browser/dom';
+import { getRecordFillIds } from 'src/utils/services/ai/formFields';
 import { removeTempRecordValueFromLocal, saveTempRecordValueToLocal } from 'src/utils/services/cache/record';
 import { KVGet } from 'src/utils/services/cache/record';
 import { compatibleMDJS } from 'src/utils/services/project';
@@ -105,6 +106,9 @@ function focusInput(formcon) {
 }
 
 function NewRecordForm(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const { open: openMobileRecordInfo, holder: mobileRecordInfoHolder } = useMobileRecordInfo();
+  const { open: openRecordInfo, holder: recordInfoHolder } = useRecordInfo();
   const {
     loading,
     maskLoading,
@@ -286,7 +290,7 @@ function NewRecordForm(props) {
                 return;
               }
 
-              Modal.confirm({
+              confirmModal.confirm({
                 className: '',
                 title: _l('您的草稿箱已满，无法保存'),
                 content: _l('草稿箱中的草稿数量已经达到10条'),
@@ -523,40 +527,42 @@ function NewRecordForm(props) {
             setRandom(Math.random().toString());
             setFilledByAiMap({});
             focusInput(formcon.current);
+          } else if (actionType === BUTTON_ACTION_TYPE.OPEN_RECORD) {
+            const openViewId = _.get(
+              advancedSetting,
+              isContinue && offlineUpload !== '1' ? 'continueOpenRecordViewId' : 'submitOpenRecordViewId',
+            );
+
+            if (_.isFunction(openRecord)) {
+              props.onBeforeOpenRecord?.(rowData.rowid);
+              onCancel();
+              openRecord(rowData.rowid, openViewId, { enablePayment: worksheetInfo.enablePayment });
+            } else if (isMobile) {
+              openMobileRecordInfo({
+                className: 'full',
+                appId: appId,
+                worksheetId: worksheetId,
+                rowId: rowData.rowid,
+                viewId: openViewId,
+                from: 3,
+                enablePayment: worksheetInfo.enablePayment,
+                filledByAiMap: props.mobileFilledByAiMap,
+                onClose: onCancel,
+              });
+            } else {
+              openRecordInfo({
+                appId: appId,
+                worksheetId: worksheetId,
+                recordId: rowData.rowid,
+                viewId: openViewId,
+                appSectionId: groupId,
+                isOpenNewAddedRecord: true,
+                enablePayment: worksheetInfo.enablePayment,
+                onClose: onCancel,
+              });
+            }
           } else {
             onCancel();
-            if (actionType === BUTTON_ACTION_TYPE.OPEN_RECORD) {
-              const openViewId = _.get(
-                advancedSetting,
-                isContinue && offlineUpload !== '1' ? 'continueOpenRecordViewId' : 'submitOpenRecordViewId',
-              );
-
-              if (_.isFunction(openRecord)) {
-                openRecord(rowData.rowid, openViewId, { enablePayment: worksheetInfo.enablePayment });
-              } else if (isMobile) {
-                openMobileRecordInfo({
-                  className: 'full',
-                  appId: appId,
-                  worksheetId: worksheetId,
-                  rowId: rowData.rowid,
-                  viewId: openViewId,
-                  from: 3,
-                  enablePayment: worksheetInfo.enablePayment,
-                  filledByAiMap: props.mobileFilledByAiMap,
-                });
-              } else {
-                // 当前新建弹层会先关闭并卸载，由全局 Holder 承接随后打开的记录详情。
-                openGlobalRecordInfo({
-                  appId: appId,
-                  worksheetId: worksheetId,
-                  recordId: rowData.rowid,
-                  viewId: openViewId,
-                  appSectionId: groupId,
-                  isOpenNewAddedRecord: true,
-                  enablePayment: worksheetInfo.enablePayment,
-                });
-              }
-            }
           }
 
           removeTempRecordValueFromLocal(saveKey, worksheetId);
@@ -590,6 +596,20 @@ function NewRecordForm(props) {
       });
     }
   }
+
+  const aiControlIds = useRef(new Set());
+  const onFormRenderDataChange = useCallback(
+    data => {
+      const ids = getRecordFillIds(data);
+      const prev = aiControlIds.current;
+      if (prev.size === ids.size && [...ids].every(id => prev.has(id))) return;
+
+      aiControlIds.current = ids;
+
+      emitter.emit('MINGO_RECORD_FILL_CONTROLS', worksheetId, ids);
+    },
+    [worksheetId],
+  );
 
   registerFunc({ newRecord, setRestoreVisible });
   const RecordCon = notDialog ? React.Fragment : ScrollView;
@@ -703,6 +723,7 @@ function NewRecordForm(props) {
       return item;
     });
     handleAPPScanCode({
+      getFormData: () => customwidget.current?.dataFormat?.getDataSource(),
       controls,
       worksheetInfo,
       updateData: applyAPPScanControlChange,
@@ -805,7 +826,7 @@ function NewRecordForm(props) {
       if (action === 'fillValueByAi') {
         const { controlId } = params;
 
-        if (params.worksheetId !== worksheetId) {
+        if (params.worksheetId !== worksheetId || !aiControlIds.current.has(controlId)) {
           return;
         }
 
@@ -930,7 +951,10 @@ function NewRecordForm(props) {
         },
       }}
     >
+      {modalContextHolder}
       {previewAttachmentsHolder}
+      {mobileRecordInfoHolder}
+      {recordInfoHolder}
       <Con $isMobile={isMobile}>
         {isMobile ? (
           <MobileRecordRecoverConfirm
@@ -1041,6 +1065,8 @@ function NewRecordForm(props) {
                   widgetStyle={worksheetInfo.advancedSetting}
                   masterRecordRowId={masterRecordRowId || (masterRecord || {}).rowId}
                   controlProps={{
+                    // 移动端新增的 viewId 保持为空，仅向自定义字段提供入口视图，避免改变提交和暂存逻辑。
+                    freeFieldViewId: props.freeFieldViewId,
                     apiQueryMasterData: {
                       worksheetId: masterRecord?.worksheetId || defaultRelatedSheet?.worksheetId,
                       controlId: masterRecord?.controlId || defaultRelatedSheet?.relateSheetControlId,
@@ -1052,6 +1078,7 @@ function NewRecordForm(props) {
                   }}
                   registerCell={({ item, cell }) => (cellObjs.current[item.controlId] = { item, cell })}
                   mountRef={ref => (customwidget.current = ref.current)}
+                  onFormRenderDataChange={isMingoCreate ? onFormRenderDataChange : props.onFormRenderDataChange}
                   onFormDataReady={dataFormat => {
                     if (cache.current.appScanStarted || offlineUpload === '1') return;
 
@@ -1176,6 +1203,7 @@ NewRecordForm.propTypes = {
   notDialog: PropTypes.bool,
   appId: PropTypes.string,
   viewId: PropTypes.string,
+  freeFieldViewId: PropTypes.string,
   worksheetId: PropTypes.string,
   worksheetInfo: PropTypes.shape({}),
   title: PropTypes.string,

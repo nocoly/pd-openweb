@@ -3,13 +3,14 @@ import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import { UserHead } from 'ming-ui';
-import { Button, Flex, Select, Tooltip } from 'ming-ui/antd-components';
+import { Button, Flex, Input, Select, Tooltip } from 'ming-ui/antd-components';
 import RichText from 'ming-ui/components/RichText';
-import Textarea from 'ming-ui/components/Textarea';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import UploadFiles from 'src/components/UploadFiles';
 import UploadFilesTrigger from 'src/components/UploadFilesTrigger';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { htmlDecodeReg } from 'src/utils/core/string';
 import config, { OPEN_TYPE, RELATION_TYPES } from '../../../config/config';
@@ -38,7 +39,8 @@ import { checkIsProject } from '../../../utils/utils';
 import SelectTag from '../SelectTag';
 import './taskBasic.less';
 
-const FROM_TYPE = {
+const TASK_NAME_TEXTAREA_STYLE = { minHeight: 24 };
+const getFromType = () => ({
   1: {
     icon: 'icon-bellSchedule',
     text: _l('日程转为的任务'),
@@ -51,7 +53,7 @@ const FROM_TYPE = {
     icon: 'icon-worksheet',
     text: _l('工作表记录转为的任务'),
   },
-};
+});
 
 class TaskBasic extends Component {
   constructor(props) {
@@ -211,7 +213,7 @@ class TaskBasic extends Component {
 
       navigateTo('/apps/task/folder_' + folderId);
     } else {
-      joinProjectPrompt(folderId); // 申请加入项目
+      joinProjectPrompt(folderId, this.props.openConfirm); // 申请加入项目
     }
   }
 
@@ -328,7 +330,7 @@ class TaskBasic extends Component {
         color="primary"
         variant="outlined"
         onClick={() => {
-          dialogSelectUser({
+          this.props.openDialogSelectUser({
             sourceId: taskId,
             title: _l('选择负责人'),
             showMoreInvite: false,
@@ -639,14 +641,15 @@ class TaskBasic extends Component {
     const { taskId, addTags, closeAddTags } = this.props;
     const { data } = this.props.taskDetails[taskId];
     const hasAuth = data.auth === config.auth.Charger || data.auth === config.auth.Member;
+    const fromType = getFromType();
 
     return (
       <Fragment>
         {data.sourceId && (
           <div className="fromWhere flexRow">
-            <i className={cx('mRight10 Font16', FROM_TYPE[data.sourceType].icon)} />
+            <i className={cx('mRight10 Font16', fromType[data.sourceType].icon)} />
             <span className="colorPrimary pointer" onClick={() => this.openDetail(data.sourceType, data.sourceId)}>
-              {FROM_TYPE[data.sourceType].text}
+              {fromType[data.sourceType].text}
             </span>
           </div>
         )}
@@ -684,14 +687,15 @@ class TaskBasic extends Component {
                 />
               </span>
             )}
-            <Textarea
+            <Input.TextArea
+              autoSize
               disabled={!hasAuth}
               className="flex detailTaskName"
-              minHeight={24}
+              style={TASK_NAME_TEXTAREA_STYLE}
               maxLength={100}
               value={taskName}
               spellCheck={false}
-              onChange={value => this.setState({ taskName: value.replace(/[\r\n]/, '') })}
+              onChange={event => this.setState({ taskName: event.target.value.replace(/[\r\n]/, '') })}
               onKeyDown={this.updateTaskNameKeyDown}
               onBlur={this.updateTaskName}
             />
@@ -827,4 +831,7 @@ class TaskBasic extends Component {
   }
 }
 
-export default connect(state => state.task)(TaskBasic);
+export default withOpeners(connect(state => state.task)(TaskBasic), {
+  openConfirm: useTaskConfirm,
+  openDialogSelectUser: useDialogSelectUser,
+});

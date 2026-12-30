@@ -61,6 +61,7 @@ export default {
    * @param {string} args.companyName 单位名称
    * @param {string} args.profession 职业
    * @param {string} args.address 地址
+   * @param {string} args.personalPreference 个人偏好；不传不更新，传空字符串表示清空。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}
@@ -125,6 +126,27 @@ export default {
     return mdyAPI('Account', 'GetAccountInfo', args, options);
   },
   /**
+   * 获取当前账号个人偏好。
+   * @param {Object} args 请求参数
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  getPersonalPreference: function (args, options = {}) {
+    return mdyAPI('Account', 'GetPersonalPreference', args, options);
+  },
+  /**
+   * 修改当前账号个人偏好。
+   * @param {Object} args 请求参数
+   * @param {string} args.personalPreference 个人偏好；传空字符串表示清空。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  editPersonalPreference: function (args, options = {}) {
+    return mdyAPI('Account', 'EditPersonalPreference', args, options);
+  },
+  /**
    * 发送网络邮箱绑定的验证邮件
    * @param {Object} args 请求参数
    * @param {string} args.ticket 验证码返票据
@@ -175,7 +197,7 @@ export default {
     return mdyAPI('Account', 'EditIntergrationAccount', args, options);
   },
   /**
-  * 发送修改帐号验证码
+  * 发送修改帐号验证码，仅允许符合条件的集成账号免密码验证。
   * @param {Object} args 请求参数
   * @param {string} args.ticket 验证码返票据
   * @param {string} args.randStr 票据随机字符串
@@ -389,6 +411,7 @@ export default {
    * @param {Object} args 请求参数
    * @param {string} args.projectId 网络id
    * @param {string} args.contactPhone 联系电话
+   * @param {string} args.workDuty 工作职责；不传时不更新。
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}

@@ -4,6 +4,7 @@ import { DraggableBtnRow } from './ActionRow';
 import { DropGap, EmptyGroupDropTarget } from './dropTargets';
 
 export default function SegmentList({
+  openConfirm,
   segmentIndex,
   segment,
   layoutId,
@@ -64,6 +65,7 @@ export default function SegmentList({
           <Fragment key={id}>
             <DropGap segmentIndex={segmentIndex} gapIndex={ii} activeGap={activeGap} />
             <DraggableBtnRow
+              openConfirm={openConfirm}
               btn={btn}
               segmentIndex={segmentIndex}
               idIndex={ii}

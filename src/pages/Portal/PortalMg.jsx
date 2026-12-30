@@ -4,6 +4,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
+import { ZIndexContext } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
 import { Inbox } from 'src/pages/chat/components/Inbox';
 import 'src/pages/chat/containers/ChatPanel/index.less';
@@ -21,6 +22,7 @@ const Wrap = styled.div`
   }
 `;
 const ClickAwayable = ClickAway;
+const MOBILE_MESSAGE_Z_INDEX = 10001;
 let PortalMg = class PortalMg extends Component {
   constructor(props) {
     super(props);
@@ -48,6 +50,8 @@ let PortalMg = class PortalMg extends Component {
 
   render() {
     const { currentSession } = this.props;
+    const isMobile = browserIsMobile();
+    const inbox = <Inbox inboxType={currentSession.iconType} count={currentSession.count} />;
     const exceptions = [
       '.dialogScroll',
       '.hap-modal',
@@ -67,6 +71,7 @@ let PortalMg = class PortalMg extends Component {
     ];
     return (
       <ClickAwayable
+        style={isMobile ? { zIndex: MOBILE_MESSAGE_Z_INDEX } : undefined}
         onClickAwayExceptions={exceptions}
         onClickAway={this.handleClickAway.bind(this)}
         className={cx('ChatPanel-wrapper ChatPanel-position tipBoxShadow portalChatPanel', {
@@ -107,7 +112,11 @@ let PortalMg = class PortalMg extends Component {
                 isM: browserIsMobile(),
               })}
             >
-              <Inbox inboxType={currentSession.iconType} count={currentSession.count} />
+              {isMobile ? (
+                <ZIndexContext.Provider value={MOBILE_MESSAGE_Z_INDEX}>{inbox}</ZIndexContext.Provider>
+              ) : (
+                inbox
+              )}
             </div>
           </Wrap>
         ) : (

@@ -1,7 +1,9 @@
-﻿import React from 'react';
+import React from 'react';
 import { connect } from 'react-redux';
 import PropTypes from 'prop-types';
 import { Card } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { getPostDetail } from '../../../../redux/postActions';
 import VoteAction from './voteAction';
 import VoteList from './voteList';
@@ -79,4 +81,4 @@ class VoteContent extends React.Component {
   }
 }
 
-export default connect()(VoteContent);
+export default connect()(withOpeners(VoteContent, { openPreviewAttachments: usePreviewAttachments }));

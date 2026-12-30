@@ -126,6 +126,7 @@ export default class Con extends PureComponent {
               {tabList.map((o, i) => {
                 return (
                   <li
+                    key={i}
                     className={cx('Hand Font15 mRight24', { cur: i === tab })}
                     onClick={() => {
                       this.setState({

@@ -1,7 +1,7 @@
 /**
  * 数值控件的计算类型
  */
-export const normTypes = [
+export const getNormTypes = () => [
   {
     text: _l('总计'),
     alias: _l('求和'),
@@ -29,7 +29,7 @@ export const normTypes = [
   },
 ];
 
-export const defaultNumberChartStyle = {
+export const getDefaultNumberChartStyle = () => ({
   textAlign: 'center',
   columnCount: 4,
   fontSize: 28,
@@ -43,9 +43,9 @@ export const defaultNumberChartStyle = {
   iconVisible: false,
   iconColor: '#1677ff',
   icon: '3_1_coins',
-};
+});
 
-export const sizeTypes = [
+export const getSizeTypes = () => [
   {
     name: _l('小'),
     value: 20,

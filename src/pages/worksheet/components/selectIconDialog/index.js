@@ -1,4 +1,3 @@
-import { dialogSelectIcon } from 'ming-ui/functions';
 import appManagementApi from 'src/api/appManagement';
 import homeAppApi from 'src/api/homeApp';
 import { updateAppItemInfo, updateSheetListAppItem } from 'worksheet/redux/actions/sheetList';
@@ -7,6 +6,7 @@ import store from 'src/redux/configureStore';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
 export default props => {
+  const { openDialogSelectIcon } = props;
   const { iconColor } = store.getState().appPkg;
   const originalName = props.name;
   const originalIcon = props.icon;
@@ -74,7 +74,7 @@ export default props => {
     }
   };
 
-  dialogSelectIcon({
+  openDialogSelectIcon({
     ...props,
     hideColor: true,
     name: originalName,

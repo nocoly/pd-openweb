@@ -6,7 +6,7 @@ import { LoadDiv, ScrollView } from 'ming-ui';
 import { Checkbox, Skeleton, WaterMark } from 'ming-ui/antd-components';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
 import smartSearchAjax from 'src/api/smartSearch';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { BuriedUpgradeVersionContent } from 'src/components/upgradeVersion';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getRequest } from 'src/utils/platform/browser/device';
@@ -451,6 +451,7 @@ class GlobalSearch extends Component {
 
             let buttons = [
               <OrgSelect
+                key="organization"
                 style={{ marginLeft: '18px' }}
                 currentProjectId={(item === 'apps' ? appProjectId : projectId) || getCurrentProjectId()}
                 needAll={false}
@@ -471,7 +472,7 @@ class GlobalSearch extends Component {
 
             if (item === 'rows') {
               buttons.push(
-                <div className="mLeftAuto valignWrapper">
+                <div key="record-filters" className="mLeftAuto valignWrapper">
                   <FilterPosition
                     className="mRight20"
                     projectId={projectId || getCurrentProjectId()}
@@ -535,6 +536,7 @@ class GlobalSearch extends Component {
               .map(item => {
                 return (
                   <List
+                    key={item.type}
                     className="globalSearchAllContentItem"
                     data={item}
                     dataKey={item.type}
@@ -558,6 +560,7 @@ class GlobalSearch extends Component {
                 };
                 return (
                   <UserList
+                    key={item.type}
                     needDesc={false}
                     data={{ ..._data }}
                     type={item.type === 'user' ? 0 : 1}
@@ -739,7 +742,11 @@ class GlobalSearch extends Component {
                 !loading &&
                 (getFeatureStatus(proId, VersionProductType.globalSearch) !== '1' || proObj.licenseType === 2) && (
                   <div className="upgradeVersion ">
-                    {buriedUpgradeVersionDialog(proId, VersionProductType.globalSearch, { dialogType: 'content' })}
+                    <BuriedUpgradeVersionContent
+                      projectId={proId}
+                      featureId={VersionProductType.globalSearch}
+                      {...{ dialogType: 'content' }}
+                    />
                   </div>
                 )}
               <ScrollView onScrollEnd={this.handleScrollEnd}>
@@ -747,6 +754,7 @@ class GlobalSearch extends Component {
                   <React.Fragment>
                     {[...new Array(5)].map((item, index) => (
                       <Skeleton
+                        key={index}
                         className="mBottom20 scrollListskeleton"
                         active={true}
                         round={true}

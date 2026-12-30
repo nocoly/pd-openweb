@@ -285,6 +285,7 @@ function ViewControl(props) {
             privateShare: isOpenPermit(permitList.internalAccessLink, newSheetSwitchPermit, viewId),
             params: {
               appId,
+              projectId,
               worksheetId,
               viewId,
               title: `${appName}-${worksheetInfo.name}-${view.name}`,

@@ -1,13 +1,16 @@
 // SSE 事件 → UI 状态的纯函数翻译层
 // - appendEventToParts：把一个事件追加到 message.parts（text / reasoning / tool / build-progress 等）
-// - ensureCompletedText：completed 兜底，若整轮没有 text part 用 completed 文本补一段
+// - ensureCompletedText：普通消息仅兜底补正文；网站确认卡以已保存的 completed 正文为准
 // - forwardFileEvent：把 artifact-file-* 事件转成 bus 的 file:* 事件，AppBuilder 消化
 import { parse as parsePartial } from 'partial-json';
 import { summarizeUnknown } from './agentService';
 import { BUILD_STEPS } from './buildSteps';
-import { resolveAgentErrorMessage } from './errorMessages';
+import { applyExecutionEvent, finishExecutionProgress, isExecutionEvent } from './progress/model';
+import { appendReasoningContent, carveExecutionParts, closeRecordGroups } from './progress/records';
+import { isExecutionProgressStage } from './runtime/executionProgress';
+import { extractDockedFence } from './ui/embed/protocol';
 import { readField, stringValue } from './valueUtils';
-import { carveWorkParts } from './workParts';
+import { carveWorkParts, splitWorkPartsFromText } from './workParts';
 
 const TOOL_EVENTS = ['tool-call', 'tool-result', 'subagent-tool-call', 'subagent-tool-result'];
 const ROUTE_TOOL_ID = 'agent-route-selection';
@@ -130,7 +133,7 @@ function describeAsReasoning(event) {
   }
 
   if (event.eventName === 'error') {
-    return resolveAgentErrorMessage(event.payload.errorCode, event.payload.errorMessage, _l('执行失败'));
+    return event.payload.errorMessage || _l('执行失败');
   }
 
   return '';
@@ -142,12 +145,28 @@ function hasBuildProgress(parts) {
 
 // plan 阶段 artifact 事件 → plan-card part
 // 状态机：writing-overview（写 /plan.md）→ writing-details（写 /jsons/*.json）→ committed（版本提交）
+function newPlanCard() {
+  return { kind: 'plan-card', ts: Date.now(), status: 'writing-overview', name: '', versionLabel: '' };
+}
+
+// 方案 artifact 的文件：总览 /plan.md 与各模块 /jsons/*.json
+export function isPlanFilePath(path) {
+  return typeof path === 'string' && (path === '/plan.md' || path.startsWith('/jsons/'));
+}
+
+function isPlanFileEvent(event) {
+  const d = (event.payload && event.payload.data) || {};
+
+  return (
+    ['artifact-file-writing', 'artifact-file-content-delta'].includes(event.eventName) &&
+    !d.skipped &&
+    isPlanFilePath(d.path)
+  );
+}
+
 function upsertPlanCard(parts, mutator) {
   const idx = parts.findIndex(p => p.kind === 'plan-card');
-  const base =
-    idx >= 0
-      ? parts[idx]
-      : { kind: 'plan-card', ts: Date.now(), status: 'writing-overview', name: '', versionLabel: '' };
+  const base = idx >= 0 ? parts[idx] : newPlanCard();
   const next = mutator({ ...base });
 
   if (idx >= 0) return parts.map((p, i) => (i === idx ? next : p));
@@ -251,11 +270,15 @@ function applyWorkflowEvent(progress, event) {
   const meta = BUILD_STEPS[stepId];
   const steps = { ...progress.steps };
   const cur = steps[stepId] || { title: (meta && meta.title) || stepId, kind: meta ? meta.kind : 'step' };
+  const startOrder = () => [
+    ...(progress.startedStepIds || Object.keys(progress.steps)).filter(id => id !== stepId),
+    stepId,
+  ];
 
   switch (event.eventName) {
     case 'workflow-parallel-branch-start':
       steps[stepId] = { ...cur, kind: 'step', status: 'running' };
-      return { ...progress, steps };
+      return { ...progress, steps, startedStepIds: startOrder() };
 
     case 'workflow-parallel-branch-completed':
       // need_detail 视为仍在进行（与 step-completed 语义对齐）；result 原样存，供 BuildProgress 列子项。
@@ -273,7 +296,7 @@ function applyWorkflowEvent(progress, event) {
 
     case 'workflow-step-start':
       steps[stepId] = { ...cur, kind: 'step', status: 'running' };
-      return { ...progress, steps };
+      return { ...progress, steps, startedStepIds: startOrder() };
 
     case 'workflow-step-completed': {
       const result = d.result;
@@ -286,7 +309,7 @@ function applyWorkflowEvent(progress, event) {
 
     case 'workflow-loop-start':
       steps[stepId] = { ...cur, kind: 'loop', status: 'running', index: 0, total: 0, failed: 0, iterations: [] };
-      return { ...progress, steps };
+      return { ...progress, steps, startedStepIds: startOrder() };
 
     case 'workflow-loop-iteration': {
       // 服务端 d.total = 集合总长度；d.count = i+1（迭代序号，旧字段保留兼容）；d.item = 本次迭代输入项
@@ -296,7 +319,8 @@ function applyWorkflowEvent(progress, event) {
 
       iterations[idx] = { ...(iterations[idx] || {}), index: idx, status: 'running', item: d.item };
       steps[stepId] = { ...cur, kind: 'loop', status: 'running', index: idx + 1, total, iterations };
-      return { ...progress, steps };
+      // 并行 loop 可能直接从迭代开始，不单独发送 loop-start。
+      return { ...progress, steps, startedStepIds: cur.status === 'running' ? progress.startedStepIds : startOrder() };
     }
 
     case 'workflow-loop-iteration-completed': {
@@ -440,7 +464,34 @@ export function resolveRebuildConfirm(message, chosenAction) {
   };
 }
 
-export function appendEventToParts(message, event) {
+export function appendEventToParts(original, event) {
+  // Harness 沿用远端的瞬态阶段；通用分组另用独立标记，避免互相吞掉工具事件。
+  let message =
+    ['completed', 'error'].includes(event.eventName) && original.executionProgress
+      ? { ...original, executionProgress: undefined }
+      : original;
+
+  if (event.eventName === 'execution-progress') {
+    const stage = readField(event.payload?.data, 'stage');
+    return isExecutionProgressStage(stage) ? { ...message, executionProgress: stage } : message;
+  }
+
+  if (isExecutionEvent(event.eventName)) return applyExecutionEvent(message, event);
+  if (message.executionProgressEnabled) {
+    if (event.eventName === 'reasoning-delta') return appendReasoningContent(message, event);
+    if ((event.eventName === 'text-delta' && event.payload?.delta) || ARTIFACT_EVENTS.has(event.eventName))
+      message = closeRecordGroups(message);
+    if (
+      event.eventName === 'reasoning-delta' ||
+      event.eventName === 'subagent-text-delta' ||
+      TOOL_EVENTS.includes(event.eventName)
+    )
+      return message;
+    if (event.eventName === 'completed' || event.eventName === 'error') {
+      message = finishExecutionProgress(message, event.eventName === 'error' ? 'error' : 'unknown');
+    }
+  }
+
   const parts = message.parts || [];
 
   // 0. plan 漂移确认：独占 part，halt 等用户决策
@@ -455,7 +506,17 @@ export function appendEventToParts(message, event) {
 
   // 1.5 plan 阶段 artifact-* 事件：drive 一张 plan-card；文件内容仍由 forwardFileEvent 单独消化
   if (ARTIFACT_EVENTS.has(event.eventName)) {
-    return { ...message, parts: upsertPlanCard(parts, base => applyArtifactToPlanCard(base, event)) };
+    if (parts.some(p => p.kind === 'plan-card')) {
+      return { ...message, parts: upsertPlanCard(parts, base => applyArtifactToPlanCard(base, event)) };
+    }
+
+    // 生成 PPT / 表格等文件同样走 artifact 事件：先在消息上暂存卡片，写到方案文件后才落成 plan-card，
+    // 非方案 artifact 不出卡片（交付文件由交付卡片展示）
+    const draft = applyArtifactToPlanCard({ ...(message.planCardDraft || newPlanCard()) }, event);
+
+    if (!isPlanFileEvent(event)) return { ...message, planCardDraft: draft };
+
+    return { ...message, planCardDraft: undefined, parts: [...parts, draft] };
   }
 
   // 2. build 阶段 subagent-text-delta 是 sub-agent 内部 JSON 回吐，无 UI 价值；其他场景仍走 reasoning
@@ -469,7 +530,14 @@ export function appendEventToParts(message, event) {
 
   if (event.eventName === 'text-delta' && event.payload.delta) {
     // 先累积文本，再把已闭合的 <workEnd /> 段切成 work part（finishedAt 取标签到达时刻）
-    return { ...message, parts: carveWorkParts(appendDelta(parts, 'text', event.payload.delta), Date.now()) };
+    const updated = appendDelta(parts, 'text', event.payload.delta);
+    return {
+      ...message,
+      parts:
+        message.executionProgressVersion === 2
+          ? carveExecutionParts(updated, message.executionAgent, Date.now())
+          : carveWorkParts(updated, Date.now()),
+    };
   }
 
   if (TOOL_EVENTS.includes(event.eventName)) {
@@ -499,9 +567,8 @@ export function appendEventToParts(message, event) {
     let next = parts;
     const desc = describeAsReasoning(event);
 
-    // 错误由 ChatPanel 顶层 interceptError 渲染成"贴底拦截卡"，不再落消息流内 part；
-    // 此处仅保留过程性 reasoning 文本（若有）。
-    if (desc) next = mergeText(next, 'reasoning', desc, { open: true });
+    // 拦截卡保留重试操作，失败原因也直接展示在消息正文，不藏进“已思考”的折叠区。
+    if (desc) next = mergeText(next, 'text', desc);
     return { ...message, parts: next };
   }
 
@@ -513,9 +580,45 @@ export function appendEventToParts(message, event) {
 
 export function ensureCompletedText(message, text) {
   const parts = message.parts || [];
+  const websiteAgent = ['website-development-agent', 'website-requirements-agent'].includes(message.agentName);
+  const questions = websiteAgent ? extractDockedFence(text)?.data?.questions : null;
+  const question = Array.isArray(questions) && questions.length === 1 ? questions[0] : null;
+  const canonicalWebsiteCard =
+    typeof question?.id === 'string' &&
+    /^website:[a-f0-9]{32}:\d+:(requirements|publish):[a-f0-9]{64}$/.test(question.id) &&
+    typeof question.title === 'string' &&
+    Array.isArray(question.options) &&
+    question.options.length > 0;
+  const firstTextIndex = parts.findIndex(p => p.kind === 'text');
 
-  if (parts.some(p => p.kind === 'text')) return message;
+  if (firstTextIndex !== -1) {
+    if (!canonicalWebsiteCard) return message;
+    // 模型流式卡片可能改写标题；后端已在 completed 前纠正并落库，确认必须基于这份最终正文。
+    // 仅合并文字片段，保留工具、推理和进度状态，避免回传与服务端规范卡片不同的标题。
+    return {
+      ...message,
+      parts: parts.flatMap((part, index) =>
+        part.kind !== 'text' ? [part] : index === firstTextIndex ? [{ ...part, text }] : [],
+      ),
+    };
+  }
+
   return { ...message, parts: [...parts, { kind: 'text', text, ts: Date.now() }] };
+}
+
+// Build 的完成帧与历史正文相同。保留已建立的过程部件，用完整正文替换流式草稿。
+export function reconcileBuildResponse(message, text) {
+  const parts = message.parts || [];
+  const ts = parts.find(part => part.kind === 'text')?.ts ?? Date.now();
+  const progress = parts.filter(part => part.kind !== 'text');
+
+  if (progress.some(part => part.kind === 'work')) {
+    // 流式已经按 workEnd 折叠过程时，只校准标记之后的正文，避免把过程内容再展示一遍。
+    const finalParts = splitWorkPartsFromText(text, ts).filter(part => part.kind === 'text' && part.text);
+    return { ...message, parts: [...progress, ...finalParts] };
+  }
+
+  return { ...message, parts: carveWorkParts([...progress, { kind: 'text', text, ts }], Date.now()) };
 }
 
 // build 流到尾（completed 事件）给 build-progress part 打 finishedAt 时间戳，

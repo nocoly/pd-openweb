@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import filterXSS from 'xss';
-import { initIntlTelInput, telIsValidNumber } from 'ming-ui/components/PhoneNumberInput/util';
+import { normalizePhoneInput } from 'ming-ui/components/PhoneNumberInput/DialCodeSelect/utils';
+import { getDefaultCountry, getPhoneCountryData, telIsValidNumber } from 'ming-ui/components/PhoneNumberInput/util';
 import { isPasswordValid } from 'src/utils/domain/security/verification';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
@@ -106,9 +107,7 @@ export const getMingoAnonymousReturnUrl = () => {
 export const cacheDefaultCountry = ({ emailOrTel = '', dialCode = '' } = {}) => {
   if (!emailOrTel || emailOrTel.indexOf('@') > -1 || !dialCode) return;
 
-  const iti = initIntlTelInput();
-  iti.setNumber(`${dialCode}${emailOrTel}`);
-  const iso2 = _.get(iti.getSelectedCountryData(), 'iso2');
+  const { iso2 } = getPhoneCountryData(emailOrTel, dialCode);
 
   if (iso2) {
     safeLocalStorageSetItem('DefaultCountry', iso2);
@@ -183,20 +182,13 @@ export const isTel = emailOrTel => {
   );
 };
 
-export const getEmailOrTel = (str = '') => {
-  const iti = initIntlTelInput();
-  let emailOrTel = str.indexOf(' ') >= 0 ? str.replace(/\s*/g, '') : str; //去除空格
-
-  if (str.indexOf('@') >= 0) {
-    return emailOrTel;
-  }
-
-  return emailOrTel.replace(`+${iti.getSelectedCountryData().dialCode}`, '');
+export const getEmailOrTel = (str = '', dialCode) => {
+  const value = String(str || '').replace(/\s/g, '');
+  return value.includes('@') ? value : normalizePhoneInput(value, getDefaultCountry(), dialCode).numberValue;
 };
 
-export const getDialCode = (isMobile = true) => {
-  const iti = initIntlTelInput();
-  return isMobile ? `+${iti.getSelectedCountryData().dialCode}` : '';
+export const getDialCode = (isMobile = true, value = '', dialCode) => {
+  return isMobile ? normalizePhoneInput(value, getDefaultCountry(), dialCode).code : '';
 };
 
 export const getAccountTypes = isLogin => {
@@ -258,8 +250,6 @@ export const validation = ({ isForSendCode, keys = [], type, info }) => {
   if (keys.includes('emailOrTel') || keys.includes('tel') || keys.includes('email')) {
     if (emailOrTel.replace(/\s*/g, '')) {
       //手机号或者邮箱 不为空
-      const iti = initIntlTelInput();
-      iti.setNumber(emailOrTel);
       //邮箱验证
       const isEmailRule = emailOrTel => {
         const emailReg =
@@ -273,7 +263,7 @@ export const validation = ({ isForSendCode, keys = [], type, info }) => {
 
       //手机号验证
       const isTelRule = () => {
-        if (!telIsValidNumber(emailOrTel)) {
+        if (!telIsValidNumber(emailOrTel, dialCode)) {
           warnList.push({ tipDom: 'inputAccount', warnTxt: _l('手机号格式错误') });
           isRight = false;
         }

@@ -4,7 +4,10 @@ import moment from 'moment';
 import homeAppAjax from 'src/api/homeApp';
 import sheetAjax from 'src/api/worksheet';
 import { getBoardItemKey } from 'worksheet/redux/util';
-import { handleConditionsDefault } from 'src/pages/Mobile/RecordList/QuickFilter/utils.js';
+import {
+  formatQuickFilter as formatQuickFilterForRequest,
+  handleConditionsDefault,
+} from 'src/pages/Mobile/RecordList/QuickFilter/utils.js';
 import { filterButtonBySheetSwitchPermit } from 'src/pages/worksheet/common/filterButtonBySheetSwitchPermit';
 import { formatForSave } from 'src/pages/worksheet/common/WorkSheetFilter/model';
 import { fireWhenViewLoaded as PcFireWhenViewLoaded, refreshSheet } from 'src/pages/worksheet/redux/actions/index.js';
@@ -36,7 +39,7 @@ import {
   getTimeControls,
   setDataFormat,
 } from 'src/utils/services/worksheet/calendar';
-import { formatFilterValues, formatFilterValuesToServer } from 'src/utils/services/worksheet/quickFilter';
+import { formatFilterValues } from 'src/utils/services/worksheet/quickFilter';
 import { getFlatSheetRows } from '../util';
 
 const dealBoardViewRecordCount = data => {
@@ -65,11 +68,22 @@ export function changeBoardViewState(data) {
 
 function fireWhenViewLoaded(view = {}, { controls = [] } = {}) {
   return dispatch => {
+    if (String(view.viewType) === '2' && String(view.childType) === '2') {
+      dispatch({ type: 'MOBILE_UPDATE_QUICK_FILTER', filter: [] });
+      dispatch({ type: 'WORKSHEET_UPDATE_QUICK_FILTER', filter: [] });
+      dispatch(updateQuickFilterWithDefault());
+      return;
+    }
+
     if (_.includes([1, 7, 21], view.viewType)) {
       dispatch(PcFireWhenViewLoaded(view, controls));
     }
 
-    if (!get(view, 'fastFilters')) return;
+    if (!get(view, 'fastFilters')) {
+      dispatch(updateQuickFilterWithDefault());
+      return;
+    }
+
     const newFastFilters = handleConditionsDefault(view.fastFilters || [], controls);
     const fastFiltersHasDefaultValue = some(newFastFilters, validate);
 
@@ -77,16 +91,15 @@ function fireWhenViewLoaded(view = {}, { controls = [] } = {}) {
       if (get(view, 'advancedSetting.clicksearch') !== '1') {
         dispatch(
           updateQuickFilter(
-            newFastFilters.filter(validate).map(condition => ({
-              ...condition,
-              filterType: condition.dataType === 29 ? 24 : condition.filterType || 2,
-              spliceType: condition.spliceType || 1,
-              values: formatFilterValuesToServer(
-                condition.dataType,
-                formatFilterValues(condition.dataType, condition.values),
-              ),
-              ...(condition.dataType === 36 ? { value: 1 } : {}),
-            })),
+            formatQuickFilterForRequest(
+              newFastFilters.filter(validate).map(condition => ({
+                ...condition,
+                filterType: condition.dataType === 29 ? 24 : condition.filterType || 2,
+                spliceType: condition.spliceType || 1,
+                values: formatFilterValues(condition.dataType, condition.values),
+                ...(condition.dataType === 36 ? { value: 1 } : {}),
+              })),
+            ),
             view,
             { noLoad: true },
           ),
@@ -120,12 +133,29 @@ function getGroupData({ data = [], view = {}, controls = [], groupKey, moreRows 
 export const updateBase = base => (dispatch, getState) => {
   const {
     worksheetInfo: { views, template },
+    filterControls = [],
   } = getState().mobile;
   const prevViewId = _.get(getState(), 'mobile.base.viewId');
   const viewChanged = prevViewId && base.viewId && prevViewId !== base.viewId;
   const view = _.find(views, v => v.viewId === base.viewId) || {};
-  dispatch({ type: 'WORKSHEET_UPDATE_BASE', base });
-  if ((viewChanged || _.includes([1, 7, 21], view.viewType)) && !_.isEmpty(view) && !needHideViewFilters(view)) {
+
+  // 点击切换后路由会再次同步 base，避免重复清空已初始化的筛选条件。
+  if (!_.isMatch(_.get(getState(), 'sheet.base'), base)) {
+    dispatch({ type: 'WORKSHEET_UPDATE_BASE', base });
+  }
+
+  if (_.includes([2, 5, 8, 21], view.viewType)) {
+    // 这些视图使用 sheet 筛选状态，进入时同步在其他视图修改或重置的公共筛选。
+    dispatch({ type: 'WORKSHEET_UPDATE_FILTERS', filters: { filterControls } });
+  }
+
+  if (
+    (viewChanged || _.includes([1, 7, 21], view.viewType)) &&
+    !_.isEmpty(view) &&
+    (view.viewType === 5 ||
+      (String(view.viewType) === '2' && String(view.childType) === '2') ||
+      !needHideViewFilters(view))
+  ) {
     dispatch({ type: 'MOBILE_UPDATE_FILTERS' });
     dispatch({ type: 'MOBILE_UPDATE_QUICK_FILTER', filter: [] });
     dispatch(fireWhenViewLoaded(view, { controls: template.controls }));
@@ -135,7 +165,7 @@ export const updateBase = base => (dispatch, getState) => {
 };
 
 export const loadWorksheet = noNeedGetApp => (dispatch, getState) => {
-  const { base, appDetail, filterControls = [] } = getState().mobile;
+  const { base, appDetail } = getState().mobile;
   const appId = base.type === 'single' ? base.singleAppId : base.appId;
   const { filters } = getState().sheet;
   const { appSection } = appDetail;
@@ -289,7 +319,10 @@ export const loadWorksheet = noNeedGetApp => (dispatch, getState) => {
         value: switches,
       });
       dispatch({ type: 'MOBILE_WORK_SHEET_UPDATE_LOADING', loading: false });
-      dispatch({ type: 'WORKSHEET_UPDATE_FILTERS', filters: { ...filters, filterControls } });
+      dispatch({
+        type: 'WORKSHEET_UPDATE_FILTERS',
+        filters: { ...filters, filterControls: _.get(getState(), 'mobile.filterControls', []) },
+      });
 
       dispatch(fireWhenViewLoaded(view, { controls: template.controls }));
     });
@@ -353,6 +386,27 @@ export const loadSavedFilters = worksheetId => dispatch => {
 
 const promiseRequests = {};
 
+export const getNavGroupCount = () => (_dispatch, getState) => {
+  const { base, filters, quickFilter, filterControls, sheetFiltersGroup } = getState().mobile;
+  const { appId, worksheetId, viewId } = base;
+  const { keyWords, requestParams } = filters;
+  return sheetAjax.getNavGroup(
+    getFilledRequestParams({
+      appId,
+      worksheetId,
+      viewId,
+      keyWords,
+      searchType: 1,
+      requestParams,
+      filterControls,
+      filtersGroup: sheetFiltersGroup,
+      fastFilters: formatQuickFilter(quickFilter),
+    }),
+  );
+};
+
+const isWaitingForSearch = (view, quickFilter) => view?.advancedSetting?.clicksearch === '1' && _.isEmpty(quickFilter);
+
 export const fetchSheetRows =
   (param = {}) =>
   (dispatch, getState) => {
@@ -391,6 +445,28 @@ export const fetchSheetRows =
     const defaultViewId = _.get(views[0], 'viewId');
     const showCurrentView = _.some(views, v => v.viewId === viewId);
     const isMobileSingleView = type === 'single';
+    const requestId = viewId || defaultViewId;
+    const isCalendar = String(view.viewType) === '4';
+
+    if (
+      (isCalendar || _.includes([0, 3], view.viewType) || (view.viewType === 6 && view.childType !== 1)) &&
+      isWaitingForSearch(view, quickFilter)
+    ) {
+      const request = promiseRequests[requestId];
+      promiseRequests[requestId] = undefined;
+      request?.abort?.();
+      dispatch(changeMobileSheetRows([]));
+      if (isCalendar) {
+        dispatch({ type: 'MOBILE_WAIT_FOR_CALENDAR_QUERY' });
+      } else {
+        dispatch({ type: 'CHANGE_GALLERY_VIEW_DATA', list: [] });
+      }
+
+      dispatch({ type: 'MOBILE_UPDATE_SHEET_VIEW', sheetView: { pageIndex: 1, count: 0, isMore: false } });
+      dispatch({ type: 'MOBILE_FETCH_SHEETROW_SUCCESS' });
+      dispatch(updateIsPullRefreshing(false));
+      return;
+    }
 
     if (!showCurrentView && !isMobileSingleView) {
       updateBase({ viewId: defaultViewId });
@@ -400,8 +476,6 @@ export const fetchSheetRows =
     const { keyWords, requestParams } = filters;
     // 看板
     const isKanban = view.viewType === 1;
-    // 日历
-    const isCalendar = view.viewType === 4;
 
     let pageIndex = param.pageIndex || sheetView.pageIndex || param.kanbanIndex;
     let extraParams = param;
@@ -452,7 +526,6 @@ export const fetchSheetRows =
       pageSize = maxCount;
     }
 
-    const requestId = viewId || defaultViewId;
     const promiseRequest = promiseRequests[requestId];
 
     if (promiseRequest && promiseRequest.abort && base.type !== 'single') {
@@ -655,7 +728,7 @@ export const loadGroupMore = groupKey => (dispatch, getState) => {
       const rowIds = rows.map(row => (_.isString(row) ? safeParse(row) : row).rowid).filter(Boolean);
       const btnIds = getSheetOperateButtonIds(operatesButtons);
 
-      if (!_.isEmpty(rowIds) && !_.isEmpty(btnIds)) {
+      if (!_.get(window, 'shareState.shareId') && !_.isEmpty(rowIds) && !_.isEmpty(btnIds)) {
         return sheetAjax.checkWorksheetRowsBtn({ worksheetId, rowIds, btnIds }).then(result => {
           const currentBase = getState().mobile.base;
 
@@ -700,10 +773,18 @@ export const changePageIndex = pageIndex => (dispatch, getState) => {
 };
 
 export const updateQuickFilter =
-  (filter = [], view, { noLoad } = {}) =>
+  (filter = [], targetView, { noLoad } = {}) =>
   (dispatch, getState) => {
-    const { base = {}, worksheetInfo = {} } = getState().mobile;
-    const view = _.find(worksheetInfo.views || [], item => base.viewId === item.viewId) || {};
+    const { base = {}, worksheetInfo = {}, filterControls = [], quickFilter } = getState().mobile;
+    // 初始化默认值时 mobile.base 可能仍指向上一个视图，使用明确传入的目标配置。
+    const view =
+      noLoad && _.includes([2, 5, 8], targetView?.viewType)
+        ? targetView
+        : _.find(worksheetInfo.views || [], item => base.viewId === item.viewId) || {};
+
+    if (String(view.viewType) === '2' && String(view.childType) === '2') {
+      filter = [];
+    }
 
     dispatch({
       type: 'MOBILE_UPDATE_QUICK_FILTER',
@@ -714,14 +795,38 @@ export const updateQuickFilter =
       sheetView: { pageIndex: 1 },
     });
 
+    if (_.includes([2, 5, 8], view.viewType)) {
+      const wasWaitingForMapQuery =
+        view.viewType === 8 &&
+        _.get(view, 'advancedSetting.clicksearch') === '1' &&
+        _.isEmpty(getState().sheet.quickFilter);
+      dispatch({ type: 'WORKSHEET_UPDATE_QUICK_FILTER', filter });
+      if (noLoad) return;
+      dispatch({ type: 'WORKSHEET_UPDATE_FILTERS', filters: { filterControls } });
+      // 等待查询时地图未挂载；首次查询由挂载触发请求，重置时不刷新地图。
+      if (
+        view.viewType === 8 &&
+        (wasWaitingForMapQuery || (_.get(view, 'advancedSetting.clicksearch') === '1' && _.isEmpty(filter)))
+      ) {
+        return;
+      }
+
+      dispatch(refreshSheet(view, { changeFilters: true }));
+      return;
+    }
+
     if (noLoad) return;
 
-    if (view.viewType === 4) {
+    if (String(view.viewType) === '4') {
       const { calendarView = {} } = getState().mobile;
       const { requestRange } = calendarView;
 
       if (requestRange?.viewId === base.viewId && requestRange?.worksheetId === base.worksheetId) {
         dispatch(initCalendarViewData(requestRange));
+        // 未排期数量独立于快速筛选，仅在退出等待查询状态时补取。
+        if (isWaitingForSearch(view, quickFilter) && !_.isEmpty(filter)) {
+          dispatch(getNotScheduledEventList({ onlyGetCount: true }));
+        }
       }
 
       return;
@@ -780,7 +885,7 @@ export const updateFiltersGroup = (filter, view) => dispatch => {
     type: 'MOBILE_UPDATE_SHEET_VIEW',
     sheetView: { pageIndex: 1 },
   });
-  if (view?.viewType === 4) {
+  if (String(view?.viewType) === '4') {
     // 日历视图需要按当前可视区间带 beginTime/endTime 请求，避免普通列表请求覆盖区间数据。
     dispatch(getNotScheduledEventList({ onlyGetCount: true }));
     return;
@@ -1266,6 +1371,10 @@ export const getNotScheduledEventList = ({
   return (dispatch, getState) => {
     const sheet = getState().mobile;
     const { calendarView, calenderNotScheduled, sheetFiltersGroup } = sheet;
+    const views = sheet.worksheetInfo?.views;
+    const view = _.find(views, { viewId: sheet.base.viewId }) || views?.[0];
+    if (isWaitingForSearch(view, sheet.quickFilter)) return;
+
     const { calendarData = {} } = calendarView;
     const { calendarInfo = [] } = calendarData;
     const { list = [], loading, total, requestVersion = 0 } = calenderNotScheduled;

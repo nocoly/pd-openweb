@@ -30,6 +30,7 @@ export async function handleShare({
       privateShare,
       params: {
         appId,
+        projectId: row.projectId,
         worksheetId,
         viewId,
         rowId: recordId,

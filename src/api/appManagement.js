@@ -901,7 +901,7 @@ export default {
     return mdyAPI('AppManagement', 'CopyChatBot', args, options);
   },
   /**
-   * 新增应用授权
+   * 为目标应用新增开放接口授权。
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用id
    * @param {string} args.name 名称
@@ -916,7 +916,7 @@ export default {
     return mdyAPI('AppManagement', 'AddAuthorize', args, options);
   },
   /**
-   * 获取应用授权
+   * 获取目标应用的开放接口授权列表。
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用id
    * @param {Object} options 配置参数
@@ -927,7 +927,7 @@ export default {
     return mdyAPI('AppManagement', 'GetAuthorizes', args, options);
   },
   /**
-   * 获取单个授权的工作表配置
+   * 获取指定应用授权的工作表范围配置。
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用id
    * @param {string} args.appKey 应用key
@@ -939,7 +939,7 @@ export default {
     return mdyAPI('AppManagement', 'GetAuthorizeSheet', args, options);
   },
   /**
-   * 新增授权是获取工作表配置模板
+   * 获取新增应用授权时使用的工作表配置模板。
    * @param {Object} args 请求参数
    * @param {string} args.appId AppId
    * @param {string} args.customLink 客户自定义登录链接参数值
@@ -951,7 +951,7 @@ export default {
     return mdyAPI('AppManagement', 'GetAuthorizeSheetTemple', args, options);
   },
   /**
-   * 编辑应用授权类型
+   * 编辑、启停或删除目标应用授权。
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用id
    * @param {string} args.appKey 应用key
@@ -968,7 +968,7 @@ export default {
     return mdyAPI('AppManagement', 'EditAuthorizeStatus', args, options);
   },
   /**
-   * 删除应用授权类型
+   * 删除目标应用的指定授权。
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用id
    * @param {string} args.appKey 应用key
@@ -980,7 +980,7 @@ export default {
     return mdyAPI('AppManagement', 'DeleteAuthorizeStatus', args, options);
   },
   /**
-   * 编辑备注
+   * 修改目标应用授权的备注。
    * @param {Object} args 请求参数
    * @param {string} args.appId
    * @param {string} args.appKey
@@ -1250,7 +1250,6 @@ export default {
    * @param {Object} args 请求参数
    * @param {string} args.sourceId 分享来源id （页面id，图标id等）
    * @param {} args.sourceType
-   * @param {string} args.appId 应用id
    * @param {string} args.worksheetId 表id
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
@@ -1263,7 +1262,6 @@ export default {
    * 修改应用实体分享信息
    * @param {Object} args 请求参数
    * @param {string} args.sourceId 分享来源id （页面id，图标id等）
-   * @param {string} args.appId 应用id
    * @param {integer} args.sourceType 分享类型  21 =自定义页面，31 = 图表，70 = 对话机器人，71 = 对话机器人对话历史
    * @param {integer} args.status 状态  0 = 关闭，1 =启用
    * @param {string} args.password 密码
@@ -1321,12 +1319,25 @@ export default {
    * @param {string} args.startTime 开始时间
    * @param {string} args.endTime 结束时间
    * @param {} args.orderType
+   * @param {} args.expireStatus
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}
    **/
   pageGetBackupRestoreOperationLog: function (args, options = {}) {
     return mdyAPI('AppManagement', 'PageGetBackupRestoreOperationLog', args, options);
+  },
+  /**
+   * 一键清空应用下全部已过期的备份文件（软删并逐文件写删除日志），过期与否由后端按组织备份有效天数判定
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 组织 Id
+   * @param {string} args.appId 应用 Id
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  deleteExpiredBackupFiles: function (args, options = {}) {
+    return mdyAPI('AppManagement', 'DeleteExpiredBackupFiles', args, options);
   },
   /**
    * 获取应用数量信息
@@ -1430,13 +1441,15 @@ export default {
     return mdyAPI('AppManagement', 'CheckRestoreFile', args, options);
   },
   /**
-   * 获取tar文件上传状态
-   * @param {Object} args 请求参数
-   * @param {string} args.id 任务id
-   * @param {Object} options 配置参数
-   * @param {Boolean} options.silent 是否禁止错误弹层
-   * @returns {Promise<Boolean, ErrorModel>}
-   **/
+  * 获取tar文件上传状态
+  * @param {Object} args 请求参数
+  * @param {string} args.id 任务id
+  * @param {string} args.appId 应用id。前端一直有传，此前模型未接收，导致 [AppManager] 只能退回从请求参数里取 appId 做鉴权；
+补上后鉴权目标与 action 绑定值同源（漏扫 WEB-01.2）。
+  * @param {Object} options 配置参数
+  * @param {Boolean} options.silent 是否禁止错误弹层
+  * @returns {Promise<Boolean, ErrorModel>}
+  **/
   getTarTaskInfo: function (args, options = {}) {
     return mdyAPI('AppManagement', 'GetTarTaskInfo', args, options);
   },
@@ -1561,7 +1574,7 @@ export default {
    * @param {string} args.endDateTime 结束时间
    * @param {boolean} args.confirmExport 是否确认导出(超量的情况下传)
    * @param {boolean} args.isSingle 是否是单个应用
-   * @param {integer} args.souceType 操作来源类型（0 = 全部，1 = 界面操作，2 = OAuth 应用，3 = 个人访问令牌，4 = 应用密钥）
+   * @param {integer} args.souceType 操作来源类型（0 = 全部，1 = 界面操作，2 = OAuth 应用，3 = 个人访问令牌，4 = 应用密钥，5 = HAP-Cli，6 = 工作流）
    * @param {array} args.sourceIds 操作来源ids
    * @param {string} args.ip IP 地址（前端输入的文本，模糊匹配）
    * @param {Object} options 配置参数
@@ -1589,7 +1602,7 @@ export default {
    * @param {string} args.endDateTime 结束时间
    * @param {boolean} args.confirmExport 是否确认导出(超量的情况下传)
    * @param {boolean} args.isSingle 是否是单个应用
-   * @param {integer} args.souceType 操作来源类型（0 = 全部，1 = 界面操作，2 = OAuth 应用，3 = 个人访问令牌，4 = 应用密钥）
+   * @param {integer} args.souceType 操作来源类型（0 = 全部，1 = 界面操作，2 = OAuth 应用，3 = 个人访问令牌，4 = 应用密钥，5 = HAP-Cli，6 = 工作流）
    * @param {array} args.sourceIds 操作来源ids
    * @param {string} args.ip IP 地址（前端输入的文本，模糊匹配）
    * @param {string} args.archivedId 归档id
@@ -1946,6 +1959,7 @@ export default {
    * @param {Object} args 请求参数
    * @param {string} args.appId 应用id
    * @param {string} args.projectId 应用id
+   * @param {string} args.worksheetId 应用id
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}
@@ -1980,10 +1994,23 @@ export default {
     return mdyAPI('AppManagement', 'DeleteAppLang', args, options);
   },
   /**
+   * 按应用和节点类型批量获取当前登录用户语言的翻译。
+   * @param {Object} args 请求参数
+   * @param {array} args.appIds 应用 Id 列表，至少指定一个应用
+   * @param {array} args.types 翻译节点类型列表，至少指定一种类型
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  getAppLangDetails: function (args, options = {}) {
+    return mdyAPI('AppManagement', 'GetAppLangDetails', args, options);
+  },
+  /**
    * 获取应用语言详情
    * @param {Object} args 请求参数
    * @param {string} args.appId
    * @param {string} args.appLangId
+   * @param {string} args.worksheetId
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}
@@ -1996,6 +2023,7 @@ export default {
    * @param {Object} args 请求参数
    * @param {string} args.appId
    * @param {string} args.appLangId
+   * @param {string} args.worksheetId
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}

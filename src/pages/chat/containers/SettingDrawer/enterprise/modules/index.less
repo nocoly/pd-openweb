@@ -128,10 +128,17 @@
       .extendRight {
         flex: 1;
         min-width: 0;
+        display: grid;
+        grid-template-columns: minmax(48px, max-content) minmax(0, 1fr);
+        gap: 8px 12px;
+        > div:not(.extendRightLabel) {
+          min-width: 0;
+          overflow-wrap: anywhere;
+        }
         .extendRightLabel {
           color: var(--color-text-secondary);
-          width: 76px;
           text-align: left;
+          white-space: nowrap;
         }
       }
     }

@@ -4,26 +4,36 @@
   .statisticsSection {
     min-width: 0;
 
-    > h2 {
-      margin: 0 0 18px;
+    > h2,
+    > .statisticsOverviewHeader h2 {
+      margin: 0;
       font-size: 17px;
       line-height: 24px;
       font-weight: bold;
     }
+
+    > h2 {
+      margin-bottom: 18px;
+    }
+  }
+
+  .statisticsOverviewHeader {
+    margin-bottom: 18px;
   }
 
   .statisticsCards {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px;
   }
 
   .statisticsCard {
-    height: 128px;
+    height: 140px;
     box-sizing: border-box;
     border: 1px solid var(--color-border-primary);
     border-radius: 4px;
     background-color: var(--color-background-primary);
+    white-space: nowrap;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -35,6 +45,16 @@
     line-height: 20px;
   }
 
+  .statisticsBalanceValues {
+    line-height: 22px;
+  }
+
+  /* 星号字形偏上，单独调整掩码的视觉位置。 */
+  .statisticsMaskedValue {
+    position: relative;
+    inset-block-start: 0.2em;
+  }
+
   .statisticsCardValue {
     margin-top: 16px;
     line-height: 26px;
@@ -42,6 +62,10 @@
     > span:first-child {
       font-size: 22px;
       font-weight: 400;
+    }
+
+    .statisticsMaskedValue {
+      inset-block-start: 0.34em;
     }
   }
 
@@ -78,7 +102,6 @@
     font-size: 14px;
     line-height: 20px;
     margin-bottom: 12px;
-    padding-right: 36px;
 
     .textSecondary {
       font-size: 13px;
@@ -109,9 +132,8 @@
   }
 
   .billingChartDownload {
-    position: absolute;
-    top: 16px;
-    right: 16px;
+    margin-inline-start: auto;
+    flex-shrink: 0;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.15s;
@@ -198,6 +220,7 @@
 @media (max-width: 1200px) {
   .billingStatistics {
     .statisticsCards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
     }
 

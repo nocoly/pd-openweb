@@ -3,7 +3,7 @@ import { func, number, string } from 'prop-types';
 import styled from 'styled-components';
 import { SvgIcon } from 'ming-ui';
 import { Modal, Radio } from 'ming-ui/antd-components';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import OrgNameMultipleLanguages from 'src/pages/Admin/components/OrgNameMultipleLanguages.jsx';
 
 const RadioGroupComp = styled(Radio.Group)`
@@ -35,6 +35,7 @@ const IconInputCon = styled.div`
 `;
 
 function IconInput(props) {
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const { projectId, icon, name, setIcon, setName, groupType, editingGroupId, type, actions, projectGroupsLang } =
     props;
   const inputRef = useRef();
@@ -47,6 +48,7 @@ function IconInput(props) {
 
   return (
     <IconInputCon>
+      {dialogSelectIconHolder}
       <input
         ref={inputRef}
         type="text"
@@ -74,7 +76,7 @@ function IconInput(props) {
       )}
       <span
         onClick={() => {
-          dialogSelectIcon({
+          openDialogSelectIcon({
             hideColor: true,
             hideInput: true,
             projectId,

@@ -70,7 +70,6 @@ const DateWidgets = props => {
     compProps = {},
     formItemId,
     appId,
-    isFormDetail,
     createEventHandler = () => {},
   } = props;
   const {
@@ -202,7 +201,7 @@ const DateWidgets = props => {
       $height={height}
       $valueStyle={valueStyle}
       ref={pickerRef}
-      className={cx('dateFormPicker classtabfocus', compClassName, { controlDisabled: disabled })}
+      className={cx('classtabfocus', compClassName, { controlDisabled: disabled })}
       data-instance-id={formItemId}
       disabled={disabled}
       value={pickerValue}
@@ -213,7 +212,7 @@ const DateWidgets = props => {
       open={open}
       placeholder={props.hint || showformat}
       locale={advancedSetting.showformat?.includes('#EN#') ? en_US : undefined}
-      variant={isFormDetail ? 'filled' : 'outlined'}
+      variant="outlined"
       allowClear={!disabled && !hideIcon}
       suffixIcon={mergedSuffixIcon}
       hideDisabledOptions
@@ -376,7 +375,7 @@ const DateWidgets = props => {
         readOnly
         tabIndex={-1}
         value={timeZoneText}
-        variant={isCell ? 'borderless' : isFormDetail ? 'filled' : 'outlined'}
+        variant={isCell ? 'borderless' : 'outlined'}
       />
     </Space.Compact>
   );
@@ -400,7 +399,6 @@ DateWidgets.propTypes = {
   compProps: PropTypes.object,
   formItemId: PropTypes.string,
   appId: PropTypes.string,
-  isFormDetail: PropTypes.bool,
   showTime: PropTypes.bool,
   createEventHandler: PropTypes.func,
 };

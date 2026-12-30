@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Input } from 'antd-mobile';
 import moment from 'moment';
 import styled from 'styled-components';
-import MobileDatePicker from 'src/ming-ui/components/MobileDatePicker';
+import { DatePicker } from 'ming-ui/antd-mobile-components';
 
 const InputCon = styled(Input)`
   width: 100%;
@@ -32,15 +32,15 @@ export default props => {
             <InputCon readOnly className="centerAlign" value={startDate || ''} placeholder={_l('开始日期')} />
           </InputTrigger>
           {startDateVisible && (
-            <MobileDatePicker
-              customHeader={_l('开始日期')}
-              showType="date"
-              precision="date"
-              isOpen={startDateVisible}
+            <DatePicker
+              mode="date"
+              title={_l('开始日期')}
+              precision="day"
+              visible={startDateVisible}
               value={startDate}
               onClose={() => setStartDateVisible(false)}
-              onCancel={() => onChange({ startDate: '' })}
-              onSelect={date => {
+              onClear={() => onChange({ startDate: '' })}
+              onConfirm={date => {
                 const value = moment(date).format('YYYY-MM-DD');
                 onChange({ startDate: value, endDate: '' });
                 setStartDateVisible(false);
@@ -55,15 +55,15 @@ export default props => {
             <InputCon readOnly className="centerAlign" value={endDate || ''} placeholder={_l('结束日期')} />
           </InputTrigger>
           {endDateVisible && (
-            <MobileDatePicker
-              customHeader={_l('结束日期')}
-              showType="date"
-              precision="date"
-              isOpen={endDateVisible}
+            <DatePicker
+              mode="date"
+              title={_l('结束日期')}
+              precision="day"
+              visible={endDateVisible}
               value={endDate}
               onClose={() => setEndDateVisible(false)}
-              onCancel={() => onChange({ endDate: '' })}
-              onSelect={date => {
+              onClear={() => onChange({ endDate: '' })}
+              onConfirm={date => {
                 const value = moment(date).format('YYYY-MM-DD');
                 onChange({ startDate, endDate: value });
                 setEndDateVisible(false);

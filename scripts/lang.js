@@ -130,45 +130,124 @@ function getTranslationPath(lang) {
   return path.join(ROOT_PATH, 'locale', lang.key.replace('-', '_'), 'mdTranslation');
 }
 
-// 生成新增的 po 文件
-function buildNewPo() {
-  const langKeys = getLangKeys();
-  const langPackage = getLangPackage();
-  let cnContent = '';
-  let otherContent = '';
+// 先写入临时目录，所有文件准备好后再替换，替换失败时恢复已写入的语种。
+function writeLanguageFiles(files) {
+  if (!files.length) return;
 
-  langKeys.forEach(key => {
-    const isExist = langPackage['zh-Hans'][key];
+  const tempDir = path.join(ROOT_PATH, 'locale', '.lang-sync');
+  fs.mkdirSync(tempDir);
+  const staged = [];
 
-    if (!isExist) {
-      const escapedKey = escapeSymbol(key);
-      cnContent += `#: Disabled references:1\nmsgid "${escapedKey}"\nmsgstr "${escapedKey.replace(/%\d{5}$/, '')}"\n\n`;
-      otherContent += `#: Disabled references:1\nmsgid "${escapedKey}"\nmsgstr ""\n\n`;
+  try {
+    for (const { filePath, content } of files) {
+      const tempPath = path.join(tempDir, path.basename(path.dirname(filePath)));
+      const backup = fs.existsSync(filePath) ? tempPath + '.bak' : null;
+      fs.writeFileSync(tempPath, content);
+      if (backup) fs.copyFileSync(filePath, backup);
+      staged.push({ filePath, tempPath, backup });
     }
-  });
 
-  if (!cnContent && !otherContent) {
-    print.info('没有新增语言 key');
-    return;
+    for (const { filePath, tempPath } of staged) {
+      fs.renameSync(tempPath, filePath);
+    }
+  } catch (err) {
+    for (const { filePath, tempPath, backup } of staged) {
+      if (fs.existsSync(tempPath)) continue;
+      if (backup) fs.renameSync(backup, filePath);
+      else fs.unlinkSync(filePath);
+    }
+
+    throw err;
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+// 只解析 CDN 返回的 JSON 字典，校验成功后保留原始 JS 文件内容。
+async function downloadLanguage(lang, version) {
+  const url = `https://alifile.mingdaocloud.com/lang/HAP/${lang}/mdTranslation.js?${version}`;
+  const response = await fetch(url, {
+    headers: { Referer: 'https://www.mingdao.com/' },
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new Error(`${lang} 语言包下载失败，HTTP ${response.status}`);
+
+  const content = await response.text();
+  const match = content.match(/^\s*var\s+translations\s*=\s*(\{[\s\S]*\})\s*;?\s*$/);
+  if (!match) throw new Error(`${lang} 语言包格式错误`);
+
+  const translations = JSON.parse(match[1]);
+  const keys = Object.keys(translations);
+
+  if (!keys.length || keys.some(key => !key || typeof translations[key] !== 'string')) {
+    throw new Error(`${lang} 语言包词条无效`);
   }
 
-  langs.forEach(item => {
-    const filePath = getPoPath(item);
-    const poText = fs.readFileSync(filePath);
+  return { lang, filePath: getTranslationPath({ key: lang }) + '.js', content, keys };
+}
 
-    if (!poText) return;
+// 印尼语和越南语目前只有 JS 资源，随线上包一起下载。
+async function pullLanguages() {
+  const directories = new Set([...langs.map(item => item.key.replace('-', '_')), 'id', 'vn']);
+  const version = Date.now();
+  const files = await Promise.all(Array.from(directories, lang => downloadLanguage(lang, version)));
+  const expected = new Set(files[0].keys);
 
-    try {
-      fs.writeFileSync(
-        filePath,
-        poText.toString().trim() + '\n\n' + (item.key === 'zh-Hans' ? cnContent : otherContent),
-      );
-
-      print.success(`${item.key} mdTranslation po 构建成功`);
-    } catch (err) {
-      print.danger(`${item.key} mdTranslation po 构建失败: ${err.message}`);
+  for (const { lang, keys } of files) {
+    if (keys.length !== expected.size || keys.some(key => !expected.has(key))) {
+      throw new Error(`${lang} 与 ${files[0].lang} 的线上词条不一致`);
     }
-  });
+  }
+
+  writeLanguageFiles(files);
+  print.success(`已下载 ${files.length} 个语种，每个语种 ${expected.size} 个词条`);
+}
+
+// 按各语种本地 JS 更新 PO，保留仅在 PO 中存在的词条。
+function buildNewPo() {
+  const langPackage = getLangPackage();
+  const files = [];
+
+  for (const lang of langs) {
+    const filePath = getPoPath(lang);
+    const original = fs.readFileSync(filePath, 'utf8');
+    const po = gettextParser.po.parse(original);
+    const entries = po.translations[''];
+    let added = 0;
+    let updated = 0;
+
+    for (const [key, value] of Object.entries(langPackage[lang.key])) {
+      if (!Object.hasOwn(entries, key)) {
+        entries[key] = { msgid: key, msgstr: [value], comments: { reference: 'Disabled references:1' } };
+        added++;
+      } else if (entries[key].msgstr[0] !== value) {
+        entries[key].msgstr[0] = value;
+        updated++;
+      }
+    }
+
+    print.info(`${lang.key} 新增 ${added} 个词条，更新 ${updated} 个译文`);
+    if (!added && !updated) continue;
+
+    // 现有文件头的多行元数据需要原样保留，避免编译后丢失字符集声明。
+    const eol = original.includes('\r\n') ? '\r\n' : '\n';
+    const headerEnd = original.indexOf(eol + eol);
+    const compiled = gettextParser.po.compile(po, { foldLength: 0, eol }).toString();
+    const content =
+      entries[''] && headerEnd >= 0
+        ? original.slice(0, headerEnd) + compiled.slice(compiled.indexOf(eol + eol))
+        : compiled;
+    const result = poToTranslationMap(Buffer.from(content));
+
+    if (Object.keys(entries).some(key => key && result[key] !== entries[key].msgstr[0])) {
+      throw new Error(`${lang.key} PO 词条校验失败`);
+    }
+
+    files.push({ filePath, content });
+  }
+
+  writeLanguageFiles(files);
+  print.success(`已同步 ${files.length} 个 PO 文件`);
 }
 
 // po 文件转 js 文件，供 _l('xxxx') 使用
@@ -291,9 +370,10 @@ async function pushLangKey() {
 }
 
 const commandMap = {
+  pull: pullLanguages,
   'sync-po': buildNewPo,
   'build-js': buildPoToJs,
-  'clean-po': clearPoLangKey,
+  'rebuild-po': clearPoLangKey,
   'push-key': pushLangKey,
 };
 

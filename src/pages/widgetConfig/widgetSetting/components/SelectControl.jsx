@@ -40,6 +40,7 @@ export default function SelectControl({ className, list, searchable = true, onCl
           <ul className="fieldList">
             {controls.map(item => (
               <li
+                key={item.controlId}
                 onClick={() => {
                   onClick(item);
                 }}

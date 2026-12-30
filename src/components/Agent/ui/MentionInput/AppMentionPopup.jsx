@@ -19,6 +19,33 @@ const Popup = styled.div`
     0 2px 4px rgba(0, 0, 0, 0.06);
   padding: 3px;
   overflow: hidden;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+
+  &.compact {
+    border-radius: 6px;
+    .mentionAppItem {
+      height: 32px;
+      gap: 8px;
+      border-radius: 4px;
+      .appIcon {
+        width: 22px;
+        height: 22px;
+        border-radius: 4px;
+      }
+      .appIcon.appItemIcon {
+        background: transparent;
+        color: var(--color-text-tertiary);
+      }
+      .appName {
+        font-size: 13px;
+      }
+    }
+    .mentionSection,
+    .mentionItemType {
+      font-size: 11px;
+    }
+  }
 
   .mentionAppItem {
     display: flex;
@@ -68,18 +95,31 @@ const Popup = styled.div`
     color: var(--color-text-tertiary);
     font-size: 13px;
   }
+
+  .mentionSection,
+  .mentionItemType {
+    font-size: 12px;
+  }
+
+  .mentionItemType {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 `;
 
 export default function AppMentionPopup({
   rect,
   apps,
   loading,
+  enableAppMention,
   activeIndex,
   isMobile,
+  compact = false,
   onHover,
   onSelect,
   onClose,
   onSearch,
+  query,
 }) {
   const scrollRef = useRef(null);
 
@@ -106,7 +146,15 @@ export default function AppMentionPopup({
 
   if (isMobile) {
     return (
-      <MobileMentionPopup apps={apps} loading={loading} onSearch={onSearch} onSelect={onSelect} onClose={onClose} />
+      <MobileMentionPopup
+        apps={apps}
+        loading={loading}
+        enableAppMention={enableAppMention}
+        initialQuery={query}
+        onSearch={onSearch}
+        onSelect={onSelect}
+        onClose={onClose}
+      />
     );
   }
 
@@ -122,10 +170,12 @@ export default function AppMentionPopup({
   const placement = openUp ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP };
 
   // 浮层 portal 到 body，规避祖先 transform/overflow 对 fixed 定位的影响
+  const hasAppItems = apps.some(app => app.appId);
   return createPortal(
     <Popup
+      className={cx({ compact })}
       style={{
-        left: rect.left,
+        left: `clamp(8px, ${rect.left}px, calc(100vw - 348px))`,
         width: 340,
         ...placement,
       }}
@@ -138,27 +188,66 @@ export default function AppMentionPopup({
             <LoadDiv size={24} />
           </div>
         ) : apps.length ? (
-          apps.map((app, index) => (
-            <div
-              key={app.id}
-              className={cx('mentionAppItem', { active: index === activeIndex })}
-              onMouseEnter={() => onHover(index)}
-              onClick={() => onSelect(app)}
-            >
-              <div className="appIcon" style={{ background: app.iconColor || 'var(--color-mingo)' }}>
-                {app.iconUrl ? (
-                  <SvgIcon url={app.iconUrl} fill="#fff" size={18} />
-                ) : (
-                  <Icon icon="dashboard" style={{ fontSize: 16, color: '#fff' }} />
+          apps.map((app, index) => {
+            const isCompute = app.type === 'compute';
+            const previous = apps[index - 1];
+            const section = isCompute
+              ? previous?.type !== 'compute' && _l('Compute')
+              : hasAppItems &&
+                (!previous || !!app.appId !== !!previous.appId) &&
+                (app.appId ? _l('应用项') : _l('其他应用'));
+
+            return (
+              <React.Fragment key={`${app.type || 'app'}:${app.id}`}>
+                {section && (
+                  <div className="mentionSection textTertiary" style={{ padding: '8px' }}>
+                    {section}
+                  </div>
                 )}
-              </div>
-              <div className="appName" title={app.name}>
-                {app.name}
-              </div>
-            </div>
-          ))
+                <div
+                  className={cx('mentionAppItem', { active: index === activeIndex })}
+                  onMouseEnter={() => onHover(index)}
+                  onClick={() => onSelect(app)}
+                >
+                  <div
+                    className={cx('appIcon', { appItemIcon: compact && app.appId })}
+                    style={
+                      isCompute || (compact && app.appId)
+                        ? undefined
+                        : { background: app.iconColor || 'var(--color-mingo)' }
+                    }
+                  >
+                    {isCompute ? (
+                      <Icon icon="Compute" style={{ fontSize: 16, color: 'var(--color-primary)' }} />
+                    ) : app.iconUrl ? (
+                      <SvgIcon
+                        url={app.iconUrl}
+                        fill={compact && app.appId ? 'var(--color-text-tertiary)' : 'var(--color-white)'}
+                        size={compact ? 16 : 18}
+                      />
+                    ) : (
+                      <Icon
+                        icon={
+                          app.type === 'worksheet' ? 'worksheet' : app.type === 'chatbot' ? 'auto_awesome' : 'dashboard'
+                        }
+                        style={{
+                          fontSize: 16,
+                          color: compact && app.appId ? 'var(--color-text-tertiary)' : 'var(--color-white)',
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div className="appName" title={app.name}>
+                    {app.name}
+                  </div>
+                  {app.type === 'custom_page' && <span className="mentionItemType textTertiary">{_l('页面')}</span>}
+                  {app.type === 'chatbot' && <span className="mentionItemType textTertiary">{_l('对话机器人')}</span>}
+                </div>
+              </React.Fragment>
+            );
+          })
         ) : (
-          <div className="mentionEmpty">{_l('没有找到应用')}</div>
+          <div className="mentionEmpty">{query ? _l('没有搜索结果') : _l('没有找到应用')}</div>
         )}
       </ScrollView>
     </Popup>,

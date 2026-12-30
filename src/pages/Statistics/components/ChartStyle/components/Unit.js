@@ -1,4 +1,5 @@
 import React, { Component, Fragment } from 'react';
+import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { Checkbox, Input, InputNumber, Radio, Segmented, Select, Space, Tooltip } from 'ming-ui/antd-components';
@@ -199,7 +200,7 @@ class Unit extends Component {
             </div>
           </Fragment>
         )}
-        <div className="mBottom15">
+        <div>
           <div className="mBottom8">{_l('单位')}</div>
           <div className="valignWrapper">
             <Space.Compact>
@@ -236,7 +237,7 @@ class Unit extends Component {
           </div>
         </div>
         {isPivotTable && (
-          <div className="mBottom15">
+          <div className="mTop15">
             <div className="flexRow valignWrapper mTop10">
               <Checkbox
                 className="flexRow"
@@ -280,7 +281,7 @@ class Unit extends Component {
                     </Radio>
                   </Radio.Group>
                 </div>
-                <div className="mTop15 mBottom15">
+                <div className="mTop15">
                   <div className="mBottom8">{_l('保留小数')}</div>
                   <InputNumber
                     className="w100"
@@ -372,9 +373,9 @@ export default function unitPanelGenerator(props) {
           <Fragment>
             {yaxisList
               .filter(data => data.normType !== 7)
-              .map(item => (
-                <Fragment>
-                  <div className="mBottom12 Bold textSecondary">{item.controlName}</div>
+              .map((item, index) => (
+                <Fragment key={item.controlId}>
+                  <div className={cx('mBottom12 Bold textSecondary', { mTop15: index > 0 })}>{item.controlName}</div>
                   <Unit
                     currentReport={currentReport}
                     data={item}
@@ -426,7 +427,9 @@ export default function unitPanelGenerator(props) {
             )}
             {firstRightYaxis && (
               <Fragment>
-                <div className="mBottom12 Bold textSecondary">{isDualAxes ? _l('辅助Y轴') : _l('数值(2)')}</div>
+                <div className={cx('mBottom12 Bold textSecondary', { mTop15: !!firstYaxis })}>
+                  {isDualAxes ? _l('辅助Y轴') : _l('数值(2)')}
+                </div>
                 <Unit
                   changeAllYaxis={true}
                   data={firstRightYaxis}
@@ -454,12 +457,13 @@ export default function unitPanelGenerator(props) {
               reportTypes.LineChart,
               reportTypes.DualAxes,
               reportTypes.BidirectionalBarChart,
+              reportTypes.WaterfallChart,
               reportTypes.PieChart,
               reportTypes.RadarChart,
               reportTypes.FunnelChart,
               reportTypes.ScatterChart,
             ].includes(reportType) && (
-              <div className="mBottom15 mTop5">
+              <div className={cx({ mTop15: firstYaxis || firstRightYaxis, mTop5: !firstYaxis && !firstRightYaxis })}>
                 <div className="mBottom8">{_l('卡片内容')}</div>
                 <Segmented
                   block

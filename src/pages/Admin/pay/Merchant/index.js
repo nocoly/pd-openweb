@@ -35,7 +35,11 @@ export default class Merchant extends Component {
 
     return (
       <div className="orgManagementWrap">
-        <AdminTitle prefix={_l('支付与开票 - 商户')} />
+        <AdminTitle
+          prefix={
+            window.platformENV.isOverseas && !window.platformENV.isLocal ? _l('支付 - 商户') : _l('支付与开票 - 商户')
+          }
+        />
         {showHeader && (
           <div className="orgManagementHeader">
             <div className="tabBox">

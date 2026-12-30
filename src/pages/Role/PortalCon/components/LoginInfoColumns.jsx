@@ -1,6 +1,8 @@
 import React from 'react';
 import _ from 'lodash';
-import { Avatar, UserHead } from 'ming-ui';
+import { UserHead } from 'ming-ui';
+import { Avatar } from 'ming-ui/antd-components';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import {
   getAccountName,
   getLoginAccount,
@@ -40,7 +42,7 @@ function AccountCell({ account = {}, fallback, projectId, appId }) {
   );
 }
 
-function getLoginColumns(appId) {
+function getLoginColumns(appId, projectId) {
   return [
     {
       id: 'accountId',
@@ -87,13 +89,13 @@ function getLoginColumns(appId) {
       name: _l('登录时间'),
       width: 170,
       render: (control, data = {}) => {
-        return data.date;
+        return formatProjectDate(data.date, projectId, 'HH:mm:ss');
       },
     },
   ];
 }
 
-function getManageColumns(appId) {
+function getManageColumns(appId, projectId) {
   return [
     {
       id: 'operator',
@@ -152,12 +154,12 @@ function getManageColumns(appId) {
       name: _l('操作时间'),
       width: 170,
       render: (control, data = {}) => {
-        return data.date;
+        return formatProjectDate(data.date, projectId, 'HH:mm:ss');
       },
     },
   ];
 }
 
-export function getLogColumns({ activeTab, appId }) {
-  return activeTab === LOG_TABS.MANAGE ? getManageColumns(appId) : getLoginColumns(appId);
+export function getLogColumns({ activeTab, appId, projectId }) {
+  return activeTab === LOG_TABS.MANAGE ? getManageColumns(appId, projectId) : getLoginColumns(appId, projectId);
 }

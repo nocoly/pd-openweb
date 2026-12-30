@@ -3,7 +3,7 @@ import { useSetState } from 'react-use';
 import cx from 'classnames';
 import styled from 'styled-components';
 import { Modal } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import externalPortalAjax from 'src/api/externalPortal';
 import { ActionResult } from 'src/pages/AuthService/config';
 import { setAutoLoginKey } from 'src/pages/AuthService/portalAccount/util';
@@ -102,6 +102,7 @@ const isPasswordRule = str => {
 };
 
 export default function TelDialog(props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const { setShow, show, classNames, appId, account, onOk } = props;
   const [code, setCode] = useState('');
   const [{ verifyCodeText, verifyCodeLoading, sending, psd }, setState] = useSetState({
@@ -265,7 +266,7 @@ export default function TelDialog(props) {
         .catch(() => this.setState({ verifyCodeLoading: false }));
     };
 
-    new captcha(callback);
+    openCaptcha({ callback });
   };
 
   const changePwd = (resRet = {}) => {
@@ -315,7 +316,7 @@ export default function TelDialog(props) {
       );
     };
 
-    new captcha(callback);
+    openCaptcha({ callback });
   };
 
   return (
@@ -393,6 +394,7 @@ export default function TelDialog(props) {
           </div>
         </AccountWrap>
       </AccountDialogWrap>
+      {captchaHolder}
     </Modal>
   );
 }

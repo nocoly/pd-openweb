@@ -4,7 +4,7 @@ import { Icon } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import { isNumberControl } from 'statistics/common/controlUtils';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
-import { normTypes } from '../../../enum';
+import { getNormTypes } from '../../../enum';
 import WithoutFidldItem from './WithoutFidldItem';
 
 export default class ValueAxis extends Component {
@@ -27,6 +27,7 @@ export default class ValueAxis extends Component {
   };
   getMenuItems() {
     const { valueAxis } = this.props;
+    const normTypes = getNormTypes();
     const normTypeOptions = isNumberControl(valueAxis.controlType, false)
       ? normTypes.filter(n => ![5, 6].includes(n.value))
       : [
@@ -61,6 +62,7 @@ export default class ValueAxis extends Component {
   }
   renderAxis() {
     const { valueAxis, allControls, axisControls } = this.props;
+    const normTypes = getNormTypes();
     const tip = valueAxis.rename && valueAxis.rename !== valueAxis.controlName ? valueAxis.controlName : null;
     const isNumber = isNumberControl(valueAxis.controlType, false);
     const axis = _.find(axisControls, { controlId: valueAxis.controlId });

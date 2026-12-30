@@ -1,9 +1,9 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { Icon, LoadDiv, MobileSearch } from 'ming-ui';
+import { Icon, LoadDiv } from 'ming-ui';
 import { Radio } from 'ming-ui/antd-components';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
 import '../less/MobileCityPicker.less';
 
 const particularlyCity = ['110000', '120000', '310000', '500000', '810000', '820000'];
@@ -18,6 +18,7 @@ export const getConfirmDisable = ({ select = [], mustLast, level = 3 }) => {
 export default class MobileCityPicker extends Component {
   static propTypes = {
     disabled: PropTypes.bool,
+    showTitle: PropTypes.bool,
     placeholder: PropTypes.string,
     defaultValue: PropTypes.any,
     level: PropTypes.number,
@@ -114,7 +115,7 @@ export default class MobileCityPicker extends Component {
   }
 
   renderSearch() {
-    return <MobileSearch onSearch={keywords => this.handleSearch(keywords)} />;
+    return <SearchBar onSearch={keywords => this.handleSearch(keywords)} />;
   }
 
   render() {
@@ -143,7 +144,7 @@ export default class MobileCityPicker extends Component {
         <PopupWrapper
           bodyClassName="heightPopupBody40"
           visible={visible}
-          title={_l('选择地区')}
+          title={this.props.showTitle === false ? '' : _l('选择地区')}
           confirmDisable={getConfirmDisable({ select, mustLast, level, indexLevel })}
           clearDisable={!defaultValue}
           onClose={this.handleClose}
@@ -173,27 +174,11 @@ export default class MobileCityPicker extends Component {
                         >
                           <div className="popupListItemContentBox">
                             {showConfirmBtn ? (
-                              <Radio
-                                checked={(last || {}).id === item.id}
-                                style={{
-                                  color:
-                                    (last || {}).id === item.id ? 'var(--color-primary)' : 'var(--color-text-title)',
-                                }}
-                              >
+                              <Radio checked={(last || {}).id === item.id}>
                                 {!_.isArray(data[0]) ? item.path : item.name}
                               </Radio>
                             ) : (
-                              <div
-                                className="popupListItemContent"
-                                style={{
-                                  color:
-                                    select.length && select[select.length - 1].id === item.id
-                                      ? 'var(--color-primary)'
-                                      : 'var(--color-text-title)',
-                                }}
-                              >
-                                {!_.isArray(data[0]) ? item.path : item.name}
-                              </div>
+                              <div className="popupListItemContent">{!_.isArray(data[0]) ? item.path : item.name}</div>
                             )}
                             {!item.last &&
                               level > indexLevel &&

@@ -20,7 +20,7 @@ export default class DropDownItem extends Component {
     };
   }
   render() {
-    const { className, listWidth, dropDownData, onChange } = this.props;
+    const { className, listWidth, dropDownData, onChange, disabled } = this.props;
     const { value } = this.state;
     const selectedItem = dropDownData.find(item => item.value === value);
 
@@ -29,6 +29,7 @@ export default class DropDownItem extends Component {
         className={className}
         style={SELECT_STYLE}
         allowClear
+        disabled={disabled}
         value={value || undefined}
         options={dropDownData}
         fieldNames={SELECT_FIELD_NAMES}

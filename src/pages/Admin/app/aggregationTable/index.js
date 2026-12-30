@@ -1,13 +1,13 @@
 import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
 import { Select, Switch, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import projectAjax from 'src/api/project';
 import syncTaskApi from 'src/pages/integration/api/syncTask.js';
-import { buriedUpgradeVersionDialog, upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog, useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import TableEmpty from 'src/pages/Admin/common/TableEmpty';
 import { TASK_STATUS_TYPE } from 'src/pages/integration/dataIntegration/constant.js';
@@ -16,12 +16,13 @@ import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import PaginationWrap from '../../components/PaginationWrap';
 import PurchaseExpandPack from '../../components/PurchaseExpandPack';
 import SelectUser from '../../components/SelectUser';
 import './index.less';
 
-export default class AggregationTable extends Component {
+class AggregationTable extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -186,6 +187,11 @@ export default class AggregationTable extends Component {
   };
 
   render() {
+    const {
+      openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
+      openUpgradeVersionDialog: upgradeVersionDialog,
+    } = this.props;
+
     const { match = {} } = this.props;
     const { projectId } = match.params || {};
     const {
@@ -358,7 +364,7 @@ export default class AggregationTable extends Component {
                   } = item;
 
                   return (
-                    <div className="flexRow alignItemsCenter listContent">
+                    <div key={item.id} className="flexRow alignItemsCenter listContent">
                       <div
                         className={cx('flex flexRow pLeft10 ', {
                           'Hand hoverColorPrimary': aggTableTaskStatus !== 0 && !!worksheetId,
@@ -428,7 +434,7 @@ export default class AggregationTable extends Component {
                           </Tooltip>
                         )}
                       </div>
-                      <div className="columnWidth">{moment(createDate).format('YYYY-MM-DD')}</div>
+                      <div className="columnWidth">{formatProjectDate(createDate, projectId)}</div>
                       <div className="w140 flexRow alignItemsCenter">
                         <UserHead
                           projectId={projectId}
@@ -456,3 +462,7 @@ export default class AggregationTable extends Component {
     );
   }
 }
+export default withOpeners(AggregationTable, {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openUpgradeVersionDialog: useUpgradeVersionDialog,
+});

@@ -35,9 +35,9 @@ class NodeShare extends React.Component {
   componentDidMount() {
     this._isMounted = true;
     getAttachment()
-      .then(({ node, attachments, fileId, allowDownload = true } = {}) => {
+      .then(({ node, attachments, fileId, allowDownload = true, documentWatermark = false } = {}) => {
         if (attachments) {
-          this.setState({ attachments, fileId, loading: false, allowDownload });
+          this.setState({ attachments, fileId, loading: false, allowDownload, documentWatermark });
           return;
         }
 
@@ -51,7 +51,7 @@ class NodeShare extends React.Component {
         }
 
         if (this._isMounted) {
-          this.setState({ node, allowDownload, loading: false });
+          this.setState({ node, allowDownload, loading: false, documentWatermark });
         }
       })
       .catch(() => {
@@ -64,7 +64,7 @@ class NodeShare extends React.Component {
   }
 
   render() {
-    const { loading, allowDownload, attachments, fileId } = this.state;
+    const { loading, allowDownload, attachments, fileId, documentWatermark } = this.state;
     const projectId = this.state.node?.projectId || this.props.projectId;
 
     if (!AttachmentsPreview || loading) {
@@ -85,6 +85,7 @@ class NodeShare extends React.Component {
               attachments: attachments || [this.state.node],
               callFrom: this.state.node?.isKc ? 'kc' : 'player',
               fromType: 6,
+              documentWatermark,
               index: attachments && fileId ? findIndex(attachments, { fileID: fileId }) : 0,
               hideFunctions: allowDownload ? ['saveToKnowlege'] : ['download', 'share', 'saveToKnowlege'],
             }}

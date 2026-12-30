@@ -2,8 +2,8 @@ import React, { Component } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
-import previewAttachments, { transformQiniuUrl } from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { transformQiniuUrl, usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import CellControl from 'src/pages/worksheet/components/CellControls';
 import { getTitleTextFromControls } from 'src/utils/domain/control/display';
 import RegExpValidator from 'src/utils/domain/validation/expression';
@@ -23,8 +23,7 @@ function getCoverControlData(data) {
   return _.find(data, file => RegExpValidator.fileIsPicture(file.ext));
 }
 
-export default class RecordCard extends Component {
-  static contextType = RecordInfoContext;
+class RecordCard extends Component {
   static propTypes = {
     from: PropTypes.number,
     disabled: PropTypes.bool,
@@ -54,7 +53,7 @@ export default class RecordCard extends Component {
       return;
     }
 
-    const openPreviewAttachments = this.context?.openPreviewAttachments || previewAttachments;
+    const { openPreviewAttachments } = this.props;
 
     openPreviewAttachments(
       transformQiniuUrl(cover.previewUrl.replace(/\|imageView2\/1\/w\/\d+\/h\/\d+/, ''), {
@@ -218,3 +217,5 @@ export default class RecordCard extends Component {
     );
   }
 }
+
+export default withOpeners(RecordCard, { openPreviewAttachments: usePreviewAttachments });

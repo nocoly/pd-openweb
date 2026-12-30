@@ -177,6 +177,15 @@ const StyledPromptInput = styled(PromptInput)`
   .footerStart,
   .promptInputActions {
     gap: 0;
+  }
+
+  /* 左侧容器占满剩余宽度，空白区域需透过点击，避免遮挡折叠态编辑器。 */
+  .footerStart {
+    pointer-events: none;
+  }
+
+  .footerStart > *,
+  .promptInputActions {
     pointer-events: auto;
   }
 

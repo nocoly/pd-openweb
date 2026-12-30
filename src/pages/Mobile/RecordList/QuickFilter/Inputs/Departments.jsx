@@ -4,9 +4,12 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import SelectUser from 'mobile/components/SelectUser';
 import { getTabTypeBySelectUser } from 'src/utils/domain/control/controlSelection';
+import { getFastFilterDepartmentIds } from 'src/utils/domain/worksheet/fastFilter';
+import FilterRule from './FilterRule';
 
 const DepartmentsCon = styled.div`
   position: relative;
+  padding-right: ${props => (props.$showArrow ? '24px' : '0')};
   .addBtn {
     display: inline-block;
     width: 26px;
@@ -20,41 +23,73 @@ const DepartmentsCon = styled.div`
   }
   .rightArrow {
     position: absolute;
+    top: 0;
     right: 0;
-    line-height: 26px;
+    display: flex;
+    align-items: center;
+    height: 28px;
+    line-height: 1;
     font-size: 16px;
     color: var(--color-text-placeholder);
   }
 `;
 const DepartmentsItem = styled.span`
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 12px;
   height: 28px;
+  max-width: 100%;
+  box-sizing: border-box;
   background: var(--color-background-secondary);
   border-radius: 14px;
   margin: 0 8px 10px 0;
-  padding-right: 12px;
-  line-height: 28px;
-  .userAvatar {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-  }
+  padding-inline: 12px;
   .userName {
+    min-width: 0;
+    line-height: 20px;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
-    margin: 0 20px 0 8px;
-    vertical-align: middle;
+  }
+  > .icon {
+    flex-shrink: 0;
+    line-height: 1;
   }
 `;
 
 export default function Departments(props) {
-  const { control, values = [], onChange = () => {}, projectId, appId, isMultiple } = props;
+  const { control, values = [], advancedSetting = {}, onChange = () => {}, projectId, appId, isMultiple } = props;
 
   const [showSelectDepartment, setShowSelectDepartment] = useState(false);
+  const [showFilterRule, setShowFilterRule] = useState(false);
+  const nullItemName = advancedSetting.nullitemname || _l('为空');
+  const isAppointedRange = String(advancedSetting.navshow) === '2';
+  const appointedDepartmentIds = isAppointedRange ? getFastFilterDepartmentIds(advancedSetting.navfilters) : undefined;
+
+  const openSelectDepartment = () => {
+    if (isAppointedRange && !appointedDepartmentIds.length) {
+      alert(_l('暂无可选部门'), 3);
+      return;
+    }
+
+    setShowSelectDepartment(true);
+  };
 
   const onSave = data => {
-    onChange({ values: isMultiple ? _.uniqBy([...values, ...data], 'departmentId') : data });
+    onChange({
+      values: isMultiple
+        ? _.uniqBy([...values.filter(item => item.departmentId !== 'isEmpty'), ...data], 'departmentId')
+        : data,
+    });
+  };
+
+  const pickDepartment = () => {
+    if (advancedSetting.shownullitem === '1') {
+      setShowFilterRule(true);
+    } else {
+      openSelectDepartment();
+    }
   };
 
   const deleteCurrentDepartment = item => {
@@ -64,33 +99,36 @@ export default function Departments(props) {
   return (
     <div className="controlWrapper">
       <div className="Font14 bold mBottom15 controlName">{control.controlName}</div>
-      <DepartmentsCon>
+      <DepartmentsCon $showArrow={!isMultiple && values.length > 0}>
         {values.map(item => (
           <DepartmentsItem key={item.departmentId}>
-            <span className="userName">{item.departmentName}</span>
+            <span className="userName">{item.departmentId === 'isEmpty' ? nullItemName : item.departmentName}</span>
             <Icon icon="close" onClick={() => deleteCurrentDepartment(item)} />
           </DepartmentsItem>
         ))}
         {((!isMultiple && _.isEmpty(values)) || isMultiple) && (
-          <span
-            className="addBtn"
-            onClick={() => {
-              setShowSelectDepartment(true);
-            }}
-          >
+          <span className="addBtn" onClick={pickDepartment}>
             <Icon icon="add" />
           </span>
         )}
         {!isMultiple && !_.isEmpty(values) && (
-          <Icon
-            onClick={() => {
-              setShowSelectDepartment(true);
-            }}
-            icon="arrow-right-border"
-            className="rightArrow"
-          />
+          <Icon onClick={pickDepartment} icon="arrow-right-border" className="rightArrow" />
         )}
       </DepartmentsCon>
+
+      <FilterRule
+        visible={showFilterRule}
+        nullItemName={nullItemName}
+        onClose={() => setShowFilterRule(false)}
+        onSelectEmpty={() => {
+          onChange({ values: [{ departmentId: 'isEmpty', departmentName: nullItemName }] });
+          setShowFilterRule(false);
+        }}
+        onSelectValue={() => {
+          setShowFilterRule(false);
+          openSelectDepartment();
+        }}
+      />
 
       {showSelectDepartment && (
         <SelectUser
@@ -102,6 +140,8 @@ export default function Departments(props) {
           onSave={onSave}
           appId={appId}
           userType={getTabTypeBySelectUser(control)}
+          departrangetype={isAppointedRange ? '1' : undefined}
+          appointedDepartmentIds={appointedDepartmentIds}
         />
       )}
     </div>

@@ -269,7 +269,7 @@ DepartmentSelect.propTypes = {
   enumDefault: PropTypes.number,
   onChange: PropTypes.func,
   advancedSetting: PropTypes.object,
-  formData: PropTypes.object,
+  formData: PropTypes.arrayOf(PropTypes.shape({})),
   flag: PropTypes.any,
 };
 

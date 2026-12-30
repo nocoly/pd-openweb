@@ -24,7 +24,7 @@ import TaskHeader from './TaskHeader';
 const Wrap = styled.div`
   height: 100%;
 `;
-const CREATE_TASK_PERMISSIONS = [PERMISSION_ENUM.CREATE_SYNC_TASK_FEATURE, PERMISSION_ENUM.CREATE_SYNC_TASK];
+const CREATE_TASK_PERMISSIONS = [PERMISSION_ENUM.CREATE_SYNC_TASK_FEATURE];
 const VIEW_TASK_PERMISSIONS = [...CREATE_TASK_PERMISSIONS, PERMISSION_ENUM.MANAGE_SYNC_TASKS];
 
 class Task extends Component {
@@ -318,14 +318,13 @@ class Task extends Component {
             },
             () => {
               if (errorType === 1 && errorMsgList.length > 0) {
-                return Modal.confirm({
+                return this.props.modal.confirm({
                   title: _l('报错信息'),
                   className: 'connectorErrorDialog',
                   content: (
                     <div
                       className="errorInfo"
                       style={{
-                        marginBottom: -30,
                         'max-height': 400,
                         overflow: 'auto',
                       }}
@@ -501,4 +500,13 @@ class Task extends Component {
   }
 }
 
-export default Task;
+export default React.forwardRef(function TaskWithModal(props, ref) {
+  const [modal, modalContextHolder] = Modal.useModal();
+
+  return (
+    <React.Fragment>
+      {modalContextHolder}
+      <Task {...props} ref={ref} modal={modal} />
+    </React.Fragment>
+  );
+});

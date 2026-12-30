@@ -4,7 +4,7 @@ import { useKey } from 'react-use';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
 import { Checkbox } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import loginController from 'src/api/login';
 import AccountInfo from 'src/pages/AuthService/components/AccountInfo.jsx';
 import { loginCallback } from 'src/pages/AuthService/login/util.js';
@@ -32,6 +32,7 @@ const CHECKBOX_LABEL_STYLES = {
 };
 
 export default function (props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const {
     projectId,
     ldapName,
@@ -101,7 +102,7 @@ export default function (props) {
 
     if (isV) {
       if (frequentLogin) {
-        new captcha(callback);
+        openCaptcha({ callback });
       } else {
         callback();
       }
@@ -339,6 +340,7 @@ export default function (props) {
           {renderCon()}
         </React.Fragment>
       )}
+      {captchaHolder}
     </Wrap>
   );
 }

@@ -15,12 +15,15 @@ import homeAppApi from 'src/api/homeApp';
 import DragMask from 'worksheet/common/DragMask';
 import UnNormal from 'worksheet/views/components/UnNormal';
 import { updateGlobalStoreForMingo } from 'src/common/runtime/mingoStore';
+import ExecutionRefresh from 'src/components/Agent/host/ExecutionRefresh';
 import { updateSheetListLoading } from 'src/pages/worksheet/redux/actions/sheetList';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { findSheet, getSheetListFirstId } from 'src/utils/domain/worksheet/helpers';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { emitter } from 'src/utils/platform/browser/dom';
+import { useProvideWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
 import { moveSheetCache } from 'src/utils/platform/storage/worksheet';
+import { getTranslateInfo } from 'src/utils/services/app';
 import Sheet from './common/Sheet';
 import WorksheetEmpty from './common/WorksheetEmpty';
 import WorkSheetLeft from './common/WorkSheetLeft';
@@ -42,16 +45,31 @@ const Drag = styled.div(
 `,
 );
 
+// 运行时应用项类型：wsType 0 工作表 / 1 自定义页面 / 3 对话机器人。
+// 与本文件下方按 wsType 分发渲染的三个分支一一对应。
+const ITEM_TYPE_BY_WS_TYPE = {
+  0: 'worksheet',
+  1: 'customPage',
+  3: 'chatbot',
+};
+
 const LoadableCreateRecordSideMask = lazy(
   () => import('src/components/Mingo/modules/CreateRecordBot/CreateRecordSideMask'),
 );
 const LoadableChatbot = lazy(() => import('src/pages/Chatbot'));
 const LoadableCustomPageContent = lazy(() => import('src/pages/customPage/pageContent'));
 
-const WorkSheetContainer = props => {
+const WorkSheetContainer = props => (
+  <ExecutionRefresh appId={props.appId} objectId={props.id}>
+    <WorkSheetContent {...props} />
+  </ExecutionRefresh>
+);
+
+const WorkSheetContent = props => {
   const { appId, id, currentSheet, params, sheetListLoading, isCharge, sheetList, appPkg } = props;
-  const { type } = currentSheet;
-  const { appGroups = [], currentPcNaviStyle } = appPkg;
+  const type = currentSheet.type ?? (currentSheet.createType === 2 ? 1 : undefined);
+  const { appGroups = [] } = appPkg;
+  const waitingForNavigation = [0, 1, 3].includes(appPkg.currentPcNaviStyle) && sheetListLoading;
   const cache = useRef({});
   const [data, setData] = useState({});
   const [loading, setLoading] = useState(true);
@@ -61,6 +79,9 @@ const WorkSheetContainer = props => {
     let active = true;
 
     setLoading(true);
+    // 导航返回前先不查询未知页面，Compute 的类型和关联信息由导航提供。
+    if (_.isUndefined(type) && waitingForNavigation) return;
+
     if (_.isUndefined(type)) {
       if (id) {
         const request = homeAppApi.getPageInfo({
@@ -102,11 +123,14 @@ const WorkSheetContainer = props => {
     return () => {
       active = false;
     };
-  }, [appId, id, params.groupId, routeKey, type]);
+  }, [appId, id, params.groupId, routeKey, type, waitingForNavigation]);
 
   useEffect(() => {
     if (!id && !sheetListLoading) {
-      const firstSheetId = getSheetListFirstId(sheetList, isCharge);
+      const groupItems = [1, 3].includes(appPkg.currentPcNaviStyle)
+        ? findSheet(params.groupId, sheetList)?.items || []
+        : sheetList;
+      const firstSheetId = getSheetListFirstId(groupItems, isCharge);
 
       if (firstSheetId && params.groupId) {
         navigateTo(`/app/${appId}/${params.groupId}/${firstSheetId}`);
@@ -116,7 +140,23 @@ const WorkSheetContainer = props => {
         setLoading(false);
       }
     }
-  }, [appId, id, isCharge, params.groupId, sheetListLoading, sheetList, type]);
+  }, [appId, id, isCharge, params.groupId, sheetListLoading, sheetList, type, appPkg.currentPcNaviStyle]);
+
+  // 工作空间环境：贡献「应用项」维度。三类应用项（工作表 / 自定义页面 / 对话机器人）
+  // 都由本组件按 wsType 分发，所以统一在这里贡献一次，叶子组件不重复声明。
+  // 叶子组件被公开分享页、嵌入页复用，在那里贡献会把分享态误认成应用内位置。
+  // data.routeKey === routeKey && !loading 是本组件判定「当前应用项数据已就绪」的既有口径
+  // （见下方 loading 分支）。切换应用项时 id 立即变、data 异步到达，不守住会贡献出
+  // 「新 id 配旧 wsType」的错配组合。
+  useProvideWorkspaceEnv(
+    !id || loading || data.routeKey !== routeKey || _.isUndefined(ITEM_TYPE_BY_WS_TYPE[data.wsType])
+      ? null
+      : {
+          itemType: ITEM_TYPE_BY_WS_TYPE[data.wsType],
+          itemId: id,
+          itemName: getTranslateInfo(appId, null, id).name || currentSheet.workSheetName || data.name || '',
+        },
+  );
 
   if (id ? !(data.routeKey === routeKey) || loading : sheetListLoading) {
     return <LoadDiv size="big" className="mTop32" />;
@@ -176,17 +216,21 @@ const WorkSheetContainer = props => {
   }
 
   if (data.wsType === 1) {
-    const currentSheet =
-      currentPcNaviStyle === 2 && data.urlTemplate
-        ? {
-            urlTemplate: data.urlTemplate,
-            configuration: data.configuration,
-            workSheetName: data.name,
-          }
-        : undefined;
+    const pageSheet = {
+      ...data,
+      ...currentSheet,
+      workSheetName: currentSheet.workSheetName || data.name,
+    };
     return (
       <Suspense fallback={<LoadDiv className="mTop10" />}>
-        <LoadableCustomPageContent currentSheet={currentSheet} ids={{ ...params, appId }} id={id} />
+        <LoadableCustomPageContent
+          currentSheet={pageSheet}
+          ids={{ ...params, appId }}
+          id={id}
+          onUpdateCurrentSheet={nextData =>
+            setData(previous => (previous.routeKey === routeKey ? { ...previous, ...nextData } : previous))
+          }
+        />
       </Suspense>
     );
   }

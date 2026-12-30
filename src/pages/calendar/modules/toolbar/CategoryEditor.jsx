@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Icon } from 'ming-ui';
-import { Button, Input, Select } from 'ming-ui/antd-components';
+import { Button, Input, Modal, Select } from 'ming-ui/antd-components';
 
 const getColorOptions = () =>
   [
@@ -22,6 +22,7 @@ const getColorOptions = () =>
   }));
 
 export default function CategoryEditor({ initialCategories, onChange, onDelete, onDeletingChange }) {
+  const [modal, contextHolder] = Modal.useModal();
   const [categories, setCategories] = useState(initialCategories);
   const [deletingId, setDeletingId] = useState('');
 
@@ -42,7 +43,7 @@ export default function CategoryEditor({ initialCategories, onChange, onDelete, 
       onDeletingChange(true);
 
       try {
-        const deleted = await onDelete(category.catID);
+        const deleted = await onDelete(category.catID, modal.confirm);
 
         if (deleted) {
           updateCategories(categories.filter(item => item.clientId !== category.clientId));
@@ -75,6 +76,7 @@ export default function CategoryEditor({ initialCategories, onChange, onDelete, 
 
   return (
     <div className="classificationCalendarList">
+      {contextHolder}
       <ul>
         {categories.map(category => (
           <li key={category.clientId}>

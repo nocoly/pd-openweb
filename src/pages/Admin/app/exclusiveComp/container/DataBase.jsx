@@ -30,6 +30,7 @@ const DISPLAY_DATA = [
 ];
 
 function DataBase(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { projectId, refresh, history } = props;
   const [createConnect, setCreateConnect] = useState({ visible: false, id: undefined, data: {} });
   const [list, setList] = useState([]);
@@ -97,7 +98,7 @@ function DataBase(props) {
 
   const removeDialog = item => {
     setPopupVisibleId(false);
-    Modal.confirm({
+    confirmModal.confirm({
       title: <span className="textError">{_l('请确认是否删除%0数据库？', item.name)}</span>,
       onOk: () => onRemove(item),
       okText: _l('确定'),
@@ -201,7 +202,7 @@ function DataBase(props) {
                   const itemValue = item[l.key] || l.defaultValue;
 
                   return (
-                    <div>
+                    <div key={l.key}>
                       <div className="label textTertiary mBottom8">{l.label}</div>
                       <div className="value">{l.format ? l.format(itemValue) : itemValue}</div>
                     </div>
@@ -227,6 +228,7 @@ function DataBase(props) {
 
   return (
     <div className="dataBaseWrap flex">
+      {modalContextHolder}
       {loading ? <LoadDiv /> : list.length === 0 ? renderEmpty() : renderContent()}
       {createConnect.visible && (
         <ConnectDataBase

@@ -17,6 +17,7 @@ import { useRelateRecordTableDialog } from 'worksheet/components/RelateRecordTab
 import { useSelectRecords } from 'src/components/SelectRecords';
 import { exportRelateRecordRecords } from 'src/pages/worksheet/common/recordInfo/crtl';
 import { RECORD_INFO_FROM } from 'src/utils/domain/worksheet/constants';
+import { getRelationMaster } from 'src/utils/domain/worksheet/relationMaster';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { getTranslateInfo } from 'src/utils/services/app';
 import * as actions from './redux/action';
@@ -208,6 +209,7 @@ SearchInput.propTypes = {
 };
 
 function Operate(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { open: openAddRecord, holder: addRecordHolder } = useAddRecord();
   const { open: openSelectRecords, holder: selectRecordsHolder } = useSelectRecords();
   const { open: openRelateRelateRecordTable, holder: relateRecordTableDialogHolder } = useRelateRecordTableDialog();
@@ -325,6 +327,7 @@ function Operate(props) {
   }, [count]);
   return (
     <Con className={className} style={style} ref={workSheetFilterContainerRef}>
+      {modalContextHolder}
       {addRecordHolder}
       {selectRecordsHolder}
       {relateRecordTableDialogHolder}
@@ -343,6 +346,7 @@ function Operate(props) {
           projectId={relateWorksheetInfo.projectId}
           recordId={recordId}
           worksheetInfo={relateWorksheetInfo}
+          relationMaster={getRelationMaster({ ...base, controlId: control.controlId })}
           sheetSwitchPermit={sheetSwitchPermit}
           btnVisible={{
             enterBatchEdit: allowBatchEdit && direction === 'horizontal',
@@ -405,7 +409,7 @@ function Operate(props) {
             openSelectRecords({
               canSelectAll: true,
               multiple: true,
-              control: { ...control, recordId: recordId },
+              control: { ...control, recordId, instanceId: base.instanceId, workId: base.workId },
               allowNewRecord: false,
               viewId: control.viewId,
               parentWorksheetId: worksheetId,
@@ -457,7 +461,7 @@ function Operate(props) {
                 }
 
                 if (allowRemoveRelation) {
-                  const dialog = Modal.confirm({
+                  const dialog = confirmModal.confirm({
                     title: (
                       <span
                         style={{
@@ -487,7 +491,7 @@ function Operate(props) {
                     },
                   });
                 } else {
-                  Modal.confirm({
+                  confirmModal.confirm({
                     title: <span className="textError">{_l('是否删除此条记录')}</span>,
                     okButtonProps: {
                       danger: true,

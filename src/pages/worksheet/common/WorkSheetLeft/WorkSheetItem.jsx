@@ -9,6 +9,7 @@ import { transferValue } from 'src/utils/domain/control/value';
 import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { getEmbedValue } from 'src/utils/services/app/embed';
+import { openComputePage } from 'src/utils/services/appCenter';
 import { addBehaviorLog } from 'src/utils/services/project';
 import Drag from './Drag';
 import MoreOperation from './MoreOperation';
@@ -95,6 +96,10 @@ export default class WorkSheetItem extends Component {
     const isEditApp = canEditApp(_.get(appPkg, ['permissionType']), _.get(appPkg, ['isLock']));
 
     const handleNewOpen = () => {
+      if (appItem.createType === 2) {
+        return openComputePage({ urlTemplate });
+      }
+
       const dataSource = transferValue(urlTemplate);
       const urlList = [];
       dataSource.map(o => {

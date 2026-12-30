@@ -8,6 +8,7 @@ import { useUpgradeDialog } from '../apiIntegration/ConnectWrap/content/Upgrade'
 import { usePublishDialog } from './PublishDialog';
 
 function ConnectOptionMenu(props) {
+  const [modal, modalContextHolder] = Modal.useModal();
   const {
     connectData = {},
     currentProjectId,
@@ -120,7 +121,7 @@ function ConnectOptionMenu(props) {
       label: _l('复制'),
       onClick: ({ domEvent }) => {
         stopPropagation(domEvent);
-        Modal.confirm({
+        modal.confirm({
           title: _l('复制“%0”连接', name),
           width: 500,
           content: _l('将复制目标连接的所有配置信息'),
@@ -136,7 +137,7 @@ function ConnectOptionMenu(props) {
       label: _l('删除'),
       onClick: ({ domEvent }) => {
         stopPropagation(domEvent);
-        Modal.confirm({
+        modal.confirm({
           title: (
             <span className="Red textError">{isAuthorizedFromOther ? _l('确认删除') : _l('删除“%0”连接', name)}</span>
           ),
@@ -155,6 +156,7 @@ function ConnectOptionMenu(props) {
 
   return (
     <>
+      {modalContextHolder}
       {exportDialogHolder}
       {upgradeDialogHolder}
       {publishDialogHolder}

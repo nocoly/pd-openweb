@@ -68,10 +68,10 @@ export const FFILLLIMIT_OPTIONS = [
   { label: _l('每年'), value: FILLLIMIT_TYPE.YEAR },
 ];
 
-export const PUBLISH_CONFIG_TABS = [
+export const getPublishConfigTabs = () => [
   { text: _l('链接设置'), value: 1 },
   { text: _l('微信增强'), value: 2 },
-  { text: _l('来源参数'), value: 3 },
+  { text: _l('扩展信息'), value: 3 },
   { text: _l('嵌入'), value: 4 },
 ];
 

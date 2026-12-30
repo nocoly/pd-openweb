@@ -8,7 +8,7 @@ import { Button } from 'ming-ui/antd-components';
 import autoSize from 'ming-ui/components/AutoSize';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import sheetAjax from 'src/api/worksheet';
-import { mobileSelectRecord } from 'mobile/components/RecordCardListDialog';
+import { useMobileSelectRecord } from 'mobile/components/RecordCardListDialog';
 import { RecordInfoModal as MobileRecordInfoModal } from 'mobile/Record';
 import { WithoutRows } from 'mobile/RecordList/SheetRows';
 import ChildTableContext from 'worksheet/components/ChildTable/ChildTableContext';
@@ -16,12 +16,14 @@ import RelateRecordDropdown from 'worksheet/components/RelateRecordDropdown';
 import { FROM } from 'src/components/Form/core/config';
 import RelateScanQRCode from 'src/components/Form/MobileForm/components/RelateScanQRCode';
 import { getIsScanQR } from 'src/components/Form/MobileForm/components/ScanQRCode';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import { useSelectRecords } from 'src/components/SelectRecords';
 import MobileNewRecord from 'src/pages/worksheet/common/newRecord/MobileNewRecord';
 import NewRecord from 'src/pages/worksheet/common/newRecord/NewRecord';
 import RecordInfoWrapper from 'src/pages/worksheet/common/recordInfo/RecordInfoWrapper';
 import { useSearchRecordInDialog } from 'src/pages/worksheet/components/SearchRelateRecords';
 import { updateRelateRecordSorts } from 'src/pages/worksheet/controllers/record';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import { getTitleTextFromRelateControl } from 'src/utils/domain/control/display';
 import { completeControls, controlState } from 'src/utils/domain/control/state';
 import { withKeepShowRowIds } from 'src/utils/domain/control/value';
@@ -149,6 +151,7 @@ class RelateRecordCards extends Component {
     editable: PropTypes.bool,
     multiple: PropTypes.bool,
     openSelectRecords: PropTypes.func,
+    relationMaster: PropTypes.shape({}), // 关联字段所在的主记录，打开记录时带上
     control: PropTypes.shape({
       disabled: PropTypes.bool,
       appId: PropTypes.string, // 他表字段被关联表所在应用 id
@@ -448,9 +451,15 @@ class RelateRecordCards extends Component {
         langType: window.shareState.shareId ? getCurrentLangCode() : undefined,
       })
       .then(data => {
+        if (isAppSandboxNotEnabled(data.resultCode)) {
+          this.setState({ worksheetResultCode: data.resultCode, sheetTemplateLoading: false });
+          return;
+        }
+
         this.setState({
           controls: replaceControlsTranslateInfo((nextProps || this.props).appId, dataSource, data.template.controls),
           sheetTemplateLoading: false,
+          worksheetResultCode: undefined,
           enablePayment: data.enablePayment,
         });
       });
@@ -730,7 +739,7 @@ class RelateRecordCards extends Component {
 
     if (isMobile) {
       this.setState({ showMobileSelectRecord: true });
-      mobileSelectRecord(Object.assign(selectOptions, options));
+      this.props.openMobileSelectRecord(Object.assign(selectOptions, options));
       return;
     }
 
@@ -929,7 +938,7 @@ class RelateRecordCards extends Component {
   };
 
   render() {
-    const { control, allowOpenRecord } = this.props;
+    const { control, allowOpenRecord, relationMaster } = this.props;
     const {
       appId,
       viewId,
@@ -970,6 +979,10 @@ class RelateRecordCards extends Component {
     const multiple = enumDefault === 2;
     // 不允许新建时只能选择已有记录，按钮与关联表格保持一致：关联图标 + “选择xx”，不使用自定义新建按钮名
     const mainBtnText = allowNewRecord ? sourceBtnName || sourceEntityName || '' : _l('选择%0', sourceEntityName);
+
+    if (isAppSandboxNotEnabled(this.state.worksheetResultCode)) {
+      return <span style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</span>;
+    }
 
     if (sheetTemplateLoading) {
       return null;
@@ -1057,6 +1070,7 @@ class RelateRecordCards extends Component {
                         multiple={multiple}
                         coverCid={advancedSetting.choosecoverid}
                         showControls={safeParse(advancedSetting.chooseshowids, 'array')}
+                        relationMaster={relationMaster}
                         allowOpenRecord={advancedSetting.allowlink === '1'}
                         showCoverAndControls={advancedSetting.chooseddset === '1'}
                         onChange={newRecords => {
@@ -1102,6 +1116,7 @@ class RelateRecordCards extends Component {
                     worksheetId={dataSource}
                     viewId={advancedSetting.openview || control.viewId}
                     rowId={previewRecord && previewRecord.recordId}
+                    relationMaster={relationMaster}
                     from={from === FROM.DRAFT ? 3 : 1}
                     disableOpenRecordFromRelateRecord={
                       _.get(window, 'shareState.isPublicRecord') || _.get(window, 'shareState.isPublicView')
@@ -1146,6 +1161,7 @@ class RelateRecordCards extends Component {
                     recordId={previewRecord && previewRecord.recordId}
                     worksheetId={dataSource}
                     relationWorksheetId={worksheetId}
+                    relationMaster={relationMaster}
                     currentSheetRows={records}
                     showPrevNext
                     enablePayment={enablePayment}
@@ -1194,6 +1210,7 @@ class RelateRecordCards extends Component {
                 worksheetId={dataSource}
                 filterControls={filterControls}
                 parentWorksheetId={worksheetId}
+                masterRowId={recordId}
                 control={control}
                 relateRecordIds={records.map(r => r.rowid)}
                 onChange={data => {
@@ -1257,10 +1274,19 @@ class RelateRecordCards extends Component {
   }
 }
 
-export default autoSize(
+const PreviewScopeContent = autoSize(
   withOpeners(RelateRecordCards, {
     searchRecordInDialog: useSearchRecordInDialog,
     openSelectRecords: useSelectRecords,
+    openMobileSelectRecord: useMobileSelectRecord,
   }),
   { onlyWidth: true },
 );
+
+export default React.forwardRef(function PreviewScope(props, ref) {
+  return (
+    <PreviewAttachmentsProvider>
+      <PreviewScopeContent {...props} ref={ref} />
+    </PreviewAttachmentsProvider>
+  );
+});

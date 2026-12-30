@@ -5,13 +5,10 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
-import { isOptionControl } from 'statistics/common/controlUtils';
 import DragMask from 'worksheet/common/DragMask';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
-import charts from '../Charts';
-import { WithoutData } from '../components/ChartStatus';
-import { Abnormal, Loading } from '../components/ChartStatus';
+import ChartHost from '../components/ChartHost';
 import * as actions from '../redux/actions.js';
 
 const isMobile = browserIsMobile();
@@ -59,28 +56,38 @@ let Chart = class Chart extends Component {
 
   componentDidMount() {
     this.changeDragValue(this.props.direction);
+    this.resizeObserver = new ResizeObserver(() => {
+      this.changeDragValue(this.props.direction);
+    });
+    this.resizeObserver.observe(this.$chartRef.current);
   }
 
   componentDidUpdate(prevProps) {
-    if (prevProps !== this.props) {
-      if (this.props.scopeVisible !== prevProps.scopeVisible || this.props.direction !== prevProps.direction) {
-        setTimeout(() => {
-          this.changeDragValue(this.props.direction);
-        }, 0);
-      }
+    if (this.props.direction !== prevProps.direction) {
+      this.changeDragValue(this.props.direction);
     }
+  }
+
+  componentWillUnmount() {
+    this.resizeObserver.disconnect();
   }
 
   changeDragValue(direction) {
     const { offsetHeight, offsetWidth } = this.$chartRef.current || {};
     const value = direction === 'vertical' ? offsetHeight : offsetWidth;
+
+    if (!value) return;
+
     const storeSheetSize = Number(localStorage.getItem(`${direction}ChartSheetSheetSize`) || 0);
-    this.setState({
+    const nextState = {
       dragValue: storeSheetSize ? value - storeSheetSize : value / 2,
       sheetSize: storeSheetSize ? storeSheetSize : value / 2,
       min: (20 / 100) * value,
       max: (80 / 100) * value,
-    });
+    };
+    this.setState(prevState =>
+      Object.keys(nextState).every(key => prevState[key] === nextState[key]) ? null : nextState,
+    );
   }
 
   renderChart() {
@@ -94,130 +101,37 @@ let Chart = class Chart extends Component {
       direction,
       requestOriginalData,
       changeCurrentReport,
+      loading,
+      settingVisible: isSettingVisible,
+      worksheetInfo,
     } = this.props;
     const { settingVisible, report = {}, sourceType } = base;
     const reportId = report.id;
-    const { xaxes = {}, reportType, valueMap, yvalueMap, locationMap } = reportData;
-    const Chart = charts[reportType];
     const isPublicShareChart = location.href.includes('public/chart');
-
     const isPublicSharePage = window.shareAuthor || _.get(window, 'shareState.shareId');
+    const viewId = _.get(currentReport, ['filter', 'viewId']);
+    const view = _.find(worksheetInfo.views, { viewId });
 
-    const props = {
-      projectId,
-      sourceType,
-      isViewOriginalData: !settingVisible && !isMobile && !isPublicShareChart && !isPublicSharePage,
-      requestOriginalData,
-      direction,
-      themeColor,
-      customPageConfig,
-    };
-    const isDisplayEmptyData =
-      [
-        reportTypes.BarChart,
-        reportTypes.LineChart,
-        reportTypes.DualAxes,
-        reportTypes.RadarChart,
-        reportTypes.PieChart,
-        reportTypes.BidirectionalBarChart,
-      ].includes(reportType) && isOptionControl(xaxes.controlType);
-
-    if ([reportTypes.PivotTable].includes(reportType)) {
-      const { data, columns, ylist, lines } = reportData;
-      return _.isEmpty(data.data) ? (
-        <WithoutData />
-      ) : (
-        <Chart
-          {...props}
-          settingVisible={settingVisible}
-          onChangeCurrentReport={changeCurrentReport}
-          reportData={{
-            ...currentReport,
-            reportId,
-            data,
-            columns,
-            ylist,
-            lines: currentReport.pivotTable ? _.merge(lines, currentReport.pivotTable.lines) : lines,
-            valueMap,
-            yvalueMap,
-          }}
-        />
-      );
-    }
-
-    if ([reportTypes.CountryLayer, reportTypes.WorldMap].includes(reportType)) {
-      const { map, country, summary } = reportData;
-      return map.length ? (
-        <Chart
-          {...props}
-          reportData={{
-            ...currentReport,
-            map,
-            country,
-            summary: settingVisible ? currentReport.summary : summary,
-            locationMap,
-            valueMap,
-          }}
-        />
-      ) : (
-        <WithoutData />
-      );
-    }
-
-    if ([reportTypes.GaugeChart, reportTypes.ProgressChart].includes(reportType)) {
-      const { map } = reportData;
-      return <Chart {...props} reportData={{ ...currentReport, map }} />;
-    }
-
-    if (
-      [
-        reportTypes.BarChart,
-        reportTypes.LineChart,
-        reportTypes.RadarChart,
-        reportTypes.FunnelChart,
-        reportTypes.DualAxes,
-        reportTypes.BidirectionalBarChart,
-        reportTypes.ScatterChart,
-        reportTypes.WordCloudChart,
-        reportTypes.TopChart,
-      ].includes(reportType)
-    ) {
-      const { map, contrastMap, summary, rightY = {} } = reportData;
-      return map.length || contrastMap.length || isDisplayEmptyData ? (
-        <Chart
-          {...props}
-          reportData={{
-            ...currentReport,
-            map,
-            contrastMap,
-            valueMap,
-            summary: settingVisible ? currentReport.summary : summary,
-            rightY: settingVisible ? currentReport.rightY : rightY,
-            reportId,
-          }}
-        />
-      ) : (
-        <WithoutData />
-      );
-    }
-
-    if ([reportTypes.PieChart].includes(reportType)) {
-      const { map, summary } = reportData;
-      return map.length || isDisplayEmptyData ? (
-        <Chart
-          {...props}
-          reportData={{ ...currentReport, map, summary: settingVisible ? currentReport.summary : summary, reportId }}
-        />
-      ) : (
-        <WithoutData />
-      );
-    }
-
-    if ([reportTypes.NumberChart].includes(reportType)) {
-      const { map, contrast, contrastMap } = reportData;
-      const params = { ...currentReport, map, contrast, contrastMap };
-      return <Chart {...props} reportData={params} />;
-    }
+    return (
+      <ChartHost
+        chartProps={{
+          projectId,
+          sourceType,
+          isViewOriginalData: !settingVisible && !isMobile && !isPublicShareChart && !isPublicSharePage,
+          requestOriginalData,
+          direction,
+          themeColor,
+          customPageConfig,
+        }}
+        currentReport={currentReport}
+        isEdit={isSettingVisible ? !(viewId && _.isEmpty(view)) : false}
+        loading={loading}
+        onChangeCurrentReport={changeCurrentReport}
+        reportData={reportData}
+        reportId={reportId}
+        settingVisible={settingVisible}
+      />
+    );
   }
 
   render() {
@@ -227,23 +141,14 @@ let Chart = class Chart extends Component {
       isCharge,
       sheetVisible,
       settingVisible,
-      worksheetInfo,
       reportData,
-      currentReport,
       onChangeSheetVisible,
       renderHeaderDisplaySetup,
     } = this.props;
     const { createdBy = {}, lastModifiedBy = {} } = reportData;
 
-    const viewId = _.get(currentReport, ['filter', 'viewId']);
-
-    const view = _.find(worksheetInfo.views, {
-      viewId,
-    });
-
-    const { direction, scopeVisible } = this.props;
-    const { dragMaskVisible, min, max, sheetSize } = this.state;
-    const dragValue = this.state.dragValue - (scopeVisible && direction === 'horizontal' ? 320 : 0);
+    const { direction } = this.props;
+    const { dragMaskVisible, min, max, sheetSize, dragValue } = this.state;
     const { sourceType, permissions, report } = base;
     const idVisible = sourceType === 1 ? isCharge : permissions;
     return (
@@ -256,39 +161,31 @@ let Chart = class Chart extends Component {
       >
         <div className={cx('chart flexColumn', direction)}>
           {reportData.status > 0 ? renderHeaderDisplaySetup() : null}
-          {loading ? (
-            <Loading />
-          ) : reportData.status > 0 ? (
-            <Fragment>
-              {this.renderChart()}
-              {idVisible && !_.get(window, 'shareState.shareId') && (
-                <div className="flexRow mTop10 textTertiary Font13 userInfo">
-                  <span
-                    className="mRight25 ellipsis"
-                    style={{
-                      maxWidth: 280,
-                    }}
-                  >
-                    {_l('创建人')}: {createdBy.fullName}
-                  </span>
-                  <span
-                    className="mRight25 ellipsis"
-                    style={{
-                      maxWidth: 280,
-                    }}
-                  >
-                    {_l('最后修改人')}: {lastModifiedBy.fullName}
-                  </span>
-                  {report.id && (
-                    <span>
-                      {_l('图表ID')}: {report.id}
-                    </span>
-                  )}
-                </div>
+          {this.renderChart()}
+          {!loading && reportData.status > 0 && idVisible && !_.get(window, 'shareState.shareId') && (
+            <div className="flexRow mTop10 textTertiary Font13 userInfo">
+              <span
+                className="mRight25 ellipsis"
+                style={{
+                  maxWidth: 280,
+                }}
+              >
+                {_l('创建人')}: {createdBy.fullName}
+              </span>
+              <span
+                className="mRight25 ellipsis"
+                style={{
+                  maxWidth: 280,
+                }}
+              >
+                {_l('最后修改人')}: {lastModifiedBy.fullName}
+              </span>
+              {report.id && (
+                <span>
+                  {_l('图表ID')}: {report.id}
+                </span>
               )}
-            </Fragment>
-          ) : (
-            <Abnormal isEdit={settingVisible ? !(viewId && _.isEmpty(view)) : false} status={reportData.status} />
+            </div>
           )}
         </div>
         {sheetVisible && (
@@ -302,11 +199,10 @@ let Chart = class Chart extends Component {
                 onChange={value => {
                   const { offsetHeight, offsetWidth } = this.$chartRef.current;
                   const sheetSize = (direction === 'vertical' ? offsetHeight : offsetWidth) - value;
-                  const dragValue = value + (scopeVisible ? 320 : 0);
                   this.setState(
                     {
                       dragMaskVisible: false,
-                      dragValue,
+                      dragValue: value,
                       sheetSize,
                     },
                     () => {

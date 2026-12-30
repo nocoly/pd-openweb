@@ -4,14 +4,13 @@ import cx from 'classnames';
 import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
-import { ConfigProvider, DatePicker, Select } from 'ming-ui/antd-components';
+import { ConfigProvider, Select } from 'ming-ui/antd-components';
 import oauth2Ajax from 'src/pages/workflow/api/oauth2';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import { TableWrap } from 'src/pages/integration/apiIntegration/style';
+import LogTimeRangePicker from 'src/pages/integration/components/LogTimeRangePicker';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import LogDialog from './LogDialog.jsx';
-
-const isCompleteDateRange = range =>
-  Array.isArray(range) && range.length === 2 && range.every(date => moment.isMoment(date) && date.isValid());
 
 const Wrap = styled.div`
   width: 800px;
@@ -128,10 +127,6 @@ const Wrap = styled.div`
       }
     }
   }
-  .filterTimeRange {
-    width: 300px;
-    min-width: 170px;
-  }
   .dropSearchType,
   .statusDropdown {
     width: 94px;
@@ -232,7 +227,11 @@ export default function Log(props) {
       title: _l('时间'),
       dataIndex: 'createdDate',
       render: (text, record) => {
-        return <span className="textTertiary">{record.createdDate}</span>;
+        return (
+          <span className="textTertiary">
+            {formatProjectDate(record.createdDate, props.projectId, { timeFormat: 'HH:mm:ss' })}
+          </span>
+        );
       },
     },
     {
@@ -359,26 +358,18 @@ export default function Log(props) {
               },
             ]}
           />
-          <DatePicker.RangePicker
-            allowClear
-            className="filterTimeRange mLeft10"
-            disabledDate={current => current && current.isBefore(moment().subtract(6, 'months'), 'day')}
-            format="YYYY-MM-DD HH:mm:ss"
-            inputReadOnly
-            needConfirm
-            placeholder={[_l('开始时间'), _l('结束时间')]}
-            showNow={false}
-            showTime={{ format: 'HH:mm' }}
-            value={isCompleteDateRange(time) ? time : null}
-            onChange={range => {
-              setState({ time: isCompleteDateRange(range) ? range : ['', ''], pageIndex: 1, isAll: false });
-            }}
+          <LogTimeRangePicker
+            projectId={props.projectId}
+            showSeconds
+            value={time}
+            onChange={time => setState({ time, pageIndex: 1, isAll: false })}
           />
         </div>
         {renderCon()}
       </div>
       {show && (
         <LogDialog
+          projectId={props.projectId}
           logInfo={logInfo}
           title={_l('查看日志详情')}
           onCancel={() => setState({ show: false, logInfo: null })}

@@ -5,14 +5,14 @@ import styled from 'styled-components';
 import xss from 'xss';
 import { Icon, SvgIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
-import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import useFunctionWrapComponent, { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import TaskCenterController from 'src/api/taskCenter';
 import processAjax from 'src/pages/workflow/api/process';
 import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
 import parseEmotion from 'src/components/emotion/parseEmotion';
 import { formatMsgDate } from 'src/pages/chat/utils';
 import { useWorkflowLogDialog } from 'src/pages/workflow/WorkflowSettings/History/components/logDialog';
-import ErrorDialog from 'src/pages/worksheet/common/WorksheetBody/ImportDataFromExcel/ErrorDialog';
+import { getAttachmentExportReportKey } from 'src/pages/worksheet/common/WorksheetBody/ImportDataFromExcel/ErrorDialog/reportLink';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -34,6 +34,10 @@ const Dot = styled.span`
   border-radius: 50%;
   margin-top: -2px;
 `;
+
+const LazySettingGroup = lazy(() =>
+  import('src/pages/Group/settingGroup').then(module => ({ default: module.SettingGroup })),
+);
 const Done = styled.span`
   color: var(--color-success);
   display: inline-flex;
@@ -112,11 +116,9 @@ class SystemMessage extends PureComponent {
           const { type, gid } = getRequest(href.slice(href.indexOf('?')));
 
           if (type === 'group' && gid) {
-            import('src/pages/Group/settingGroup').then(func => {
-              func.default({
-                groupID: gid,
-                isApprove: true,
-              });
+            that.props.openSettingGroup({
+              groupID: gid,
+              isApprove: true,
             });
           } else {
             that.setState({
@@ -157,7 +159,7 @@ class SystemMessage extends PureComponent {
           evt.preventDefault();
           evt.stopPropagation();
           const id = hrefWithoutQuery.slice(hrefWithoutQuery.indexOf('excelerrorpage') + 15).split('/');
-          ErrorDialog({
+          that.props.openImportErrorModal({
             fileKey: id[0],
           });
           return;
@@ -167,7 +169,7 @@ class SystemMessage extends PureComponent {
           evt.preventDefault();
           evt.stopPropagation();
           const id = hrefWithoutQuery.slice(hrefWithoutQuery.indexOf('excelbatcherrorpage') + 15).split('/');
-          ErrorDialog({
+          that.props.openImportErrorModal({
             fileKey: id[1],
             isBatch: true,
           });
@@ -187,9 +189,22 @@ class SystemMessage extends PureComponent {
           evt.preventDefault();
           evt.stopPropagation();
           const arr = hrefWithoutQuery.split('/');
-          ErrorDialog({
+          that.props.openImportErrorModal({
             fileKey: arr[arr.length - 1],
-            isAttachment: true,
+            isAttachmentImport: true,
+          });
+          return;
+        }
+
+        // 工作表导出附件
+        if (href.indexOf('exportattachmentserrorpage/') > -1) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          const fileKey = getAttachmentExportReportKey(rawHref);
+          if (!fileKey) return;
+          that.props.openImportErrorModal({
+            fileKey,
+            isAttachmentExport: true,
           });
           return;
         }
@@ -207,7 +222,6 @@ class SystemMessage extends PureComponent {
         } // 浏览应用埋点
 
         if (/\/app\/([\w-]{36})$/.test(href)) {
-          evt.preventDefault();
           const appId = (href.match(/[\w-]{36}/) || '')[0];
           addBehaviorLog('app', appId);
           return;
@@ -450,6 +464,17 @@ class SystemMessage extends PureComponent {
   }
 }
 
-export default withOpeners(SystemMessage, {
+const SystemMessageWithOpeners = withOpeners(SystemMessage, {
   openWorkflowLogDialog: useWorkflowLogDialog,
 });
+
+export default function SystemMessageWithSettingGroup(props) {
+  const { open: openSettingGroup, holder: settingGroupHolder } = useFunctionWrapComponent(LazySettingGroup);
+
+  return (
+    <>
+      {settingGroupHolder}
+      <SystemMessageWithOpeners {...props} openSettingGroup={openSettingGroup} />
+    </>
+  );
+}

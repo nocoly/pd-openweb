@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSetState } from 'react-use';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView, SvgIcon } from 'ming-ui';
 import { Checkbox, Input, Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { canSelectAppWorksheets, getAppSelectionState, toggleAppWorksheets, toggleWorksheet } from './selection';
@@ -241,7 +242,7 @@ function SelectWorksheet(props) {
           const appSelectionState = getAppSelectionState(worksheets, selectWorksheets);
           const appSelectable = canSelectAppWorksheets(worksheets);
           return (
-            <React.Fragment>
+            <React.Fragment key={app.appId}>
               <Item
                 key={index}
                 className={appSelectable ? '' : 'disabled'}
@@ -270,7 +271,7 @@ function SelectWorksheet(props) {
                     const isItemChecked = !!_.find(selectWorksheets, v => v.workSheetId === item.workSheetId);
 
                     return (
-                      <Item className="isItem" onClick={() => handleSelectWorksheets(item, app)}>
+                      <Item key={item.workSheetId} className="isItem" onClick={() => handleSelectWorksheets(item, app)}>
                         <Checkbox className="mRight10" checked={isItemChecked} />
                         <SvgIcon url={item.iconUrl} fill={app.iconColor} size={16} />
                         <div className="overflow_ellipsis mLeft6">{item.workSheetName}</div>
@@ -312,62 +313,58 @@ function SelectWorksheet(props) {
   );
 }
 
-export function dialogSelectWorksheet(options = {}) {
-  let modal;
-  let selectedWorksheets = [];
-  const handlePopState = () => !browserIsMobile() && modal.destroy();
+const getDialogSelectWorksheetProps = props => ({ ...props, closeFnName: 'onDestroy' });
 
-  const handleCancel = () => {
-    if (_.isFunction(options.onClose)) {
-      options.onClose();
+export function DialogSelectWorksheetModal(props) {
+  const { onClose, onDestroy, onOk } = props;
+  const [selectedWorksheets, setSelectedWorksheets] = useState([]);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  useEffect(() => {
+    const handlePopState = () => !browserIsMobile() && onDestroy?.();
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
+
+  const handleConfirm = async () => {
+    setConfirmLoading(true);
+
+    try {
+      await onOk?.(selectedWorksheets);
+      onClose();
+    } catch {
+      setConfirmLoading(false);
     }
-  };
-
-  const handleConfirm = () => {
-    const result = _.isFunction(options.onOk) ? options.onOk(selectedWorksheets) : undefined;
-
-    if (result && _.isFunction(result.then)) {
-      return result.then(value => {
-        handleCancel();
-        return value;
-      });
-    }
-
-    handleCancel();
-    return result;
   };
 
   const renderFooterLeftElement = () =>
-    options.extraFooter ||
+    props.extraFooter ||
     (!!selectedWorksheets.length && (
       <div className="textTertiary">{_l('已选择%0个工作表', selectedWorksheets.length)}</div>
     ));
 
-  const handleSelectionChange = worksheets => {
-    selectedWorksheets = worksheets;
-    modal.update({ okButtonProps: { ...options.okButtonProps, disabled: !selectedWorksheets.length } });
-  };
-
-  modal = Modal.info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    cancelText: _l('取消'),
-    content: <SelectWorksheet {...options} onSelectionChange={handleSelectionChange} />,
-    footerLeftElement: renderFooterLeftElement,
-    mask: { closable: options.overlayClosable !== false },
-    okButtonProps: { ...options.okButtonProps, disabled: true },
-    okCancel: true,
-    okText: _l('确认'),
-    onCancel: handleCancel,
-    onOk: handleConfirm,
-    title: options.title ?? _l('选择工作表'),
-    width: 520,
-    zIndex: options.zIndex,
-  });
-
-  window.addEventListener('popstate', handlePopState);
-
-  return modal;
+  return (
+    <Modal
+      open={props.visible}
+      centered
+      cancelText={_l('取消')}
+      confirmLoading={confirmLoading}
+      footerLeftElement={renderFooterLeftElement}
+      mask={{ closable: props.overlayClosable !== false }}
+      okButtonProps={{ ...props.okButtonProps, disabled: !selectedWorksheets.length }}
+      okText={_l('确认')}
+      onCancel={onClose}
+      onOk={handleConfirm}
+      title={props.title ?? _l('选择工作表')}
+      width={520}
+      zIndex={props.zIndex}
+    >
+      <SelectWorksheet {...props} onSelectionChange={setSelectedWorksheets} />
+    </Modal>
+  );
 }
 
-export default dialogSelectWorksheet;
+export function useDialogSelectWorksheet() {
+  return useFunctionWrapComponent(DialogSelectWorksheetModal, getDialogSelectWorksheetProps);
+}

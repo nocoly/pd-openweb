@@ -4,7 +4,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, UserHead } from 'ming-ui';
 import { Button, Checkbox, Input, Modal, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const WARNING_INPUT_STYLE = { width: 'auto' };
@@ -76,7 +76,7 @@ class EarlyWarningDialog extends Component {
     const { projectId } = this.props;
     const { notifiers } = this.state;
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromAdmin: true,
       SelectUserSettings: {
         selectedAccountIds: notifiers.map(it => it.accountId),
@@ -161,6 +161,7 @@ class EarlyWarningDialog extends Component {
               : true,
           ).map((item, index) => (
             <Checkbox
+              key={item.value}
               checked={noticeTypes.includes(item.value)}
               disabled={index === 0}
               onChange={() => this.onChangeNoticeTypes(item.value)}
@@ -225,13 +226,14 @@ class EarlyWarningDialog extends Component {
           ) : null
         }
       >
+        {this.props.modalContextHolder}
         {this.renderSetting()}
         <NotifierCon>
           <span className="txtMiddle mRight20 pTop5">{_l('通知')}</span>
           <div className="notifierUsers">
             {notifiers.map(it => {
               return (
-                <NotifierItem>
+                <NotifierItem key={it.accountId}>
                   <UserHead
                     className="circle"
                     user={{
@@ -261,6 +263,18 @@ class EarlyWarningDialog extends Component {
   }
 }
 
+function EarlyWarningDialogWithModal(props) {
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+
+  return (
+    <EarlyWarningDialog
+      {...props}
+      openDialogSelectUser={openDialogSelectUser}
+      modalContextHolder={dialogSelectUserHolder}
+    />
+  );
+}
+
 export function useEarlyWarningDialog() {
-  return useFunctionWrapComponent(EarlyWarningDialog);
+  return useFunctionWrapComponent(EarlyWarningDialogWithModal);
 }

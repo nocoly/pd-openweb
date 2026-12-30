@@ -682,7 +682,7 @@ export const DEFAULT_DATA = {
 };
 export const WORKFLOW_SYSTEM_CONTROL = [
   { controlId: 'wfname', controlName: _l('流程名称'), type: 2, display: true },
-  { controlId: 'wfstatus', controlName: _l('状态'), type: 2, display: true },
+  { controlId: 'wfstatus', controlName: _l('流程状态'), type: 2, display: true },
   { controlId: 'wfcuaids', controlName: _l('节点负责人'), type: 26, display: true },
   { controlId: 'wfrtime', controlName: _l('节点开始时间'), type: 16, display: true },
   { controlId: 'wfcotime', controlName: _l('审批完成时间'), type: 16, display: true },

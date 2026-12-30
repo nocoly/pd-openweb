@@ -18,11 +18,20 @@ const Btn = styled.div`
   cursor: pointer;
 `;
 
+const buttonKeys = new WeakMap();
+let nextButtonKey = 0;
+
+function getButtonKey(button) {
+  if (!buttonKeys.has(button)) buttonKeys.set(button, ++nextButtonKey);
+  return buttonKeys.get(button);
+}
+
 export function renderBtnList(list) {
   return (
     <div>
       {list.reverse().map(btn => (
         <Btn
+          key={getButtonKey(btn)}
           title={typeof btn.text === 'string' ? btn.text : ''}
           className={`${btn.className || ''} ellipsis`}
           onClick={btn.onClick || (() => {})}

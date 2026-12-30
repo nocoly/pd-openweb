@@ -2,6 +2,7 @@ import { highlight, languages } from 'prismjs/components/prism-core';
 import _ from 'lodash';
 import filterXss from 'xss';
 import Remarkable, { escapeHtml, replaceEntities } from 'ming-ui/components/Remarkable';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 
 export const SORT_TYPE = {
   ASC: 'ASC',
@@ -23,7 +24,7 @@ export const getMarkdownContent = text => {
   return filterXss(md.render(text));
 };
 
-export const getPluginOperateText = (recentOperation = {}) => {
+export const getPluginOperateText = (recentOperation = {}, projectId) => {
   let operateText = '';
 
   switch (recentOperation.type) {
@@ -41,5 +42,9 @@ export const getPluginOperateText = (recentOperation = {}) => {
       break;
   }
 
-  return [_.get(recentOperation, 'account.fullname'), operateText, createTimeSpan(recentOperation.time)].join(' ');
+  return [
+    _.get(recentOperation, 'account.fullname'),
+    operateText,
+    formatProjectTimeSpan(recentOperation.time, projectId),
+  ].join(' ');
 };

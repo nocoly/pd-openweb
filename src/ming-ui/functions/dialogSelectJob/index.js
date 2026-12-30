@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
 import { Checkbox, Input, Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import JobController from 'src/api/job';
 import './style.less';
 
@@ -155,39 +156,40 @@ class DialogSelectJob extends Component {
   }
 }
 
-export function dialogSelectJob(options = {}) {
-  let modal;
-  const dialogRef = React.createRef();
-  const handlePopState = () => modal.destroy();
+const getDialogSelectJobProps = props => ({ ...props, closeFnName: 'onDestroy' });
 
-  modal = Modal.info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    content: <DialogSelectJob {...options} ref={dialogRef} />,
-    mask: { closable: options.overlayClosable !== false },
-    okCancel: true,
-    onCancel: () => {
-      if (_.isFunction(options.onClose)) {
-        options.onClose();
-      }
-    },
-    onOk: () => {
-      if (_.isFunction(options.onSave)) {
-        options.onSave(dialogRef.current.state.selectData);
-      }
+export function DialogSelectJobModal(props) {
+  const dialogRef = React.useRef(null);
+  const { onClose, onDestroy, onSave } = props;
 
-      if (_.isFunction(options.onClose)) {
-        options.onClose();
-      }
-    },
-    title: _l('选择职位'),
-    width: 480,
-    zIndex: options.zIndex,
-  });
+  React.useEffect(() => {
+    const handlePopState = () => onDestroy?.();
 
-  window.addEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
 
-  return modal;
+  const handleOk = () => {
+    onSave?.(dialogRef.current.state.selectData);
+    onClose();
+  };
+
+  return (
+    <Modal
+      open={props.visible}
+      centered
+      mask={{ closable: props.overlayClosable !== false }}
+      onCancel={onClose}
+      onOk={handleOk}
+      title={_l('选择职位')}
+      width={480}
+      zIndex={props.zIndex}
+    >
+      <DialogSelectJob {...props} ref={dialogRef} />
+    </Modal>
+  );
 }
 
-export default dialogSelectJob;
+export function useDialogSelectJob() {
+  return useFunctionWrapComponent(DialogSelectJobModal, getDialogSelectJobProps);
+}

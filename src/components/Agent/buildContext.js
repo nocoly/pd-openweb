@@ -25,8 +25,8 @@ export function getCurrentProjectId() {
 const APP_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // 从 BrowserRouter 路径解析 /app/:seg 的首段（无则空串）。getPathWithoutSubPath 先剥子路径前缀，兼容子路径部署。
-function currentAppSeg() {
-  const m = getPathWithoutSubPath(window.location.pathname || '').match(/^\/app\/([^/]+)/);
+function currentAppSeg(pathname = window.location.pathname) {
+  const m = getPathWithoutSubPath(pathname || '').match(/^\/app\/([^/]+)/);
   return (m && m[1]) || '';
 }
 
@@ -39,8 +39,8 @@ export function isAppListPage() {
 
 // 当前所在应用 id：从 BrowserRouter 路径 /app/:appId/... 解析，仅当首段是合法 appId 时返回。
 // /app/my、/app/lib 等列表页首段不是 appId，返回空；没在 /app/ 下（如首页 / 仪表盘）也返回空。
-export function getCurrentAppId() {
-  const seg = currentAppSeg();
+export function getCurrentAppId(pathname) {
+  const seg = currentAppSeg(pathname);
   return APP_ID_RE.test(seg) ? seg : '';
 }
 
@@ -136,6 +136,10 @@ export function composeAppContext({ files, appName }) {
   const enableExternalPortal = isObj(appMeta) ? appMeta.enableExternalPortal : undefined;
   // language：plan 在 app.json 给出的应用语言，build 透传为 appLanguage 供 create_app 设置应用语言。
   const appLanguage = isObj(appMeta) ? appMeta.language : undefined;
+  // requirements：plan 在 app.json 给出的应用级补充要求（如「应用采用顶部导航」）。
+  // 与后端约定字段名为 Context.appRequirements（不是 requirements / app.requirements），
+  // 后端透传给应用创建与应用说明节点；缺省传空数组。
+  const appRequirements = (isObj(appMeta) ? appMeta.requirements : undefined) ?? [];
   // navGroups：plan 在 app.json 里给出的导航分组呈现排序（覆盖 worksheets + custom-pages 的全部 groupName）。
   // 下面据此对 groupNames 排序，决定 build 建分组（即应用左侧导航）的顺序。
   const navGroups = isObj(appMeta) && Array.isArray(appMeta.navGroups) ? appMeta.navGroups : [];
@@ -191,6 +195,7 @@ export function composeAppContext({ files, appName }) {
     appColor,
     enableExternalPortal,
     appLanguage,
+    appRequirements,
     worksheets,
     dashboards,
     workspaces,

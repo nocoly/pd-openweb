@@ -362,6 +362,7 @@ const SharingSettings = props => {
           {TYPES.map(o => {
             return (
               <Tab
+                key={o.key}
                 className={cx('Bold Font14 hoverText', activeTab === o.key ? 'colorPrimary curTab' : 'textSecondary')}
                 onClick={() => setActiveTab(o.key)}
               >

@@ -1,7 +1,7 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import { Input, Modal } from 'ming-ui/antd-components';
-import { dialogSelectDept } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
 import useFunctionWrapComponent, { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentController from 'src/api/department';
 import fixedDataAjax from 'src/api/fixedData.js';
@@ -158,7 +158,7 @@ class CreateEditDeptDialog extends Component {
     const { projectId } = this.props;
     const { parentDepartment } = this.state;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       selectedDepartment: _.isEmpty(parentDepartment) ? [] : [parentDepartment],
       includeProject: true,
@@ -200,6 +200,7 @@ class CreateEditDeptDialog extends Component {
         onOk={this.onOk}
         confirmLoading={submitLoading}
       >
+        {this.props.dialogSelectDeptHolder}
         <div className="departmentInfoList">
           <div className="singleInfo departmentName">
             <span className="infoLabel">{_l('部门名称')}</span>
@@ -238,7 +239,7 @@ class CreateEditDeptDialog extends Component {
                     {chargeUsers.map(item => {
                       const { avatar, fullname } = item;
                       return (
-                        <div className="chargerUserItem">
+                        <div key={item.accountId} className="chargerUserItem">
                           <img src={avatar} alt={fullname} className="chargeUserAvatar" />
                           <span className="TxtMiddle chargeUserName">{fullname}</span>
                           <i
@@ -271,8 +272,20 @@ const CreateEditDeptDialogWithOpeners = withOpeners(CreateEditDeptDialog, {
   openDialogSelectDeptUser: useDialogSelectDeptUser,
 });
 
-export function useCreateEditDeptDialog() {
-  return useFunctionWrapComponent(CreateEditDeptDialogWithOpeners);
+function CreateEditDeptDialogWithDeptOpener(props) {
+  const { open: openDialogSelectDept, holder: dialogSelectDeptHolder } = useDialogSelectDept();
+
+  return (
+    <CreateEditDeptDialogWithOpeners
+      {...props}
+      openDialogSelectDept={openDialogSelectDept}
+      dialogSelectDeptHolder={dialogSelectDeptHolder}
+    />
+  );
 }
 
-export default CreateEditDeptDialogWithOpeners;
+export function useCreateEditDeptDialog() {
+  return useFunctionWrapComponent(CreateEditDeptDialogWithDeptOpener);
+}
+
+export default CreateEditDeptDialogWithDeptOpener;

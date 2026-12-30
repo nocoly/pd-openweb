@@ -1,3 +1,21 @@
+.mobileApplyRoleActionSheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+  max-height: 80dvh;
+
+  .adm-action-sheet-extra,
+  .adm-safe-area {
+    flex-shrink: 0;
+  }
+
+  .adm-action-sheet-button-list {
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 .applyCon {
   .toBeBtn {
     font-size: 13px;

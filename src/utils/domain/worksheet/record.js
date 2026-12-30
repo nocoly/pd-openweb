@@ -1,12 +1,12 @@
 import { generate } from '@ant-design/colors';
 import { TinyColor } from '@ctrl/tinycolor';
 import _, { get } from 'lodash';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
 import { getTitleTextFromRelateControl, renderText as renderCellText } from 'src/utils/domain/control/display';
 import { getValueStyle, isLightColor } from 'src/utils/domain/control/style';
 import { isRelateRecordTableControl } from 'src/utils/domain/control/type';
 import { checkCellIsEmpty } from 'src/utils/domain/control/value';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { RECORD_COLOR_SHOW_TYPE } from 'src/utils/domain/worksheet/constants';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 
@@ -205,7 +205,7 @@ function checkCellIsFilled(control, value) {
 // 浮点直接累加会积累误差，如 13607.55+13607.55+18143.4+13607.55-65769.82+6803.77 本应为 0，
 // 实际得到 -3.637978807091713e-12。这里按最大小数位放大到整数域求和再还原，避免残差；
 // 数量级超出安全整数或本身就是科学计数法时退回普通求和。
-const sumNumbers = values => {
+export const sumNumbers = values => {
   const decimals = _.max(values.map(value => (String(value).split('.')[1] || '').length)) || 0;
 
   if (!decimals || _.some(values, value => /e/i.test(String(value)))) {
@@ -410,7 +410,7 @@ export function parseRecordTempValue(data = {}, originFormData, defaultRelatedSh
           return { ...c, value: data[c.controlId] };
         }
       } else {
-        return { ...c, value: data[c.controlId] };
+        return { ...c, value: data[c.controlId], isRestoredFromCache: true };
       }
     });
     originFormData.forEach(c => {
@@ -462,6 +462,14 @@ export function handleSortRows(rows, control, isAsc) {
 }
 
 /**
+ * 根据记录主色生成卡片与计划时间块共用的浅色背景。
+ */
+export function getRecordLightColor(color) {
+  const lightColor = isLightColor(color) ? generate(color)[5] : color;
+  return new TinyColor(lightColor).setAlpha(0.08).toRgbString();
+}
+
+/**
  * 从记录选项字段中解析记录色与低透明度背景色。
  */
 export function getRecordColor({ controlId, controls, colorItems, row }) {
@@ -484,14 +492,11 @@ export function getRecordColor({ controlId, controls, colorItems, row }) {
   const activeOption = colorControl.options.find(
     c => c.key === activeKey && (colorItems === '' || _.includes(colorItems, c.key)),
   );
-  const lightColor = activeOption && activeOption.color && generate(activeOption.color)[5];
   return (
     activeOption &&
     activeOption.color && {
       color: activeOption.color,
-      lightColor: isLightColor(activeOption.color)
-        ? new TinyColor(lightColor).setAlpha(0.08).toRgbString()
-        : new TinyColor(activeOption.color).setAlpha(0.08).toRgbString(),
+      lightColor: getRecordLightColor(activeOption.color),
     }
   );
 }

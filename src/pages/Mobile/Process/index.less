@@ -11,6 +11,25 @@
 }
 
 .bottomProcessTabs {
+  &.coverFloatingActions {
+    /* 普通浏览时盖住 z-index 为 99/100 的按钮；批量审批时保持原层级，让操作栏覆盖导航。 */
+    position: relative;
+    z-index: 101;
+
+    /* App 页签下方还有安全区留白，背景延伸到视口底部，遮住正在滑出的固定按钮。 */
+    &::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      height: 0;
+      /* 用无模糊阴影延伸背景，避免实际高度撑大页面滚动范围。 */
+      box-shadow: 0 50vh 0 50vh var(--color-background-primary);
+      pointer-events: none;
+    }
+  }
+
   .adm-tabs-tab-line {
     display: none;
   }
@@ -50,9 +69,52 @@
     }
   }
 
+  .processListArea {
+    /* 搜索控件 36px + 下方留白 10px，搜索栏与首屏占位共用同一高度。 */
+    --process-search-height: 46px;
+    position: relative;
+    overflow: hidden;
+
+    .searchWrapper {
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 1;
+      box-sizing: border-box;
+      height: var(--process-search-height);
+      margin: 0;
+      padding: 0 10px 10px;
+      background: var(--color-background-secondary);
+
+      &.isScrollHidden {
+        transform: translateY(-100%);
+        /* 保持背景不透明，只做位移，避免列表内容在滑出/恢复时透过搜索栏。 */
+        opacity: 1;
+      }
+    }
+  }
+
+  .processSearchSpacer {
+    height: var(--process-search-height);
+  }
+
+  .processListScroll .withoutData {
+    /* 空态与首屏 loading 需扣除占位，避免短列表被撑出滚动条。 */
+    height: calc(100% - var(--process-search-height));
+  }
+
   .searchWrapper {
     margin: 0 10px 10px;
     align-items: center;
+
+    .mdMobileSearchBar {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+
+      .mdMobileSearchBar-control {
+        --background: var(--color-background-primary);
+      }
+    }
 
     .inputWrap {
       height: 36px;
@@ -75,7 +137,7 @@
         color: var(--color-primary-focus) !important;
       }
     }
-    input {
+    .inputWrap input {
       width: 100%;
       border: none;
       padding-left: 10px;
@@ -142,6 +204,39 @@
       }
     }
   }
+  .processScrollAction {
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
+    transition:
+      transform 200ms ease,
+      opacity 200ms ease,
+      visibility 0s;
+
+    &.isScrollHidden {
+      opacity: 0;
+      visibility: hidden;
+      /* 立即禁用点击，等滑出结束再隐藏；恢复时 visibility 立即生效。 */
+      pointer-events: none;
+      transition-duration: 350ms, 350ms, 0s;
+      transition-delay: 0s, 0s, 350ms;
+    }
+
+    /* 暂停减少动态效果适配，开启该系统设置时仍保留审批页滚动显隐动画。
+    @media (prefers-reduced-motion: reduce) {
+      &,
+      &.isScrollHidden {
+        transition: none;
+      }
+    }
+    */
+  }
+
+  .processFloatingAction.isScrollHidden {
+    /* 覆盖 App 中最高按钮的 bottom: 160px、44px 高度及阴影，两按钮保持相同位移。 */
+    transform: translateY(224px);
+  }
+
   .processBatchOperation {
     display: flex;
     width: 44px;

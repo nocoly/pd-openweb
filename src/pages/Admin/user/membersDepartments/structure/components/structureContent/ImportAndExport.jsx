@@ -4,9 +4,12 @@ import { bindActionCreators } from 'redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
-import { Icon, VerifyPasswordConfirm } from 'ming-ui';
+import { Icon } from 'ming-ui';
 import { Button, Segmented } from 'ming-ui/antd-components';
-import { captcha, dialogSelectDept } from 'ming-ui/functions';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import importUser from 'src/api/importUser';
 import { getCurrentProject } from 'src/utils/services/project';
 import Config from '../../../../../config';
@@ -61,7 +64,7 @@ class ImportAndExport extends Component {
     const { projectId } = this.props;
     const { orgnazation = [] } = this.state;
 
-    VerifyPasswordConfirm.confirm({
+    this.props.openVerifyPasswordConfirm({
       allowNoVerify: false,
       isRequired: false,
       closeImageValidation: false,
@@ -80,7 +83,7 @@ class ImportAndExport extends Component {
     const { projectId } = this.props;
     const _this = this;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       unique: false,
       showCreateBtn: false,
@@ -186,7 +189,7 @@ class ImportAndExport extends Component {
         });
     };
 
-    new captcha(callback);
+    this.props.openCaptcha({ callback });
   };
   renderImport = () => {
     let { fileName } = this.state;
@@ -303,7 +306,7 @@ class ImportAndExport extends Component {
   }
 }
 
-export default connect(
+const ConnectedImportAndExport = connect(
   state => {
     const { current } = state;
     const { projectId } = current;
@@ -313,3 +316,9 @@ export default connect(
   },
   dispatch => bindActionCreators({ ..._.pick(actions, ['updateShowExport']) }, dispatch),
 )(ImportAndExport);
+
+export default withOpeners(ConnectedImportAndExport, {
+  openCaptcha: useCaptcha,
+  openDialogSelectDept: useDialogSelectDept,
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
+});

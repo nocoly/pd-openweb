@@ -108,6 +108,123 @@ const SettingConfigWrap = styled.div`
   }
 `;
 
+export function RelateShowTypeSetting({ data, onChange, from, fromPortal }) {
+  const { enumDefault = 1, showControls = [] } = data;
+  const { showtype = '3', openfastfilters, chooselisttype } = getAdvanceSetting(data);
+  const strDefault = data.strDefault || '000';
+  const chooseshowIds = getAdvanceSetting(data, 'chooseshowids') || [];
+  const displayOptions = getDisplayType({ from, type: enumDefault });
+  const relationSheetDisplayOptions = (
+    fromPortal ? displayOptions.filter(i => !i.disabled && i.value === '1') : displayOptions.filter(i => !i.disabled)
+  ).map(({ text: label, ...option }) => ({ ...option, label }));
+  const isSheetDisplay = value => _.includes(['2', '5', '6'], value || showtype);
+
+  const getShowControls = (controls, nextShowType) => {
+    if (_.isUndefined(showControls) || _.isEmpty(showControls)) return [];
+    return showControls.filter(id => {
+      const control = _.find(controls, item => item.controlId === id);
+      if (!control) return false;
+      return control.type !== 47 || isSheetDisplay(nextShowType);
+    });
+  };
+
+  return (
+    <SettingItem $hide={isCustomWidget(data) || (fromPortal && enumDefault === 1)}>
+      <div className="settingItemTitle">{enumDefault === 1 ? _l('记录选择方式') : _l('记录显示方式')}</div>
+      {enumDefault === 1 ? (
+        <Segmented
+          block
+          value={showtype}
+          options={getDisplayChooseOptions()}
+          onChange={value => {
+            const nextData = {
+              ...handleAdvancedSettingChange(data, {
+                sorts: '',
+                resultfilters: '',
+                layercontrolid: '',
+                showtype: value,
+                chooseshowids: value === '3' ? JSON.stringify(showControls) : '',
+                ddset: '0',
+                ...(value !== '3' && openfastfilters === '0' ? { openfastfilters: '1' } : {}),
+                ...(value === '3' && chooselisttype === '2' ? { chooselisttype: '1' } : {}),
+              }),
+              strDefault: updateConfig({ config: strDefault, value: 0, index: 0 }),
+              showControls: value === '3' ? [] : chooseshowIds,
+            };
+            onChange(nextData, 'relateShowType');
+          }}
+        />
+      ) : (
+        <Select
+          className="w100"
+          value={showtype}
+          options={relationSheetDisplayOptions}
+          labelRender={() =>
+            _.get(
+              _.find(displayOptions, option => option.value === showtype),
+              'text',
+            )
+          }
+          onChange={value => {
+            let nextData = handleAdvancedSettingChange(data, { showtype: value });
+
+            if (value !== '3') {
+              nextData = { ...nextData, showControls: getShowControls(nextData.relationControls, value) };
+              if (openfastfilters === '0') {
+                nextData = handleAdvancedSettingChange(nextData, { openfastfilters: '1' });
+              }
+            } else {
+              nextData = {
+                ...handleAdvancedSettingChange(nextData, {
+                  searchfilters: '',
+                  choosesorts: '',
+                  ...(chooselisttype === '2' ? { chooselisttype: '1' } : {}),
+                }),
+                showControls: [],
+              };
+            }
+
+            if (isSheetDisplay(value)) {
+              const newDefsource = safeParse(_.get(nextData, 'advancedSetting.defsource') || '[]');
+              nextData = {
+                ...nextData,
+                required: false,
+                size: WHOLE_SIZE,
+                advancedSetting: Object.assign(nextData.advancedSetting, {
+                  defsource:
+                    newDefsource.length === 0 || (newDefsource.length > 0 && _.get(newDefsource, '0.cid'))
+                      ? ''
+                      : JSON.stringify(newDefsource),
+                  hidetitle: '0',
+                  titlesize: '',
+                  titlestyle: '',
+                  titlecolor: '',
+                  ...(value !== '5' ? { layercontrolid: '' } : {}),
+                  showtitleid: '',
+                  rcsorttype: '',
+                }),
+              };
+            } else {
+              nextData = {
+                ...handleAdvancedSettingChange(nextData, {
+                  sorts: '',
+                  resultfilters: '',
+                  layercontrolid: '',
+                  chooseshowids: '',
+                  ddset: '0',
+                }),
+                strDefault: updateConfig({ config: strDefault, value: 0, index: 0 }),
+              };
+            }
+
+            onChange(nextData, 'relateShowType');
+          }}
+        />
+      )}
+    </SettingItem>
+  );
+}
+
 function RelateSheet(props) {
   let {
     from,
@@ -144,7 +261,6 @@ function RelateSheet(props) {
     choosecovertype = '0',
     allowdrag = '0',
     openfastfilters,
-    chooselisttype,
     layercontrolid,
   } = getAdvanceSetting(data);
   const strDefault = data.strDefault || '000';
@@ -226,12 +342,6 @@ function RelateSheet(props) {
 
   const filterControls = getFilterRelateControls({ controls: relationControls, showControls, data });
   const titleControl = _.find(filterControls, item => item.attribute === 1);
-  const RELATION_SHEET_DISPLAY = getDisplayType({ from, type: enumDefault });
-  const relationSheetDisplayOptions = (
-    fromPortal
-      ? RELATION_SHEET_DISPLAY.filter(i => !i.disabled && i.value === '1')
-      : RELATION_SHEET_DISPLAY.filter(i => !i.disabled)
-  ).map(({ text: label, ...option }) => ({ ...option, label }));
   const setTitleControls = filterSysControls(filterControls).filter(i => _.includes(SUPPORT_RELATE_SEARCH, i.type));
   const showTitleDelete = showtitleid && !_.find(setTitleControls, s => s.controlId === showtitleid);
 
@@ -475,112 +585,7 @@ function RelateSheet(props) {
           }}
         />
       </SettingItem>
-      <SettingItem $hide={isCustomWidget(data) || (fromPortal && enumDefault === 1)}>
-        <div className="settingItemTitle">{enumDefault === 1 ? _l('记录选择方式') : _l('记录显示方式')}</div>
-        {enumDefault === 1 ? (
-          <Segmented
-            block
-            value={showtype}
-            options={getDisplayChooseOptions()}
-            onChange={value => {
-              const nextData = {
-                ...handleAdvancedSettingChange(data, {
-                  sorts: '',
-                  resultfilters: '',
-                  layercontrolid: '',
-                  showtype: value,
-                  chooseshowids: value === '3' ? JSON.stringify(showControls) : '',
-                  ddset: '0',
-                  ...(value !== '3' && openfastfilters === '0' ? { openfastfilters: '1' } : {}),
-                  ...(value === '3' && chooselisttype === '2' ? { chooselisttype: '1' } : {}),
-                }),
-                strDefault: updateConfig({
-                  config: strDefault,
-                  value: 0,
-                  index: 0,
-                }),
-                showControls: value === '3' ? [] : chooseshowIds,
-              };
-              onChange(nextData);
-            }}
-          />
-        ) : (
-          <Select
-            className="w100"
-            value={showtype}
-            options={relationSheetDisplayOptions}
-            labelRender={() =>
-              _.get(
-                _.find(RELATION_SHEET_DISPLAY, r => r.value === showtype),
-                'text',
-              )
-            }
-            onChange={value => {
-              let nextData = handleAdvancedSettingChange(data, { showtype: value });
-
-              // 非卡片 铺满整行
-              if (value !== '3') {
-                nextData = { ...nextData, showControls: getShowControls(nextData.relationControls, value) };
-
-                if (openfastfilters === '0') {
-                  nextData = handleAdvancedSettingChange(nextData, { openfastfilters: '1' });
-                }
-              } else {
-                // 下拉框清空
-                nextData = {
-                  ...handleAdvancedSettingChange(nextData, {
-                    searchfilters: '',
-                    choosesorts: '',
-                    ...(chooselisttype === '2' ? { chooselisttype: '1' } : {}),
-                  }),
-                  showControls: [],
-                };
-              }
-
-              // 切换为列表 必填置为false,标题样式、动态默认值清空
-              if (isSheetDisplay(value)) {
-                const newDefsource = safeParse(_.get(nextData, 'advancedSetting.defsource') || '[]');
-
-                nextData = {
-                  ...nextData,
-                  required: false,
-                  size: WHOLE_SIZE,
-                  advancedSetting: Object.assign(nextData.advancedSetting, {
-                    defsource:
-                      newDefsource.length === 0 || (newDefsource.length > 0 && _.get(newDefsource, '0.cid'))
-                        ? ''
-                        : JSON.stringify(newDefsource),
-                    hidetitle: '0',
-                    titlesize: '',
-                    titlestyle: '',
-                    titlecolor: '',
-                    ...(value !== '5' ? { layercontrolid: '' } : {}),
-                    showtitleid: '',
-                    rcsorttype: '',
-                  }),
-                };
-              } else {
-                nextData = {
-                  ...handleAdvancedSettingChange(nextData, {
-                    sorts: '',
-                    resultfilters: '',
-                    layercontrolid: '',
-                    chooseshowids: '',
-                    ddset: '0',
-                  }),
-                  strDefault: updateConfig({
-                    config: strDefault,
-                    value: 0,
-                    index: 0,
-                  }),
-                };
-              }
-
-              onChange(nextData);
-            }}
-          />
-        )}
-      </SettingItem>
+      <RelateShowTypeSetting data={data} from={from} fromPortal={fromPortal} onChange={onChange} />
 
       {/**下拉框、卡片支持选项名/标题字段 */}
       {!isSheetDisplay() && (
@@ -742,6 +747,14 @@ function RelateSheet(props) {
   );
 }
 
-export default withOpeners(RelateSheet, {
+function RelateSheetSetting(props) {
+  if (props.capabilities) {
+    return props.capabilities.includes('relateShowType') ? <RelateShowTypeSetting {...props} /> : null;
+  }
+
+  return <RelateSheet {...props} />;
+}
+
+export default withOpeners(RelateSheetSetting, {
   openSelectConfig: useSelectConfig,
 });

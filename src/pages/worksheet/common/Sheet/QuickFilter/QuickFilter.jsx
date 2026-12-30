@@ -4,7 +4,7 @@ import { arrayOf, bool, func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
 import { ConfigProvider } from 'ming-ui/antd-components';
 import autoSize from 'ming-ui/components/AutoSize';
-import { FASTFILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/fastFilter';
+import { isFastFilterFullLine, WORKSHEET_FASTFILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/fastFilter';
 import Conditions from './Conditions';
 
 const QUICK_FILTER_THEME = {
@@ -25,10 +25,6 @@ const Empty = styled.div`
   padding: 12px 0 20px;
   color: var(--color-text-disabled);
 `;
-
-function isFullLine(filter) {
-  return String((filter.advancedSetting || {}).direction) === '1';
-}
 
 function QuickFilter(props) {
   const {
@@ -71,7 +67,7 @@ function QuickFilter(props) {
   }
 
   const showQueryBtn = _.get(view, 'advancedSetting.enablebtn') === '1' || props.enablebtn === '1';
-  const fullLineCount = filters.filter(isFullLine).length;
+  const fullLineCount = filters.filter(isFastFilterFullLine).length;
   const showExpand =
     !noExpand && (filters.length > (showQueryBtn ? colNum - 1 : colNum) || (filters.length > 1 && fullLineCount > 0));
   const [fullShow, setFullShow] = useState(showExpand && localStorage.getItem('QUICK_FILTER_FULL_SHOW') === 'true');
@@ -80,7 +76,7 @@ function QuickFilter(props) {
   let firstIsFullLine = false;
 
   if (!_fullShow) {
-    const firstFullLineIndex = _.findIndex(visibleFilters, isFullLine);
+    const firstFullLineIndex = _.findIndex(visibleFilters, isFastFilterFullLine);
 
     if (firstFullLineIndex === 0) {
       visibleFilters = visibleFilters.slice(0, 1);
@@ -93,16 +89,17 @@ function QuickFilter(props) {
   let operateIsNewLine = false;
 
   try {
-    const lastIsFullLine = isFullLine(_.last(visibleFilters));
+    const lastIsFullLine = isFastFilterFullLine(_.last(visibleFilters));
 
     if (lastIsFullLine) {
       operateIsNewLine = true;
     } else if (fullLineCount === 0) {
-      operateIsNewLine = _.sum(visibleFilters.map(f => (isFullLine(f) ? colNum : 1))) % colNum === 0;
+      operateIsNewLine = _.sum(visibleFilters.map(f => (isFastFilterFullLine(f) ? colNum : 1))) % colNum === 0;
     } else {
-      const lastFullLineIndex = _.findLastIndex(visibleFilters, isFullLine);
+      const lastFullLineIndex = _.findLastIndex(visibleFilters, isFastFilterFullLine);
       operateIsNewLine =
-        _.sum(visibleFilters.slice(lastFullLineIndex + 1).map(f => (isFullLine(f) ? colNum : 1))) % colNum === 0;
+        _.sum(visibleFilters.slice(lastFullLineIndex + 1).map(f => (isFastFilterFullLine(f) ? colNum : 1))) % colNum ===
+        0;
     }
   } catch (err) {
     console.log(err);
@@ -162,7 +159,7 @@ function QuickFilter(props) {
               tempType = c.enumDefault2;
             }
 
-            return _.includes(FASTFILTER_CONDITION_TYPE, tempType);
+            return _.includes(WORKSHEET_FASTFILTER_CONDITION_TYPE, tempType);
           })}
           hideStartIndex={visibleFilters.length}
           filters={filters}

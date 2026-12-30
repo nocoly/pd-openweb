@@ -97,7 +97,7 @@ export default function SelectCountryDialog(props) {
           styles={SELECT_STYLES}
           tagRender={renderSelectTag}
           optionRender={renderCountryOption}
-          notFoundContent={_l(searchValue ? '暂无搜索结果' : '暂无可选项')}
+          notFoundContent={searchValue ? _l('暂无搜索结果') : _l('暂无可选项')}
           onSearch={setSearchValue}
           onChange={(_, selectedOptions) => setData(selectedOptions.map(item => item.country))}
         />
@@ -131,7 +131,7 @@ export function SelectAreaCountryDialog(props) {
           optionFilterProp="searchText"
           styles={SELECT_STYLES}
           tagRender={renderSelectTag}
-          notFoundContent={_l(searchValue ? '暂无搜索结果' : '暂无可选项')}
+          notFoundContent={searchValue ? _l('暂无搜索结果') : _l('暂无可选项')}
           onSearch={setSearchValue}
           onChange={setSelectData}
         />

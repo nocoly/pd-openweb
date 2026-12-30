@@ -5,8 +5,7 @@ import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
-import { Checkbox, Modal } from 'ming-ui/antd-components';
-import { dialogSelectUser, quickSelectUser } from 'ming-ui/functions';
+import { Checkbox } from 'ming-ui/antd-components';
 import ajaxRequest from 'src/api/taskCenter';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
 import Store from 'src/redux/configureStore';
@@ -109,7 +108,7 @@ function SearchFolder() {
       <input
         type="text"
         id="batchTaskFolder"
-        class="boderRadAll_3"
+        className="boderRadAll_3"
         onChange={e => {
           onChange(e.target.value);
         }}
@@ -132,6 +131,7 @@ function SearchFolder() {
             {data.map(item => {
               return (
                 <li
+                  key={item.folderID}
                   data-folderid={item.folderID}
                   onClick={() => {
                     if (item.folderID) {
@@ -145,11 +145,11 @@ function SearchFolder() {
                     setVisible(false);
                   }}
                 >
-                  <img src={item.charge.avatar} class="chargeUser circle" data-id={item.charge.accountID} />
+                  <img src={item.charge.avatar} className="chargeUser circle" data-id={item.charge.accountID} />
                   <span className="folderName">{htmlEncodeReg(item.folderName)}</span>
-                  <div class="folderDetail">
+                  <div className="folderDetail">
                     <span className={item.visibility === 0 ? 'icon-folder-private' : 'icon-folder-public'}></span>
-                    <span class="folderMemberCount">{item.taskNum}</span>
+                    <span className="folderMemberCount">{item.taskNum}</span>
                   </div>
                 </li>
               );
@@ -205,7 +205,7 @@ BatchTask.initEvent = function () {
   $batchTask.on('click', '#batchDelTask', () => {
     BatchTask.loadBatchData(1);
 
-    Modal.confirm({
+    BatchTask.openConfirm({
       wrapClassName: 'deleteTaskBox',
       title: <span className="textError">{_l('彻底删除任务')}</span>,
       closable: false,
@@ -273,7 +273,7 @@ BatchTask.initEvent = function () {
       }
     });
     projectId = size === $('.selectTask').length ? projectId : '';
-    dialogSelectUser({
+    BatchTask.openDialogSelectUser({
       sourceId: Store.getState().task.taskConfig.folderId,
       fromType: 2,
       showMoreInvite: false,
@@ -313,7 +313,7 @@ BatchTask.initEvent = function () {
     $('.barchTaskContent .members .singleuser').each(function () {
       existsIds.push($(this).attr('data-accountid'));
     });
-    quickSelectUser($this[0], {
+    BatchTask.openQuickSelectUser($this[0], {
       sourceId: Store.getState().task.taskConfig.folderId,
       fromType: 2,
       offset: {
@@ -689,77 +689,81 @@ BatchTask.updateFolder = function (folderId) {
 
 // 批量修改任务状态
 BatchTask.updateTaskStatus = function (status) {
-  taskStatusDialog(status, () => {
-    const taskStatusFun = function (isAllSubTask) {
-      ajaxRequest
-        .batchUpdateTaskStatus({
-          taskIDstr: BatchTask.Settings.TaskIds.join(','),
-          status: status ? 1 : 0,
-          isSubTask: isAllSubTask,
-        })
-        .then(source => {
-          if (source.status) {
-            const noAuth = source.data.noAuth;
+  taskStatusDialog(
+    status,
+    () => {
+      const taskStatusFun = function (isAllSubTask) {
+        ajaxRequest
+          .batchUpdateTaskStatus({
+            taskIDstr: BatchTask.Settings.TaskIds.join(','),
+            status: status ? 1 : 0,
+            isSubTask: isAllSubTask,
+          })
+          .then(source => {
+            if (source.status) {
+              const noAuth = source.data.noAuth;
 
-            // 部分成功
-            if (noAuth && noAuth.length) {
-              // 生成没有权限的任务
-              BatchTask.builAuthTask(
-                source,
-                {
-                  status,
-                },
-                'markTask',
-                _l('含有无法修改的任务'),
-              );
-            } else {
-              // 标记完成
-              if (status == 1) {
-                $('#taskList .selectTask .markTask').addClass('completeHook').attr('title', _l('标记未完成'));
-                $('#taskList .selectTask .spanName').addClass('completeTask');
-                $('#batchTask .taskDetailStatusBtn').addClass('active');
-                $('#batchTaskNoStart').addClass('Hidden');
-                $('#batchTaskComplete').removeClass('Hidden');
-                $('#batchTaskComplete .detailTimeLabelText').html(_l('实际结束于%0', moment().format('MMMDo HH:mm')));
-                alert(_l('已标记完成'));
+              // 部分成功
+              if (noAuth && noAuth.length) {
+                // 生成没有权限的任务
+                BatchTask.builAuthTask(
+                  source,
+                  {
+                    status,
+                  },
+                  'markTask',
+                  _l('含有无法修改的任务'),
+                );
               } else {
-                $('#taskList .selectTask .markTask').removeClass('completeHook').attr('title', _l('标记完成'));
-                $('#taskList .selectTask .spanName').removeClass('completeTask');
-                $('#batchTask .taskDetailStatusBtn').removeClass('active');
-                $('#batchTaskNoStart').removeClass('Hidden');
-                $('#batchTaskComplete').addClass('Hidden');
-                alert(_l('已标记未完成'));
+                // 标记完成
+                if (status == 1) {
+                  $('#taskList .selectTask .markTask').addClass('completeHook').attr('title', _l('标记未完成'));
+                  $('#taskList .selectTask .spanName').addClass('completeTask');
+                  $('#batchTask .taskDetailStatusBtn').addClass('active');
+                  $('#batchTaskNoStart').addClass('Hidden');
+                  $('#batchTaskComplete').removeClass('Hidden');
+                  $('#batchTaskComplete .detailTimeLabelText').html(_l('实际结束于%0', moment().format('MMMDo HH:mm')));
+                  alert(_l('已标记完成'));
+                } else {
+                  $('#taskList .selectTask .markTask').removeClass('completeHook').attr('title', _l('标记完成'));
+                  $('#taskList .selectTask .spanName').removeClass('completeTask');
+                  $('#batchTask .taskDetailStatusBtn').removeClass('active');
+                  $('#batchTaskNoStart').removeClass('Hidden');
+                  $('#batchTaskComplete').addClass('Hidden');
+                  alert(_l('已标记未完成'));
+                }
               }
+            } else {
+              errorMessage(source.error);
             }
-          } else {
-            errorMessage(source.error);
-          }
-        });
-    };
+          });
+      };
 
-    let isAllSubTask = false;
+      let isAllSubTask = false;
 
-    Modal.confirm({
-      closable: false,
-      wrapClassName: 'updateTaskStatusDialog',
-      title: status ? _l('将选中的任务标为已完成1') : _l('将选中的任务标为未完成1'),
-      okText: _l('确定'),
-      content: (
-        <Checkbox
-          className="textTertiary"
-          defaultChecked={false}
-          onChange={event => {
-            isAllSubTask = event.target.checked;
-          }}
-        >
-          {status ? _l('同时将子任务标为已完成') : _l('同时将子任务标为未完成')}
-        </Checkbox>
-      ),
-      onOk: () => {
-        taskStatusFun(isAllSubTask);
-      },
-    });
-  });
+      BatchTask.openConfirm({
+        closable: false,
+        wrapClassName: 'updateTaskStatusDialog',
+        title: status ? _l('将选中的任务标为已完成1') : _l('将选中的任务标为未完成1'),
+        okText: _l('确定'),
+        content: (
+          <Checkbox
+            className="textTertiary"
+            defaultChecked={false}
+            onChange={event => {
+              isAllSubTask = event.target.checked;
+            }}
+          >
+            {status ? _l('同时将子任务标为已完成') : _l('同时将子任务标为未完成')}
+          </Checkbox>
+        ),
+        onOk: () => {
+          taskStatusFun(isAllSubTask);
+        },
+      });
+    },
+    BatchTask.openConfirm,
+  );
 };
 
 // 修改任务负责人
@@ -899,7 +903,7 @@ BatchTask.taskAuth = function (type, title, args, minorContent) {
   const taskCount = BatchTask.Settings.authTask.length;
 
   if (taskCount > 0) {
-    Modal.confirm({
+    BatchTask.openConfirm({
       title: title,
       wrapClassName: 'afterUpdate',
       okText: _l('跳过，继续修改'),
@@ -910,7 +914,7 @@ BatchTask.taskAuth = function (type, title, args, minorContent) {
           <div className="tipTitle">{_l('有%0条任务被锁定且你不具有负责人权限，无法被修改', taskCount)}</div>
           <div className="authTaskBox">
             {BatchTask.Settings.authTask.map(item => (
-              <div className="authTask">
+              <div className="authTask" key={item.TaskID}>
                 <span className="markTask lockTask"></span>
                 <img className="circle batchAvatar" src={item.avatar} />
                 <span className="batchName overflow_ellipsis">{item.TaskName}</span>
@@ -1036,7 +1040,7 @@ BatchTask.showAuthTask = function (authObj, title, type) {
   const taskCount = authObj.length;
 
   if (taskCount) {
-    Modal.confirm({
+    BatchTask.openConfirm({
       title: title,
       wrapClassName: 'afterUpdateMsg',
       content: (
@@ -1048,7 +1052,7 @@ BatchTask.showAuthTask = function (authObj, title, type) {
           )}
           <div className="authTaskBox">
             {authObj.map(item => (
-              <div className="authTask">
+              <div className="authTask" key={item.TaskID}>
                 {type !== 'UpdateActualStartTime' && <span className="markTask lockTask"></span>}
                 <img className="circle batchAvatar" src={item.avatar} />
                 <span className="batchName overflow_ellipsis">{item.TaskName}</span>
@@ -1063,7 +1067,10 @@ BatchTask.showAuthTask = function (authObj, title, type) {
 };
 
 // 选择任务
-BatchTask.shiftCtrlKey = function ($el, type) {
+BatchTask.shiftCtrlKey = function ($el, type, openDialogSelectUser, openQuickSelectUser, openConfirm) {
+  BatchTask.openDialogSelectUser = openDialogSelectUser;
+  BatchTask.openQuickSelectUser = openQuickSelectUser;
+  BatchTask.openConfirm = openConfirm;
   const { folderId, viewType } = Store.getState().task.taskConfig;
   $('body').addClass('userSelect');
   // 列表

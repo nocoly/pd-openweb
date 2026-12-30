@@ -157,7 +157,7 @@ export default function ScoreConfig({ data, onChange }) {
           </ItemName>
           {names.map(it => {
             return (
-              <ItemName>
+              <ItemName key={it.key}>
                 <div className="scoreIndex">{it.key}</div>
                 <Input
                   className="scoreText"

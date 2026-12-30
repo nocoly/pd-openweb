@@ -3,6 +3,7 @@ import cx from 'classnames';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
+import { Tooltip } from 'ming-ui/antd-components';
 import ConfirmVersionActionDialog from 'src/components/AppSandbox/version/components/ConfirmVersionActionDialog';
 import VersionActionButton from 'src/components/AppSandbox/version/components/VersionActionButton';
 import VersionStatus from 'src/components/AppSandbox/version/components/VersionStatus';
@@ -15,6 +16,9 @@ import {
 } from 'src/components/AppSandbox/version/constants';
 import VersionDetailPage from 'src/components/AppSandbox/version/detail/VersionDetailPage';
 import { formatVersion } from 'src/components/AppSandbox/version/versionNumber';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { VERSION_TABLE_COLUMNS } from '../constants';
 import useVersionActions from '../hooks/useVersionActions';
 import useVersions from '../hooks/useVersions';
@@ -105,6 +109,7 @@ const VersionRow = styled.div`
   border-bottom: 1px solid var(--color-border-secondary);
   color: var(--color-text-primary);
   font-size: 13px;
+  cursor: pointer;
 
   &:last-child {
     border-bottom: 0;
@@ -173,7 +178,8 @@ function VersionColumns({ children, className }) {
   return <Column className={className}>{children}</Column>;
 }
 
-function VersionItem({ appId, version, submitting, onAction, onOpenDetail }) {
+function VersionItem({ appId, projectId, version, submitting, onAction, onOpenDetail }) {
+  const [descriptionOverflow, setDescriptionOverflow] = useState(false);
   const creator = version.creator || {};
   const actions = getVersionActions({
     from: VERSION_DETAIL_FROM.APP_MANAGEMENT,
@@ -182,7 +188,7 @@ function VersionItem({ appId, version, submitting, onAction, onOpenDetail }) {
   });
 
   return (
-    <VersionRow>
+    <VersionRow onClick={() => onOpenDetail(version)}>
       <VersionColumns className="versionColumn">
         <div className={cx('version', { isCurrent: version.isCurrent })}>
           {version.versionNo ? formatVersion(version.versionNo) : '—'}
@@ -191,16 +197,30 @@ function VersionItem({ appId, version, submitting, onAction, onOpenDetail }) {
       <VersionColumns className="statusColumn">
         <VersionStatus status={version.status} remark={version.remark} />
       </VersionColumns>
-      <VersionColumns className="descriptionColumn">{version.description || '—'}</VersionColumns>
+      <Tooltip title={descriptionOverflow ? version.description : null}>
+        <Column
+          className="descriptionColumn"
+          onMouseEnter={event => {
+            const { scrollWidth, clientWidth } = event.currentTarget;
+            setDescriptionOverflow(scrollWidth > clientWidth);
+          }}
+        >
+          {version.description || '—'}
+        </Column>
+      </Tooltip>
       <VersionColumns className="publisherColumn">
         <div className="publisher">
           <UserHead size={24} appId={appId} user={{ ...creator, userHead: creator.avatar }} />
           <span className="publisherName ellipsis">{creator.fullname || '—'}</span>
         </div>
       </VersionColumns>
-      <VersionColumns className="timeColumn">{version.createTime || '—'}</VersionColumns>
+      <VersionColumns className="timeColumn">
+        {(getCurrentProject(projectId).dateFormat
+          ? formatProjectDate(version.createTime, projectId, 'HH:mm:ss')
+          : version.createTime) || '—'}
+      </VersionColumns>
       <VersionColumns className="actionColumn">
-        <div className="actions">
+        <div className="actions" onClick={event => event.stopPropagation()}>
           <VersionActionButton onClick={() => onOpenDetail(version)}>{_l('查看')}</VersionActionButton>
           {actions.map(action => (
             <VersionActionButton
@@ -231,7 +251,7 @@ function VersionTableHeader() {
   );
 }
 
-export default function VersionList({ appId, onVersionsChange }) {
+export default function VersionList({ appId, projectId, onVersionsChange }) {
   const [confirmAction, setConfirmAction] = useState(null);
   const [detailVersion, setDetailVersion] = useState(null);
   const { versions, loading, loadMore, refresh } = useVersions({
@@ -259,6 +279,9 @@ export default function VersionList({ appId, onVersionsChange }) {
     [submitVersionAction],
   );
 
+  // 升级期间关闭列表和详情弹层的展示，保留 useVersions 的轮询。
+  if (!isSandboxEnvironment() && versions[0]?.upgrading) return null;
+
   return (
     <>
       <VersionCard>
@@ -272,6 +295,7 @@ export default function VersionList({ appId, onVersionsChange }) {
             <VersionItem
               key={version.versionId}
               appId={appId}
+              projectId={projectId}
               version={version}
               submitting={actionSubmitting}
               onAction={handleListAction}
@@ -301,6 +325,7 @@ export default function VersionList({ appId, onVersionsChange }) {
         <VersionDetailPage
           open
           appId={appId}
+          projectId={getCurrentProject(projectId).dateFormat ? projectId : undefined}
           version={detailVersion}
           from={VERSION_DETAIL_FROM.APP_MANAGEMENT}
           onClose={() => setDetailVersion(null)}
@@ -318,11 +343,13 @@ export default function VersionList({ appId, onVersionsChange }) {
 
 VersionList.propTypes = {
   appId: PropTypes.string.isRequired,
+  projectId: PropTypes.string,
   onVersionsChange: PropTypes.func,
 };
 
 VersionItem.propTypes = {
   appId: PropTypes.string.isRequired,
+  projectId: PropTypes.string,
   version: PropTypes.object.isRequired,
   submitting: PropTypes.bool.isRequired,
   onAction: PropTypes.func.isRequired,

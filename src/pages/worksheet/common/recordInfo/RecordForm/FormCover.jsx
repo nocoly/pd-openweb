@@ -1,10 +1,10 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, ScrollView } from 'ming-ui';
 import { Carousel } from 'ming-ui/antd-components';
-import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { FILL_COLOR } from 'src/pages/widgetConfig/widgetDisplay/components/WidgetStyle';
 import { browserIsMobile } from 'src/utils/services/auth/sso';
 import { addBehaviorLog } from 'src/utils/services/project';
@@ -216,8 +216,8 @@ const CarouseWrap = styled.div`
   }
 `;
 
-export default function FormCover(props) {
-  const { openPreviewAttachments = previewAttachments } = useContext(RecordInfoContext) || props;
+function FormCover(props) {
+  const { openPreviewAttachments } = props;
   const { formData = [], widgetStyle = {}, flag, worksheetId, recordId } = props;
   const {
     coverid = '',
@@ -365,3 +365,5 @@ export default function FormCover(props) {
     </FormCoverWrap>
   );
 }
+
+export default withOpeners(FormCover, { openPreviewAttachments: usePreviewAttachments });

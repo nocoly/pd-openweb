@@ -1,0 +1,923 @@
+/* 表单布局、控件内容、只读例外及展示样式。
+ * 默认 / hover、输入焦点和 Tab 键导航统一见 base.less。
+ * 表单控件限定在 .customFieldsContainer 内；共用展示和弹层规则保持全局作用范围。
+ */
+
+.customFieldsContainer {
+  /* 字段行、标题与说明的布局；customFormLine 仅清除浮动，不绘制分割线。 */
+  margin: 0 -12px;
+  color: var(--color-text-primary);
+  line-height: normal;
+
+  &:after {
+    content: '';
+    clear: both;
+    display: block;
+  }
+
+  .customFormItem {
+    float: left;
+    width: 100%;
+    position: relative;
+    flex-direction: column;
+    padding: 6px 12px;
+    box-sizing: border-box;
+
+    &.isFilledByAi .customFormItemLabel .controlLabelName {
+      color: var(--color-mingo-dark);
+    }
+
+    &.isFilledByAi {
+      .customFormControlBox {
+        animation: mingoAnimation 0.8s;
+        background-color: #6e09f90f;
+      }
+    }
+
+    &.customFormItemRow {
+      flex-direction: row;
+      .customFormItemLabel {
+        width: auto;
+        align-items: flex-start;
+      }
+      .customFormControlSwitch {
+        min-height: 36px !important;
+        align-items: center;
+        .customFormCheck {
+          margin-top: 0 !important;
+        }
+      }
+      &::after {
+        display: none;
+      }
+    }
+
+    &:after {
+      content: '';
+      display: block;
+      width: 100%;
+      clear: both;
+    }
+  }
+
+  .customFormLine {
+    height: 1px;
+    clear: both;
+  }
+
+  .customFormItemLabel {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    position: relative;
+    font-weight: bold;
+    width: 100%;
+    line-height: 24px;
+    min-height: 24px;
+    padding-top: 0px;
+    padding-bottom: 4px;
+    transform: translate3d(0, 0, 0);
+
+    .controlLabelName {
+      color: var(--color-text-primary);
+    }
+
+    .requiredBtnBox {
+      position: absolute;
+      left: -13px;
+      .requiredBtn {
+        color: var(--color-error);
+      }
+    }
+
+    .customFormItemLoading {
+      display: block;
+      animation: rotate 2s linear infinite;
+    }
+  }
+
+  .descBoxInfo {
+    float: left;
+    position: relative;
+    z-index: 1;
+  }
+
+  .customFormItemControl {
+    /* 容器与刷新入口 */
+    width: 100%;
+    box-sizing: border-box;
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    &:hover {
+      .RefreshBtn {
+        display: inline-block;
+      }
+    }
+
+    .optionDisabled.hap-select-disabled {
+      cursor: text;
+    }
+
+    > .customAntSelect.hap-select-single {
+      /* Select 封装通过内联样式固定单选高度，表单选中值需随文字换行撑高。 */
+      height: auto !important;
+      min-height: var(--hap-select-height);
+      padding-block: calc((var(--hap-select-height) - 24px) / 2 - var(--hap-select-border-size));
+
+      .singleSelectLabel {
+        padding-top: 2px;
+        padding-bottom: 2px;
+        line-height: 20px;
+        white-space: normal;
+        word-break: break-all;
+      }
+    }
+
+    .scaleContent .scaleText {
+      cursor: text !important;
+      user-select: all !important;
+    }
+
+    .RefreshBtn {
+      position: absolute;
+      right: 0;
+      top: 12px;
+      display: none;
+      i {
+        display: block;
+        &.isLoading {
+          animation: rotate 2s linear infinite;
+          color: var(--desktop-form-focus-border-color);
+        }
+      }
+    }
+
+    /* 脱敏图标与手机号容器 */
+    .maskIcon {
+      position: absolute;
+      right: 12px;
+      font-size: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    .customFormControlMobileHover {
+      .customFormControlBox {
+        padding: 0 !important;
+      }
+    }
+
+    .maskHoverTheme {
+      cursor: pointer;
+      i {
+        font-size: 16px;
+        vertical-align: middle;
+      }
+      &:hover {
+        color: var(--desktop-form-focus-border-color) !important;
+        i {
+          color: var(--color-text-tertiary) !important;
+        }
+      }
+    }
+
+    /* 字段说明与空值占位 */
+    .descBoxInfo {
+      position: absolute;
+      left: 65px;
+      top: 8px;
+    }
+
+    .descBox {
+      .descTxt {
+        position: relative;
+        max-height: 48px;
+        height: auto;
+        overflow-y: hidden;
+        display: block;
+        line-height: 16px !important;
+        width: 100%;
+        overflow-x: hidden;
+        white-space: pre-wrap;
+        word-break: break-all;
+
+        span {
+          display: block;
+          height: auto;
+        }
+
+        .descText::after {
+          content: attr(data-toggle-text);
+          visibility: hidden;
+          padding-left: 6px;
+          word-wrap: break-word;
+          word-break: break-all;
+        }
+
+        .moreDesc {
+          position: absolute;
+          right: 0;
+          bottom: -1px;
+          background: var(--color-background-primary);
+          color: var(--desktop-form-focus-border-color);
+          border: 1px solid rgba(0, 0, 0, 0);
+          padding: 0 3px;
+          line-height: 16px;
+        }
+
+        .moreDesc:hover {
+          text-decoration: underline;
+        }
+      }
+    }
+
+    .customFormNull {
+      width: 22px;
+      height: 6px;
+      background: var(--color-border-secondary);
+      margin: 15px 0;
+      border-radius: 3px;
+    }
+
+    /* 验证码与输入占位文字 */
+    .customFormControlVerify {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      input {
+        min-width: 110px;
+        max-width: 180px;
+        margin-right: 8px;
+        &.verifyCodeStyle {
+          max-width: 100%;
+          margin-right: 0;
+          margin-bottom: 8px;
+        }
+      }
+    }
+
+    .customFormControlBox,
+    .customFormTextarea {
+      &::-webkit-input-placeholder {
+        color: var(--color-text-disabled);
+      }
+
+      &:-moz-placeholder {
+        color: var(--color-text-disabled);
+      }
+
+      &::-moz-placeholder {
+        color: var(--color-text-disabled);
+      }
+
+      &:-ms-input-placeholder {
+        color: var(--color-text-disabled);
+      }
+    }
+
+    /* 定位：禁用显示 */
+    .customLocationDisabled {
+      box-sizing: border-box;
+      height: 36px;
+      border: 1px solid var(--desktop-form-border-color);
+      font-size: 13px;
+      background: var(--color-background-secondary);
+      border-radius: 4px;
+      padding: 0 12px;
+      width: 100%;
+      outline: none;
+      -webkit-appearance: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: not-allowed;
+      color: var(--color-text-disabled);
+    }
+
+    /* 成员 / 部门 / 组织角色：内容由标签承载，容器不绘制边框 */
+    .customFormControlUser {
+      display: flex;
+      flex-wrap: wrap;
+      min-width: 0;
+      /* 标签高 28px，上下各有 3px 边距，空值时保留相同的单行高度。 */
+      min-height: 34px;
+      align-items: center;
+      height: auto !important;
+      background: transparent !important;
+      border: unset !important;
+      padding: 0 !important;
+    }
+
+    /* 通用控件框：尺寸与只读 / 无边框形态的例外 */
+    .customFormControlBox {
+      box-sizing: border-box;
+      height: 36px;
+      font-size: 13px;
+      border-radius: 4px;
+      padding: 0 12px;
+      width: 100%;
+      outline: none;
+      -webkit-appearance: none;
+      transform: rotateZ(360deg);
+
+      &.signature {
+        transform: unset !important;
+      }
+
+      /* 只读且显示全部选项时，保留单选标记 */
+      &.readOnlyDisabled {
+        .ant-radio-wrapper-disabled {
+          cursor: pointer !important;
+          &.ant-radio-wrapper-checked {
+            .ant-radio-inner {
+              border-color: var(--desktop-form-focus-border-color) !important;
+              opacity: 0.7;
+            }
+            .ant-radio-inner::after {
+              background-color: var(--desktop-form-focus-border-color) !important;
+            }
+          }
+          .ant-radio-inner {
+            display: inline-block !important;
+          }
+        }
+      }
+
+      /* 展示态后置覆盖 base / focus，避免出现可编辑的底色和边框 */
+      &.controlOtherDisabled,
+      &.controlDisabled {
+        background: transparent !important;
+        border-color: transparent !important;
+        padding-left: 0;
+        padding-right: 0;
+        .mdEditorContent {
+          max-height: inherit !important;
+        }
+        .ant-radio-wrapper-disabled {
+          cursor: unset !important;
+        }
+      }
+
+      &.controlOtherDisabled {
+        min-height: unset !important;
+        height: unset !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      &.customFormFileBox:not(.controlDisabled) {
+        color: var(--color-text-secondary);
+        padding: 8px 10px 7px;
+      }
+
+      .worksheetRecordCard {
+        margin-bottom: 10px;
+
+        &:first-child {
+          margin-top: 10px;
+        }
+      }
+
+      /* 富文本编辑区 */
+      &.mdEditor {
+        min-height: 90px;
+        height: inherit;
+
+        .mdEditorContent {
+          padding: 0 15px;
+          margin: 0 -13px;
+
+          img {
+            max-width: 100%;
+          }
+        }
+      }
+
+      /* 无边框选项组 */
+      &.formBoxNoBorder {
+        padding: 5px 0 0;
+        background: transparent !important;
+        border-color: transparent !important;
+        width: auto;
+
+        &.controlDisabled:not(.readOnlyDisabled):not(.cellControlOptionsCheckbox):has(> .CheckboxGroup) {
+          min-height: 36px;
+          padding-bottom: 5px;
+
+          .CheckboxGroup {
+            row-gap: 10px;
+          }
+
+          /* 用行间距保留换行留白，避免末行外边距撑高只读值区域。 */
+          .formCheckboxOption {
+            margin-bottom: 0 !important;
+          }
+        }
+      }
+
+      /* 检查框、开关与评分 */
+      &.customFormSwitchColumn {
+        height: auto;
+        .customFormCheck {
+          flex-wrap: wrap;
+          .ant-radio-wrapper {
+            max-width: 100%;
+            margin-top: 6px;
+            margin-bottom: 6px;
+          }
+        }
+      }
+      &.customFormControlSwitch {
+        height: auto !important;
+      }
+      .mobileFormSwitchDisabled {
+        opacity: 0.4;
+      }
+      &.customFormControlSwitch,
+      &.customFormControlScore {
+        background: none !important;
+        border: none !important;
+        padding-left: 0 !important;
+      }
+    }
+
+    /* 文本 / 富文本：编辑与只读内容尺寸 */
+    &.richTextDisabledControl {
+      .ck .ck-content {
+        min-height: 36px !important;
+      }
+    }
+
+    .textAreaDisabledControl {
+      min-height: 36px !important;
+    }
+
+    .textMarkdown[data-readonly='true'] {
+      .vditor-reset {
+        background-color: var(--color-background-input) !important;
+      }
+    }
+
+    .customFormTextareaBox {
+      padding: 8px 12px 6px;
+      height: auto;
+      white-space: pre-wrap;
+      min-height: 36px;
+    }
+
+    .customFormTextarea {
+      box-sizing: border-box;
+      padding: 6px 12px;
+      vertical-align: top;
+      border-color: var(--desktop-form-focus-border-color);
+      background: var(--desktop-form-input-background);
+      font-size: 13px;
+    }
+
+    .smallInput {
+      width: 1px;
+      height: 18px;
+      vertical-align: top;
+      border: none;
+      display: inline-block;
+      background: transparent;
+      padding: 0;
+      margin-left: -1px;
+    }
+
+    /* 按钮式选择器：图标与清除入口 */
+    .customFormButton {
+      text-align: left;
+      outline: none;
+      align-items: center;
+      cursor: pointer;
+
+      &:not(.controlDisabled):hover {
+        > .ming.Icon:not(.customFormButtoDel) {
+          color: var(--desktop-form-focus-border-color) !important;
+        }
+        .customFormButtoDel {
+          display: block;
+          &:hover {
+            color: rgba(0, 0, 0, 0.45) !important;
+          }
+          & ~ i {
+            display: none;
+          }
+        }
+      }
+
+      .customFormButtoDel {
+        display: none;
+      }
+    }
+
+    /* 检查项排列 */
+    .customFormCheck {
+      width: 100%;
+      display: flex;
+      flex-wrap: nowrap;
+      .ant-radio-wrapper {
+        display: inline-block;
+        max-width: 50%;
+        margin-right: 0;
+        padding-right: 20px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    /* 纯文本只读值 */
+    .customFormReadonly {
+      border-color: transparent !important;
+      background: transparent !important;
+      padding-left: 0 !important;
+      line-height: 20px;
+      &.spacing {
+        letter-spacing: 2px;
+      }
+    }
+
+    .index {
+      z-index: 1;
+    }
+
+    /* 单选 / 多选：横纵排列与标签尺寸 */
+    .customFormControlBox:not(.cellControlOptionsCheckbox) > .groupRow,
+    .customFormControlBox:not(.cellControlOptionsCheckbox) > .groupColumn {
+      &.ming.CheckboxGroup {
+        flex-direction: column;
+      }
+
+      .RadioGroupCon {
+        flex-direction: column;
+        .ant-radio-wrapper {
+          width: 100% !important;
+          margin-right: 0 !important;
+        }
+      }
+    }
+
+    .customFormControlBox:not(.cellControlOptionsCheckbox) > .groupRow,
+    .customFormControlBox:not(.cellControlOptionsCheckbox) > .groupColumn,
+    .customFormControlBox.groupRow > .RadioGroup2,
+    .customFormControlBox.groupColumn > .RadioGroup2 {
+      .ellipsis {
+        max-width: 100% !important;
+        white-space: normal;
+        word-break: break-word;
+        height: auto !important;
+        line-height: 20px !important;
+        padding-top: 2px;
+        padding-bottom: 2px;
+      }
+      .nowrap {
+        white-space: nowrap;
+      }
+    }
+
+    .customFormControlBox:not(.cellControlOptionsCheckbox) > .groupRow {
+      &.ming.CheckboxGroup {
+        flex-direction: row !important;
+      }
+      .RadioGroupCon {
+        flex-direction: row !important;
+        .ant-radio-wrapper {
+          margin-right: 20px !important;
+        }
+      }
+    }
+
+    .ming.RadioGroup2 {
+      .RadioGroupCon {
+        display: flex;
+        flex-wrap: wrap;
+
+        .ant-radio-wrapper {
+          display: flex;
+          min-width: 0;
+          margin-bottom: 10px;
+
+          &--disabled {
+            color: var(--color-text-primary);
+
+            .ant-radio-inner {
+              display: none;
+            }
+          }
+
+          &-box {
+            margin-right: 8px;
+            vertical-align: top;
+            margin-top: 3px;
+          }
+
+          &-text {
+            flex: 1;
+            min-width: 0;
+
+            .ellipsis {
+              display: inline-block;
+              height: 24px;
+              line-height: 24px;
+              max-width: 100%;
+            }
+          }
+        }
+      }
+    }
+
+    .ming.CheckboxGroup {
+      display: flex;
+      flex-wrap: wrap;
+
+      .flexWidth > span:nth-child(2) {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    /* 级联：输入尺寸 */
+    .customTreeSelect {
+      .hap-select-selection-placeholder,
+      .hap-select-selection-item {
+        line-height: 34px;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+    }
+  }
+}
+
+/* 字段值、标签及弹层的展示样式。保留全局选择器，供表格单元格与表单外弹层复用。 */
+
+/* 校验错误提示 */
+.customFormErrorMessage {
+  position: absolute;
+  bottom: 100%;
+  transform: translateY(2px);
+  z-index: 3;
+  left: 0;
+  color: var(--color-white);
+  padding: 3px 8px;
+  white-space: nowrap;
+  background: var(--color-error);
+  font-size: 12px;
+  margin: 0 12px;
+  width: max-content;
+  max-width: 400px;
+
+  &.isChildTable {
+    transform: translateY(15px);
+  }
+
+  span {
+    white-space: normal;
+    .delIcon {
+      cursor: pointer;
+      color: rgba(0, 0, 0, 0.24);
+      &:hover {
+        color: rgba(0, 0, 0, 0.5);
+      }
+    }
+  }
+
+  .customFormErrorArrow {
+    position: absolute;
+    transform: translateY(-5px);
+    z-index: 1;
+    left: 0;
+    background: transparent;
+    border-width: 6px;
+    border-style: solid;
+    border-color: transparent transparent transparent var(--color-error);
+    bottom: -11px;
+  }
+}
+
+/* 单选 / 多选：标签与只读值 */
+.customRadioItem {
+  border-radius: 12px;
+  box-sizing: border-box;
+  display: inline-block;
+  height: 24px;
+  font-size: 13px;
+  align-items: center;
+  vertical-align: middle !important;
+  max-width: 100%;
+  line-height: 24px;
+  font-weight: 400;
+}
+
+input.customFormControlBox:disabled {
+  color: var(--color-text-primary);
+  opacity: 1;
+  -webkit-text-fill-color: var(--color-text-primary);
+}
+
+.customAntSelect {
+  &.optionDisabled.hap-select-disabled {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    &.hap-select-multiple .hap-select-selection-item.customAntDropdownTitle {
+      padding-left: 0 !important;
+    }
+  }
+
+  &.hap-select-multiple {
+    .hap-select-selection-item.customAntDropdownTitleWithBG {
+      border-radius: 12px;
+      padding: 0 12px !important;
+      --hap-select-multi-item-height: 24px;
+    }
+    .hap-select-selection-item.customAntDropdownTitle {
+      padding-top: 0;
+      padding-bottom: 0;
+      padding-right: 0;
+      border-radius: 0;
+      background-color: transparent;
+      --hap-select-multi-item-height: 24px;
+    }
+    .customAntDropdownTitle,
+    .customAntDropdownTitleWithBG {
+      max-width: 100%;
+      display: inline-flex;
+      align-items: center;
+      --hap-select-multi-item-border-color: transparent;
+      &.multiLineDropdownTitle {
+        height: auto;
+        min-height: var(--hap-select-multi-item-height);
+        .multiSelectTagText {
+          padding: 2px 0;
+          line-height: 20px;
+          white-space: normal;
+          word-break: break-all;
+        }
+      }
+      .icon-close {
+        opacity: 0.7;
+        &:hover {
+          opacity: 1;
+        }
+      }
+    }
+  }
+  .singleSelectLabel {
+    line-height: 24px;
+  }
+
+  &.hap-select-disabled {
+    .hap-select-suffix {
+      display: none;
+    }
+  }
+}
+
+.controlDisabled:not(.readOnlyDisabled) .RadioGroup2 {
+  .hap-radio {
+    display: none;
+  }
+
+  .hap-radio-label {
+    padding-inline-start: 0 !important;
+  }
+}
+
+.controlDisabled:not(.readOnlyDisabled) .CheckboxGroup {
+  .hap-checkbox {
+    display: none;
+  }
+
+  .hap-checkbox-label {
+    padding-inline-start: 0 !important;
+  }
+}
+
+.customAntDropdownTitle,
+.customAntDropdownTitleWithBG {
+  display: inline-block;
+  max-width: 95%;
+}
+
+.customAntDropdownTitleWithBG {
+  border-radius: 12px;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+
+/* 成员 / 部门 / 组织角色：标签及删除入口 */
+.customFormControlTags {
+  height: 28px;
+  border-radius: 26px;
+  background: var(--color-border-secondary) !important;
+  display: inline-flex;
+  align-items: center;
+  margin: 3px 8px 3px 0;
+  padding-right: 10px;
+  vertical-align: top;
+  position: relative;
+  max-width: 100%;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  &.userSelectTag {
+    background: var(--color-background-tertiary) !important;
+  }
+  .departWrap {
+    width: 26px;
+    height: 26px;
+    color: var(--color-white);
+    border-radius: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  &.disabledDepartmentOrRole {
+    color: var(--color-text-secondary) !important;
+    text-decoration: line-through !important;
+  }
+  &.clickActive {
+    border: 1px solid var(--desktop-form-focus-border-color);
+  }
+  &:hover,
+  &.selected {
+    .tagDel {
+      opacity: 1;
+    }
+  }
+  &.isDelete {
+    .departWrap {
+      background-color: var(--color-text-tertiary) !important;
+    }
+    & > span {
+      color: var(--color-text-secondary);
+    }
+  }
+  .tagDel {
+    cursor: pointer;
+    color: var(--color-text-tertiary);
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    opacity: 0;
+    transition: all 0.2s ease-out;
+    background-color: var(--color-background-primary);
+    border-radius: 50%;
+    &:hover {
+      color: var(--color-text-secondary);
+    }
+  }
+}
+
+/* 快速配置弹层 */
+.quickConfigPopover {
+  .hap-popover-container {
+    padding: 6px 0;
+    width: 180px;
+    max-height: 300px;
+    overflow-x: hidden;
+  }
+  &.hap-popover-placement-bottomLeft {
+    padding-top: 0px !important;
+  }
+  &.hap-popover-placement-rightTop {
+    padding-left: 0px !important;
+  }
+  .hap-popover-arrow {
+    display: none !important;
+  }
+}
+
+/* 级联选择弹层 */
+.customTreeSelectDropdown {
+  .hap-select-tree {
+    background-color: var(--color-background-card) !important;
+    .hap-select-tree-title {
+      color: var(--color-text-primary) !important;
+    }
+    .hap-select-tree-node-content-wrapper:hover {
+      background-color: var(--color-background-hover) !important;
+    }
+    .hap-select-tree-checkbox:not(.hap-select-tree-checkbox-checked) {
+      .hap-select-tree-checkbox-inner {
+        background: transparent !important;
+      }
+    }
+    .hap-select-tree-switcher {
+      color: #9e9e9e !important;
+    }
+  }
+}
+
+/* AI 填充反馈，与上方字段行的 isFilledByAi 配合使用 */
+@keyframes mingoAnimation {
+  0% {
+    background-color: #6e09f929;
+  }
+  100% {
+    background-color: #6e09f90f;
+  }
+}

@@ -3,7 +3,7 @@ import cx from 'classnames';
 import styled from 'styled-components';
 import { Icon, SvgIcon } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
-import checkIsAppAdmin from 'src/components/checkIsAppAdmin';
+import { useCheckIsAppAdmin } from 'src/components/checkIsAppAdmin';
 
 const AppDisplayWrap = styled.div`
   .iconWrap {
@@ -37,6 +37,7 @@ const AppMenuLabel = styled.div`
 `;
 
 export default function AppDisplay(props) {
+  const { open: openCheckIsAppAdmin, holder: checkIsAppAdminHolder } = useCheckIsAppAdmin();
   const { className, apps = [] } = props;
   const isMultiple = apps.length > 1;
   const [popupVisible, setPopupVisible] = useState(false);
@@ -54,7 +55,7 @@ export default function AppDisplay(props) {
     }
 
     setPopupVisible(false);
-    checkIsAppAdmin({
+    openCheckIsAppAdmin({
       appId: app.appId,
       appName: app.appName,
     });
@@ -70,6 +71,7 @@ export default function AppDisplay(props) {
 
   return (
     <AppDisplayWrap className={`${className} flexRow alignItemsCenter`}>
+      {checkIsAppAdminHolder}
       <div className="iconWrap" style={{ backgroundColor: app.iconColor }}>
         <SvgIcon url={app.icon} fill="#fff" size={24} />
       </div>

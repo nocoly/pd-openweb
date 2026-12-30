@@ -1,6 +1,6 @@
 ﻿import React, { useState } from 'react';
 import _ from 'lodash';
-import { Avatar, Button, Checkbox, Input, Modal } from 'ming-ui/antd-components';
+import { Avatar, Button, Checkbox, Input } from 'ming-ui/antd-components';
 import ajaxRequest from 'src/api/message';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { formatShowTime } from '../common';
@@ -93,7 +93,7 @@ function PostMessageContent({ defaultContent, members, onChange }) {
   );
 }
 
-export default function ({ id, recurTime, members, address, description, allDay, start, end, title }) {
+export default function ({ id, recurTime, members, address, description, allDay, start, end, title }, openConfirm) {
   const data = _.map(members, member => ({
     ...member,
     name: member.memberName,
@@ -110,7 +110,7 @@ export default function ({ id, recurTime, members, address, description, allDay,
     (description ? _l('描述：%0', description) : _l('描述：无'));
   let formValue = { selectedIds: [], sendType: 'message', content: defaultContent };
 
-  Modal.confirm({
+  openConfirm({
     wrapClassName: 'postMessageDialog',
     width: 570,
     title: _l('发送日程通知'),

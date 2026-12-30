@@ -7,7 +7,6 @@ import { emitter } from 'src/utils/platform/browser/dom';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { equalToLocalPushUniqueId } from 'src/utils/platform/storage/local';
 import { PUSH_TYPE } from '../WorkflowSettings/enum';
-import { openWorkflowPushRecordModal } from './openWorkflowPushRecordModal';
 import { playPromptSound } from './promptSound';
 
 export const getCenteredPopupOptions = (windowSize = {}, targetWindow = window) => {
@@ -56,6 +55,23 @@ const getAppSimpleInfo = workSheetId => {
   });
 };
 
+function getTopModalZIndex() {
+  let topZIndex;
+
+  document.querySelectorAll('.hap-modal-wrap').forEach(modal => {
+    if (!modal.getClientRects().length) return;
+
+    const { zIndex, visibility } = window.getComputedStyle(modal);
+    const layer = Number(zIndex);
+
+    if (visibility === 'visible' && Number.isFinite(layer)) {
+      topZIndex = Math.max(topZIndex ?? layer, layer);
+    }
+  });
+
+  return topZIndex;
+}
+
 const playAudio = audioSrc => {
   // 创建音频对象，如果尚未创建
   if (!window.workflowAudioPlayer) {
@@ -88,10 +104,15 @@ const playAudio = audioSrc => {
   }
 };
 
-export default () => {
+export default ({ openWorkflowPushRecordModal } = {}) => {
   if (!window.IM) return;
 
   md.global.Config.pushUniqueId = (+new Date()).toString();
+
+  // Socket 推送由页面持有 opener，借用当前可见弹窗的层级作为 Antd 的父级上下文。
+  const openRecordModal = props => {
+    openWorkflowPushRecordModal({ ...props, parentModalZIndex: getTopModalZIndex() });
+  };
 
   IM.socket.on('workflow_push', result => {
     const pushType = parseInt(Object.keys(result)[0]);
@@ -125,7 +146,7 @@ export default () => {
 
         if (rowId) {
           getWorksheetInfo(worksheetId).then(data => {
-            openWorkflowPushRecordModal({
+            openRecordModal({
               worksheetId: worksheetId,
               recordId: rowId,
               from: 21,
@@ -138,7 +159,7 @@ export default () => {
             });
           });
         } else {
-          openWorkflowPushRecordModal({
+          openRecordModal({
             create: true,
             worksheetId: worksheetId,
             onAdd: data => {
@@ -165,7 +186,7 @@ export default () => {
                   closeWhenNotViewData: true,
                 });
               } else {
-                openWorkflowPushRecordModal({
+                openRecordModal({
                   appId: appId,
                   worksheetId: worksheetId,
                   recordId: rowId,

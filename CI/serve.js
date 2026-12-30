@@ -77,10 +77,11 @@ const proxyConfigs = [
     server: publishConfig.apiServer,
   },
   { name: 'api', path: '/api/', replace: '/wwwapi/', server: publishConfig.apiServer },
-  { name: 'workflow_api', path: '/workflow_api/', replace: '', server: publishConfig.apiServer },
-  { name: 'report_api', path: '/report_api/', replace: '', server: publishConfig.apiServer },
-  { name: 'integration_api', path: '/integration_api/', replace: '', server: publishConfig.apiServer },
-  { name: 'data_pipeline_api', path: '/data_pipeline_api/', replace: '', server: publishConfig.apiServer },
+  { name: 'workflow_api', path: '/workflow_api/', replace: '', server: publishConfig.workflowApiServer },
+  { name: 'report_api', path: '/report_api/', replace: '', server: publishConfig.reportApiServer },
+  { name: 'compute_api', path: '/compute_api/', replace: '/', server: publishConfig.computeApiServer },
+  { name: 'integration_api', path: '/integration_api/', replace: '', server: publishConfig.integrationApiServer },
+  { name: 'data_pipeline_api', path: '/data_pipeline_api/', replace: '', server: publishConfig.datapipelineApiServer },
   {
     name: 'workflow_plugin_api',
     path: '/workflow_plugin_api/',
@@ -135,17 +136,12 @@ const proxyMiddlewares = proxyConfigs.reduce((acc, config) => {
   return acc;
 }, {});
 
-function createRequestHandlers() {
-  const rewrites = utils
-    .parseNginxRewriteConf([
-      path.join(__dirname, '../docker/rewrite.setting'),
-      path.join(__dirname, '../docker/portal.rewrite.setting'),
-    ])
-    .concat({
-      match: '^/demo',
-      redirect: '/index.html',
-      ignoreCase: true,
-    });
+function createRequestHandlers({ isProductionServer }) {
+  const allowDevGallery = !isProductionServer && process.env.NODE_ENV !== 'production';
+  const rewrites = utils.parseNginxRewriteConf([
+    path.join(__dirname, '../docker/rewrite.setting'),
+    path.join(__dirname, '../docker/portal.rewrite.setting'),
+  ]);
 
   const handlers = [
     // root redirect
@@ -218,6 +214,19 @@ function createRequestHandlers() {
         res.end(execSync('git branch | grep ^\\*').toString().trim());
       },
     },
+    // Handle the gallery before the portal catch-all rewrite.
+    {
+      match: req => /^\/hap-components\/?(?:\?|$)/i.test(req.url),
+      handle: (req, res, next) => {
+        if (allowDevGallery) {
+          req.url = '/files/index.html';
+          return next();
+        }
+
+        res.writeHead(404);
+        res.end('404');
+      },
+    },
     // nginx rewrites
     {
       match: req =>
@@ -268,8 +277,7 @@ async function regenerateDevHtmlIfMissing({ filePath, pathname, isProductionServ
   }
 }
 
-const middlewareList = [
-  createRequestHandlers(),
+const commonMiddleware = [
   function (req, res, next) {
     // 控制页面 TODO
     if (req.url === '/--dashboard') {
@@ -290,7 +298,7 @@ const middlewareList = [
   },
 ];
 
-function runMiddleware(req, res, callback) {
+function runMiddleware(middlewareList, req, res, callback) {
   const stack = middlewareList.slice();
 
   (function next() {
@@ -305,8 +313,9 @@ function runMiddleware(req, res, callback) {
 
 async function serve({ done = () => {}, needOpen = true, isProduction: isProductionServer = false } = {}) {
   const port = await getValuedPort();
+  const middlewareList = [createRequestHandlers({ isProductionServer }), ...commonMiddleware];
   const server = http.createServer((req, res) => {
-    runMiddleware(req, res, async () => {
+    runMiddleware(middlewareList, req, res, async () => {
       // 静态文件服务实现
       const { pathname } = new URL(`http://md.md${req.url}`);
 

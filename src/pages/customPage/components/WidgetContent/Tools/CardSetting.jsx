@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import _ from 'lodash';
 import { Checkbox, Input, Popover, Segmented } from 'ming-ui/antd-components';
 import { TabsSettingPopover } from './styled.js';
 
 const Content = props => {
-  const { widget, updateWidget } = props;
+  const { widget, updateWidget, contentRef } = props;
   const { widgetType, getChartData, setChartData } = props;
   const { config = {} } = widget;
   const isView = ['view'].includes(widgetType);
@@ -12,34 +12,40 @@ const Content = props => {
   const name = _.get(config, 'name') || '';
   const desc = _.get(config, 'desc') || '';
   const showType = _.get(config, 'showType') ?? 2;
+  const initialized = useRef(false);
 
-  const handleChangeConfig = data => {
-    if (!isView && _.isUndefined(data.isEdit)) {
-      data.isEdit = true;
-    }
+  const handleChangeConfig = useCallback(
+    data => {
+      if (!isView && _.isUndefined(data.isEdit)) {
+        data.isEdit = true;
+      }
 
-    if (data.isEdit && getChartData) {
-      const chartData = getChartData();
-      setChartData({
-        name: data.name ?? name,
-        desc: data.desc ?? desc,
-        displaySetup: {
-          ...chartData.displaySetup,
-          showTitle: data.showTitle ?? showTitle,
+      if (data.isEdit && getChartData) {
+        const chartData = getChartData();
+        setChartData({
+          name: data.name ?? name,
+          desc: data.desc ?? desc,
+          displaySetup: {
+            ...chartData.displaySetup,
+            showTitle: data.showTitle ?? showTitle,
+          },
+        });
+      }
+
+      updateWidget({
+        widget,
+        config: {
+          ...config,
+          ...data,
         },
       });
-    }
-
-    updateWidget({
-      widget,
-      config: {
-        ...config,
-        ...data,
-      },
-    });
-  };
+    },
+    [config, desc, getChartData, isView, name, setChartData, showTitle, updateWidget, widget],
+  );
 
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
     if (!isView && getChartData) {
       const data = getChartData();
       handleChangeConfig({
@@ -50,10 +56,10 @@ const Content = props => {
         isEdit: false,
       });
     }
-  }, []);
+  }, [getChartData, handleChangeConfig, isView, showType]);
 
   return (
-    <TabsSettingPopover className="flexColumn disableDrag">
+    <TabsSettingPopover ref={contentRef} className="flexColumn disableDrag">
       <div className="flexRow valignWrapper mBottom10">
         <div className="bold flex">{_l('名称')}</div>
         <Checkbox checked={showTitle} onChange={e => handleChangeConfig({ showTitle: e.target.checked })}>
@@ -63,11 +69,7 @@ const Content = props => {
       <Input
         value={name}
         onChange={e => handleChangeConfig({ name: e.target.value })}
-        onFocus={() => {
-          isEdit = true;
-        }}
         onBlur={e => {
-          isEdit = false;
           if (!e.target.value) {
             handleChangeConfig({ name: _l('未命名图表') });
           }
@@ -82,12 +84,6 @@ const Content = props => {
         autoSize={{ minRows: 2, maxRows: 4 }}
         // placeholder={_l('添加图表描述')}
         value={desc}
-        onFocus={() => {
-          isEdit = true;
-        }}
-        onBlur={() => {
-          isEdit = false;
-        }}
         onChange={event => {
           handleChangeConfig({
             desc: event.target.value,
@@ -113,11 +109,10 @@ const Content = props => {
   );
 };
 
-let isEdit = false;
-
 export default props => {
   const { renderItem } = props;
   const [popoverVisible, setPopoverVisible] = useState(false);
+  const contentRef = useRef(null);
 
   return (
     <Popover
@@ -135,10 +130,19 @@ export default props => {
       }}
       open={popoverVisible}
       onOpenChange={visible => {
-        if (isEdit) return;
+        const activeElement = document.activeElement;
+
+        if (
+          !visible &&
+          contentRef.current?.contains(activeElement) &&
+          activeElement?.matches('input:not([type="checkbox"]), textarea')
+        ) {
+          return;
+        }
+
         setPopoverVisible(visible);
       }}
-      content={<Content {...props} />}
+      content={<Content {...props} contentRef={contentRef} />}
       getPopupContainer={() => document.body}
     >
       {renderItem()}

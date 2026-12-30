@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import cx from 'classnames';
 import styled from 'styled-components';
+import { getRgbaByColor } from 'src/utils/platform/theme/color';
 import RecentOrCollectAppList from './RecentOrCollectAppList';
 
 const Wrapper = styled.div`
@@ -48,26 +49,48 @@ const Wrapper = styled.div`
   .overflowAuto {
     overflow: auto;
   }
+  &.embedded {
+    .cardTitle {
+      height: 36px;
+      padding: 0;
+    }
+    .tabItem {
+      padding: 4px 12px;
+      font-size: 12px;
+      &::after {
+        display: none;
+      }
+      &.isCur {
+        background: ${({ $themeColor }) => getRgbaByColor($themeColor, '0.08')};
+        &:hover {
+          background: ${({ $themeColor }) => getRgbaByColor($themeColor, '0.08')} !important;
+        }
+      }
+    }
+  }
 `;
 
-const tabs = [
+const getTabs = () => [
   { key: 'app', text: _l('应用') },
   { key: 'item', text: _l('应用项') },
 ];
 
 export default function RecentApps(props) {
-  const { projectId, onMarkApp, recentApps, appLang, recentAppItems, dashboardColor, loading, currentTheme } = props;
+  const { projectId, onMarkApp, recentApps, appLang, recentAppItems, dashboardColor, loading, currentTheme, embedded } =
+    props;
   const [currentTab, setCurrentTab] = useState('app');
 
   return (
-    <Wrapper $themeColor={dashboardColor.themeColor}>
+    <Wrapper $themeColor={dashboardColor.themeColor} className={cx({ embedded })}>
       <div className="cardTitle">
-        <div className="titleText">
-          {currentTheme.recentIcon && <img src={currentTheme.recentIcon} />}
-          {_l('最近使用')}
-        </div>
+        {!embedded && (
+          <div className="titleText">
+            {currentTheme.recentIcon && <img src={currentTheme.recentIcon} />}
+            {_l('最近使用')}
+          </div>
+        )}
         <div className="tabList">
-          {tabs.map(item => {
+          {getTabs().map(item => {
             return (
               <div
                 key={item.key}

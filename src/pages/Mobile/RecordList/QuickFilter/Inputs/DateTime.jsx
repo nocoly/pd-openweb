@@ -6,10 +6,11 @@ import { func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
 import { TimeZoneTag } from 'ming-ui';
 import { Input } from 'ming-ui/antd-components';
-import MobileDatePicker from 'src/ming-ui/components/MobileDatePicker';
-import { getDatePickerConfigs, getShowFormat } from 'src/utils/domain/control/date';
+import { DatePicker } from 'ming-ui/antd-mobile-components';
+import { getDatePickerConfigs, getShowFormat, SYSTEM_DATE_CONTROL_IDS } from 'src/utils/domain/control/date';
 import { DATE_TYPE } from 'src/utils/domain/worksheet/fastFilterConfig';
 import { FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import DateTimeList from './DateTimeList';
 import { Option } from './Options';
 import RightSidebar from './RightSidebar';
@@ -21,16 +22,29 @@ const InputCon = styled(Input).attrs({ variant: 'filled' })`
 
 const replaceTimeValue = value => (value.replace ? value.replace(/[\u4e00-\u9fa5]+/g, '-') : value);
 
-const formatValue = (control, value, valueFormat) => {
+const formatValue = (control, value, valueFormat, projectId) => {
+  if (!value) return '';
   const showType = _.get(control, 'advancedSetting.showtype');
-  return value
-    ? control.controlId === 'ctime' || control.controlId === 'utime'
-      ? moment(value).format('YYYY-MM-DD HH:mm:ss')
-      : moment(value).format(showType === '2' ? 'YYYY-MM-DD HH:00' : valueFormat)
-    : '';
+  const format =
+    control.controlId === 'ctime' || control.controlId === 'utime'
+      ? 'YYYY-MM-DD HH:mm:ss'
+      : showType === '2'
+        ? 'YYYY-MM-DD HH:00'
+        : valueFormat;
+  const [dateFormat, ...timeFormat] = format.split(' ');
+  // 完整系统日期使用组织格式，保留原有时间精度及仅年/月的展示。
+  return SYSTEM_DATE_CONTROL_IDS.includes(control.controlId) && dateFormat === 'YYYY-MM-DD'
+    ? formatProjectDate(value, projectId, timeFormat.join(' '))
+    : moment(value).format(format);
 };
 
-const precisionObj = { 5: 'year', 4: 'month', 3: 'date', 2: 'hour', 1: 'minite', 6: 'second' };
+const getPickerPrecision = ({ mode, formatMode }) => {
+  if (['year', 'month'].includes(mode)) return mode;
+  if (mode === 'date') return 'day';
+  if (formatMode === 'YYYY-MM-DD HH') return 'hour';
+  if (formatMode === 'YYYY-MM-DD HH:mm') return 'minute';
+  return 'second';
+};
 
 export default function DateTime(props) {
   const {
@@ -44,6 +58,7 @@ export default function DateTime(props) {
     onRemove = () => {},
     control,
     appId,
+    projectId,
   } = props;
 
   const filterType = props.filterType || FILTER_CONDITION_TYPE.DATE_BETWEEN;
@@ -51,14 +66,13 @@ export default function DateTime(props) {
   const [startDateVisible, setStartDateVisible] = useState(false);
   const [endDateVisible, setEndDateVisible] = useState(false);
   const allowedDateRange = advancedSetting?.daterange ? JSON.parse(advancedSetting.daterange) : [];
-
-  if (dateRangeType) {
-    control.advancedSetting.showtype = String(dateRangeType);
-  }
-
-  const showType = _.get(control, 'advancedSetting.showtype');
-  const showValueFormat = getShowFormat(control);
-  const valueFormat = getDatePickerConfigs(control).formatMode;
+  const currentControl = dateRangeType
+    ? { ...control, advancedSetting: { ...control.advancedSetting, showtype: String(dateRangeType) } }
+    : control;
+  const showType = _.get(currentControl, 'advancedSetting.showtype');
+  const showValueFormat = getShowFormat(currentControl);
+  const datePickerConfigs = getDatePickerConfigs(currentControl);
+  const valueFormat = datePickerConfigs.formatMode;
   let date = _.includes(['4', '5'], showType)
     ? DATE_TYPE.map(os =>
         os.filter(o =>
@@ -72,6 +86,8 @@ export default function DateTime(props) {
   const optionDate = _.flatten(date);
   const startDateValue = minValue ? moment(replaceTimeValue(minValue)).toDate() : null;
   const endDateValue = maxValue ? moment(replaceTimeValue(maxValue)).toDate() : null;
+  const pickerPrecision = getPickerPrecision(datePickerConfigs);
+  const pickerMode = ['hour', 'minute', 'second'].includes(pickerPrecision) ? 'datetime' : 'date';
 
   const handleSetMoreVisible = () => {
     setMoreVisible(!moreVisible);
@@ -119,21 +135,21 @@ export default function DateTime(props) {
               readOnly
               className="centerAlign"
               placeholder={_l('开始')}
-              value={formatValue(control, minValue, showValueFormat)}
+              value={formatValue(currentControl, minValue, showValueFormat, projectId)}
               onClick={() => {
                 setStartDateVisible(true);
               }}
             />
             {startDateVisible && (
-              <MobileDatePicker
-                customHeader={_l('开始时间')}
-                precision={precisionObj[showType]}
-                isOpen={startDateVisible}
+              <DatePicker
+                mode={pickerMode}
+                precision={pickerPrecision}
+                visible={startDateVisible}
                 value={startDateValue ? moment(startDateValue) : ''}
                 onClose={() => {
                   setStartDateVisible(false);
                 }}
-                onSelect={date => {
+                onConfirm={date => {
                   onChange({
                     dateRange: 18,
                     filterType: 31,
@@ -142,7 +158,7 @@ export default function DateTime(props) {
                   });
                   setStartDateVisible(false);
                 }}
-                onCancel={() => {
+                onClear={() => {
                   setStartDateVisible(false);
                   if (maxValue) {
                     onChange({
@@ -165,22 +181,22 @@ export default function DateTime(props) {
               readOnly
               className="centerAlign"
               placeholder={_l('结束')}
-              value={formatValue(control, maxValue, showValueFormat)}
+              value={formatValue(currentControl, maxValue, showValueFormat, projectId)}
               onClick={() => {
                 setEndDateVisible(true);
               }}
             />
             {endDateVisible && (
-              <MobileDatePicker
-                customHeader={_l('结束时间')}
-                isOpen={endDateVisible}
+              <DatePicker
+                mode={pickerMode}
+                visible={endDateVisible}
                 value={endDateValue ? moment(endDateValue) : ''}
-                min={moment(startDateValue).toDate()}
-                precision={precisionObj[showType]}
+                min={startDateValue || undefined}
+                precision={pickerPrecision}
                 onClose={() => {
                   setEndDateVisible(false);
                 }}
-                onSelect={date => {
+                onConfirm={date => {
                   onChange({
                     dateRange: 18,
                     filterType: 31,
@@ -189,7 +205,7 @@ export default function DateTime(props) {
                   });
                   setEndDateVisible(false);
                 }}
-                onCancel={() => {
+                onClear={() => {
                   setEndDateVisible(false);
                   if (minValue) {
                     onChange({
@@ -213,21 +229,21 @@ export default function DateTime(props) {
               readOnly
               className="centerAlign"
               placeholder={_l('请选择日期')}
-              value={formatValue(control, value, showValueFormat)}
+              value={formatValue(currentControl, value, showValueFormat, projectId)}
               onClick={() => {
                 setStartDateVisible(true);
               }}
             />
             {startDateVisible && (
-              <MobileDatePicker
-                customHeader={_l('请选择日期')}
-                precision={precisionObj[showType]}
-                isOpen={startDateVisible}
+              <DatePicker
+                mode={pickerMode}
+                precision={pickerPrecision}
+                visible={startDateVisible}
                 value={value ? replaceTimeValue(value) : ''}
                 onClose={() => {
                   setStartDateVisible(false);
                 }}
-                onSelect={date => {
+                onConfirm={date => {
                   onChange({
                     dateRange: 18,
                     filterType: filterType || FILTER_CONDITION_TYPE.DATEENUM,
@@ -235,7 +251,7 @@ export default function DateTime(props) {
                   });
                   setStartDateVisible(false);
                 }}
-                onCancel={() => {
+                onClear={() => {
                   setStartDateVisible(false);
                   onChange({
                     dateRange: 18,

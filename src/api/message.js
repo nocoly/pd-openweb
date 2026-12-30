@@ -2,7 +2,9 @@ export default {
   /**
    * 给指定的AccountId发送聊天消息
    * @param {Object} args 请求参数
-   * @param {array} args.accountIds 账号id
+   * @param {string} args.calendarId 日程 Id，必传。
+   * @param {string} args.recurTime 重复日程的复发时间，非重复日程无需传递。
+   * @param {array} args.accountIds 收件人账号 Id，最多 1000 个。
    * @param {string} args.content 内容
    * @param {string} args.attachments 附件
    * @param {string} args.projectId 网络id
@@ -16,7 +18,9 @@ export default {
   /**
    * 发送邮件消息
    * @param {Object} args 请求参数
-   * @param {array} args.accountIds 账号id
+   * @param {string} args.calendarId 日程 Id，必传。
+   * @param {string} args.recurTime 重复日程的复发时间，非重复日程无需传递。
+   * @param {array} args.accountIds 收件人账号 Id，最多 1000 个。
    * @param {string} args.content 内容
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层

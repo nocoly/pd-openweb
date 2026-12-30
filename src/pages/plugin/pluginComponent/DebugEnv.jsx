@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Button, Modal, Select, Tooltip } from 'ming-ui/antd-components';
 import homeAppApi from 'src/api/homeApp';
-import checkIsAppAdmin from 'src/components/checkIsAppAdmin';
+import { useCheckIsAppAdmin } from 'src/components/checkIsAppAdmin';
 import { navigateToView } from 'src/pages/widgetConfig/navigation';
 import { addBehaviorLog } from 'src/utils/services/project';
 import { pluginConfigType } from '../config';
@@ -70,6 +70,8 @@ const Wrapper = styled.div`
 `;
 
 export default function DebugEnv(props) {
+  const [modal, contextHolder] = Modal.useModal();
+  const { open: openCheckIsAppAdmin, holder: checkIsAppAdminHolder } = useCheckIsAppAdmin();
   const { configType, debugEnvList, onChangeDebugEnvList, onUpdate, appList, belongType, onGetAppList } = props;
   const [worksheetList, setWorksheetList] = useSetState({});
 
@@ -195,7 +197,7 @@ export default function DebugEnv(props) {
               isValidView &&
                 (belongType === 'myPlugin'
                   ? navigateToView(item.worksheetId, item.viewId)
-                  : checkIsAppAdmin({
+                  : openCheckIsAppAdmin({
                       appId: item.appId,
                       appName: item.appName,
                       callback: () => {
@@ -221,7 +223,7 @@ export default function DebugEnv(props) {
           <Icon
             icon="trash"
             onClick={() => {
-              Modal.confirm({
+              modal.confirm({
                 title: <span className="textError">{_l('删除调试应用')}</span>,
                 okButtonProps: {
                   danger: true,
@@ -252,6 +254,8 @@ export default function DebugEnv(props) {
 
   return (
     <Wrapper>
+      {contextHolder}
+      {checkIsAppAdminHolder}
       {configType === pluginConfigType.create && (
         <p className="Font14 mBottom0 mLeft12 mTop24">{_l('选择在线调试环境')}</p>
       )}

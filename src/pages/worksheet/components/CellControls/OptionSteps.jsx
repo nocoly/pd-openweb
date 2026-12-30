@@ -206,7 +206,9 @@ function OptionsSteps(props, ref) {
   );
 }
 
-OptionsSteps.propTypes = {
+const ForwardedOptionsSteps = forwardRef(OptionsSteps);
+
+ForwardedOptionsSteps.propTypes = {
   className: string,
   style: shape({}),
   rowIndex: number,
@@ -219,4 +221,4 @@ OptionsSteps.propTypes = {
   updateCell: func,
 };
 
-export default forwardRef(OptionsSteps);
+export default ForwardedOptionsSteps;

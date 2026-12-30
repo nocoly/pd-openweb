@@ -1,5 +1,6 @@
 import React, { Component, Fragment } from 'react';
 import DocumentTitle from 'react-document-title';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import _ from 'lodash';
@@ -10,20 +11,25 @@ import styled from 'styled-components';
 import { Icon, LoadDiv, MdLink, ScrollView, Support, SvgIcon, UpgradeIcon, UserHead } from 'ming-ui';
 import { Button, DatePicker, Dropdown, Input, Menu, Modal, Select, Tooltip, WaterMark } from 'ming-ui/antd-components';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import processVersion from '../api/processVersion';
 import appManagementAjax from 'src/api/appManagement';
 import homeApp from 'src/api/homeApp';
+import worksheetApi from 'src/api/worksheet';
 import processAjax from 'src/pages/workflow/api/process';
 import { updateGlobalStoreForMingo } from 'src/common/runtime/mingoStore';
 import EnvironmentBadge from 'src/components/AppSandbox/environment/EnvironmentBadge';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useWorkflowConfirm } from 'src/pages/workflow/components/useWorkflowConfirm';
 import TrashDialog from 'src/pages/workflow/WorkflowList/components/Trash';
 import SelectOtherWorksheetDialog from 'src/pages/worksheet/components/SelectWorksheet/SelectOtherWorksheetDialog';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { getAppFeaturesPath } from 'src/utils/platform/navigation/query';
+import { provideWorkspaceEnv } from 'src/utils/platform/runtime/workspaceEnv';
 import { getAppLangDetail, getTranslateInfo, setFavicon } from 'src/utils/services/app';
-import { getFeatureStatus } from 'src/utils/services/project';
+import { getCurrentProject, getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Search from '../components/Search';
 import { APP_TYPE, RELATION_TYPE } from '../WorkflowSettings/enum';
 import CopyFlowBtn from './components/CopyFlowBtn';
@@ -159,10 +165,12 @@ export class AppWorkflowList extends Component {
     this.state = {
       loading: true,
       list: [],
+      allList: null,
       count: {},
       ...listState,
       isCreate: false,
       appDetail: {},
+      selectedWorksheet: null,
       selectFlowId: '',
       selectItem: '',
       renameItem: null,
@@ -174,10 +182,13 @@ export class AppWorkflowList extends Component {
   }
 
   ajaxRequest = null;
+  allListRequest = null;
   requestPending = false;
   renameRequestPending = false;
+  unmounted = false;
 
   componentDidMount() {
+    this.unmounted = false;
     const { appId } = this.props.match.params;
     updateWorkflowMingoStore({ id: appId, ...(window.appInfo || {}) });
     this.getAppDetail();
@@ -185,6 +196,9 @@ export class AppWorkflowList extends Component {
   }
 
   componentWillUnmount() {
+    this.unmounted = true;
+    this.workspaceEnv?.release();
+    this.workspaceEnv = null;
     if (window.globalStoreForMingo?.activeModule === 'workflow') {
       updateGlobalStoreForMingo({ activeModule: 'worksheet' });
     }
@@ -197,7 +211,20 @@ export class AppWorkflowList extends Component {
    * 获取type
    */
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps, prevState) {
+    if (
+      !this.state.loading &&
+      (prevState.groupFilter !== this.state.groupFilter || prevState.list !== this.state.list)
+    ) {
+      this.loadSelectedWorksheet();
+    }
+
+    if (prevProps.match.params.appId !== this.props.match.params.appId) {
+      this.workspaceEnv?.release();
+      this.workspaceEnv = null;
+      this.getAppDetail();
+    }
+
     if (prevProps !== this.props) {
       const type = this.getQueryStringType();
 
@@ -217,7 +244,14 @@ export class AppWorkflowList extends Component {
         });
         this.getList(type);
         this.getCount();
+        return;
       }
+    }
+
+    const { type, loading, allList } = this.state;
+
+    if (type && !loading && !allList && !this.allListRequest && this.getListFilter()) {
+      this.getAllList();
     }
   }
 
@@ -230,6 +264,27 @@ export class AppWorkflowList extends Component {
     return qs.parse(queryString).type || '';
   }
 
+  loadSelectedWorksheet() {
+    const { appId } = this.props.match.params;
+    const { groupFilter, list, type } = this.state;
+    const requestId = (this.worksheetRequestId || 0) + 1;
+    this.worksheetRequestId = requestId;
+    if (!groupFilter || type === FLOW_TYPE.OTHER_APP || list.some(item => item.groupId === groupFilter)) return;
+    worksheetApi
+      .getWorksheetInfo({ worksheetId: groupFilter }, { silent: true })
+      .then(result => {
+        if (
+          this.unmounted ||
+          this.worksheetRequestId !== requestId ||
+          this.props.match.params.appId !== appId ||
+          this.state.groupFilter !== groupFilter
+        )
+          return;
+        this.setState({ selectedWorksheet: { appId, id: groupFilter, name: result && result.name } });
+      })
+      .catch(() => {});
+  }
+
   /**
    * 获得应用详情
    */
@@ -237,10 +292,15 @@ export class AppWorkflowList extends Component {
     const appId = this.props.match.params.appId;
 
     homeApp.getApp({ appId, getLang: true }).then(appDetail => {
+      if (this.unmounted || this.props.match.params.appId !== appId) return;
       updateWorkflowMingoStore(appDetail);
       emitter.emit('UPDATE_GLOBAL_STORE', 'appInfo', appDetail);
       getAppLangDetail(appDetail).then(() => {
+        if (this.unmounted || this.props.match.params.appId !== appId) return;
         appDetail.name = getTranslateInfo(appId, null, appId).name || appDetail.name;
+        const fragment = { appId, projectId: appDetail.projectId, appName: appDetail.name, scene: 'workflowList' };
+        if (this.workspaceEnv) this.workspaceEnv.update(fragment);
+        else this.workspaceEnv = provideWorkspaceEnv(fragment);
         this.setState({ appDetail });
         setFavicon(appDetail.iconUrl, appDetail.iconColor);
       });
@@ -284,15 +344,13 @@ export class AppWorkflowList extends Component {
       });
     }
 
-    this.ajaxRequest.then(result => {
+    const request = this.ajaxRequest;
+    request.then(result => {
+      if (this.unmounted || this.ajaxRequest !== request) return;
       this.ajaxRequest = null;
+      this.allListRequest = null;
 
-      result.forEach(list => {
-        list.groupName = getTranslateInfo(appId, null, list.groupId).name || list.groupName;
-        list.processList.forEach(item => {
-          item.name = getTranslateInfo(appId, null, item.id).name || item.name;
-        });
-      });
+      this.translateList(result, appId);
 
       // webhook触发
       if (type === FLOW_TYPE.WEBHOOK) {
@@ -308,10 +366,36 @@ export class AppWorkflowList extends Component {
         {
           loading: false,
           list: result,
+          allList: null,
         },
         this.scrollToFocusedWorkflow,
       );
     });
+  }
+
+  translateList(list, appId) {
+    list.forEach(group => {
+      group.groupName = getTranslateInfo(appId, null, group.groupId).name || group.groupName;
+      group.processList.forEach(item => {
+        item.name = getTranslateInfo(appId, null, item.id).name || item.name;
+      });
+    });
+  }
+
+  getAllList() {
+    const { appId } = this.props.match.params;
+    const request = processVersion.listAll({ relationId: appId }, { silent: true });
+    this.allListRequest = request;
+
+    request
+      .then(allList => {
+        if (this.unmounted || this.allListRequest !== request || this.props.match.params.appId !== appId) return;
+        this.translateList(allList, appId);
+        this.setState({ allList });
+      })
+      .catch(() => {
+        if (this.allListRequest === request) this.allListRequest = null;
+      });
   }
 
   getWorkflowListReturnQuery = focusId => buildWorkflowListReturnQuery(this.state, focusId);
@@ -431,6 +515,7 @@ export class AppWorkflowList extends Component {
         {isCreate && (
           <CreateWorkflow
             appId={appId}
+            projectId={appDetail.projectId}
             flowName={_l('未命名工作流')}
             onBack={() => this.setState({ isCreate: false })}
           />
@@ -442,9 +527,19 @@ export class AppWorkflowList extends Component {
   /**
    * 渲染导航
    */
-  renderNavigation() {
+  renderNavigation(filterList, filteredList) {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { params } = this.props.match;
-    const { type, count, appDetail } = this.state;
+    const { type, count, appDetail, loading, allList } = this.state;
+    const navigationCount = filterList ? this.getFilteredNavigationCount(filterList, filteredList) : count;
+
+    const getCountLabel = value => {
+      if (value) return navigationCount[value] || '';
+      if (filterList && (loading || (type && !allList))) return '';
+      return _.sum(Object.values(navigationCount)) || '';
+    };
+
     const isFree =
       _.get(
         _.find(md.global.Account.projects, item => item.projectId === appDetail.projectId),
@@ -467,9 +562,7 @@ export class AppWorkflowList extends Component {
       label: (
         <div className="workflowNavigationLabel flexRow">
           <span className="flex ellipsis">{item.text}</span>
-          <span className="textTertiary mLeft10 Font13">
-            {(item.value ? count[item.value] : _.sum(Object.values(count))) || ''}
-          </span>
+          <span className="textTertiary mLeft10 Font13">{getCountLabel(item.value)}</span>
         </div>
       ),
     });
@@ -552,70 +645,55 @@ export class AppWorkflowList extends Component {
     );
   }
 
+  getListFilter() {
+    const { groupFilter, userFilter, statusFilter, dateFilter, keywords, displayType, rangeDate } = this.state;
+    const dateRange = dateFilter === 8 ? rangeDate : DATE_SCOPE.find(option => option.value === dateFilter)?.format();
+    const [startTime, endTime] = dateRange || [];
+    const hasDateRange = startTime && endTime;
+    if (!groupFilter && !userFilter && statusFilter === '' && !hasDateRange && !keywords) return null;
+
+    const keyword = keywords.toLocaleLowerCase();
+    return list =>
+      list
+        .filter(group => !groupFilter || group.groupId === groupFilter)
+        .map(group => ({
+          ...group,
+          processList: group.processList.filter(
+            flow =>
+              (!userFilter || flow.ownerAccount.accountId === userFilter) &&
+              (statusFilter === '' || flow.enabled === statusFilter) &&
+              (!hasDateRange || moment(flow[displayType]).isBetween(startTime, endTime, undefined, '[)')) &&
+              (!keyword ||
+                flow.name.toLocaleLowerCase().includes(keyword) ||
+                (flow.hookUrl || '').toLocaleLowerCase() === keyword),
+          ),
+        }))
+        .filter(group => group.processList.length);
+  }
+
+  getFilteredNavigationCount(filterList, filteredList) {
+    const { type, loading, allList } = this.state;
+    const count = {};
+    if (loading) return count;
+
+    // 当前分类使用右侧列表，保留该分类的分组规则和就地更新后的数据。
+    if (type) count[type] = _.sumBy(filteredList, group => group.processList.length);
+    const groups = type ? (allList ? filterList(allList) : []) : filteredList;
+    groups.forEach(group => {
+      group.processList.forEach(flow => {
+        const flowType = String(flow.processListType);
+        if (flowType !== type) count[flowType] = (count[flowType] || 0) + 1;
+      });
+    });
+    return count;
+  }
+
   /**
    * 渲染内容
    */
-  renderContent() {
-    const {
-      type,
-      groupFilter,
-      userFilter,
-      statusFilter,
-      dateFilter,
-      keywords,
-      sortType,
-      isAsc,
-      displayType,
-      rangeDate,
-    } = this.state;
-    let { list } = _.cloneDeep(this.state);
-
-    // 分组筛选
-    if (groupFilter !== '') {
-      list = list.filter(o => o.groupId === groupFilter);
-    }
-
-    // 拥有者筛选
-    if (userFilter !== '') {
-      list = list.map(item => {
-        item.processList = item.processList.filter(flow => flow.ownerAccount.accountId === userFilter);
-        return item;
-      });
-    }
-
-    // 状态筛选
-    if (statusFilter !== '') {
-      list = list.map(item => {
-        item.processList = item.processList.filter(flow => flow.enabled === statusFilter);
-        return item;
-      });
-    }
-
-    // 时间筛选
-    if (dateFilter !== '') {
-      const [startTime, endTime] = dateFilter === 8 ? rangeDate : DATE_SCOPE.find(o => o.value === dateFilter).format();
-      list = list.map(item => {
-        item.processList = item.processList.filter(flow =>
-          !startTime || !endTime
-            ? true
-            : moment(flow[displayType]) >= moment(startTime) && moment(flow[displayType]) < moment(endTime),
-        );
-        return item;
-      });
-    }
-
-    // 按名称搜索
-    if (keywords) {
-      list = list.map(item => {
-        item.processList = item.processList.filter(
-          flow =>
-            _.includes(flow.name.toLocaleLowerCase(), keywords.toLocaleLowerCase()) ||
-            (flow.hookUrl || '').toLocaleLowerCase() === keywords.toLocaleLowerCase(),
-        );
-        return item;
-      });
-    }
-
+  renderContent(filteredList) {
+    const { type, sortType, isAsc, displayType } = this.state;
+    let list = _.cloneDeep(filteredList);
     _.remove(list, o => !o.processList.length);
 
     // 排序
@@ -802,7 +880,9 @@ export class AppWorkflowList extends Component {
             <div className="flex name mLeft10 mRight20">
               <ListName item={data} returnQuery={this.getWorkflowListReturnQuery(data.id)} />
             </div>
-            <div className="w180 pRight20 breakAll">{getActionTypeContent(this.state.type, data)}</div>
+            <div className="w180 pRight20 breakAll">
+              {getActionTypeContent(this.state.type, data, undefined, appDetail.projectId)}
+            </div>
             <div className="w270 pRight20">{this.column3Content(data)}</div>
             <div className="w120 textSecondary flexRow">
               <UserHead
@@ -932,6 +1012,7 @@ export class AppWorkflowList extends Component {
         key: 'copy',
         label: (
           <CopyFlowBtn
+            openConfirm={this.props.openConfirm}
             item={data}
             updateList={() => {
               this.getList(this.state.type);
@@ -953,6 +1034,7 @@ export class AppWorkflowList extends Component {
         key: 'convert',
         label: (
           <CopyFlowBtn
+            openConfirm={this.props.openConfirm}
             item={data}
             isConvertSubProcess={
               _.includes([FLOW_TYPE.APP, FLOW_TYPE.CUSTOM_ACTION], type) ||
@@ -1053,7 +1135,7 @@ export class AppWorkflowList extends Component {
    * 删除工作流
    */
   deleteFlow = item => {
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('删除工作流“%0”', item.name)}</span>,
       content: _l('工作流将被删除，请确认执行此操作'),
       okText: _l('删除'),
@@ -1092,6 +1174,33 @@ export class AppWorkflowList extends Component {
     this.setState({ count });
   }
 
+  getGroupFilterOptions() {
+    const { list, groupFilter, selectedWorksheet } = this.state;
+    const options = (list || []).map(item => ({ label: item.groupName, value: item.groupId }));
+
+    if (
+      groupFilter &&
+      this.state.type !== FLOW_TYPE.OTHER_APP &&
+      !options.some(option => option.value === groupFilter)
+    ) {
+      const selected =
+        selectedWorksheet &&
+        selectedWorksheet.id === groupFilter &&
+        selectedWorksheet.appId === this.props.match.params.appId
+          ? selectedWorksheet
+          : null;
+      options.push({
+        value: groupFilter,
+        label:
+          selected && selected.name
+            ? getTranslateInfo(this.props.match.params.appId, null, groupFilter).name || selected.name
+            : _l('工作表'),
+      });
+    }
+
+    return options;
+  }
+
   /**
    * 渲染筛选器
    */
@@ -1126,10 +1235,16 @@ export class AppWorkflowList extends Component {
       CREATE_FILTER_LIST = [{ label: _l('我自己'), value: md.global.Account.accountId }].concat(CREATE_FILTER_LIST);
     }
 
+    const projectId = this.state.appDetail.projectId;
+    const dateFormat = getCurrentProject(projectId).dateFormat || 'YYYY-MM-DD';
     const hasCompleteRangeDate = isCompleteDateRange(rangeDate);
     const rangeDateText =
       dateFilter === 8 && hasCompleteRangeDate
-        ? _l('%0 至 %1', rangeDate[0].format('YYYY-MM-DD HH:mm'), rangeDate[1].format('YYYY-MM-DD HH:mm'))
+        ? _l(
+            '%0 至 %1',
+            formatProjectDate(rangeDate[0], projectId, 'HH:mm'),
+            formatProjectDate(rangeDate[1], projectId, 'HH:mm'),
+          )
         : '';
 
     return (
@@ -1138,9 +1253,7 @@ export class AppWorkflowList extends Component {
           <Select
             allowClear
             className="w180 mRight10"
-            options={(list || []).map(item => {
-              return { label: item.groupName, value: item.groupId };
-            })}
+            options={this.getGroupFilterOptions()}
             value={groupFilter || undefined}
             placeholder={type === FLOW_TYPE.OTHER_APP ? _l('全部应用') : _l('全部')}
             showSearch
@@ -1179,7 +1292,8 @@ export class AppWorkflowList extends Component {
           {showDateRangePicker && (
             <DatePicker.RangePicker
               allowClear={false}
-              format="YYYY-MM-DD HH:mm"
+              format={`${dateFormat.replace(/#EN#$/, '')} HH:mm`}
+              locale={dateFormat.includes('#EN#') ? en_US : undefined}
               open
               showTime={{ format: 'HH:mm' }}
               style={RANGE_PICKER_TRIGGER_STYLE}
@@ -1304,6 +1418,8 @@ export class AppWorkflowList extends Component {
   render() {
     const { appId } = this.props.match.params;
     const { type, loading, list, selectItem, renameItem, renameName, renamePending, appDetail, showTrash } = this.state;
+    const filterList = this.getListFilter();
+    const filteredList = filterList ? filterList(list) : list;
 
     return (
       <WaterMark projectId={appDetail.projectId}>
@@ -1313,19 +1429,19 @@ export class AppWorkflowList extends Component {
           {this.renderHeader()}
 
           <div className="workflowList flexRow workflowListShadow flex">
-            {this.renderNavigation()}
+            {this.renderNavigation(filterList, filteredList)}
 
             <div className="manageListContainer flex">
               <div className="manageListBox">
                 <div className="manageListBoxContent flexColumn">
                   {loading ? (
                     <LoadDiv className="mTop10" />
-                  ) : !list.length ? (
+                  ) : !list.length && !this.state.groupFilter ? (
                     this.renderEmptyContent()
                   ) : (
                     <Fragment>
                       {this.renderFilter()}
-                      {this.renderContent()}
+                      {this.renderContent(filteredList)}
                     </Fragment>
                   )}
                 </div>
@@ -1374,7 +1490,7 @@ export class AppWorkflowList extends Component {
           width={520}
           title={_l('重命名')}
           open={!!renameItem}
-          maskClosable={false}
+          mask={{ closable: false }}
           okText={_l('确定')}
           cancelText={_l('取消')}
           confirmLoading={renamePending}
@@ -1397,4 +1513,7 @@ export class AppWorkflowList extends Component {
   }
 }
 
-export default ErrorBoundary.wrap(AppWorkflowList);
+export default withOpeners(ErrorBoundary.wrap(AppWorkflowList), {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openConfirm: useWorkflowConfirm,
+});

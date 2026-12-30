@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import DocumentTitle from 'react-document-title';
 import { useSetState } from 'react-use';
 import _ from 'lodash';
-import { initIntlTelInput } from 'ming-ui/components/PhoneNumberInput/util';
 import appManagementController from 'src/api/appManagement';
 import loginController from 'src/api/login';
 import privateSysSetting from 'src/api/privateSysSetting';
@@ -14,7 +13,7 @@ import { getRequest } from 'src/utils/services/auth/sso';
 import WrapBg from '../components/Bg';
 import Header from '../components/Header';
 import { WrapCom } from '../style';
-import { isTel, loginSuccessRedirect } from '../util';
+import { getDialCode, isTel, loginSuccessRedirect } from '../util';
 import { IntegrationAccountType } from './config';
 import Container from './Container';
 import { loginCallback, ssoLogin } from './util';
@@ -157,8 +156,7 @@ export default function Login() {
         let dialCode = '';
 
         if (loginName && isTel(loginName)) {
-          const iti = initIntlTelInput();
-          dialCode = `+${iti.getSelectedCountryData().dialCode}`;
+          dialCode = getDialCode(true, loginName);
         }
 
         setState({ emailOrTel: loginName || '', fullName: loginLDAPName || '', dialCode });

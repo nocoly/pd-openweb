@@ -1,11 +1,17 @@
 import React from 'react';
 import cx from 'classnames';
 import { Icon } from 'ming-ui';
-import { Dropdown, Modal } from 'ming-ui/antd-components';
+import { Dropdown } from 'ming-ui/antd-components';
 import externalPortalAjax from 'src/api/externalPortal';
 import DropOption from 'src/pages/Role/PortalCon/components/DropOption';
 import { renderText } from 'src/pages/Role/PortalCon/tabCon/util';
+import { getTimeZoneText } from 'src/utils/domain/control/date';
+import { renderText as renderCellText } from 'src/utils/domain/control/display';
+import { getAppTimeZone } from 'src/utils/platform/runtime/config';
+import { dateConvertToUserZone, dateServerZoneToAppZone } from 'src/utils/platform/runtime/timeZone';
 import { getTranslateInfo } from 'src/utils/services/app';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { userStatusList } from './config';
 
 const ALL_STATUS_KEY = 'all';
@@ -56,7 +62,7 @@ const renderControl = (text, data) => {
   return <span className={cx('portalStatusText', { textTertiary: portalStatus === '5' })}>{status?.text}</span>;
 };
 
-export const getColumns = (controls, roleList, setFastFilters, filterStatusNum, appId) => {
+export const getColumns = (controls, roleList, setFastFilters, filterStatusNum, appId, projectId) => {
   let columns = [];
   let controlsFormat = controls
     .filter(o => !['portal_avatar', 'partal_id'].includes(o.controlId))
@@ -147,7 +153,35 @@ export const getColumns = (controls, roleList, setFastFilters, filterStatusNum, 
         className: [15, 16].includes(o.type) ? 'timeTr' : '',
         sorter: [15, 16].includes(o.type),
         render: (text, data) => {
-          return <div className="ellipsis TxtMiddle">{renderText({ ...o, value: data[o.controlId] })}</div>;
+          const value = data[o.controlId];
+
+          if (['partal_regtime', 'portal_logintime'].includes(o.controlId)) {
+            if (!value) return <div className="ellipsis TxtMiddle" />;
+            const cell = { ...o, value };
+            let dateText;
+
+            if (o.controlId === 'partal_regtime') {
+              const settings = o.advancedSetting || {};
+              const dateTime =
+                o.type === 16
+                  ? settings.timezonetype === '1'
+                    ? dateServerZoneToAppZone(value, getAppTimeZone())
+                    : dateConvertToUserZone(value)
+                  : value;
+              dateText = formatProjectTimeSpan(dateTime, projectId);
+              if (settings.showtimezone === '1') dateText += ' ' + getTimeZoneText(cell);
+            } else {
+              dateText = renderCellText(cell, { dateFormat: getCurrentProject(projectId).dateFormat });
+            }
+
+            return (
+              <div className="ellipsis TxtMiddle" title={dateText}>
+                {dateText}
+              </div>
+            );
+          }
+
+          return <div className="ellipsis TxtMiddle">{renderText({ ...o, value })}</div>;
         },
       });
     }
@@ -157,6 +191,7 @@ export const getColumns = (controls, roleList, setFastFilters, filterStatusNum, 
 
 export const getColumnsShowControls = ({
   columns,
+  modal,
   showPortalControlIds,
   updateActivationStatus,
   setChangeRoleDialog,
@@ -218,7 +253,7 @@ export const getColumnsShowControls = ({
           if (!data.rowid) return;
           if (portal_status === '5') {
             if (o.value === '7') {
-              Modal.confirm({
+              modal.confirm({
                 title: <span className="textError">{_l('确认取消邀请该用户吗')}</span>,
                 okButtonProps: {
                   danger: true,

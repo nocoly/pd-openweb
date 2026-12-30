@@ -5,7 +5,7 @@ import moment from 'moment';
 import styled from 'styled-components';
 import { LoadDiv, QiniuUpload, Support } from 'ming-ui';
 import { Button, Input, Modal, Select } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import accountApi from 'src/api/account';
 import merchantInvoiceApi from 'src/api/merchantInvoice';
 import orderApi from 'src/api/order';
@@ -17,6 +17,7 @@ import UploadFile from 'src/pages/worksheet/components/DialogImportExcelCreate/D
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
+import { formatCurrencyAmount } from '../../currencyAmount';
 import { STEPS } from '../config';
 
 const DivideLine = styled.div`
@@ -109,6 +110,8 @@ const privateFields = [
 ];
 
 export default function CreateTaxNumber(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const { projectId, curTaxNo, curTaxInfo } = props;
   const [step, setStep] = useState(curTaxNo ? 2 : 0);
   const [data, setData] = useSetState(
@@ -253,7 +256,7 @@ export default function CreateTaxNumber(props) {
         });
     };
 
-    new captcha(callback);
+    openCaptcha({ callback });
   };
 
   const onValidate = () => {
@@ -324,7 +327,7 @@ export default function CreateTaxNumber(props) {
       merchantInvoiceApi.checkTaxInfo({ projectId, taxNo }).then(res => {
         !res
           ? setTrialDialogVisible(true)
-          : Modal.confirm({
+          : confirmModal.confirm({
               title: _l('当前税号已在其他组织开通'),
               content: _l('当前企业税号已在其他组织开通电子开票服务；每个税号仅能开通一次，当前组织不可重复开通。'),
               okText: _l('知道了'),
@@ -450,13 +453,14 @@ export default function CreateTaxNumber(props) {
     { title: _l('商品分类UUID'), dataIndex: 'projectCategoryCode', width: 160 },
     { title: _l('规格型号'), dataIndex: 'specification', width: 100 },
     { title: _l('单位'), dataIndex: 'unit', width: 100 },
-    { title: _l('单价'), dataIndex: 'price', width: 100 },
+    { title: _l('单价'), dataIndex: 'price', width: 100, render: value => formatCurrencyAmount(value) },
     { title: _l('简码'), dataIndex: 'shortCode', width: 100 },
     { title: _l('增值税简易计税类型'), dataIndex: 'discountPolicyType', width: 160 },
   ];
 
   return (
     <div className="flexRow flex">
+      {modalContextHolder}
       <StepsWrap
         direction="vertical"
         current={step}
@@ -619,7 +623,7 @@ export default function CreateTaxNumber(props) {
                     <div className="secretWrap flexRow Relative">
                       <div className="flex">
                         {privateFields.map(item => (
-                          <div className="flexRow mBottom10">
+                          <div key={item.key} className="flexRow mBottom10">
                             <div>{item.label}：</div>
                             <div className="flex ellipsis">********************</div>
                           </div>
@@ -783,7 +787,7 @@ export default function CreateTaxNumber(props) {
                 >
                   <div className="textSecondary mBottom16">{_l('修改前请确保已在百望完成了重置密码')}</div>
                   {privateFields.map(item => (
-                    <Fragment>
+                    <Fragment key={item.key}>
                       <div className="textSecondary bold mTop4 mBottom6">
                         <span>{item.label}</span>
                         <span className="Red bold Font14">*</span>
@@ -895,6 +899,7 @@ export default function CreateTaxNumber(props) {
           </Fragment>
         )}
       </StepContentWrap>
+      {captchaHolder}
     </div>
   );
 }

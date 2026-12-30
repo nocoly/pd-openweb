@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import variableApi from 'src/api/variable';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import GlobalVarTable from 'src/pages/Admin/app/globalVariable/components/GlobalVarTable';
 import VarAddOrEditModal from 'src/pages/Admin/app/globalVariable/components/VarAddOrEditModal';
 import { REFRESH_TYPE } from 'src/pages/Admin/app/globalVariable/constant';
@@ -18,6 +18,8 @@ const tabInfos = [
 ];
 
 export default function AppGlobalVariable(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { projectId, appId, sandboxStatus } = props;
   const [currentTab, setCurrentTab] = useState('app');
   const [loading, setLoading] = useState(true);
@@ -60,6 +62,7 @@ export default function AppGlobalVariable(props) {
 
   return (
     <div className="appGlobalVarWrapper">
+      {buriedUpgradeVersionHolder}
       <AppSettingHeader
         title={_l('全局变量')}
         showSearch={true}
@@ -79,6 +82,7 @@ export default function AppGlobalVariable(props) {
       <div className="tabWrap">
         {tabInfos.map(item => (
           <div
+            key={item.value}
             className={cx('tabItem Hand', { active: item.value === currentTab })}
             onClick={() => setCurrentTab(item.value)}
           >

@@ -5,6 +5,7 @@ import { LoadDiv } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { useRecordInfo } from 'worksheet/common/recordInfo';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import RecordCard from 'src/components/recordCard';
 import { getFilterRelateControls } from 'src/utils/domain/control/filters';
 import { controlState } from 'src/utils/domain/control/state';
@@ -93,41 +94,43 @@ export default function SearchRecordResult({
       styles={{ body: { padding: '0 0 26px', position: 'relative' } }}
     >
       <Title>{_l('扫码结果')}</Title>
-      <RecordsCon>
-        {loading && (
-          <div className="pAll35">
-            <LoadDiv />
-          </div>
-        )}
-        {!loading && !records.length && (
-          <div className="pAll35 TxtCenter">
-            <div className="textTertiary Font12">{error ? _l('已删除或无权限') : _l('没有找到符合条件的记录')}</div>
-          </div>
-        )}
-        {!loading &&
-          !!records.length &&
-          records.map((record, i) => (
-            <RecordCard
-              key={i}
-              data={record}
-              appId={appId}
-              controls={controls}
-              showControls={getFilterRelateControls({ controls })
-                .filter(c => !includes([WIDGETS_TO_API_TYPE_ENUM.BAR_CODE], c.type) && controlState(c).visible)
-                .slice(0, 5)
-                .map(c => c.controlId)}
-              disabled
-              onClick={() =>
-                openRecordInfo({
-                  appId,
-                  worksheetId,
-                  recordId: record.rowid,
-                  viewId,
-                })
-              }
-            />
-          ))}
-      </RecordsCon>
+      <PreviewAttachmentsProvider>
+        <RecordsCon>
+          {loading && (
+            <div className="pAll35">
+              <LoadDiv />
+            </div>
+          )}
+          {!loading && !records.length && (
+            <div className="pAll35 TxtCenter">
+              <div className="textTertiary Font12">{error ? _l('已删除或无权限') : _l('没有找到符合条件的记录')}</div>
+            </div>
+          )}
+          {!loading &&
+            !!records.length &&
+            records.map((record, i) => (
+              <RecordCard
+                key={i}
+                data={record}
+                appId={appId}
+                controls={controls}
+                showControls={getFilterRelateControls({ controls })
+                  .filter(c => !includes([WIDGETS_TO_API_TYPE_ENUM.BAR_CODE], c.type) && controlState(c).visible)
+                  .slice(0, 5)
+                  .map(c => c.controlId)}
+                disabled
+                onClick={() =>
+                  openRecordInfo({
+                    appId,
+                    worksheetId,
+                    recordId: record.rowid,
+                    viewId,
+                  })
+                }
+              />
+            ))}
+        </RecordsCon>
+      </PreviewAttachmentsProvider>
     </Modal>
   );
 }

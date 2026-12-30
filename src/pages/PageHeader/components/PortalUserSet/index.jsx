@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import cx from 'classnames';
 import { Icon } from 'ming-ui';
-import { Tooltip } from 'ming-ui/antd-components';
+import { Flex, Tooltip } from 'ming-ui/antd-components';
 import account from 'src/api/account';
 import externalPortalAjax from 'src/api/externalPortal';
 import login from 'src/api/login';
@@ -12,6 +12,7 @@ import LanguageList from 'src/pages/PageHeader/components/LanguageList';
 import { removePssId } from 'src/utils/platform/auth/pssId';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import PortalBackendJobs from './PortalBackendJobs';
 import PortalMessage from './PortalMessage';
 import PortalUserInfoDrawer from './PortalUserInfoDrawer';
 import { WrapHeader } from './style';
@@ -135,7 +136,12 @@ export default class PortalUserSet extends Component {
                 <span className="appNameText">{this.props.name}</span>
               </div>
             )}
-            <PortalMessage color={color} isMobile={isMobile} />
+            <Flex gap={8}>
+              {!isMobile && !isM && <PortalBackendJobs />}
+              <Flex>
+                <PortalMessage color={color} isMobile={isMobile} />
+              </Flex>
+            </Flex>
             {!isM && (
               <LanguageList
                 placement={[1, 3].includes(currentPcNaviStyle) ? 'topLeft' : 'bottomRight'}
@@ -147,14 +153,14 @@ export default class PortalUserSet extends Component {
                 isCharge={false}
               >
                 <Tooltip placement="bottom" title={_l('应用语言')}>
-                  <div
-                    className={cx(
-                      'h100 flexColumn justifyContentCenter',
-                      [1, 3].includes(currentPcNaviStyle) ? 'mLeft20 mRight20' : 'mRight20',
-                    )}
+                  <Flex
+                    align="center"
+                    justify="center"
+                    style={{ width: 36 }}
+                    className={cx('h100', [1, 3].includes(currentPcNaviStyle) ? 'mLeft20 mRight20' : 'mRight20')}
                   >
                     <Icon icon="language" className="Font20 textWhite pointer" />
-                  </div>
+                  </Flex>
                 </Tooltip>
               </LanguageList>
             )}

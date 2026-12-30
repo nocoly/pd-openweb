@@ -8,6 +8,7 @@ import { redefineComplexControl } from 'src/utils/domain/control/normalization';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { refreshBtnData } from 'src/utils/domain/worksheet/customButton';
 import { getFeatureStatus } from 'src/utils/services/project';
+import { getWorksheetButtonDisplayName } from 'src/utils/services/translation/app';
 import TrashDialog from '../../components/Trash';
 import Header from './Header';
 import List from './List';
@@ -77,7 +78,7 @@ function CustomBtnFormSet(props) {
 
     // 暂时前端搜索；后续接口支持后，可把这里替换为带关键词的 getWorksheetBtns 请求。
     return btnList.filter(item =>
-      [item.name, item.desc, item.description].some(text =>
+      [getWorksheetButtonDisplayName(worksheetInfo.appId, item), item.name, item.desc, item.description].some(text =>
         String(text || '')
           .toLowerCase()
           .includes(keywords),
@@ -94,6 +95,7 @@ function CustomBtnFormSet(props) {
               featureType={featureType}
               isFree={isFree}
               worksheetInfo={worksheetInfo}
+              btnList={btnList}
               onOpenTrash={() => setState({ showTrash: true })}
               onAdd={() => {
                 setState({

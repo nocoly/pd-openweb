@@ -3,13 +3,15 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Icon, LoadDiv, QiniuUpload } from 'ming-ui';
 import ajax from 'src/api/worksheet';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { formatResponseData } from 'src/utils/platform/file/attachment';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { compatibleMDJS } from 'src/utils/services/project';
 import { getApiQueryParams, handleUpdateApi } from '../../../core/searchUtils';
 
 const OCR = props => {
+  const { open: upgradeVersionDialog, holder: upgradeVersionHolder } = useUpgradeVersionDialog();
+
   const {
     worksheetId,
     controlId,
@@ -172,7 +174,7 @@ const OCR = props => {
           const errorCount = cacheFile.current.length - rows.length;
 
           if (errorCount) {
-            alert(_l(`${errorCount}个文件识别错误`), 3);
+            alert(_l('%0个文件识别错误', errorCount), 3);
           }
 
           const childRows = [];
@@ -309,6 +311,7 @@ const OCR = props => {
           handleSearch();
         }}
       >
+        {upgradeVersionHolder}
         {renderContent()}
       </div>
     );
@@ -317,60 +320,66 @@ const OCR = props => {
   if (window.isMingDaoApp) {
     return (
       <div className="customFormControlBox customFormButton" onClick={handleMingDaoAppChooseImage}>
+        {upgradeVersionHolder}
         {mingDaoAppUploading ? <LoadDiv size="small" /> : renderContent()}
       </div>
     );
   }
 
   return (
-    <QiniuUpload
-      className="customFormControlBox customFormButton"
-      ref={fileRef}
-      getTokenParam={{ worksheetId }}
-      options={{
-        ...(advancedSetting.ocrmaptype === '2'
-          ? {
-              multi_selection: true,
-              max_file_count: 10,
-              error_callback: () => {
-                alert(_l('批量识别仅支持10个附件'), 3);
-                return;
-              },
-            }
-          : { multi_selection: false }),
-        chunk_size: 0,
-        filters: {
-          mime_types: [
-            {
-              title: 'image',
-              extensions: advancedSetting.ocrapitype === '1' || enumDefault === 3 ? 'jpg,jpeg,png,pdf' : 'jpg,jpeg,png',
-            },
-          ],
-        },
-      }}
-      onUploaded={handleUploaded}
-      onAdd={up => {
-        setIsUploading(true);
-        up.disableBrowse();
-      }}
-      onError={(up, err, errorTip) => {
-        if (!err.uploadErrorHandled) {
-          alert(errorTip || _l('上传失败'), 2);
-        }
+    <>
+      {upgradeVersionHolder}
 
-        handleClear(up);
-      }}
-      onInit={() => {
-        if (_.get(props, 'strDefault') === '10') {
-          // 是否禁用相册
-          const ele = fileRef.current.upload.nextSibling.querySelector('input');
-          ele.setAttribute('accept', 'image/*');
-          ele.setAttribute('capture', 'environment');
-        }
-      }}
-    >
-      {renderContent()}
-    </QiniuUpload>
+      <QiniuUpload
+        className="customFormControlBox customFormButton"
+        ref={fileRef}
+        getTokenParam={{ worksheetId }}
+        options={{
+          ...(advancedSetting.ocrmaptype === '2'
+            ? {
+                multi_selection: true,
+                max_file_count: 10,
+                error_callback: () => {
+                  alert(_l('批量识别仅支持10个附件'), 3);
+                  return;
+                },
+              }
+            : { multi_selection: false }),
+          chunk_size: 0,
+          filters: {
+            mime_types: [
+              {
+                title: 'image',
+                extensions:
+                  advancedSetting.ocrapitype === '1' || enumDefault === 3 ? 'jpg,jpeg,png,pdf' : 'jpg,jpeg,png',
+              },
+            ],
+          },
+        }}
+        onUploaded={handleUploaded}
+        onAdd={up => {
+          setIsUploading(true);
+          up.disableBrowse();
+        }}
+        onError={(up, err, errorTip) => {
+          if (!err.uploadErrorHandled) {
+            alert(errorTip || _l('上传失败'), 2);
+          }
+
+          handleClear(up);
+        }}
+        onInit={() => {
+          if (_.get(props, 'strDefault') === '10') {
+            // 是否禁用相册
+            const ele = fileRef.current.upload.nextSibling.querySelector('input');
+            ele.setAttribute('accept', 'image/*');
+            ele.setAttribute('capture', 'environment');
+          }
+        }}
+      >
+        {renderContent()}
+      </QiniuUpload>
+    </>
   );
 };
 

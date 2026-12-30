@@ -1,7 +1,6 @@
 ﻿import projectSettingApi from 'src/api/projectSetting';
 import roleApi from 'src/api/role';
 import { canPurchase, hasBackStageAdminAuth } from 'src/components/checkPermission';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { getCurrentProject } from 'src/utils/services/project';
 import { isUnauthorizedError } from 'src/utils/services/request/error';
@@ -49,8 +48,8 @@ AdminCommon.getAuthority = async () => {
   return res;
 };
 
-AdminCommon.freeUpdateDialog = () => {
-  upgradeVersionDialog({
+AdminCommon.freeUpdateDialog = openUpgradeVersionDialog => {
+  openUpgradeVersionDialog({
     projectId: Config.project.projectId,
     explainText: _l('请升级至付费版解锁开启'),
     isFree: true,

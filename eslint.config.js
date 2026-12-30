@@ -113,4 +113,81 @@ module.exports = [
       },
     },
   },
+  // 业务列表和 Fragment 必须显式提供 key，防止新增列表再次产生运行时警告。
+  {
+    files: ['src/**/*.js', 'src/**/*.jsx'],
+    ignores: ['**/*.test.js', '**/*.spec.js'],
+    rules: {
+      'react/jsx-key': ['error', { checkFragmentShorthand: true, warnOnDuplicates: true }],
+    },
+  },
+  // Mingo（components/Agent）边界：不得依赖冻结中的旧功能 Bot（别名与相对路径写法都拦）
+  {
+    files: ['src/components/Agent/**/*.js', 'src/components/Agent/**/*.jsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [{ regex: '(^|/)Mingo/modules(/|$)', message: '旧功能 Bot 已冻结，Mingo 新代码不得依赖。' }],
+        },
+      ],
+      // JSX 中使用未导入的组件：no-undef 不覆盖 JSX 标签，迁移拆分时极易漏掉
+      'react/jsx-no-undef': 'error',
+    },
+  },
+  // Mingo 新分层目录：按职责拆分，单文件不超过 400 行，避免再出现巨型类 / 组件
+  {
+    files: [
+      'src/components/Agent/{runtime,blocks,scenes,host,surface,builder}/**/*.js',
+      'src/components/Agent/{runtime,blocks,scenes,host,surface,builder}/**/*.jsx',
+    ],
+    ignores: ['**/*.test.js'],
+    rules: {
+      'max-lines': ['error', { max: 400 }],
+    },
+  },
+  // Mingo 宿主入口限制：外部只能引用 components/Agent 默认导出与 host/，不得深入内部分层与 ui/
+  {
+    files: ['src/**/*.js', 'src/**/*.jsx'],
+    ignores: ['src/components/Agent/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)Agent/(runtime|blocks|scenes|surface|builder|ui)(/|$)',
+              message: '宿主只能引用 src/components/Agent 默认导出或 src/components/Agent/host。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // 存量 ui/ 引用维持现状（不追溯修改），仍不得深入内部分层
+  {
+    files: [
+      'src/components/Mingo/ChatBot/components/MingoWelcome.jsx',
+      'src/components/Mingo/ChatBot/components/ReactRemarkable.jsx',
+      'src/pages/AppHomepage/AppCenter/components/CreateAppEntryContent.jsx',
+      'src/pages/Mobile/Mingo/components/MobileMingoPromptInput/index.jsx',
+      'src/pages/Mobile/Mingo/components/ScrollToBottom.jsx',
+      'src/pages/Mobile/Mingo/components/Welcome.jsx',
+      'src/pages/agent/HistorySide.jsx',
+      'src/pages/mingo/PublicShare/Content.jsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)Agent/(runtime|blocks|scenes|surface|builder)(/|$)',
+              message: '宿主只能引用 src/components/Agent 默认导出或 src/components/Agent/host。',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];

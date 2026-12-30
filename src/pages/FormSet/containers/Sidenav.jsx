@@ -85,6 +85,13 @@ class Sidenav extends React.Component {
               onClick: () => this.handleClickNav('printTemplate'),
             },
             {
+              key: 'importTemplate',
+              icon: 'worksheet_import',
+              title: _l('导入模板'),
+              url: `/worksheet/formSet/edit/${worksheetId}/importTemplate`,
+              onClick: () => this.handleClickNav('importTemplate'),
+            },
+            {
               key: 'editProtect',
               icon: 'workflow_write',
               title: _l('编辑保护'),

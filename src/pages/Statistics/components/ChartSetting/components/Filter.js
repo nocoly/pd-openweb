@@ -9,16 +9,20 @@ import { filterData } from 'src/pages/FormSet/components/columnRules/config';
 import FilterItemTexts from 'src/pages/widgetConfig/widgetSetting/components/FilterData/FilterItemTexts';
 import store from 'src/redux/configureStore';
 import { formatValuesOfOriginConditions } from 'src/utils/domain/worksheet/filterValue';
+import { getCurrentProject } from 'src/utils/services/project';
 
 export default class Filter extends Component {
   constructor(props) {
     super(props);
     this.state = {
       oldConditions: props.filterItem,
-      newConditions: undefined,
       visible: false,
     };
   }
+  setFilterVisible = visible => {
+    this.draftConditions = undefined;
+    this.setState({ visible });
+  };
   saveFilter = (conditions = []) => {
     const { oldConditions } = this.state;
 
@@ -60,7 +64,8 @@ export default class Filter extends Component {
     const urlParamsColumns = urlParams.map(i => ({ controlName: i, controlId: i }));
     const columns = worksheetInfo.columns || [];
     const filterColumns = [...columns, ...urlParamsColumns];
-    const filterItemTexts = filterData(filterColumns, filterItem, true, filterColumns);
+    const dateFormat = getCurrentProject(projectId || worksheetInfo.projectId).dateFormat;
+    const filterItemTexts = filterData(filterColumns, filterItem, true, filterColumns, '', { dateFormat });
     return (
       <div className="mBottom20">
         <div className="Bold mBottom12 Font13">{_l('筛选')}</div>
@@ -72,17 +77,15 @@ export default class Filter extends Component {
             filters={filterItem}
             controls={filterColumns}
             onClear={() => {
-              this.setState({
-                newConditions: [],
-              });
+              this.draftConditions = undefined;
               this.saveFilter([]);
             }}
-            editFn={() => this.setState({ visible: true })}
+            editFn={() => this.setFilterVisible(true)}
           />
         ) : (
           <div
             className="filterWrapper flexRow alignItemsCenter textDisabled Font13 hoverColorPrimary"
-            onClick={() => this.setState({ visible: true })}
+            onClick={() => this.setFilterVisible(true)}
           >
             {_l('添加筛选字段')}
           </div>
@@ -93,14 +96,13 @@ export default class Filter extends Component {
           okText={_l('确定')}
           cancelText={_l('取消')}
           styles={{ header: { marginBottom: 10 } }}
-          onCancel={() => this.setState({ visible: false })}
+          onCancel={() => this.setFilterVisible(false)}
           onOk={() => {
-            this.setState({ visible: false });
-            if (_.isUndefined(this.state.newConditions)) {
-              return;
+            const { draftConditions } = this;
+            this.setFilterVisible(false);
+            if (draftConditions !== undefined) {
+              this.saveFilter(draftConditions);
             }
-
-            this.saveFilter(this.state.newConditions);
           }}
         >
           <FilterConfig
@@ -117,9 +119,8 @@ export default class Filter extends Component {
             urlParams={sourceType === 1 ? urlParams : undefined}
             filterResigned={false}
             onConditionsChange={conditions => {
-              this.setState({
-                newConditions: conditions.filter(n => (n.isGroup ? n.groupFilters.length : true)),
-              });
+              // 数值框失焦后可能立即确认，草稿需在下一次渲染前可读。
+              this.draftConditions = conditions.filter(n => (n.isGroup ? n.groupFilters.length : true));
             }}
           />
         </Modal>

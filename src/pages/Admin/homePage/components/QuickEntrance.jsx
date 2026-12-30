@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import addFriends from 'src/components/addFriends';
+import { useAddFriends } from 'src/components/addFriends';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { hasPermission } from 'src/utils/services/security/permission';
@@ -10,11 +10,12 @@ import InstallDialog from './InstallDialog';
 export default function QuickEntrance(props) {
   const { projectId, authority } = props;
   const [installType, setType] = useState('');
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
 
   const handleActionClick = action => {
     switch (action) {
       case 'addPerson':
-        addFriends({
+        openAddFriends({
           projectId: projectId,
           fromType: 4,
         });
@@ -42,6 +43,7 @@ export default function QuickEntrance(props) {
 
   return (
     <div className="quickEntry">
+      {addFriendsHolder}
       <div className="title bold">{_l('快捷入口')}</div>
       <div className="content">
         <ul>

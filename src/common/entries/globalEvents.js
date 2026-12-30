@@ -2,7 +2,7 @@ import _ from 'lodash';
 import { compatibleWorksheetRoute } from 'src/pages/Portal/navigation';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { emitter } from 'src/utils/platform/browser/dom';
-import { getDefaultThemeMode, setBodyThemeMode } from 'src/utils/platform/theme/theme';
+import { getThemeModePreference, setBodyThemeMode, setThemeModePreference } from 'src/utils/platform/theme/theme';
 
 // Esc 关闭最上层浮层：Modal / Dialog 挂载时把自身关闭函数注册进 window.closeFns，这里只触发 index 最大的一个。
 // 单独导出，供 /mingo 这类不挂主 app router 的独立入口只接入 Esc 关闭能力，而不接管站内 a 标签点击。
@@ -74,22 +74,6 @@ export default () => {
     };
   };
 
-  // 验证客户端是否新开窗口
-  const checkClientOpenWindow = url => {
-    const clientOpenList = safeParse(localStorage.getItem('clientOpenList'), 'array');
-    let isContain = false;
-
-    if (url.indexOf('hr') > -1 || url.indexOf('dossier') > -1 || url.indexOf('public') > -1) return true;
-
-    clientOpenList.forEach(item => {
-      if (url.indexOf(item) > -1) {
-        isContain = true;
-      }
-    });
-
-    return isContain;
-  };
-
   $('body')
     .off('click.globalNavigation', 'a')
     .on('click.globalNavigation', 'a', function (e) {
@@ -99,7 +83,7 @@ export default () => {
       if ($(e.target).closest('.stopPropagation').length) return;
       const $a = $(this);
 
-      if ($a.attr('download') || $a.attr('rel') === 'external' || (!window.isMDClient && $a.attr('target'))) {
+      if ($a.attr('download') || $a.attr('rel') === 'external' || $a.attr('target')) {
         return;
       }
 
@@ -139,11 +123,7 @@ export default () => {
         return;
       }
 
-      if (window.isMDClient && checkClientOpenWindow(url)) {
-        window.open(url);
-      } else {
-        navigateTo(url);
-      }
+      navigateTo(url);
     });
 };
 
@@ -156,14 +136,13 @@ export const initThemeMode = () => {
   window.themeModeVisible = true;
   // 主题颜色变化
   const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  setThemeModePreference(getThemeModePreference());
 
   const onChangeThemeMode = e => {
-    if (!localStorage.getItem('themeMode')) {
-      localStorage.setItem('themeMode', getDefaultThemeMode());
-    }
+    const preference = getThemeModePreference();
 
-    if (['dark', 'light'].includes(localStorage.getItem('themeMode'))) {
-      window.themeMode = localStorage.getItem('themeMode');
+    if (['dark', 'light'].includes(preference)) {
+      window.themeMode = preference;
       setBodyThemeMode(window.themeMode);
     } else {
       window.themeMode = e.matches ? 'dark' : 'light';
@@ -175,10 +154,10 @@ export const initThemeMode = () => {
   mediaQuery.addEventListener('change', onChangeThemeMode);
   window.onChangeThemeMode = value => {
     if (['dark', 'light'].includes(value)) {
-      localStorage.setItem('themeMode', value);
+      setThemeModePreference(value);
       onChangeThemeMode({});
     } else {
-      localStorage.setItem('themeMode', 'system');
+      setThemeModePreference('system');
       onChangeThemeMode(window.matchMedia('(prefers-color-scheme: dark)'));
     }
   };

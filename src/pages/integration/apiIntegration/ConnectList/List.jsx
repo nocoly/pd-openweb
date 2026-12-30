@@ -4,6 +4,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv, MdLink, UserHead } from 'ming-ui';
 import { TYPELIST } from 'src/pages/integration/config';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import ConnectAvator from '../../components/ConnectAvator';
 import ConnectOptionMenu from '../../components/ConnectOptionMenu';
 import { MoreOperate } from '../style';
@@ -185,7 +186,13 @@ function List(props) {
         );
       },
       render: item => {
-        return <span className="">{item.lastModifiedDate || '-'}</span>;
+        return (
+          <span className="">
+            {item.lastModifiedDate
+              ? formatProjectDate(item.lastModifiedDate, props.currentProjectId, { timeFormat: 'HH:mm:ss' })
+              : '-'}
+          </span>
+        );
       },
     },
     {
@@ -235,7 +242,7 @@ function List(props) {
             <div className="headTr">
               {keys.map(o => {
                 return (
-                  <div className={`${o.key}`}>
+                  <div key={o.key} className={`${o.key}`}>
                     {o.renderHead
                       ? o.renderHead({
                           [o.sortKey]: props[o.sortKey],
@@ -253,18 +260,22 @@ function List(props) {
 
               if (!isCharge && !item.hasAuth) {
                 return (
-                  <div className="conTr Hand">
+                  <div key={item.id} className="conTr Hand">
                     {keys.map(o => {
-                      return <div className={`${o.key}`}>{o.render ? o.render(item, props) : item[o.key]}</div>;
+                      return (
+                        <div key={o.key} className={`${o.key}`}>
+                          {o.render ? o.render(item, props) : item[o.key]}
+                        </div>
+                      );
                     })}
                   </div>
                 );
               } else {
                 return (
-                  <MdLink className="conTr Hand stopPropagation" to={`/integrationConnect/${item.id}`}>
+                  <MdLink key={item.id} className="conTr Hand stopPropagation" to={`/integrationConnect/${item.id}`}>
                     {keys.map(o => {
                       return (
-                        <div className={`${o.key}`} onClick={e => e.stopPropagation()}>
+                        <div key={o.key} className={`${o.key}`} onClick={e => e.stopPropagation()}>
                           {o.render ? o.render(item, props) : item[o.key]}
                         </div>
                       );

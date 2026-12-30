@@ -10,11 +10,13 @@ import { v4 } from 'uuid';
 import { Skeleton } from 'ming-ui/antd-components';
 import { useRecordInfo } from 'worksheet/common/recordInfo';
 import { RecordFormContext } from 'worksheet/common/recordInfo/RecordForm';
+import { controlState } from 'src/utils/domain/control/state';
 import { RELATE_RECORD_SHOW_TYPE } from 'src/utils/domain/worksheet/constants';
 import { getRelationMaster } from 'src/utils/domain/worksheet/relationMaster';
 import Operate from './Operate';
 import * as actions from './redux/action';
 import TableComp from './TableComp';
+import { hasWorkflowRelationPermissions } from './utils';
 
 const TableCon = styled.div`
   &.userSelectNone {
@@ -44,6 +46,7 @@ function RelateRecordTable(props) {
     tableState = {},
     loading,
     control,
+    controls,
     records,
     useHeight,
     isDraft,
@@ -70,6 +73,14 @@ function RelateRecordTable(props) {
   const handleOpenRecordInfo = useCallback(
     args => {
       const { recordId, activeRelateTableControlId } = args;
+      const hasNodePermissions = hasWorkflowRelationPermissions(base);
+      let workflowRelationOwnerEditable;
+
+      if (hasNodePermissions) {
+        const { visible, editable } = controlState(find(controls, { controlId: 'ownerid' }));
+        workflowRelationOwnerEditable = !!(allowEdit && visible && editable);
+      }
+
       openRecordInfo({
         disableOpenRecordFromRelateRecord:
           get(window, 'shareState.isPublicRecord') || get(window, 'shareState.isPublicView'),
@@ -83,7 +94,10 @@ function RelateRecordTable(props) {
         activeRelateTableControlId: activeRelateTableControlId,
         worksheetId: relateWorksheetInfo.worksheetId,
         relationWorksheetId: base.worksheetId,
+        // 关联表格所在的主记录，打开的记录取数、保存及其内部关联表格取数时带上，供后端按主记录校验权限
         relationMaster: getRelationMaster({ ...base, controlId: control.controlId }),
+        disableDelete: hasNodePermissions && (control.disabled || !allowEdit || !controlEditable),
+        workflowRelationOwnerEditable,
         rules: relateWorksheetInfo.rules,
         isDraft,
         updateRows: (ids, newRecord) => {
@@ -105,6 +119,7 @@ function RelateRecordTable(props) {
       base,
       control,
       controlEditable,
+      controls,
       deleteRecords,
       isDraft,
       openRecordInfo,
@@ -171,7 +186,13 @@ function RelateRecordTable(props) {
       <Fragment>
         {recordInfoHolder}
         {tableState.error ? (
-          <ErrorStatus>{tableState.error}</ErrorStatus>
+          <ErrorStatus>
+            {tableState.error === _l('未开启应用沙盒') ? (
+              <span style={{ color: 'var(--color-warning-border)' }}>{tableState.error}</span>
+            ) : (
+              tableState.error
+            )}
+          </ErrorStatus>
         ) : (
           <Skeleton
             style={{
@@ -241,6 +262,7 @@ RelateRecordTable.propTypes = {
   isSplit: bool,
   loading: bool,
   control: shape({}),
+  controls: arrayOf(shape({})),
   records: arrayOf(shape({})),
   useHeight: bool,
   updateWorksheetControls: func,

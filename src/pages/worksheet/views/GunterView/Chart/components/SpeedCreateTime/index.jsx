@@ -5,8 +5,11 @@ import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import * as actions from 'worksheet/redux/actions/gunterview';
+import { getTimeBlockConfig } from 'worksheet/views/GunterView/timeMode';
+import { GUNTER_ROW_HEIGHT } from 'worksheet/views/GunterView/virtual';
 import { PERIOD_TYPE } from 'src/pages/worksheet/views/GunterView/config';
 import { getDays, getMonths, getWeeks, getWorkDays } from 'src/pages/worksheet/views/GunterView/util';
+import Milepost, { MILEPOST_SIZE } from '../TimeBlock/Milepost';
 
 const SpeedCreateTimeWrapper = styled.div`
   height: 100%;
@@ -18,7 +21,7 @@ const SpeedCreateTimeWrapper = styled.div`
 `;
 const TimeWrapper = styled.div`
   width: 100%;
-  height: 14px;
+  height: 18px;
   margin-top: 9px;
   position: absolute;
   border: 2px solid var(--color-primary);
@@ -30,31 +33,11 @@ const MilepostTimeWrapper = styled.div`
   position: absolute;
   top: 0;
   left: 0;
-  height: 22px;
-  border-color: var(--color-primary);
+  height: ${MILEPOST_SIZE}px;
   cursor: pointer;
-  transform: translateY(5px);
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    width: 11px;
-    height: 100%;
-  }
-  &::before {
-    left: 0;
-    border: 11px solid transparent;
-    border-left-color: inherit;
-  }
-  &::after {
-    right: 0;
-    border: 11px solid transparent;
-    border-right-color: inherit;
-  }
+  transform: translate(-${MILEPOST_SIZE / 2}px, ${(GUNTER_ROW_HEIGHT - MILEPOST_SIZE) / 2}px);
 `;
-const recordHeight = 32;
-const milepostWidth = 22;
+const recordHeight = GUNTER_ROW_HEIGHT;
 const borderRight = 1;
 
 const flattenPeriodList = (periodList, periodType, viewConfig) => {
@@ -97,7 +80,7 @@ const getWithoutArrangementIndexs = (grouping, milepost) => {
   grouping.forEach(item => {
     if (item.subVisible) {
       item.rows.forEach((row, i) => {
-        if (row.diff <= 0) {
+        if ((row.chartTime?.diff ?? row.diff) <= 0) {
           const index = item.groupingIndex + i + 1;
 
           if (row[milepost] === '1') {
@@ -141,6 +124,7 @@ let SpeedCreateTime = class SpeedCreateTime extends Component {
       const { gunterView } = this.props;
 
       if (
+        gunterView.viewConfig !== prevProps.gunterView.viewConfig ||
         gunterView.periodType !== prevProps.gunterView.periodType ||
         _.get(gunterView.periodList[0], 'time') !== _.get(prevProps.gunterView.periodList[0], 'time') ||
         _.get(gunterView.periodList[0], 'width') !== _.get(prevProps.gunterView.periodList[0], 'width') ||
@@ -153,8 +137,6 @@ let SpeedCreateTime = class SpeedCreateTime extends Component {
 
   componentDidMount() {
     const { gunterView, base } = this.props;
-    const { viewConfig } = gunterView;
-    const { startId, endId } = viewConfig;
     this.debounceHandleMouseMove = _.throttle(this.handleMouseMove, 50);
     this.gunterViewEl = document.querySelector(`.gunterView-${base.viewId} .gunterChartWrapper`);
     if (this.gunterViewEl) {
@@ -164,9 +146,6 @@ let SpeedCreateTime = class SpeedCreateTime extends Component {
 
     gunterView.chartScroll.on('scrollStart', this.handleMouseLeave);
     this.initPeriodList(gunterView);
-    this.setState({
-      disable: (startId || '').includes('time') || (endId || '').includes('time'),
-    });
   }
 
   componentWillUnmount() {
@@ -178,14 +157,21 @@ let SpeedCreateTime = class SpeedCreateTime extends Component {
     }
 
     chartScroll.off('scrollStart', this.handleMouseLeave);
+    this.debounceHandleMouseMove.cancel();
   }
 
   initPeriodList({ grouping, periodList, periodType, viewConfig }) {
-    const newPeriodList = flattenPeriodList(periodList, periodType, viewConfig);
+    const timeConfig = getTimeBlockConfig(viewConfig);
+    const { startId, endId, startDisable, endDisable } = timeConfig;
+    const newPeriodList = periodList.length ? flattenPeriodList(periodList, periodType, timeConfig) : [];
     const { records, indexs, milepostIndexs } = getWithoutArrangementIndexs(grouping, viewConfig.milepost);
     this.setState({
+      left: null,
+      top: null,
+      disable: startDisable || endDisable || (startId || '').includes('time') || (endId || '').includes('time'),
       periodList: newPeriodList,
-      dayPeriodList: milepostIndexs.length ? getDayPeriodList(periodList, periodType, viewConfig) : [],
+      dayPeriodList:
+        milepostIndexs.length && periodList.length ? getDayPeriodList(periodList, periodType, viewConfig) : [],
       withoutArrangementIndexs: indexs,
       withoutArrangementMilepostIndexs: milepostIndexs,
       records,
@@ -202,42 +188,42 @@ let SpeedCreateTime = class SpeedCreateTime extends Component {
     const { hoverIndex, records, time, isMilepost } = this.state;
     const { gunterView, updateRecordTime } = this.props;
     const { periodType, viewConfig } = gunterView;
-    const { startFormat, endZeroFormat } = viewConfig;
+    const { startFormat, endZeroFormat, startDisable, endDisable } = getTimeBlockConfig(viewConfig);
     const record = records[hoverIndex];
 
-    if (_.isEmpty(record)) {
+    if (_.isEmpty(record) || record.allowedit === false || startDisable || endDisable) {
       return;
     }
 
     if (isMilepost) {
       const start = moment(time).format(startFormat);
       const end = moment(time).format(endZeroFormat);
-      updateRecordTime(record, start, end);
+      updateRecordTime(record, start, end, viewConfig.timeMode);
       return;
     }
 
     if (periodType === PERIOD_TYPE.day) {
       const start = moment(time).format(startFormat);
       const end = moment(time).format(endZeroFormat);
-      updateRecordTime(record, start, end);
+      updateRecordTime(record, start, end, viewConfig.timeMode);
     }
 
     if (periodType === PERIOD_TYPE.week) {
       const start = moment(time).format(startFormat);
       const end = moment(time).endOf('w').format(endZeroFormat);
-      updateRecordTime(record, start, end);
+      updateRecordTime(record, start, end, viewConfig.timeMode);
     }
 
     if (periodType === PERIOD_TYPE.month) {
       const start = moment(time).format(startFormat);
       const end = moment(time).add(6, 'd').format(endZeroFormat);
-      updateRecordTime(record, start, end);
+      updateRecordTime(record, start, end, viewConfig.timeMode);
     }
 
     if ([PERIOD_TYPE.quarter, PERIOD_TYPE.year].includes(periodType)) {
       const start = moment(time).format(startFormat);
       const end = moment(time).endOf('M').format(endZeroFormat);
-      updateRecordTime(record, start, end);
+      updateRecordTime(record, start, end, viewConfig.timeMode);
     }
   };
 
@@ -313,9 +299,14 @@ let SpeedCreateTime = class SpeedCreateTime extends Component {
       width: isMilepost ? 0 : width - borderRight,
       borderColor: record ? record.color : null,
     };
-    const currentMilepostWidth = width > milepostWidth ? width : milepostWidth;
+    const currentMilepostWidth = Math.max(width, MILEPOST_SIZE);
 
-    if (disable || window.shareState.shareId) {
+    if (
+      disable ||
+      record?.allowedit === false ||
+      window.shareState.shareId ||
+      !this.props.gunterView.withoutArrangementVisible
+    ) {
       return null;
     }
 
@@ -330,7 +321,9 @@ let SpeedCreateTime = class SpeedCreateTime extends Component {
               }}
             />
             {isMilepost ? (
-              <MilepostTimeWrapper style={style} onClick={this.addRecordTime} />
+              <MilepostTimeWrapper style={style} onClick={this.addRecordTime}>
+                <Milepost color={record?.color} hollow />
+              </MilepostTimeWrapper>
             ) : (
               <TimeWrapper style={style} onClick={this.addRecordTime} />
             )}

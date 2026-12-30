@@ -123,7 +123,6 @@ export function WorkflowConflictDialog(props) {
                   iconColor={
                     (START_APP_TYPE[item.process.child ? 'subprocess' : item.process.startAppType] || {}).iconColor
                   }
-                  createType={2}
                 />
               </div>
               <div className="columnType">

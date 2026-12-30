@@ -5,7 +5,7 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon, UpgradeIcon } from 'ming-ui';
 import { Switch } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getFeatureStatus } from 'src/utils/services/project';
 
 const ConfigItemWrap = styled.div`
@@ -20,10 +20,13 @@ const ConfigItemWrap = styled.div`
 `;
 
 export default function FeatureListWrap(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { projectId, configs } = props;
 
   return (
     <Fragment>
+      {buriedUpgradeVersionHolder}
       {configs.map(item => {
         const {
           key,

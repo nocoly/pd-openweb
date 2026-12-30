@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useState } from 'react';
+import React, { Fragment } from 'react';
 import { SpinLoading } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
@@ -6,7 +6,7 @@ import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import homeAppApi from 'src/api/homeApp';
 import reportApi from 'statistics/api/report';
-import VerificationDataLength from 'statistics/Charts/VerificationDataLength';
+import charts from 'statistics/Charts';
 import { isOptionControl } from 'statistics/common/controlUtils';
 import { Abnormal, WithoutData } from 'statistics/components/ChartStatus';
 import { defaultTitleStyles, replaceTitleStyle } from 'src/pages/customPage/components/ConfigSideWrap/util';
@@ -29,60 +29,6 @@ const Content = styled.div`
   }
 `;
 
-const CHART_LOADERS = {
-  [reportTypes.LineChart]: () => import('statistics/Charts/LineChart'),
-  [reportTypes.BarChart]: () => import('statistics/Charts/BarChart'),
-  [reportTypes.PieChart]: () => import('statistics/Charts/PieChart'),
-  [reportTypes.NumberChart]: () => import('statistics/Charts/NumberChart'),
-  [reportTypes.RadarChart]: () => import('statistics/Charts/RadarChart'),
-  [reportTypes.FunnelChart]: () => import('statistics/Charts/FunnelChart'),
-  [reportTypes.DualAxes]: () => import('statistics/Charts/DualAxes'),
-  [reportTypes.PivotTable]: () => import('statistics/Charts/PivotTable'),
-  [reportTypes.CountryLayer]: () => import('statistics/Charts/CountryLayer'),
-  [reportTypes.BidirectionalBarChart]: () => import('statistics/Charts/BidirectionalBarChart'),
-  [reportTypes.ScatterChart]: () => import('statistics/Charts/ScatterChart'),
-  [reportTypes.WordCloudChart]: () => import('statistics/Charts/WordCloudChart'),
-  [reportTypes.GaugeChart]: () => import('statistics/Charts/GaugeChart'),
-  [reportTypes.ProgressChart]: () => import('statistics/Charts/ProgressChart'),
-  [reportTypes.TopChart]: () => import('statistics/Charts/TopChart'),
-  [reportTypes.WorldMap]: () => import('statistics/Charts/WorldMap'),
-};
-
-const VERIFY_CHART_TYPES = [
-  reportTypes.LineChart,
-  reportTypes.BarChart,
-  reportTypes.PieChart,
-  reportTypes.RadarChart,
-  reportTypes.FunnelChart,
-  reportTypes.DualAxes,
-  reportTypes.WordCloudChart,
-];
-
-const chartComponentCache = {};
-
-const loadChartComponent = reportType => {
-  const normalizedReportType = Number(reportType);
-
-  if (chartComponentCache[normalizedReportType]) {
-    return Promise.resolve(chartComponentCache[normalizedReportType]);
-  }
-
-  const loader = CHART_LOADERS[normalizedReportType];
-
-  if (!loader) {
-    return Promise.resolve(null);
-  }
-
-  return loader().then(component => {
-    const ChartComponent = component.default;
-    chartComponentCache[normalizedReportType] = VERIFY_CHART_TYPES.includes(normalizedReportType)
-      ? VerificationDataLength(ChartComponent)
-      : ChartComponent;
-
-    return chartComponentCache[normalizedReportType];
-  });
-};
-
 function Chart({
   data,
   mobileCount,
@@ -95,44 +41,14 @@ function Chart({
   onUpdateLinkageFiltersGroup,
 }) {
   const reportType = Number(data.reportType);
-  const [chart, setChart] = useState(() => ({
-    reportType,
-    Component: chartComponentCache[reportType],
-  }));
-
-  useEffect(() => {
-    let isMounted = true;
-
-    if (!reportType || data.status <= 0) {
-      return;
-    }
-
-    const cachedChart = chartComponentCache[reportType];
-
-    if (cachedChart) {
-      setChart({ reportType, Component: cachedChart });
-      return;
-    }
-
-    setChart({ reportType, Component: null });
-    loadChartComponent(reportType).then(Component => {
-      if (isMounted) {
-        setChart({ reportType, Component });
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [reportType, data.status]);
 
   if (data.status <= 0) {
-    return <Abnormal status={data.status} />;
+    return <Abnormal status={data.status} reportType={reportType} />;
   }
 
   const isMapEmpty = _.isEmpty(data.map);
   const isContrastMapEmpty = _.isEmpty(data.contrastMap);
-  const Charts = chart.reportType === reportType ? chart.Component : null;
+  const Charts = charts[reportType];
   const WithoutDataComponent = <WithoutData />;
   const { drillParticleSizeType } = data.country || {};
   const filter = data.filter || {};
@@ -185,16 +101,8 @@ function Chart({
       reportTypes.BidirectionalBarChart,
     ].includes(reportType) && isOptionControl(data.xaxes.controlType);
 
-  if (!CHART_LOADERS[reportType]) {
-    return WithoutDataComponent;
-  }
-
   if (!Charts) {
-    return (
-      <div className="flexRow justifyContentCenter alignItemsCenter h100">
-        <SpinLoading color="primary" />
-      </div>
-    );
+    return WithoutDataComponent;
   }
 
   const ChartComponent = (
@@ -218,8 +126,11 @@ function Chart({
 
   switch (reportType) {
     case reportTypes.BarChart:
+    case reportTypes.WaterfallChart:
     case reportTypes.PieChart:
+    case reportTypes.TreemapChart:
     case reportTypes.RadarChart:
+    case reportTypes.RoseChart:
     case reportTypes.FunnelChart:
     case reportTypes.CountryLayer:
     case reportTypes.WordCloudChart:

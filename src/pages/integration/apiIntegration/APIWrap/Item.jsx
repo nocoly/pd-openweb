@@ -162,7 +162,7 @@ export default function Item(props) {
           <div className="mTop30">
             {[...TYPENODE, { txt: _l('从代码片段库中选择'), key: 'codeSnippet' }].map(o => {
               return (
-                <span className="chooseTypeCon">
+                <span key={o.key || o.actionId} className="chooseTypeCon">
                   <Radio
                     className=""
                     checked={actionId === o.actionId}

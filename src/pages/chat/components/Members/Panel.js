@@ -137,6 +137,7 @@ export default class MembersPanel extends Component {
           <Select
             className="dropdown"
             variant="borderless"
+            popupMatchSelectWidth={180}
             value={dropdownValue}
             options={dropdownData}
             onChange={this.handleDropdownChange.bind(this)}

@@ -4,7 +4,7 @@ import _ from 'lodash';
 import { Icon } from 'ming-ui';
 import { MobilePopup } from 'ming-ui/antd-mobile-components';
 import { AddRecordBtn, BatchOperationBtn } from 'mobile/components/RecordActions';
-import { openAddRecord } from 'mobile/Record/addRecord';
+import { useMobileAddRecord } from 'mobile/Record/addRecord';
 import QuickFilterSearch from 'mobile/RecordList/QuickFilter/QuickFilterSearch';
 import { getViewActionInfo } from 'src/pages/Mobile/RecordList/util';
 import { VIEW_DISPLAY_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -22,6 +22,7 @@ const TYPE_TO_COMP = {
 };
 
 const GroupFilter = props => {
+  const { open: openMobileAddRecord, holder: mobileAddRecordHolder } = useMobileAddRecord();
   const {
     views = [],
     base = {},
@@ -50,6 +51,17 @@ const GroupFilter = props => {
 
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [currentGroup, setCurrentGroup] = useState({});
+  const [appliedFilters, setAppliedFilters] = useState(null);
+  const filterScope = JSON.stringify([base.worksheetId, viewId, quickFilterWithDefault]);
+
+  if (appliedFilters && appliedFilters.scope !== filterScope) {
+    setAppliedFilters(null);
+  }
+
+  const filterProps = {
+    quickFilterWithDefault: appliedFilters?.scope === filterScope ? appliedFilters.filters : quickFilterWithDefault,
+    onApplyFilters: filters => setAppliedFilters({ scope: filterScope, filters }),
+  };
   const Component = TYPE_TO_COMP[String(view.viewType)];
   const viewProps = {
     ...base,
@@ -99,8 +111,18 @@ const GroupFilter = props => {
 
   return (
     <Fragment>
+      {mobileAddRecordHolder}
       <GroupFilterList
         {...props}
+        searchExtra={
+          !drawerVisible && props.quickFilterElement
+            ? React.cloneElement(props.quickFilterElement, {
+                ...filterProps,
+                showSearch: false,
+                className: 'groupFilterQuickFilter',
+              })
+            : null
+        }
         handleClickItem={item => {
           setDrawerVisible(true);
           setCurrentGroup(item);
@@ -136,16 +158,23 @@ const GroupFilter = props => {
                 worksheetInfo={worksheetInfo}
                 sheetControls={sheetControls}
                 updateFilters={updateFilters}
-                quickFilterWithDefault={quickFilterWithDefault}
+                {...filterProps}
                 savedFilters={savedFilters}
                 activeSavedFilter={activeSavedFilter}
                 updateActiveSavedFilter={updateActiveSavedFilter}
                 base={base}
+                config={props.config}
                 canFilter={props.canFilter}
               />
             )}
             <div className="groupDetailCon flexColumn overflowHidden">
-              <Component {...viewProps} changeActionSheetModalIndex={true} />
+              <Component
+                {...viewProps}
+                changeActionSheetModalIndex={true}
+                {...(String(view.viewType) === map && props.quickFilterElement
+                  ? { quickFilterElement: React.cloneElement(props.quickFilterElement, filterProps) }
+                  : {})}
+              />
 
               <div
                 className="recordActionWrap"
@@ -175,7 +204,7 @@ const GroupFilter = props => {
                               defaultFormDataEditable: true,
                             }
                           : {};
-                      openAddRecord({
+                      openMobileAddRecord({
                         ...param,
                         className: 'full',
                         worksheetInfo,

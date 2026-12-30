@@ -3,12 +3,13 @@ import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
 import { UserHead } from 'ming-ui';
-import { Button, Tooltip } from 'ming-ui/antd-components';
+import { Button, Input, Tooltip } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
-import Textarea from 'ming-ui/components/Textarea';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import config, { OPEN_TYPE } from '../../../config/config';
 import { addSubTask, editTaskStatus, taskFoldStatus, updateTaskCharge, updateTaskName } from '../../../redux/actions';
 import {
@@ -18,10 +19,12 @@ import {
   afterUpdateTaskStatus,
 } from '../../../utils/taskComm';
 import { checkIsProject, formatTaskTime, taskStatusDialog } from '../../../utils/utils';
+import SelectOnMountTextArea from '../SelectOnMountTextArea';
 import './subTask.less';
 
 const ClickAwayable = ClickAway;
-const statusTip = [
+const TEXTAREA_STYLE = { minHeight: 20 };
+const getStatusTips = () => [
   _l('任务已锁定，无法操作'),
   _l('标记为未完成'),
   _l('任务已锁定，但我是创建者或负责人可以操作'),
@@ -30,12 +33,25 @@ const statusTip = [
 
 // 单条子任务
 class SingleItem extends Component {
-  shouldComponentUpdate(nextProps) {
-    if (_.isEqual(nextProps, this.props)) {
+  constructor(props) {
+    super(props);
+    this.state = { taskName: props.item.taskName };
+  }
+
+  shouldComponentUpdate(nextProps, nextState) {
+    if (_.isEqual(nextProps, this.props) && _.isEqual(nextState, this.state)) {
       return false;
     }
 
     return true;
+  }
+
+  componentDidUpdate(prevProps) {
+    const { taskName } = this.props.item;
+
+    if (prevProps.item.taskName !== taskName && this.state.taskName !== taskName) {
+      this.setState({ taskName });
+    }
   }
 
   /**
@@ -71,6 +87,7 @@ class SingleItem extends Component {
   render() {
     const { item } = this.props;
     const { charge, status, startTime, deadline, actualStartTime, completeTime, taskName, auth, locked, taskID } = item;
+    const statusTip = getStatusTips();
     const hasAuth = auth === config.auth.Charger || auth === config.auth.Member;
     let subTaskStatus = '';
     let tipMessage = '';
@@ -120,15 +137,24 @@ class SingleItem extends Component {
             />
           </Tooltip>
         </div>
-        <Textarea
+        <Input.TextArea
+          autoSize
+          variant="borderless"
           disabled={!hasAuth}
           className="flex subTaskName"
-          minHeight={20}
+          style={TEXTAREA_STYLE}
           maxLength={100}
-          defaultValue={taskName}
+          value={this.state.taskName}
           spellCheck={false}
+          onChange={event => this.setState({ taskName: event.target.value })}
           onKeyDown={this.updateTaskNameKeyDown}
-          onBlur={evt => this.props.updateTaskName(evt, taskID, taskName)}
+          onBlur={event => {
+            if (!event.currentTarget.value.trim()) {
+              this.setState({ taskName });
+            }
+
+            this.props.updateTaskName(event, taskID, taskName);
+          }}
         />
         <div className="subTaskOperator">
           <span
@@ -206,9 +232,13 @@ class Subtask extends Component {
       }
     };
 
-    taskStatusDialog(status, () => {
-      this.props.dispatch(editTaskStatus(this.props.taskId, status, false, taskId, callback));
-    });
+    taskStatusDialog(
+      status,
+      () => {
+        this.props.dispatch(editTaskStatus(this.props.taskId, status, false, taskId, callback, this.props.openConfirm));
+      },
+      this.props.openConfirm,
+    );
   };
 
   /**
@@ -252,15 +282,16 @@ class Subtask extends Component {
         <div className="subTasksStatusWidth">
           <span className="slideAddMarkTask cursorDefault" />
         </div>
-        <Textarea
+        <SelectOnMountTextArea
+          autoSize
+          variant="borderless"
           className="flex subTaskName"
-          minHeight={20}
+          style={TEXTAREA_STYLE}
           maxLength={100}
           value={value}
-          isSelect
           spellCheck={false}
           onKeyDown={evt => this.addTask(evt)}
-          onChange={value => this.setState({ value: value.replace(/[\r\n]/, '') })}
+          onChange={event => this.setState({ value: event.target.value.replace(/[\r\n]/, '') })}
         />
         <div className="subTaskOperator">
           {this.renderChargeSelector(
@@ -279,6 +310,8 @@ class Subtask extends Component {
    * 显示添加子任务块
    */
   showAddSubTaskModule = () => {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     const { data } = this.props.taskDetails[this.props.taskId];
 
     expireDialogAsync(data.projectID).then(() => {
@@ -389,7 +422,7 @@ class Subtask extends Component {
   };
 
   clickOp = (projectId, taskId, accountId) => {
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       sourceId: taskId,
       title: _l('选择负责人'),
       showMoreInvite: false,
@@ -484,4 +517,8 @@ class Subtask extends Component {
   }
 }
 
-export default connect(state => state.task)(Subtask);
+export default withOpeners(connect(state => state.task)(Subtask), {
+  openExpireDialogAsync: useExpireDialogAsync,
+  openConfirm: useTaskConfirm,
+  openDialogSelectUser: useDialogSelectUser,
+});

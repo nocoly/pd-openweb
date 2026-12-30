@@ -4,7 +4,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
-import FunctionWrap from 'ming-ui/components/FunctionWrap';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectApi from 'src/api/project';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { PRODUCT_TYPE_ENUM, SUBSCRIPTION_TABS, VERSION_CARD_LIST } from './config';
@@ -254,7 +254,11 @@ export default function VersionUpgrade(props) {
     <DialogWrap open mask={{ closable: true }} keyboard width={1100} footer={null} onCancel={onCancel}>
       <div className="headerTab">
         {SUBSCRIPTION_TABS.map(item => (
-          <div className={cx('tabItem', { isActive: currentTab === item.key })} onClick={() => setCurrentTab(item.key)}>
+          <div
+            key={item.key}
+            className={cx('tabItem', { isActive: currentTab === item.key })}
+            onClick={() => setCurrentTab(item.key)}
+          >
             {item.text}
           </div>
         ))}
@@ -318,4 +322,6 @@ export default function VersionUpgrade(props) {
   );
 }
 
-export const versionUpgradeModal = props => FunctionWrap(VersionUpgrade, { ...props });
+export function useVersionUpgradeModal() {
+  return useFunctionWrapComponent(VersionUpgrade);
+}

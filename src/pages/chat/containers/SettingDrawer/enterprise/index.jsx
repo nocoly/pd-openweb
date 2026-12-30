@@ -3,10 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, SortableList } from 'ming-ui';
 import { Dropdown, Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import account from 'src/api/account';
 import accountSettingApi from 'src/api/accountSetting';
 import registerAjax from 'src/api/register';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import common from 'src/utils/domain/account/settings';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getCurrentProject } from 'src/utils/services/project';
@@ -20,7 +21,7 @@ const REPORT_RELATION_MODAL_STYLES = {
   body: { height: '100%', padding: 0, overflow: 'hidden' },
 };
 
-export default class AccountChart extends React.Component {
+class AccountChart extends React.Component {
   authCountRequestId = 0;
 
   constructor(props) {
@@ -170,6 +171,8 @@ export default class AccountChart extends React.Component {
 
   //创建
   handleCreate() {
+    const { openUpgradeVersionDialog: upgradeVersionDialog } = this.props;
+
     if (window.platformENV.isHap) {
       registerAjax.checkCreateCompany().then(res => {
         if (res) {
@@ -363,3 +366,4 @@ export default class AccountChart extends React.Component {
     );
   }
 }
+export default withOpeners(AccountChart, { openUpgradeVersionDialog: useUpgradeVersionDialog });

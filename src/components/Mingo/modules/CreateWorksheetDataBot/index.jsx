@@ -1,6 +1,6 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import cx from 'classnames';
-import { find, flatten, get, includes, isEmpty, isFunction, isObject, last, uniq } from 'lodash';
+import { find, flatten, get, includes, isEmpty, isFunction, isObject, isPlainObject, uniq } from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { v4 as uuidv4 } from 'uuid';
@@ -385,7 +385,7 @@ function MingoContent(props, ref) {
   const cache = useRef({
     currentMessage: '',
     currentJSONLStr: '',
-    JSONLIsPiping: false,
+    dataMessageId: undefined,
     formattedRows: [],
     sessionId: genBotSessionId(),
   });
@@ -398,6 +398,60 @@ function MingoContent(props, ref) {
   const [previewTempData, setPreviewTempData] = useState([]);
   const [messageIdOfIsGeneratingMoreData, setMessageIdOfIsGeneratingMoreData] = useState();
   const [error, setError] = useState();
+  const visibleControls = get(worksheetInfo, 'template.controls', []).filter(
+    control =>
+      !includes(SHEET_VIEW_HIDDEN_TYPES, control.type) &&
+      !includes(
+        [...SYSTEM_CONTROL, ...WORKFLOW_SYSTEM_CONTROL].map(c => c.controlId).concat(['uaid']),
+        control.controlId,
+      ) &&
+      controlState(control).visible,
+  );
+
+  const formatRows = (content, isStreaming) => {
+    // 复用未变化的行，保留 rowid 和附件 fileID，避免图片重复加载。
+    const previousRows = cache.current.formattedRows;
+    const formattedRows = parseStreamingJsonlData(content, isStreaming)
+      .filter(row => isPlainObject(row) && !isEmpty(row))
+      .map((row, index) => {
+        const fingerprint = JSON.stringify(row);
+        const previousRow = previousRows[index];
+        if (previousRow?.fingerprint === fingerprint) {
+          return previousRow;
+        }
+
+        const formattedRow = { rowid: row.rowid || previousRow?.row.rowid || `temp-${uuidv4()}` };
+        Object.keys(row).forEach(key => {
+          const control = find(visibleControls, { controlId: key });
+          if (control) formattedRow[key] = formatAiGenControlValue(control, row[key]);
+        });
+        return { fingerprint, row: formattedRow };
+      });
+
+    cache.current.formattedRows = formattedRows;
+    return formattedRows.map(({ row }) => row);
+  };
+
+  const finishDataBlock = (content, remainingText = '') => {
+    const { dataMessageId } = cache.current;
+    const rows = dataMessageId ? formatRows(content, false) : [];
+    cache.current.currentMessage = remainingText;
+    cache.current.currentJSONLStr = '';
+    cache.current.dataMessageId = undefined;
+    cache.current.formattedRows = [];
+    setPreviewTempData([]);
+    setMessageIdOfIsGeneratingMoreData(undefined);
+
+    if (rows.length) {
+      const createdAt = Date.now();
+      const completedRows = rows.map((row, index) => ({ ...row, fakeCreatedAt: createdAt + index }));
+      setCreatedDataMap(prev => ({
+        ...prev,
+        [dataMessageId]: (prev[dataMessageId] || []).concat(completedRows),
+      }));
+    }
+  };
+
   const {
     sendMessage,
     loading,
@@ -452,98 +506,45 @@ function MingoContent(props, ref) {
         { abortController },
       );
     },
-    onMessagePipe: (messageContent, messageData, messageId) => {
-      setSelectedDataMessageId(prev => uniq([...prev, messageId]));
+    onMessagePipe: (messageContent, _, messageId) => {
       const jsonlBlockFence = '```custom_block_mingo_create_worksheet_data_jsonl\n';
+      if (!messageContent) return;
 
-      cache.current.currentMessage += messageContent;
-
-      if (messageContent && cache.current.currentMessage.includes(jsonlBlockFence) && !cache.current.JSONLIsPiping) {
-        cache.current.JSONLIsPiping = true;
-        cache.current.formattedRows = [];
-        cache.current.currentJSONLStr = cache.current.currentMessage.slice(
-          cache.current.currentMessage.indexOf(jsonlBlockFence) + jsonlBlockFence.length,
-        );
-      } else if (cache.current.JSONLIsPiping) {
+      if (cache.current.dataMessageId) {
         cache.current.currentJSONLStr += messageContent;
+      } else {
+        cache.current.currentMessage += messageContent;
+        const fenceIndex = cache.current.currentMessage.indexOf(jsonlBlockFence);
+        if (fenceIndex === -1) return;
+
+        cache.current.dataMessageId = messageId;
+        cache.current.currentJSONLStr = cache.current.currentMessage.slice(fenceIndex + jsonlBlockFence.length);
+        cache.current.currentMessage = '';
+        setSelectedDataMessageId(prev => uniq([...prev, messageId]));
       }
 
-      let parsedData;
-
-      if (cache.current.JSONLIsPiping) {
-        // 每来一个 chunk 都会把累积的整段 JSONL 整体重解析一遍。已流完的行内容不再变化，但重新格式化
-        // 会给附件重新生成临时 fileID、给行重新生成 rowid，附件单元格据此判定「这是另一张图」，
-        // 已经加载失败、切到托底图标的图片会被当作新图反复重新请求（图标闪烁、请求刷屏）。
-        // 按行序号缓存格式化结果，内容没变就复用同一个对象，保持 rowid / fileID 稳定。
-        const prevFormattedRows = cache.current.formattedRows || [];
-        const nextFormattedRows = [];
-
-        parsedData = parseStreamingJsonlData(
-          cache.current.currentJSONLStr,
-          !cache.current.currentMessage.includes('\n```'),
-        )
-          .filter(item => !isEmpty(item))
-          .map((row, index) => {
-            const fingerprint = JSON.stringify(row);
-            const prevFormattedRow = prevFormattedRows[index];
-
-            if (prevFormattedRow && prevFormattedRow.fingerprint === fingerprint) {
-              nextFormattedRows[index] = prevFormattedRow;
-              return prevFormattedRow.row;
-            }
-
-            const newRow = {
-              // 仍在流入的那一行内容会一直变，沿用上一轮的 rowid，避免行身份跟着跳
-              rowid: row.rowid || get(prevFormattedRow, 'row.rowid') || `temp-${uuidv4()}`,
-            };
-            Object.keys(row).forEach(key => {
-              const control = find(visibleControls, { controlId: key });
-              if (!control) return;
-              newRow[key] = formatAiGenControlValue(control, row[key]);
-            });
-            nextFormattedRows[index] = { fingerprint, row: newRow };
-            return newRow;
-          });
-
-        cache.current.formattedRows = nextFormattedRows;
-        setPreviewTempData(parsedData);
-      }
-
-      if (/\n```(\n|$)/.test(cache.current.currentMessage) && cache.current.JSONLIsPiping) {
-        cache.current.JSONLIsPiping = false;
-        setPreviewTempData([]);
-        setMessageIdOfIsGeneratingMoreData(undefined);
-        setCreatedDataMap(prev => ({
-          ...prev,
-          [messageId]: (prev[messageId] || []).concat(
-            parsedData.map((row, index) => {
-              return {
-                ...row,
-                rowid: row.rowid || `temp-${uuidv4()}`,
-                fakeCreatedAt: new Date().getTime() + index,
-              };
-            }),
-          ),
-        }));
+      const content = cache.current.currentJSONLStr;
+      const closingFence = /(?:^|\n)```[ \t]*(?:\r?\n|$)/.exec(content);
+      if (closingFence) {
+        finishDataBlock(content.slice(0, closingFence.index), content.slice(closingFence.index + closingFence[0].length));
+      } else {
+        setPreviewTempData(formatRows(content, true));
       }
     },
-    onMessageDone: (messages = []) => {
-      cache.current.currentMessage = '';
-      cache.current.JSONLIsPiping = false;
-      cache.current.currentJSONLStr = '';
-      cache.current.formattedRows = [];
+    onMessageDone: (finalMessages = messages) => {
+      // 模型达到输出上限时可能没有结束围栏，按完整 JSON 重新解析，丢弃被截断的行。
+      finishDataBlock(cache.current.currentJSONLStr);
       setCreatedDataMap(prev => {
-        localStorage.setItem(
+        safeLocalStorageSetItem(
           storageKey,
           JSON.stringify({
             worksheetId,
-            messages,
+            messages: finalMessages,
             createdDataMap: prev,
           }),
         );
         return prev;
       });
-      console.log('onMessageDone', messages);
     },
     onError: (error, eventData) => {
       if (isFunction(cache.current.handleAbortRequest)) {
@@ -579,29 +580,7 @@ function MingoContent(props, ref) {
   const handleAbortRequest = () => {
     abortRequest();
     cancelStream(cache.current.sessionId);
-    cache.current.JSONLIsPiping = false;
-    setMessageIdOfIsGeneratingMoreData(undefined);
-    const messageId = last(messages)?.id;
-    cache.current.currentMessage = '';
-    cache.current.currentJSONLStr = '';
-    cache.current.JSONLIsPiping = false;
-    cache.current.formattedRows = [];
-    if (messageId) {
-      setCreatedDataMap(prev => ({
-        ...prev,
-        [messageId]: (prev[messageId] || []).concat(
-          previewTempData.map((row, index) => {
-            return {
-              ...row,
-              rowid: row.rowid || `temp-${uuidv4()}`,
-              fakeCreatedAt: new Date().getTime() + index,
-            };
-          }),
-        ),
-      }));
-    }
-
-    setPreviewTempData([]);
+    finishDataBlock(cache.current.currentJSONLStr);
   };
 
   cache.current.handleAbortRequest = handleAbortRequest;
@@ -627,15 +606,6 @@ function MingoContent(props, ref) {
       onClose();
     }
   }, [activeWorksheet]);
-  const visibleControls = get(worksheetInfo, 'template.controls', []).filter(
-    control =>
-      !includes(SHEET_VIEW_HIDDEN_TYPES, control.type) &&
-      !includes(
-        [...SYSTEM_CONTROL, ...WORKFLOW_SYSTEM_CONTROL].map(c => c.controlId).concat(['uaid']),
-        control.controlId,
-      ) &&
-      controlState(control).visible,
-  );
   const dataForPreview = flatten(selectedDataMessageId.map(messageId => createdDataMap[messageId] || []))
     .sort((a, b) => a.fakeCreatedAt - b.fakeCreatedAt)
     .concat(previewTempData);
@@ -849,10 +819,12 @@ function MingoContent(props, ref) {
   );
 }
 
-MingoContent.propTypes = {
+const ForwardedMingoContent = forwardRef(MingoContent);
+
+ForwardedMingoContent.propTypes = {
   className: PropTypes.string,
   maxWidth: PropTypes.number,
   updateIsChatting: PropTypes.func.isRequired,
 };
 
-export default forwardRef(MingoContent);
+export default ForwardedMingoContent;

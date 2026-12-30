@@ -21,7 +21,7 @@ import { Button } from 'ming-ui/antd-components';
 import { Modal, Tooltip } from 'ming-ui/antd-components';
 
 // 导入 functions
-import dialogSelectUser from 'ming-ui/functions/dialogSelectUser';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 ```
 
 ## 🎨 基础组件
@@ -276,17 +276,40 @@ function App() {
 
 #### 确认对话框
 
-```jsx
-import { Modal } from 'ming-ui/antd-components';
+React 组件及其事件、异步回调使用 `Modal.useModal()` 返回的上下文实例。
+在最近拥有打开行为的组件中渲染一次 `contextHolder`，以继承业务上下文和弹层层级。
 
-Modal.confirm({
-  title: '确认删除',
-  content: '确定要删除此项吗？',
-  onOk: () => {
-    console.log('确认删除');
-  },
-});
+```jsx
+import { Button, Modal } from 'ming-ui/antd-components';
+
+function DeleteAction({ onDelete }) {
+  const [modal, contextHolder] = Modal.useModal();
+
+  const handleDelete = () => {
+    modal.confirm({
+      title: _l('确认删除'),
+      content: _l('确定要删除此项吗？'),
+      okButtonProps: { danger: true },
+      onOk: onDelete,
+    });
+  };
+
+  return (
+    <>
+      {contextHolder}
+      <Button danger onClick={handleDelete}>
+        {_l('删除')}
+      </Button>
+    </>
+  );
+}
 ```
+
+- `info`、`success`、`error`、`warning` 同样通过 `modal` 实例调用。
+- 类组件由最近的函数组件或 `forwardRef` 包装层获取实例，渲染 holder 并注入 `modal` 或 opener。
+- 二次确认应在父弹窗的内容组件中调用 `Modal.useModal()` 并渲染 holder，层级由项目封装计算。
+- 自定义业务弹层使用 `useFunctionWrapComponent` 或已有业务 Hook，并渲染其返回的 `holder`。
+- 只有确实不存在 React owner 的全局入口才保留静态 Modal API；由 React 发起的工具函数或异步调用应透传上下文实例或 opener。
 
 ---
 
@@ -411,14 +434,28 @@ function App() {
 ### dialogSelectUser 选择用户
 
 ```jsx
-import dialogSelectUser from 'ming-ui/functions/dialogSelectUser';
+import { Button } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 
-async function handleSelectUser() {
-  const users = await dialogSelectUser({
-    unique: false, // 是否单选
-    showMore: true, // 显示更多选项
-  });
-  console.log('选中的用户:', users);
+function SelectUserButton() {
+  const { open, holder } = useDialogSelectUser();
+
+  return (
+    <>
+      {holder}
+      <Button
+        onClick={() =>
+          open({
+            unique: false,
+            showMore: true,
+            selectFn: users => console.log('选中的用户:', users),
+          })
+        }
+      >
+        选择用户
+      </Button>
+    </>
+  );
 }
 ```
 
@@ -474,8 +511,7 @@ alert('这是一条提示信息');
 
 ```jsx
 import React, { useState } from 'react';
-import { Checkbox, Input } from 'ming-ui';
-import { Button, Modal } from 'ming-ui/antd-components';
+import { Button, Checkbox, Input, Modal } from 'ming-ui/antd-components';
 
 function FormExample() {
   const [formData, setFormData] = useState({
@@ -483,13 +519,13 @@ function FormExample() {
     email: '',
     agree: false,
   });
-  const [dialogVisible, setDialogVisible] = useState(false);
+  const [modal, contextHolder] = Modal.useModal();
 
   const handleSubmit = () => {
     if (!formData.name || !formData.email) {
-      Modal.confirm({
-        title: '提示',
-        content: '请填写完整信息',
+      modal.info({
+        title: _l('提示'),
+        content: _l('请填写完整信息'),
       });
       return;
     }
@@ -498,29 +534,31 @@ function FormExample() {
 
   return (
     <div className="pTop16">
+      {contextHolder}
       <div className="mBottom16">
         <Input
           value={formData.name}
-          onChange={val => setFormData({ ...formData, name: val })}
-          placeholder="请输入姓名"
+          onChange={event => setFormData({ ...formData, name: event.target.value })}
+          placeholder={_l('请输入姓名')}
         />
       </div>
       <div className="mBottom16">
         <Input
           value={formData.email}
-          onChange={val => setFormData({ ...formData, email: val })}
-          placeholder="请输入邮箱"
+          onChange={event => setFormData({ ...formData, email: event.target.value })}
+          placeholder={_l('请输入邮箱')}
         />
       </div>
       <div className="mBottom16">
         <Checkbox
-          text="我同意相关条款"
           checked={formData.agree}
-          onClick={checked => setFormData({ ...formData, agree: checked })}
-        />
+          onChange={event => setFormData({ ...formData, agree: event.target.checked })}
+        >
+          {_l('我同意相关条款')}
+        </Checkbox>
       </div>
       <Button type="primary" onClick={handleSubmit}>
-        提交
+        {_l('提交')}
       </Button>
     </div>
   );

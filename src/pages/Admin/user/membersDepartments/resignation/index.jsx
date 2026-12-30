@@ -3,11 +3,14 @@ import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import { UserHead, UserName } from 'ming-ui';
-import { Input, Modal, Select, Space, Tooltip } from 'ming-ui/antd-components';
+import { Input, Select, Space, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentController from 'src/api/department';
 import userAjax from 'src/api/user';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import UserCountLimitLink from 'src/pages/Admin/user/membersDepartments/UserCountLimitLink';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { hasPermission } from 'src/utils/services/security/permission';
 import PageTableCon from '../../../components/PageTableCon';
 import WorkHandoverDialog from '../../../components/WorkHandoverDialog';
@@ -48,7 +51,7 @@ const Wrap = styled.div`
   justify-content: space-between;
 `;
 
-export default class extends React.Component {
+class Resignation extends React.Component {
   constructor(props) {
     super();
     this.state = {
@@ -119,7 +122,7 @@ export default class extends React.Component {
                             className={`${index < departmentInfos.length - 1 ? 'mBottom8' : ''} `}
                           >
                             {fullName.map((n, i) => (
-                              <span>
+                              <span key={fullName.slice(0, i + 1).join('/')}>
                                 {n}
                                 {fullName.length - 1 > i && <span className="mLeft8 mRight8">/</span>}
                               </span>
@@ -180,7 +183,7 @@ export default class extends React.Component {
           dataIndex: 'updateTime',
           width: 200,
           render: value => {
-            return createTimeSpan(value);
+            return formatProjectTimeSpan(value, this.props.projectId);
           },
         },
       ].map(item => ({
@@ -240,7 +243,7 @@ export default class extends React.Component {
   recovery = (accountId, fullName) => {
     const { projectId } = this.props;
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('确定恢复 %0 权限吗？', fullName),
       onOk: () => {
         userAjax
@@ -375,3 +378,5 @@ export default class extends React.Component {
     );
   }
 }
+
+export default withOpeners(Resignation, { openConfirm: useAdminConfirm });

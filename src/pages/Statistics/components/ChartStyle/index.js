@@ -19,8 +19,11 @@ import numberStylePanelGenerator, { numberSummaryPanelGenerator } from './compon
 import pivotTableCountPanelGenerator from './components/PivotTableCount';
 import PivotTableFieldColor from './components/PivotTableFieldColor/index';
 import Quadrant from './components/Quadrant';
+import rosePanelGenerator from './components/RoseConfig';
+import sankeyPanelGenerator from './components/SankeyConfig';
 import TitleStyles from './components/TitleStyles';
 import topChartPanelGenerator from './components/TopChartPanel';
+import TreemapDataFilter from './components/TreemapDataFilter';
 import unitPanelGenerator from './components/Unit';
 import XAxis from './components/XAxis';
 import yAxisPanelGenerator, { bidirectionalBarChartYAxisPanelGenerator } from './components/YAxis';
@@ -143,7 +146,7 @@ let ChartStyle = class ChartStyle extends Component {
               smallTitle={
                 isMultiaxis ? (
                   <Checkbox
-                    className="mLeft0 mBottom15"
+                    className="mLeft0 mTop16 mBottom15"
                     checked={rightY.summary.showTotal}
                     onChange={() => {
                       this.props.changeCurrentReport(
@@ -177,7 +180,7 @@ let ChartStyle = class ChartStyle extends Component {
   }
 
   renderNumberCount() {
-    return numberSummaryPanelGenerator({ ...this.props, onChangeDisplayValue: this.handleChangeDisplayValue });
+    return numberSummaryPanelGenerator(this.props);
   }
 
   renderNumberStyle() {
@@ -230,7 +233,7 @@ let ChartStyle = class ChartStyle extends Component {
           <div className="mBottom8">{_l('位置')}</div>
           <Segmented
             block
-            className="bgDisabled mBottom16"
+            className="bgDisabled"
             value={LegendTypeData.find(item => displaySetup.legendType == item.value)?.value ?? ''}
             options={LegendTypeData.map(item => ({
               value: item.value,
@@ -324,7 +327,7 @@ let ChartStyle = class ChartStyle extends Component {
               onChange={changeColumnCount}
             />
           </div>
-          <div className="flexRow valignWrapper mTop16 mBottom16">
+          <div className="flexRow valignWrapper mTop16">
             <Checkbox
               checked={style.allowScroll}
               onChange={e => {
@@ -350,35 +353,13 @@ let ChartStyle = class ChartStyle extends Component {
 
   renderXAxis() {
     const { currentReport } = this.props;
-    const { xdisplay, fontStyle, showChartType } = currentReport.displaySetup;
-    const switchChecked = !!fontStyle || xdisplay.showDial || xdisplay.showTitle;
+    const { showChartType } = currentReport.displaySetup;
     const isBarChart = currentReport.reportType === reportTypes.BarChart;
     const isBidirectionalBarChart = currentReport.reportType === reportTypes.BidirectionalBarChart;
     const isVertical = isBarChart && showChartType === 2;
     return {
       key: 'xAxis',
       label: isVertical ? _l('Y轴') : isBidirectionalBarChart ? _l('维度轴') : _l('X轴'),
-      className: cx({
-        collapsible: !switchChecked,
-      }),
-      extra: (
-        <Switch
-          size="small"
-          checked={switchChecked}
-          onClick={(checked, event) => {
-            event.stopPropagation();
-          }}
-          onChange={checked => {
-            this.handleChangeDisplaySetup({
-              fontStyle: checked ? 1 : 0,
-              xdisplay: { ...xdisplay, showDial: checked, showTitle: checked },
-            });
-            this.handleChangeStyle({
-              showXAxisSlider: checked,
-            });
-          }}
-        />
-      ),
       children: (
         <XAxis
           currentReport={currentReport}
@@ -474,7 +455,9 @@ let ChartStyle = class ChartStyle extends Component {
       key: 'dataFilter',
       label: _l('数据过滤'),
       children:
-        reportType === reportTypes.PivotTable ? (
+        reportType === reportTypes.TreemapChart ? (
+          <TreemapDataFilter currentReport={currentReport} onChangeCurrentReport={this.props.changeCurrentReport} />
+        ) : reportType === reportTypes.PivotTable ? (
           <Fragment>
             <DataFilter
               className="mBottom10"
@@ -632,8 +615,8 @@ let ChartStyle = class ChartStyle extends Component {
           summary: rightY.summary,
           yaxisList: rightY.yaxisList,
           changeCurrentReport: (data, isRequest) => {
-            const { displaySetup = {}, summary } = data;
-            const { showTotal } = displaySetup;
+            const { displaySetup, summary } = data;
+            const showTotal = displaySetup?.showTotal ?? rightY.summary.showTotal;
             changeCurrentReport(
               {
                 rightY: { ...rightY, summary: { ...summary, showTotal } },
@@ -667,6 +650,8 @@ let ChartStyle = class ChartStyle extends Component {
         this.renderCountConfig(),
         reportTypes.NumberChart === reportType && this.renderNumberStyle(),
         sourceType && this.renderTitle(),
+        reportType === reportTypes.SankeyChart &&
+          sankeyPanelGenerator({ currentReport, onChangeStyle: this.handleChangeStyle }),
         [reportTypes.WordCloudChart].includes(reportType) && this.renderWordCloudFontSize(),
         ![
           reportTypes.NumberChart,
@@ -676,12 +661,15 @@ let ChartStyle = class ChartStyle extends Component {
           reportTypes.TopChart,
           reportTypes.GaugeChart,
           reportTypes.ProgressChart,
+          reportTypes.SankeyChart,
+          reportTypes.TreemapChart,
         ].includes(reportType) && this.renderLegend(),
         [
           reportTypes.LineChart,
           reportTypes.BarChart,
           reportTypes.DualAxes,
           reportTypes.BidirectionalBarChart,
+          reportTypes.WaterfallChart,
           reportTypes.ScatterChart,
         ].includes(reportType) && this.renderXAxis(),
         [
@@ -689,8 +677,11 @@ let ChartStyle = class ChartStyle extends Component {
           reportTypes.BarChart,
           reportTypes.DualAxes,
           reportTypes.BidirectionalBarChart,
+          reportTypes.WaterfallChart,
           reportTypes.ScatterChart,
         ].includes(reportType) && this.renderYAxis(),
+        reportType === reportTypes.RoseChart &&
+          rosePanelGenerator({ currentReport, onChangeStyle: this.handleChangeStyle }),
         reportTypes.ScatterChart === reportType && this.renderQuadrant(),
         [reportTypes.RadarChart].includes(reportType) && this.renderMeasureAxis(),
         ![
@@ -715,6 +706,7 @@ let ChartStyle = class ChartStyle extends Component {
           reportTypes.ProgressChart,
           reportTypes.ScatterChart,
           reportTypes.WorldMap,
+          reportTypes.SankeyChart,
         ].includes(reportType) && this.renderDataFilter(),
         ![reportTypes.NumberChart, reportTypes.PivotTable, reportTypes.GaugeChart].includes(reportType) &&
           this.renderColor(),

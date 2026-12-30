@@ -2,10 +2,10 @@ import React, { Component } from 'react';
 import _ from 'lodash';
 import { LoadDiv, ScrollView } from 'ming-ui';
 import { Input, Modal } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import workSiteController from 'src/api/workSite';
 
-export default class EditMemberDialog extends Component {
+class EditMemberDialog extends Component {
   constructor() {
     super();
     this.state = {
@@ -124,7 +124,7 @@ export default class EditMemberDialog extends Component {
   handleAdd() {
     const _this = this;
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromAdmin: true,
       SelectUserSettings: {
         showTabs: ['conactUser', 'department', 'group', 'subordinateUser'], // 用户列表子tab 联系人 部门 群组 下属
@@ -184,6 +184,7 @@ export default class EditMemberDialog extends Component {
         footer={null}
         onCancel={() => this.props.closeMenberDialog()}
       >
+        {this.props.modalContextHolder}
         <div className="editMemberDialog" id="editMemberDialog">
           <div>
             <Input
@@ -210,4 +211,16 @@ export default class EditMemberDialog extends Component {
       </Modal>
     );
   }
+}
+
+export default function EditMemberDialogWithModal(props) {
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+
+  return (
+    <EditMemberDialog
+      {...props}
+      openDialogSelectUser={openDialogSelectUser}
+      modalContextHolder={dialogSelectUserHolder}
+    />
+  );
 }

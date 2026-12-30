@@ -23,6 +23,7 @@ import { COVER_FILL_TYPES, RELATION_SEARCH_DISPLAY } from 'src/utils/domain/cont
 import { getSortData } from 'src/utils/domain/control/sort';
 import { SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
 import { EditInfo, SettingItem } from '../../styled';
 import { RelateSearchWorksheet, useRelateSearchWorksheet } from '../components/relationSearch/relateSearchWorksheet';
 
@@ -84,6 +85,43 @@ const CoverWrap = styled.div`
   }
 `;
 
+export function RelationSearchShowTypeSetting({ data, onChange }) {
+  const { enumDefault = 1 } = data;
+  const { showtype = String(enumDefault), maxcount, allowexport } = getAdvanceSetting(data);
+  const isSheetDisplay = value => _.includes(['2', '5', '6'], value || showtype);
+
+  return (
+    <SettingItem $hide={enumDefault === 1}>
+      <div className="settingItemTitle">{_l('记录显示方式')}</div>
+      <Select
+        className="w100"
+        value={showtype}
+        options={RELATION_SEARCH_OPTIONS}
+        labelRender={() =>
+          _.get(
+            _.find(RELATION_SEARCH_DISPLAY, option => option.value === showtype),
+            'text',
+          )
+        }
+        onChange={value => {
+          onChange(
+            {
+              ...handleAdvancedSettingChange(data, {
+                showtype: value,
+                maxcount: value === '3' && (parseInt(maxcount) || parseInt(maxcount) === 0) > 50 ? '50' : maxcount,
+                ...(value === '2' ? { titlesize: '', titlestyle: '', titlecolor: '', hidetitle: '0' } : {}),
+                allowexport: isSheetDisplay(value) ? allowexport : '0',
+              }),
+              size: value === '2' ? WHOLE_SIZE : data.size,
+            },
+            'relationSearchShowType',
+          );
+        }}
+      />
+    </SettingItem>
+  );
+}
+
 function RelationSearch(props) {
   let {
     data,
@@ -107,7 +145,6 @@ function RelationSearch(props) {
     showtype = String(enumDefault),
     covertype = '0',
     maxcount,
-    allowexport,
     querytype,
     showtitleid,
     openstatistics,
@@ -267,7 +304,7 @@ function RelationSearch(props) {
               onClick={() => openRelateSearchWorksheet(relateSearchPara)}
             >
               {isDeleteWorksheet ? (
-                <DeletedSourceMessage worksheetId={dataSource} />
+                <DeletedSourceMessage worksheetId={dataSource} isAggregation={querytype === '1'} />
               ) : (
                 <div className="overflow_ellipsis textPrimary flexCenter">
                   {querytype === '1' && (
@@ -289,7 +326,7 @@ function RelationSearch(props) {
                   </span>
                   {sourceControlId && (
                     <span>
-                      （{_l('关联当前')} <span class="Bold"> {globalSheetInfo.name} </span>）
+                      （{_l('关联当前')} <span className="Bold"> {globalSheetInfo.name} </span>）
                     </span>
                   )}
                 </div>
@@ -309,6 +346,9 @@ function RelationSearch(props) {
                   <FilterItemTexts
                     {...props}
                     filters={resultFilters}
+                    dateDisplayOptions={{
+                      dateFormat: getCurrentProject(worksheetInfo.projectId || globalSheetInfo.projectId).dateFormat,
+                    }}
                     loading={loading}
                     controls={controls}
                     allControls={allControls.concat([
@@ -411,31 +451,7 @@ function RelationSearch(props) {
         />
       </SettingItem>
 
-      <SettingItem $hide={enumDefault === 1}>
-        <div className="settingItemTitle">{_l('记录显示方式')}</div>
-        <Select
-          className="w100"
-          value={showtype}
-          options={RELATION_SEARCH_OPTIONS}
-          labelRender={() =>
-            _.get(
-              _.find(RELATION_SEARCH_DISPLAY, r => r.value === showtype),
-              'text',
-            )
-          }
-          onChange={value => {
-            onChange({
-              ...handleAdvancedSettingChange(data, {
-                showtype: value,
-                maxcount: value === '3' && (parseInt(maxcount) || parseInt(maxcount) === 0) > 50 ? '50' : maxcount,
-                ...(value === '2' ? { titlesize: '', titlestyle: '', titlecolor: '', hidetitle: '0' } : {}),
-                allowexport: isSheetDisplay(value) ? allowexport : '0',
-              }),
-              size: value === '2' ? WHOLE_SIZE : data.size,
-            });
-          }}
-        />
-      </SettingItem>
+      <RelationSearchShowTypeSetting data={data} onChange={onChange} />
       {/**文本、卡片支持选项名/标题字段 */}
       {!isSheetDisplay() && enumDefault === 2 && (
         <SettingItem>
@@ -526,6 +542,14 @@ function RelationSearch(props) {
   );
 }
 
-export default withOpeners(RelationSearch, {
+function RelationSearchSetting(props) {
+  if (props.capabilities) {
+    return props.capabilities.includes('relationSearchShowType') ? <RelationSearchShowTypeSetting {...props} /> : null;
+  }
+
+  return <RelationSearch {...props} />;
+}
+
+export default withOpeners(RelationSearchSetting, {
   openRelateSearchWorksheet: useRelateSearchWorksheet,
 });

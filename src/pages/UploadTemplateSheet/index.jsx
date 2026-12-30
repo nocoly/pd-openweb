@@ -550,7 +550,7 @@ export default class UploadTemplateSheet extends React.Component {
 
             {/* 关联记录（列表）、子表中的字段列表 */}
             {cardControls.map((it, i) => (
-              <React.Fragment>
+              <React.Fragment key={it.controlId}>
                 {/** 分割线 */}
                 {i + 1 <= cardControls.length && i > 0 && <p className="line" />}
 
@@ -634,7 +634,7 @@ export default class UploadTemplateSheet extends React.Component {
       <div className="listCon">
         {approvalList.map(item => {
           return (
-            <React.Fragment>
+            <React.Fragment key={item.id}>
               <p
                 className="mTop20 Bold Font13 pointer"
                 style={{ left: '-1em', position: 'relative' }}
@@ -654,7 +654,7 @@ export default class UploadTemplateSheet extends React.Component {
                     const fieldAlias = `#{[Approval]${item.id}.${l.key}}`;
 
                     return (
-                      <div className="list">
+                      <div key={l.key} className="list">
                         <span className="textIndent">{`${l.name}`}</span>
                         <span className="copySpan">
                           {fieldCode}

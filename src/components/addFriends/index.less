@@ -162,9 +162,13 @@
     }
 
     .getLinkBtn {
-      width: 142px;
+      width: max-content;
+      min-width: 142px;
       height: 36px;
       line-height: 36px;
+      padding-inline: 16px;
+      box-sizing: border-box;
+      white-space: nowrap;
       text-align: center;
       font-weight: bold;
       background: var(--color-primary-transparent);
@@ -260,16 +264,12 @@
         flex: 1;
         min-width: 0;
       }
-      .rowTel {
+      .phoneInput {
+        height: 36px;
+      }
+      .emailInput {
         width: 100%;
         height: 36px;
-        background: var(--color-background-card);
-        border: 1px solid var(--color-border-primary);
-        opacity: 1;
-        border-radius: 3px;
-        &.err {
-          border: 1px solid red;
-        }
       }
       .del {
         opacity: 0;

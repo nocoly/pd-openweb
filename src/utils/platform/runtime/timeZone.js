@@ -45,7 +45,7 @@ export const dateAppZoneToServerZone = (date, appTimeZone) => {
 /** 将服务器时区的日期时间转换为应用时区文本。 */
 export const dateServerZoneToAppZone = (date, appTimeZone) => {
   if (!date) return '';
-  if (!appTimeZone) return date;
+  if (!appTimeZone && appTimeZone !== 0) return date;
 
   const { serverZone } = getTimeZone();
 

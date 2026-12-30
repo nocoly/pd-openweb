@@ -1,41 +1,26 @@
 import React, { useState } from 'react';
-import _ from 'lodash';
 import moment from 'moment';
 import { func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
 import { TimeZoneTag } from 'ming-ui';
 import { Input } from 'ming-ui/antd-components';
-import MobileDatePicker from 'src/ming-ui/components/MobileDatePicker';
+import { DatePicker } from 'ming-ui/antd-mobile-components';
 
 const InputCon = styled(Input).attrs({ variant: 'filled' })`
   width: 100%;
   border-radius: 18px !important;
 `;
 
-const dealDate = date => {
-  let arr = date.split(':');
-  return { hour: arr[0] && Number(arr[0]), minite: arr[1] && Number(arr[1]), second: arr[2] && Number(arr[2]) };
-};
-
 export default function Time(props) {
   const { minValue, maxValue, appId, onChange = () => {}, control } = props;
   const [startDateVisible, setStartDateVisible] = useState(false);
   const [endDateVisible, setEndDateVisible] = useState(false);
   const unit = String(control.unit);
-  const minDate = minValue ? dealDate(minValue) : {};
-  const maxDate = maxValue ? dealDate(maxValue) : {};
-  const startDateValue = !_.isEmpty(minDate)
-    ? minDate.second
-      ? moment().hour(minDate.hour).minute(minDate.minite).second(minDate.second)
-      : moment().hour(minDate.hour).minute(minDate.minite)
-    : null;
-  const endDateValue = !_.isEmpty(maxDate)
-    ? maxDate.second
-      ? moment().hour(maxDate.hour).minute(maxDate.minite).second(maxDate.second)
-      : moment().hour(maxDate.hour).minute(maxDate.minite)
-    : null;
-  const startDateExtraObj = endDateValue ? { max: new Date(endDateValue) } : {};
   const valueFormat = unit === '1' ? 'HH:mm' : 'HH:mm:ss';
+  const precision = unit === '1' ? 'minute' : 'second';
+  const startDateValue = minValue ? moment(minValue, valueFormat) : null;
+  const endDateValue = maxValue ? moment(maxValue, valueFormat) : null;
+  const startDateExtraObj = endDateValue ? { max: endDateValue.toDate() } : {};
   return (
     <div className="controlWrapper">
       <div className="flexRow valignWrapper mBottom15">
@@ -64,46 +49,15 @@ export default function Time(props) {
             }}
           />
           {startDateVisible && (
-            <MobileDatePicker
-              customHeader={_l('开始时间')}
-              dateConfig={
-                unit === '1'
-                  ? {
-                      hour: {
-                        format: 'hh',
-                        caption: _l('时'),
-                        step: 1,
-                      },
-                      minute: {
-                        format: 'mm',
-                        caption: _l('分'),
-                        step: 1,
-                      },
-                    }
-                  : {
-                      hour: {
-                        format: 'hh',
-                        caption: _l('时'),
-                        step: 1,
-                      },
-                      minute: {
-                        format: 'mm',
-                        caption: _l('分'),
-                        step: 1,
-                      },
-                      second: {
-                        format: 'ss',
-                        caption: _l('秒'),
-                        step: 1,
-                      },
-                    }
-              }
-              isOpen={startDateVisible}
-              value={startDateValue ? startDateValue : ''}
+            <DatePicker
+              mode="time"
+              precision={precision}
+              visible={startDateVisible}
+              value={startDateValue || ''}
               onClose={() => {
                 setStartDateVisible(false);
               }}
-              onSelect={date => {
+              onConfirm={date => {
                 onChange({
                   dateRange: 18,
                   filterType: 31,
@@ -112,7 +66,7 @@ export default function Time(props) {
                 });
                 setStartDateVisible(false);
               }}
-              onCancel={() => {
+              onClear={() => {
                 setStartDateVisible(false);
                 onChange({
                   dateRange: 18,
@@ -137,47 +91,16 @@ export default function Time(props) {
             }}
           />
           {endDateVisible && (
-            <MobileDatePicker
-              customHeader={_l('结束时间')}
-              isOpen={endDateVisible}
-              value={endDateValue ? endDateValue : ''}
-              min={new Date(startDateValue)}
-              dateConfig={
-                unit === '1'
-                  ? {
-                      hour: {
-                        format: 'hh',
-                        caption: _l('时'),
-                        step: 1,
-                      },
-                      minute: {
-                        format: 'mm',
-                        caption: _l('分'),
-                        step: 1,
-                      },
-                    }
-                  : {
-                      hour: {
-                        format: 'hh',
-                        caption: _l('时'),
-                        step: 1,
-                      },
-                      minute: {
-                        format: 'mm',
-                        caption: _l('分'),
-                        step: 1,
-                      },
-                      second: {
-                        format: 'ss',
-                        caption: _l('秒'),
-                        step: 1,
-                      },
-                    }
-              }
+            <DatePicker
+              mode="time"
+              precision={precision}
+              visible={endDateVisible}
+              value={endDateValue || ''}
+              min={startDateValue ? startDateValue.toDate() : undefined}
               onClose={() => {
                 setEndDateVisible(false);
               }}
-              onSelect={date => {
+              onConfirm={date => {
                 onChange({
                   dateRange: 18,
                   filterType: 31,
@@ -186,7 +109,7 @@ export default function Time(props) {
                 });
                 setEndDateVisible(false);
               }}
-              onCancel={() => {
+              onClear={() => {
                 setEndDateVisible(false);
                 onChange({
                   dateRange: 18,

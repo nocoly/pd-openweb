@@ -1,11 +1,13 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import styled from 'styled-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { getFeatureStatus } from 'src/utils/services/project';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import AppSettingHeader from '../AppSettingHeader';
 import EmptyStatus from '../EmptyStatus';
 import UpgradeProcess from './components/UpgradeProcess';
@@ -26,7 +28,7 @@ const LogsWrap = styled.div`
   }
 `;
 
-export default class AppImportUpgrade extends Component {
+class AppImportUpgrade extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -57,13 +59,18 @@ export default class AppImportUpgrade extends Component {
         appId,
       })
       .then(data => {
-        this.setState({ loading: false, logList: data });
+        this.setState({
+          loading: false,
+          logList: Array.isArray(data) ? data.map(item => ({ ...item, renderKey: _.uniqueId('upgrade-log-') })) : data,
+        });
       })
       .catch(() => {
         this.setState({ loading: false });
       });
   };
   clickImportUpgrade = () => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId } = this.props;
     const featureType = getFeatureStatus(projectId, VersionProductType.appBackupRestore);
 
@@ -92,7 +99,7 @@ export default class AppImportUpgrade extends Component {
             {logList.map(item => {
               const { fileName, createTime, creater = {} } = item;
               return (
-                <div className="logsItem">
+                <div key={item.renderKey} className="logsItem">
                   <img className="avatar" src={creater.avatar} />
                   <div className="flex flexColumn pTop2">
                     <div className="textTertiary mBottom8">
@@ -101,7 +108,7 @@ export default class AppImportUpgrade extends Component {
                     <div>{fileName}</div>
                   </div>
                   <div className="textTertiary Font12 mRight20 pTop2">
-                    {createTimeSpan(dateConvertToUserZone(createTime))}
+                    {formatProjectTimeSpan(dateConvertToUserZone(createTime), projectId)}
                   </div>
                 </div>
               );
@@ -121,3 +128,4 @@ export default class AppImportUpgrade extends Component {
     );
   }
 }
+export default withOpeners(AppImportUpgrade, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });

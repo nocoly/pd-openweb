@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import loginController from 'src/api/login';
 import { maskValue } from 'src/utils/domain/account/profile';
 import { removePssId } from 'src/utils/platform/auth/pssId';
@@ -17,6 +17,7 @@ import { Wrap } from '../style.jsx';
 import { loginCallback } from '../util.js';
 
 export default function (props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const { onChange = () => {}, verifyLen = 6, isNetwork, emailOrTel, dialCode } = props;
 
   const [{ loading, timeLeft, isfrequentLogin, loginLoading, otp, hasError, hasSend }, setState] = useSetState({
@@ -119,7 +120,7 @@ export default function (props) {
       otpInputRef.current?.resetSending();
     };
 
-    new captcha(callback, onCancel);
+    openCaptcha({ callback, onCancel });
   };
 
   const onLogin = () => {
@@ -211,7 +212,7 @@ export default function (props) {
     };
 
     if (isfrequentLogin) {
-      new captcha(loginFetch);
+      openCaptcha({ callback: loginFetch });
     } else {
       loginFetch();
     }
@@ -262,6 +263,7 @@ export default function (props) {
           />
         </div>
       )}
+      {captchaHolder}
     </Wrap>
   );
 }

@@ -1,6 +1,5 @@
 ﻿import _ from 'lodash';
 import attachmentAjax from 'src/api/attachment';
-import folderDg from 'src/components/kc/folderSelectDialog/folderSelectDialog';
 import saveToKnowledge from 'src/components/kc/saveToKnowledge/saveToKnowledge';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { addBehaviorLog, getFeatureStatus } from 'src/utils/services/project';
@@ -347,23 +346,15 @@ export function updateAllowDownload() {
   };
 }
 
-function selectFolder() {
-  return new Promise((resolve, reject) => {
-    folderDg({
-      dialogTitle: _l('选择路径'),
-      isFolderNode: 1,
-      selectedItems: null,
-    })
-      .then(result => {
-        resolve(result);
-      })
-      .catch(() => {
-        reject();
-      });
+function selectFolder(openFolderSelectDialog) {
+  return openFolderSelectDialog({
+    dialogTitle: _l('选择路径'),
+    isFolderNode: 1,
+    selectedItems: null,
   });
 }
 
-export function saveToKnowlwdge(savePath) {
+export function saveToKnowlwdge(savePath, openCreateShare, openFolderSelectDialog) {
   return (dispatch, getState) => {
     const state = getState();
     const index = state.index;
@@ -379,7 +370,7 @@ export function saveToKnowlwdge(savePath) {
         return;
       }
 
-      savePromise = selectFolder();
+      savePromise = selectFolder(openFolderSelectDialog);
     }
 
     Promise.all([savePromise])
@@ -406,7 +397,7 @@ export function saveToKnowlwdge(savePath) {
           sourceData.filePath = sourceNode.path;
         }
 
-        saveToKnowledge(attachmentType, sourceData)
+        saveToKnowledge(attachmentType, sourceData, { openCreateShare })
           .save(path)
           .then(() => {
             // alert(message || '保存成功');

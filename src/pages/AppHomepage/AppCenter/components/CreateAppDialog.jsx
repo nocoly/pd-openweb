@@ -1,14 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Input, Modal, Tooltip } from 'ming-ui/antd-components';
 import { generateAppOrWorksheetDescription } from 'src/utils/services/app';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
 const REMARK_TEXTAREA_AUTO_SIZE = { minRows: 1, maxRows: 5 };
 
 const Wrapper = styled.div`
+  &.embedded {
+    .mBottom10 {
+      font-weight: 700;
+      line-height: 20px;
+      margin-bottom: 8px;
+    }
+    .mBottom20 {
+      margin-bottom: 20px;
+    }
+    .hap-input {
+      min-height: 36px;
+      padding-inline: 12px;
+      border-radius: 6px;
+    }
+    textarea {
+      padding: 7px 12px;
+      line-height: 20px;
+    }
+  }
   .withdraw,
   .active {
     padding: 2px 5px;
@@ -34,9 +54,17 @@ const Wrapper = styled.div`
 const remarkMaxLength = 150;
 
 const CreateAppDialog = props => {
-  const { onSave, onCancel } = props;
+  const { onSave, onCancel, embedded = false, formId, autoFocus = true, onBusyChange } = props;
   const [appInfo, setAppInfo] = useState({});
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
+  const nameInputRef = useRef(null);
+
+  // 标签内容保留挂载，重新激活时需要主动聚焦。
+  useEffect(() => {
+    if (embedded && autoFocus) nameInputRef.current?.focus({ preventScroll: true });
+  }, [embedded, autoFocus]);
 
   const handleCreateAi = () => {
     setLoading(true);
@@ -64,6 +92,7 @@ const CreateAppDialog = props => {
   };
 
   const renderState = () => {
+    if (saving) return null;
     if (loading) {
       return (
         <div className="flexRow alignItemsCenter">
@@ -101,81 +130,121 @@ const CreateAppDialog = props => {
 
   const isError = _.get(appInfo, 'shortdesc.length') > remarkMaxLength;
 
-  return (
-    <Modal
-      open
-      mask={{ closable: true }}
-      keyboard
-      title={_l('从空白创建应用')}
-      okText={_l('创建')}
-      width={540}
-      onOk={() => {
-        const data = {
-          name: appInfo.name || _l('未命名应用'),
-          shortdesc: appInfo.shortdesc,
-        };
+  // 同步锁定提交，等待数据库选择和创建请求全部结束后再恢复操作。
+  const handleSubmit = async () => {
+    if (submitting.current || loading) return false;
+    if (isError) {
+      alert(_l('描述文字超出上限'), 2);
+      return false;
+    }
 
-        if (loading) {
-          return;
-        }
+    submitting.current = true;
+    setSaving(true);
+    onBusyChange?.(true);
+    try {
+      const created = await onSave({ name: appInfo.name || _l('未命名应用'), shortdesc: appInfo.shortdesc });
+      if (created) onCancel();
+      return created;
+    } catch (error) {
+      alertIfNotUnauthorized(error, _l('新建应用失败！'), 2);
+      return false;
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+      onBusyChange?.(false);
+    }
+  };
 
-        if (_.get(data, 'shortdesc.length') > remarkMaxLength) {
-          alert(_l('描述文字超出上限'), 2);
-          return;
-        }
-
-        onSave(data);
-      }}
-      onCancel={onCancel}
-    >
-      <Wrapper>
-        <div className="mBottom20">
-          <div className="mBottom10">
-            <span>{_l('名称')}</span>
-          </div>
-          <div className="w100">
-            <Input
-              autoFocus={true}
-              className="w100"
-              placeholder={_l('请输入')}
-              value={appInfo.name}
-              onChange={event => setAppInfo(values => ({ ...values, name: event.target.value }))}
-            />
-          </div>
+  const content = (
+    <Wrapper className={cx({ embedded })}>
+      <div className="mBottom20">
+        <div className="mBottom10">
+          <span>{_l('名称')}</span>
         </div>
-        <div>
-          <div className="mBottom10 flexRow alignItemsCenter justifyContentBetween">
-            <div className="flexRow alignItemsCenter">
-              <span>{_l('备注')}</span>
+        <div className="w100">
+          <Input
+            ref={nameInputRef}
+            autoFocus={autoFocus && !embedded}
+            disabled={saving}
+            className="w100"
+            placeholder={embedded ? _l('请输入应用名称') : _l('请输入')}
+            value={appInfo.name}
+            onChange={event => setAppInfo(values => ({ ...values, name: event.target.value }))}
+          />
+        </div>
+      </div>
+      <div>
+        <div className="mBottom10 flexRow alignItemsCenter justifyContentBetween">
+          <div className="flexRow alignItemsCenter">
+            <span>{embedded ? _l('描述') : _l('备注')}</span>
+            {!embedded && (
               <Tooltip
                 title={_l('用于概括应用的主要用途和业务定位，便于AI正确理解和使用。备注内容不会直接展示给普通用户。')}
               >
                 <Icon icon="info_outline" className="textTertiary Font15 pointer mLeft5" />
               </Tooltip>
-            </div>
-            {!md.global.SysSettings.hideAIBasicFun && renderState()}
+            )}
           </div>
-          <div className={cx('w100', { error: isError })}>
-            <Input.TextArea
-              autoSize={REMARK_TEXTAREA_AUTO_SIZE}
-              className="w100"
-              disabled={loading}
-              status={isError ? 'error' : undefined}
-              placeholder={loading ? _l('AI 生成中...') : _l('例如: 跟进销售线索的客户管理系统')}
-              value={appInfo.shortdesc}
-              onChange={event =>
-                setAppInfo(values => ({
-                  ...values,
-                  sourceAi: undefined,
-                  shortdesc: event.target.value,
-                  lastShortdesc: event.target.value,
-                }))
-              }
-            />
-            <div className="TxtRight">{isError ? `${appInfo.shortdesc.length} / ${remarkMaxLength}` : ''}</div>
-          </div>
+          {!md.global.SysSettings.hideAIBasicFun && renderState()}
         </div>
-      </Wrapper>
+        <div className={cx('w100', { error: isError })}>
+          <Input.TextArea
+            autoSize={REMARK_TEXTAREA_AUTO_SIZE}
+            className="w100"
+            disabled={loading || saving}
+            status={isError ? 'error' : undefined}
+            placeholder={
+              loading
+                ? _l('AI 生成中...')
+                : embedded
+                  ? _l('例如：跟进销售线索的客户管理系统')
+                  : _l('例如: 跟进销售线索的客户管理系统')
+            }
+            value={appInfo.shortdesc}
+            onChange={event =>
+              setAppInfo(values => ({
+                ...values,
+                sourceAi: undefined,
+                shortdesc: event.target.value,
+                lastShortdesc: event.target.value,
+              }))
+            }
+          />
+          <div className="TxtRight">{isError ? `${appInfo.shortdesc.length} / ${remarkMaxLength}` : ''}</div>
+        </div>
+      </div>
+    </Wrapper>
+  );
+
+  if (embedded) {
+    return (
+      <form
+        id={formId}
+        onSubmit={event => {
+          event.preventDefault();
+          handleSubmit();
+        }}
+      >
+        {content}
+      </form>
+    );
+  }
+
+  return (
+    <Modal
+      open
+      mask={{ closable: !saving }}
+      keyboard={!saving}
+      closable={!saving}
+      title={_l('从空白创建应用')}
+      okText={_l('创建')}
+      width={540}
+      confirmLoading={saving}
+      okButtonProps={{ disabled: loading }}
+      onOk={handleSubmit}
+      onCancel={() => !submitting.current && onCancel()}
+    >
+      {content}
     </Modal>
   );
 };

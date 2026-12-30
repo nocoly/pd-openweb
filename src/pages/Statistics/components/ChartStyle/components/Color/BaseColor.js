@@ -2,13 +2,22 @@ import React, { Component } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { ColorPicker, Icon } from 'ming-ui';
-import { Button, Modal, Radio } from 'ming-ui/antd-components';
+import { Button, Checkbox, Modal, Radio, Tooltip } from 'ming-ui/antd-components';
+import { getWaterfallLegendNames } from 'statistics/Charts/WaterfallChart/config';
 import { getIsAlienationColor } from 'statistics/common/reportDataUtils';
+import { getThemeCoordinatedColors } from 'statistics/common/themeColors';
 import store from 'src/redux/configureStore';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getProjectChartColors } from 'src/utils/services/project';
 import './BaseColor.less';
+
+const getCustomColors = (colors, reportType, defaultColors) => {
+  if (reportType !== reportTypes.WaterfallChart) return colors;
+  const palette = colors.length ? colors : defaultColors;
+  return [0, 1, 2].map(index => palette[index % palette.length]);
+};
 
 export default class BaseColor extends Component {
   constructor(props) {
@@ -16,7 +25,7 @@ export default class BaseColor extends Component {
     const { projectId } = props;
     const chartColors = getProjectChartColors(projectId);
     const { style, xaxes = {}, split = {}, reportType } = props.currentReport;
-    const isBarChart = reportType === reportTypes.BarChart;
+    const isBarChart = [reportTypes.BarChart, reportTypes.RoseChart].includes(reportType);
     const { colorType, colorGroupIndex, colorGroupId, customColors } = style ? style : {};
     const defaultColors = chartColors[0].colors;
     const defaultCustomColors = defaultColors.map(() => defaultColors[0]);
@@ -34,17 +43,23 @@ export default class BaseColor extends Component {
       colorGroupIndex: colorGroupIndex || 0,
       colorGroupId: colorGroupIndex ? null : colorGroupId || chartColors[0].id,
       colorIndex: 0,
-      customColors: customColors || (storeCustomColors.length ? storeCustomColors : defaultCustomColors),
+      customColors: getCustomColors(
+        customColors || (storeCustomColors.length ? storeCustomColors : defaultCustomColors),
+        reportType,
+        defaultColors,
+      ),
       controlColors: this.isAlienationColor ? controlColors : [],
+      useThemeCoordinatedColors: style?.useThemeCoordinatedColors === true,
     };
     this.chartColors = chartColors;
   }
   handleSave = () => {
     const { currentReport, onChange } = this.props;
-    const { type, colorGroupId, customColors } = this.state;
+    const { type, colorGroupId, customColors, useThemeCoordinatedColors } = this.state;
     const param = {
       colorType: type,
       colorGroupIndex: undefined,
+      useThemeCoordinatedColors,
     };
 
     if (type === 1) {
@@ -82,10 +97,7 @@ export default class BaseColor extends Component {
           data.customColors = colors;
         }
       } else {
-        const themeColor = _.get(store.getState(), 'appPkg.iconColor');
-        const adaptThemeColors = this.chartColors.filter(item =>
-          (item.themeColors || []).map(n => n.toLocaleUpperCase()).includes(themeColor.toLocaleUpperCase()),
-        );
+        const adaptThemeColors = this.getAdaptThemeColors();
         const { colors } =
           _.find(this.chartColors.concat({ ...adaptThemeColors[0], id: 'adaptThemeColor' }), { id: colorGroupId }) ||
           {};
@@ -96,6 +108,14 @@ export default class BaseColor extends Component {
       }
     }
 
+    if (data.customColors) {
+      data.customColors = getCustomColors(
+        data.customColors,
+        this.props.currentReport.reportType,
+        this.chartColors[0].colors,
+      );
+    }
+
     this.setState(data);
   };
   handleAddCustomColor = () => {
@@ -104,12 +124,21 @@ export default class BaseColor extends Component {
       customColors: customColors.concat('#1677ff'),
     });
   };
+  getAdaptThemeColors() {
+    const themeColor = this.props.themeColor || _.get(store.getState(), 'appPkg.iconColor');
+    const adaptThemeColors = this.chartColors.filter(item =>
+      (item.themeColors || []).some(color => color.toUpperCase() === themeColor?.toUpperCase()),
+    );
+    const colors = this.state.useThemeCoordinatedColors && getThemeCoordinatedColors(themeColor);
+
+    return colors ? [{ ...adaptThemeColors[0], colors }] : adaptThemeColors;
+  }
   renderBaseColorActions() {
     const { type } = this.state;
     const { projectId } = this.props;
     const { isSuperAdmin } = _.find(md.global.Account.projects, { projectId }) || {};
 
-    if (!(isSuperAdmin && type === 1)) return null;
+    if (isSandboxEnvironment() || !(isSuperAdmin && type === 1)) return null;
 
     return (
       <div className="flexRow">
@@ -191,8 +220,12 @@ export default class BaseColor extends Component {
             }}
           ></div>
         </ColorPicker>
-        <div className="Font13 flex mLeft5">{_l('色值%0', index + 1)}</div>
-        {customColors.length > 8 && (
+        <div className="Font13 flex mLeft5">
+          {this.props.currentReport.reportType === reportTypes.WaterfallChart
+            ? getWaterfallLegendNames(this.props.currentReport)[index]
+            : _l('色值%0', index + 1)}
+        </div>
+        {this.props.currentReport.reportType !== reportTypes.WaterfallChart && customColors.length > 8 && (
           <Icon
             icon="trash"
             className="textTertiary Font20 deleteIcon"
@@ -208,12 +241,9 @@ export default class BaseColor extends Component {
   }
   render() {
     const { visible, onCancel } = this.props;
-    const { type, customColors, controlColors } = this.state;
+    const { type, colorGroupId, customColors, controlColors, useThemeCoordinatedColors } = this.state;
     const isOptionColor = !_.isEmpty(controlColors);
-    const themeColor = _.get(store.getState(), 'appPkg.iconColor');
-    const adaptThemeColors = this.chartColors.filter(item =>
-      (item.themeColors || []).map(n => n.toLocaleUpperCase()).includes(themeColor.toLocaleUpperCase()),
-    );
+    const adaptThemeColors = this.getAdaptThemeColors();
     const adaptThemeId = adaptThemeColors.map(item => item.id);
     return (
       <Modal
@@ -223,7 +253,25 @@ export default class BaseColor extends Component {
         open={visible}
         centered={true}
         closeIcon={<Icon icon="close" className="Font20 pointer textTertiary" />}
-        footerLeftElement={this.renderBaseColorActions()}
+        footerLeftElement={
+          type === 1 &&
+          adaptThemeColors.length > 0 &&
+          colorGroupId === 'adaptThemeColor' && (
+            <div className="flexRow alignItemsCenter">
+              <Checkbox
+                checked={useThemeCoordinatedColors}
+                onChange={e => this.setState({ useThemeCoordinatedColors: e.target.checked })}
+              >
+                {_l('使用主题协调色')}
+              </Checkbox>
+              {useThemeCoordinatedColors && (
+                <Tooltip title={_l('使用当前主题色及其邻近色生成统计图配色')} placement="bottom">
+                  <Icon icon="info" className="mLeft6 textTertiary Font16 pointer" />
+                </Tooltip>
+              )}
+            </div>
+          )
+        }
         onOk={this.handleSave}
         onCancel={onCancel}
       >
@@ -236,7 +284,10 @@ export default class BaseColor extends Component {
         {type === 0 && <div className="mTop20 textSecondary">{_l('选项色是使用工作表该选项字段所配置的颜色')}</div>}
         {type === 1 && (
           <div className="colorSwatches">
-            <div className="textSecondary pLeft20 pRight20">{_l('组织')}</div>
+            <div className="flexRow alignItemsCenter pLeft20 pRight20">
+              <div className="textSecondary flex">{_l('组织')}</div>
+              {this.renderBaseColorActions()}
+            </div>
             {adaptThemeColors.map((item, index) =>
               this.renderColorGroup({ ...item, id: 'adaptThemeColor', name: _l('适应主题') }, index, true),
             )}
@@ -247,8 +298,11 @@ export default class BaseColor extends Component {
         )}
         {type === 2 && (
           <div className="colorSwatches customSwatches">
-            {customColors.map((item, index) => this.renderColor(item, index))}
-            {customColors.length < 18 && (
+            {(this.props.currentReport.reportType === reportTypes.WaterfallChart
+              ? customColors.slice(0, 3)
+              : customColors
+            ).map((item, index) => this.renderColor(item, index))}
+            {this.props.currentReport.reportType !== reportTypes.WaterfallChart && customColors.length < 18 && (
               <div className="flexRow valignWrapper colorItem hoverText" onClick={this.handleAddCustomColor}>
                 <div className="addWrap flexRow alignItemsCenter justifyContentCenter">
                   <Icon icon="add" className="Font20 textTertiary" />

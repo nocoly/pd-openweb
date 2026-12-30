@@ -1,12 +1,14 @@
 import React, { memo } from 'react';
 import _ from 'lodash';
-import moment from 'moment';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Support } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import { getDatePickerConfigs } from 'src/utils/domain/control/date';
+import { renderText } from 'src/utils/domain/control/display';
 import { formatNumberThousand, formatStrZero } from 'src/utils/domain/control/number';
+
+const DISPLAY_PROP_KEYS = ['value', 'dot', 'unit', 'advancedSetting', 'enumDefault2', 'enumDefault', 'appId'];
 
 const Tips = styled.div`
   max-width: 230px;
@@ -38,7 +40,7 @@ const Box = styled.div`
   }
 `;
 
-const Subtotal = ({ value, dot, unit, advancedSetting = {}, enumDefault2, enumDefault }) => {
+const Subtotal = ({ value, dot, unit, advancedSetting = {}, enumDefault2, enumDefault, appId }) => {
   let content = value;
 
   if (content === 'max') {
@@ -87,11 +89,24 @@ const Subtotal = ({ value, dot, unit, advancedSetting = {}, enumDefault2, enumDe
   }
 
   if (!_.isUndefined(value) && _.includes([15, 16], enumDefault2) && _.includes([2, 3], enumDefault)) {
-    const { formatMode } = getDatePickerConfigs({
+    const { mode } = getDatePickerConfigs({
       type: enumDefault2,
       advancedSetting: { showtype: unit },
     });
-    content = moment(value).format(formatMode);
+    const useAppTimeZone = enumDefault2 === 16 && mode === 'datetime' && advancedSetting.timezonetype === '1';
+
+    content = renderText(
+      {
+        type: enumDefault2,
+        value,
+        advancedSetting: {
+          showtype: unit,
+          timezonetype: advancedSetting.timezonetype,
+          showtimezone: useAppTimeZone ? advancedSetting.showtimezone : '0',
+        },
+      },
+      { appId, doNotHandleTimeZone: !useAppTimeZone },
+    );
   }
 
   if (!_.isUndefined(value) && advancedSetting.summaryresult === '1') {
@@ -115,9 +130,10 @@ Subtotal.propTypes = {
   onChange: PropTypes.func,
   enumDefault2: PropTypes.number,
   enumDefault: PropTypes.number,
+  appId: PropTypes.string,
 };
 
 // 使用React.memo来优化性能，相当于shouldComponentUpdate的逻辑
 export default memo(Subtotal, (prevProps, nextProps) => {
-  return _.isEqual(_.pick(nextProps, ['value']), _.pick(prevProps, ['value']));
+  return _.isEqual(_.pick(nextProps, DISPLAY_PROP_KEYS), _.pick(prevProps, DISPLAY_PROP_KEYS));
 });

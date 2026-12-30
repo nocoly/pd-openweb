@@ -13,8 +13,28 @@ const openChatSession = ({ id, type } = {}) => {
   }
 };
 
+const openBackgroundJobs = () => {
+  // 通知中的“查看”始终打开后台作业，并关闭其他互斥的工具栏面板。
+  store.dispatch(
+    actions.setToolbarConfig({
+      organizationDrawerVisible: false,
+      mingoVisible: false,
+      sessionListVisible: false,
+      favoriteVisible: false,
+      userDrawerVisible: false,
+      settingDrawerVisible: false,
+      backendJobsVisible: true,
+    }),
+  );
+  localStorage.removeItem('toolBarOpenType');
+};
+
 export const registerChatEvents = () => {
   emitter.on(CHAT_EVENT.OPEN_SESSION, openChatSession);
+  emitter.on(CHAT_EVENT.OPEN_BACKGROUND_JOBS, openBackgroundJobs);
 
-  return () => emitter.off(CHAT_EVENT.OPEN_SESSION, openChatSession);
+  return () => {
+    emitter.off(CHAT_EVENT.OPEN_SESSION, openChatSession);
+    emitter.off(CHAT_EVENT.OPEN_BACKGROUND_JOBS, openBackgroundJobs);
+  };
 };

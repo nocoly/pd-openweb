@@ -3,6 +3,7 @@ import cx from 'classnames';
 import styled from 'styled-components';
 import { Icon, SvgIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { addBehaviorLog } from 'src/utils/services/project';
 
@@ -186,18 +187,20 @@ export default function Item(props) {
               <Icon className="Font20" icon="launch" />
             </div>
           </Tooltip>
-          <Tooltip title={_l('取消收藏')} placement="bottom">
-            <div
-              className="delFav"
-              onClick={e => {
-                props.remove();
-                e.stopPropagation();
-                e.preventDefault();
-              }}
-            >
-              <Icon className="Font20" icon="star_off" />
-            </div>
-          </Tooltip>
+          {!isSandboxEnvironment() && (
+            <Tooltip title={_l('取消收藏')} placement="bottom">
+              <div
+                className="delFav"
+                onClick={e => {
+                  props.remove();
+                  e.stopPropagation();
+                  e.preventDefault();
+                }}
+              >
+                <Icon className="Font20" icon="star_off" />
+              </div>
+            </Tooltip>
+          )}
         </div>
         {isTop && !forCard && <div className="divider mRight10 nameDivider"></div>}
         <Tooltip title={isTop ? _l('取消置顶') : _l('置顶')} placement="bottom">

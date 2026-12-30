@@ -7,6 +7,7 @@ import styled from 'styled-components';
 import { Icon, LoadDiv } from 'ming-ui';
 import { Input } from 'ming-ui/antd-components';
 import * as actions from 'worksheet/redux/actions/gunterview';
+import { GUNTER_ROW_HEIGHT } from 'worksheet/views/GunterView/virtual';
 import { FORM_ERROR_TYPE_TEXT } from 'src/components/Form/core/config';
 import { updateRecordLockStatus } from 'src/pages/worksheet/common/recordInfo/crtl.js';
 import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
@@ -17,13 +18,26 @@ import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { handleRecordClick } from 'src/utils/domain/worksheet/recordNavigation';
 
 export const RecordWrapper = styled.div`
-  height: 32px;
-  line-height: 32px;
+  height: ${GUNTER_ROW_HEIGHT}px;
+  line-height: ${GUNTER_ROW_HEIGHT}px;
   padding: 0 10px;
   position: relative;
   --border-color: rgba(0, 0, 0, 0.09);
   [data-theme='dark'] & {
     --border-color: rgba(255, 255, 255, 0.09);
+  }
+  &.groupingControlHeader {
+    &,
+    .field,
+    .dayCountField {
+      height: 32px;
+      line-height: 32px;
+    }
+  }
+  > .groupingName,
+  > .field,
+  > .dayCountField {
+    flex-shrink: 0;
   }
   .groupingName {
     width: 180px;
@@ -46,7 +60,7 @@ export const RecordWrapper = styled.div`
   }
   .field,
   .dayCountField {
-    height: 32px;
+    height: ${GUNTER_ROW_HEIGHT}px;
     width: 180px;
     border-left: 1px solid var(--border-color);
     padding: 0 10px;
@@ -82,7 +96,7 @@ export const RecordWrapper = styled.div`
   }
   .startTimeField,
   .endTimeField {
-    height: 32px;
+    height: ${GUNTER_ROW_HEIGHT}px;
     .hap-picker-suffix {
       display: none;
     }
@@ -166,8 +180,15 @@ let Record = class Record extends Component {
   handleCreate = (event, title, titleControl) => {
     const { row, addRecord, updateRecordTitle } = this.props;
     const value = event.target.value;
+    const isNewRecord = row.rowid.includes('createrowid');
     const { checkrange, min, max } = getAdvanceSetting(titleControl);
     this.props.updateEditIndex(null);
+
+    if (isNewRecord && !value.trim()) {
+      this.props.hideRecord(row.rowid);
+      return;
+    }
+
     this.props.updateGroupingRow(
       {
         isEdit: false,
@@ -198,7 +219,7 @@ let Record = class Record extends Component {
     };
 
     if (value !== title) {
-      if (row.rowid.includes('createrowid')) {
+      if (isNewRecord) {
         addRecord(cell, row);
       } else {
         updateRecordTitle(cell, row);
@@ -239,7 +260,7 @@ let Record = class Record extends Component {
               row={row}
               rowFormData={() => controls}
               rowIndex={1}
-              rowHeight={32}
+              rowHeight={GUNTER_ROW_HEIGHT}
               from={1}
               projectId={worksheetInfo.projectId}
               updateCell={cell => {
@@ -324,7 +345,7 @@ let Record = class Record extends Component {
               row={row}
               rowFormData={() => controls}
               rowIndex={1}
-              rowHeight={32}
+              rowHeight={GUNTER_ROW_HEIGHT}
               from={1}
               projectId={worksheetInfo.projectId}
               updateCell={cell => {
@@ -495,6 +516,7 @@ let Record = class Record extends Component {
           <Input
             autoFocus
             className="w100"
+            variant="borderless"
             defaultValue={title}
             onBlur={event => {
               this.handleCreate(event, title, titleControl);
@@ -502,8 +524,11 @@ let Record = class Record extends Component {
             onKeyDown={event => {
               if (event.which === 13) {
                 if (row.rowid.includes('createrowid')) {
+                  const hasTitle = !!event.target.value.trim();
                   event.target.blur();
-                  this.props.createRecord(groupKey, row.isMilepost);
+                  if (hasTitle) {
+                    this.props.createRecord(groupKey, row.isMilepost);
+                  }
                 } else {
                   this.handleCreate(event, title, titleControl);
                 }
@@ -546,7 +571,7 @@ let Record = class Record extends Component {
         <div>
           <Suspense fallback={<LoadDiv className="mTop10" />}>
             <LoadableCellControls
-              rowHeight={32}
+              rowHeight={GUNTER_ROW_HEIGHT}
               cell={cell}
               from={4}
               className={'w100'}

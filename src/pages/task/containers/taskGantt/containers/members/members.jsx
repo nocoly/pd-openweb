@@ -1,10 +1,11 @@
-﻿import React, { Component } from 'react';
+import React, { Component } from 'react';
 import { connect } from 'react-redux';
 import _ from 'lodash';
 import { UserHead } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import config from '../../config/config';
 import { addMembers } from '../../redux/actions';
 import './members.less';
@@ -34,7 +35,7 @@ class Members extends Component {
   addMembers() {
     const selectedAccountIds = this.props.accountTasksKV.map(item => item.account.accountId);
 
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       sourceId: config.folderId,
       title: _l('添加负责人'),
       showMoreInvite: false,
@@ -85,18 +86,18 @@ class Members extends Component {
 
     const message = members.join('、') + (users.length > 3 ? _l('等%0人', users.length) : '');
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('加为项目成员'),
       cancelText: _l('暂不需要'),
       okText: _l('加入项目'),
       closable: false,
       content: (
-        <div style="color: var(--color-text-tertiary);">
+        <div className="textTertiary">
           {_l('您添加的%0不是项目成员也不在项目当前公开范围内，是否要将他们加入项目？', message)}
         </div>
       ),
       onOk: () => {
-        ajaxRequest.addFolderMembers({
+        return ajaxRequest.addFolderMembers({
           folderID: config.folderId,
           memberIDs: _.map(users, user => user.accountId).join(','),
         });
@@ -156,10 +157,15 @@ class Members extends Component {
   }
 }
 
-export default connect(state => {
+const ConnectedMembers = connect(state => {
   const { accountTasksKV } = state.task;
 
   return {
     accountTasksKV,
   };
 })(Members);
+
+export default withOpeners(ConnectedMembers, {
+  openConfirm: useTaskConfirm,
+  openDialogSelectUser: useDialogSelectUser,
+});

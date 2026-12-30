@@ -1,96 +1,111 @@
-import React, { Fragment, useState } from 'react';
+import React, { useState } from 'react';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { TextBlock } from 'worksheet/components/Basics';
+import { Button, Flex, Input } from 'ming-ui/antd-components';
 import ShareUrl from 'worksheet/components/ShareUrl';
 import { themes } from '../../enum';
 import { getPageConfig } from '../../utils';
 import AppearanceConfig from '../AppearanceConfig';
 
-const Con = styled.div`
-  &:hover .delete {
-    display: inline-block;
+const Row = styled(Flex)`
+  .number {
+    width: 24px;
+    flex-shrink: 0;
+    text-align: center;
   }
-  &:hover .index {
-    display: none;
-  }
-`;
-
-const No = styled.span`
-  margin-right: 10px;
-  font-size: 14px;
-  line-height: 36px;
-  width: 24px;
-  text-align: center;
   .delete {
-    cursor: pointer;
+    width: 24px;
+    padding: 0;
     display: none;
-    font-size: 18px;
-    color: var(--color-text-tertiary);
+  }
+  &:hover .delete,
+  &:focus-within .delete {
+    display: inline-flex;
+  }
+  &:hover .index,
+  &:focus-within .index {
+    display: none;
+  }
+  .channelValue {
+    width: 110px;
+    flex-shrink: 0;
+  }
+  .channelUrl {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
   }
 `;
 
-const ThemeBox = styled.div`
-  border-radius: 3px;
-  height: 36px;
-  width: 36px;
-  line-height: 36px;
-  background-color: var(--color-background-tertiary);
-  text-align: center;
-  margin-left: 6px;
-`;
-
-export default function ({
+export default function SourceKeys({
+  rows,
+  errors,
   url,
-  sourceKeys,
   pageConfigs = '[]',
-  onDelete = () => {},
-  handleUpdateExpandDatas = () => {},
+  onChange,
+  onCommit,
+  onDelete,
+  handleUpdateExpandDatas,
 }) {
-  const [open, setOpen] = useState();
+  const [openId, setOpenId] = useState();
+  const active = rows.find(row => row.id === openId && row.savedValue);
+  const config = active ? getPageConfig(pageConfigs, active.savedValue) : {};
 
-  const getThemeBgColor = (key = '') => {
-    const config = getPageConfig(pageConfigs, key);
-    const { themeBgColor, themeColor } = config;
-
-    if (!themeBgColor) {
-      return !themes[themeColor] ? '#1677ff' : (themes[themeColor] || {}).main;
-    } else {
-      return themeBgColor;
-    }
-  };
-
-  const handleDelete = (key, index) => {
-    const configs = safeParse(pageConfigs);
-    const newConfigs = configs.filter(l => l.key !== key);
-
-    handleUpdateExpandDatas({ pageConfigs: JSON.stringify(newConfigs) });
-    onDelete(index);
-  };
-
-  return sourceKeys.map((key, index) => (
-    <Fragment>
-      <Con key={key} className="mBottom6 flexRow">
-        <No>
-          <span className="index">{index + 1}</span>
-          <i className="icon icon-trash delete" onClick={() => handleDelete(key, index)}></i>
-        </No>
-        <TextBlock className="ellipsis" style={{ width: 104, marginRight: 6 }}>
-          {key}
-        </TextBlock>
-        <ShareUrl className="flex overflowHidden" url={url + `?source=${encodeURIComponent(key)}`} />
-        <ThemeBox className="Hand" onClick={() => setOpen(key)}>
-          <Icon icon="task-color" className="textSecondary Font22 LineHeight36" />
-        </ThemeBox>
-      </Con>
-      <AppearanceConfig
-        pageConfigKey={key}
-        theme={getThemeBgColor(key)}
-        open={key === open}
-        pageConfigs={pageConfigs}
-        saveExtendDatas={handleUpdateExpandDatas}
-        onClose={() => setOpen(undefined)}
-      />
-    </Fragment>
-  ));
+  return (
+    <Flex vertical gap={8}>
+      {rows.map((row, index) => {
+        const link = new URL(url, window.location.href);
+        link.searchParams.set('source', row.savedValue || '');
+        return (
+          <Flex vertical gap={4} key={row.id}>
+            <Row align="center" gap={8}>
+              <div className="number">
+                <span className="index">{index + 1}</span>
+                <Button
+                  type="text"
+                  className="delete"
+                  aria-label={_l('删除渠道')}
+                  icon={<Icon icon="trash" />}
+                  onClick={() => onDelete(row)}
+                />
+              </div>
+              <Input
+                className="channelValue"
+                value={row.value}
+                placeholder={_l('输入渠道值')}
+                status={errors[row.id] ? 'error' : undefined}
+                onChange={event => onChange(row.id, event.target.value)}
+                onBlur={() => onCommit(row.id)}
+                onPressEnter={() => onCommit(row.id)}
+              />
+              {row.savedValue ? (
+                <ShareUrl className="channelUrl" url={link.toString()} />
+              ) : (
+                <div className="channelUrl textTertiary">{_l('请输入渠道值')}</div>
+              )}
+              <Button
+                disabled={!row.savedValue}
+                type="text"
+                aria-label={_l('外观')}
+                icon={<Icon icon="task-color" className="Font22" />}
+                onClick={() => setOpenId(row.id)}
+              />
+            </Row>
+            {errors[row.id] && <div className="error rowError">{errors[row.id]}</div>}
+          </Flex>
+        );
+      })}
+      {active && (
+        <AppearanceConfig
+          key={active.savedValue}
+          pageConfigKey={active.savedValue}
+          theme={config.themeBgColor || (themes[config.themeColor] || themes[4]).main}
+          open
+          pageConfigs={pageConfigs}
+          saveExtendDatas={handleUpdateExpandDatas}
+          onClose={() => setOpenId(undefined)}
+        />
+      )}
+    </Flex>
+  );
 }

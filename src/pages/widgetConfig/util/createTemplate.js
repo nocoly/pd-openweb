@@ -716,6 +716,7 @@ function CreateTemplateDialog(props) {
     templateInfo = {},
     queryConfigs = [],
     setConfig = () => {},
+    setBatchActive = () => {},
     templatePersonalList,
     templateOrganizationList,
     getTemplateListByPersonal = () => {},
@@ -855,6 +856,7 @@ function CreateTemplateDialog(props) {
             }
 
             alert(_l('创建成功'));
+            setBatchActive([]);
             setVisible(false);
           } else {
             alert(_l('创建失败'), 2);
@@ -921,6 +923,7 @@ function CreateTemplateDialog(props) {
           });
 
           alert(_l('保存成功'));
+          setBatchActive([]);
           setVisible(false);
         } else {
           alert(_l('保存失败'), 2);

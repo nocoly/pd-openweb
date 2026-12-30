@@ -87,7 +87,7 @@ export default {
     return mdyAPI('DataLimit', 'EditLimits', args, options);
   },
   /**
-   * 获取应用访问策略列表
+   * 获取当前组织的应用访问策略列表。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织id
    * @param {string} args.limitName 策略名称
@@ -99,7 +99,7 @@ export default {
     return mdyAPI('DataLimit', 'GetAppLimitList', args, options);
   },
   /**
-   * 获取应用访问策略
+   * 获取当前组织内指定的应用访问策略。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织id
    * @param {string} args.limitId 策略id
@@ -169,7 +169,7 @@ export default {
     return mdyAPI('DataLimit', 'UpdateAppLimit', args, options);
   },
   /**
-   * 删除应用访问策略
+   * 删除当前组织内的应用访问策略。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织id
    * @param {string} args.limitId 策略id
@@ -252,7 +252,7 @@ export default {
     return mdyAPI('DataLimit', 'EditAIModelAuthRuleStatus', args, options);
   },
   /**
-   * 删除 AI 模型授权规则。
+   * 删除当前组织内的 AI 模型授权规则。
    * @param {Object} args 请求参数
    * @param {string} args.projectId 组织id
    * @param {string} args.ruleId 规则 ID。

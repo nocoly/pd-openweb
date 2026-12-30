@@ -4,11 +4,13 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Linkify, UserCard } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
+import { getSelectProps } from 'ming-ui/antd-components/Select';
 import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { isDisplayModes, isFormatNumber, isOptionControl, renderFieldStyleValue } from 'statistics/common/controlUtils';
 import { relevanceImageSize } from 'statistics/common/reportConfigUtils';
 import DepartmentTooltip from 'src/components/Form/DesktopForm/widgets/DepartmentSelect/DepartmentTooltip';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import { WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
@@ -133,6 +135,7 @@ class PivotTable extends Component {
       linkageMatch: null,
     };
     this.$ref = createRef(null);
+    this.menuRef = createRef(null);
     this.cache = {};
   }
 
@@ -366,7 +369,18 @@ class PivotTable extends Component {
       this.props.isLinkageData &&
       !(_.isArray(style.autoLinkageChartObjectIds) && style.autoLinkageChartObjectIds.length === 0) &&
       !isPrintPivotTable &&
-      (columns.length || lines.length);
+      !!(columns.length || lines.length);
+    if (!this.isViewOriginalData && !this.isLinkageData) {
+      return;
+    }
+
+    const isAll = this.isViewOriginalData && this.isLinkageData;
+    const menuContainer = isAll ? this.menuRef.current?.offsetParent : null;
+
+    if (isAll && !menuContainer) {
+      return;
+    }
+
     data.x.forEach(item => {
       const key = _.findKey(item);
       const control = _.find(lines, { cid: key }) || {};
@@ -404,15 +418,18 @@ class PivotTable extends Component {
       linkageMatch.onlyChartIds = style.autoLinkageChartObjectIds;
     }
 
-    const isAll = this.isViewOriginalData && this.isLinkageData;
-    const { x, y } = this.getParentNode().getBoundingClientRect();
+    const offset = {};
+
+    if (menuContainer) {
+      const { left, top } = menuContainer.getBoundingClientRect();
+      offset.x = event.clientX - left - menuContainer.clientLeft + menuContainer.scrollLeft + (isMobile ? -100 : 10);
+      offset.y = event.clientY - top - menuContainer.clientTop + menuContainer.scrollTop + 20;
+    }
+
     this.setState(
       {
         dropdownVisible: isAll,
-        offset: {
-          x: event.pageX - x + (isMobile ? -100 : 10),
-          y: event.pageY - y + 20,
-        },
+        offset,
         match: param,
         linkageMatch,
       },
@@ -455,7 +472,7 @@ class PivotTable extends Component {
     const index = _.findIndex(res, { fileID: file.fileID });
     const allowDownload = (_.get(control, 'advancedSetting.allowdownload') || '1') === '1';
     const hideFunctions = ['editFileName', 'saveToKnowlege', 'share'].concat(allowDownload ? [] : ['download']);
-    previewAttachments({
+    this.props.openPreviewAttachments({
       attachments: res,
       index,
       callFrom: 'player',
@@ -1567,7 +1584,7 @@ class PivotTable extends Component {
                     current: pageIndex,
                     total: paginationTotal,
                     hideOnSinglePage: true,
-                    showSizeChanger: { showSearch: false },
+                    showSizeChanger: getSelectProps({ showSearch: false }),
                     pageSize: showTopLineTotal ? pageSize + 1 : pageSize,
                     pageSizeOptions: [20, 25, 30, 50, 100],
                     onChange: pageIndex => {
@@ -1600,11 +1617,11 @@ class PivotTable extends Component {
             onClick: this.handleMenuClick,
           }}
         >
-          <div className="Absolute" style={{ left: offset.x, top: offset.y }}></div>
+          <div ref={this.menuRef} className="Absolute" style={{ left: offset.x, top: offset.y }}></div>
         </Dropdown>
       </Fragment>
     );
   }
 }
 
-export default ErrorBoundary.wrap(PivotTable);
+export default withOpeners(ErrorBoundary.wrap(PivotTable), { openPreviewAttachments: usePreviewAttachments });

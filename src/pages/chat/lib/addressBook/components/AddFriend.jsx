@@ -1,9 +1,10 @@
 import React from 'react';
 import { Icon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { addFriendConfirm } from 'ming-ui/functions';
+import { useAddFriendConfirm } from 'ming-ui/functions/addFriendConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 
-export default class AddFriend extends React.Component {
+class AddFriend extends React.Component {
   render() {
     return (
       <div className="contacts-add-friend">
@@ -12,7 +13,7 @@ export default class AddFriend extends React.Component {
         <Button
           type="primary"
           onClick={() => {
-            addFriendConfirm({
+            this.props.openAddFriendConfirm({
               accountId: this.props.accountId,
             });
           }}
@@ -23,3 +24,5 @@ export default class AddFriend extends React.Component {
     );
   }
 }
+
+export default withOpeners(AddFriend, { openAddFriendConfirm: useAddFriendConfirm });

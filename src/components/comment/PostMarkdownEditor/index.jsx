@@ -1,11 +1,10 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon, MdMarkdown } from 'ming-ui';
-import { Modal, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { Tooltip } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import {
   collapseBlankLines,
   expandBlankLines,
@@ -17,6 +16,7 @@ import {
   buildUserMentionMarkdown,
 } from 'src/components/comment/utils/markdownMessageSyntax';
 import { useMentionsInput } from 'src/components/MentionsInput';
+import MarkdownDialog from 'src/ming-ui/components/MdMarkdown/MarkdownDialog.js';
 import createEditorMentionAdapter, {
   findAtomicNodeBeforeCaret,
   markMentionNodes,
@@ -26,8 +26,7 @@ import createEditorMentionAdapter, {
 /**
  * 动态 / 回复的 Markdown 编辑器。
  *
- * 输入框内即时渲染（Vditor IR 模式），右上角可进入全屏编辑。全屏里渲染的仍是本组件（isFullScreen），
- * 回车、空行、粘贴、@人 / 话题、Cmd + Enter 与输入框内完全一致，不能换成通用的 Markdown 弹窗。
+ * 输入框内即时渲染（Vditor IR 模式），右上角可进入全屏专用编辑界面。
  * @人走按钮 + 选人弹层：Vditor 自带的字符提示要求 @ 前是空格或行首，中文写作里几乎不触发，
  * 且选中后按整行偏移删除触发词，富文本行里会删错内容，因此不使用。
  */
@@ -37,17 +36,10 @@ const EditorWrap = styled.div`
 
   // 融入原有输入框：去掉描边与灰底，字号由调用方按各自原 textarea 给定
   // （MdMarkdown 自带的灰底与 13px 是工作表表单字段的视觉，动态输入框不适用）
-  ${props =>
-    props.$isFullScreen
-      ? `
-    height: 100%;
-  `
-      : `
-    && .vditor {
-      border: 0 !important;
-      background-color: transparent !important;
-    }
-  `}
+  && .vditor {
+    border: 0 !important;
+    background-color: transparent !important;
+  }
 
   // vditor 默认给内容区 60px 最小高度，打字机模式还会在编辑区底部追加一段空白，
   // 都会把收起态的发布框撑高；动态输入框按内容自适应，高度统一由编辑区的 minHeight 控制
@@ -68,8 +60,7 @@ const EditorWrap = styled.div`
   && .vditor-reset {
     /* 展开后首行不该贴着边框：原 textarea 是靠远大于字号的行高留出这段呼吸空间的，
        编辑器的行高要照顾多行间距不能放大，改用上内边距补回来 */
-    padding: ${props =>
-      props.$isFullScreen ? '10px' : props.$collapsed ? '0' : `${props.$expandedPaddingTop}px 0 0`} !important;
+    padding: ${props => (props.$collapsed ? '0' : `${props.$expandedPaddingTop}px 0 0`)} !important;
     font-size: ${props => props.$fontSize}px;
     background-color: transparent !important;
     min-height: ${props => props.$currentMinHeight}px !important;
@@ -237,9 +228,6 @@ const EditorWrap = styled.div`
   }
 `;
 
-/** 全屏编辑器的内容在退出时通过 ref 读取，过程中无需向外同步 */
-const noop = () => {};
-
 /** 话题的触发符，与 MentionsInput 保持一致 */
 const CATEGORY_TRIGGERS = ['#', '＃'];
 
@@ -253,9 +241,7 @@ const escapeInsertText = text =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-// 渲染函数不能与组件同名：具名函数表达式的名字在函数体内会遮住外层的 PostMarkdownEditor，
-// 全屏里递归渲染时拿到的就是裸渲染函数而不是 forwardRef 组件，ref 传不进去
-const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, ref) {
+const PostMarkdownEditor = forwardRef(function PostMarkdownEditor(props, ref) {
   const {
     value = '',
     placeholder = '',
@@ -276,8 +262,6 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
     showCategory = true,
     isAtAll,
     autoFocus = false,
-    // 内部使用：作为全屏编辑器渲染（显示工具栏、撑满弹窗、不再提供全屏入口）
-    isFullScreen = false,
     onUploadFiles,
     onChange,
     onFocus,
@@ -285,21 +269,17 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
     onSubmit,
   } = props;
   const [fullScreenVisible, setFullScreenVisible] = useState(false);
-  // 进入全屏时的内容（存储态），全屏编辑器只在挂载时载入一次
   const [fullScreenValue, setFullScreenValue] = useState('');
-  const fullScreenEditorRef = useRef(null);
   const [isFocused, setIsFocused] = useState(false);
   const [editorReady, setEditorReady] = useState(false);
   const vditorRef = useRef(null);
   const wrapRef = useRef(null);
   const { open: openMentionsInput, holder: mentionsInputHolder } = useMentionsInput();
+  const { open: openDialogSelectUser, holder: selectUserHolder } = useDialogSelectUser();
 
   // 用实例拿编辑区：vditor 会同时创建多种模式的容器，DOM 选择器不可靠
   const getEditorElement = useCallback(() => vditorRef.current?.vditor?.ir?.element || null, []);
-  const mentionAdapter = useMemo(
-    () => createEditorMentionAdapter(getEditorElement, { anchorToCaret: isFullScreen }),
-    [getEditorElement, isFullScreen],
-  );
+  const mentionAdapter = useMemo(() => createEditorMentionAdapter(getEditorElement), [getEditorElement]);
   // 与原 textarea 一致：收起时只有一行高，聚焦或有内容时展开
   const currentMinHeight = isFocused || value || expanded ? focusedMinHeight || minHeight : minHeight;
   // 收起态：没聚焦且没内容，此时按原 textarea 的样子只显示一行占位文字。
@@ -326,7 +306,7 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
 
   // @人：由调用方在自己的 UI 位置触发，编辑器只负责把选中的人插进正文
   const selectUser = useCallback(() => {
-    dialogSelectUser({
+    openDialogSelectUser({
       showMoreInvite: false,
       overlayClosable: false,
       SelectUserSettings: {
@@ -339,7 +319,7 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
         },
       },
     });
-  }, [projectId, insertText]);
+  }, [projectId, insertText, openDialogSelectUser]);
 
   useImperativeHandle(
     ref,
@@ -469,21 +449,6 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
   }, [disabled, editorReady, getEditorElement]);
 
   /**
-   * 提交前把编辑器的实时内容同步给调用方：Vditor 的 input 回调有 800ms 防抖，
-   * 刚输入完立即提交时调用方拿到的还是旧内容（表现为最后几个字没发出去）。
-   * 调用方会在 onChange 里 setState 或经 effect 记录内容，flushSync 让这些更新在提交前生效。
-   */
-  const submitLatest = useCallback(() => {
-    if (vditorRef.current) {
-      const latest = collapseBlankLines(vditorRef.current.getValue());
-
-      flushSync(() => onChange(latest));
-    }
-
-    onSubmit();
-  }, [onChange, onSubmit]);
-
-  /**
    * Ctrl / Cmd + Enter 提交，与原 textarea 一致（原先由 MentionsInput 按 submitBtn 触发，
    * 输入换成编辑器后那条链路已经断了）。Mac 上按的是 Cmd，metaKey 一并认。
    */
@@ -500,14 +465,14 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
 
       event.preventDefault();
       event.stopPropagation();
-      submitLatest();
+      onSubmit();
     };
 
     // 与下面的 Backspace 同理：挂到外层容器的捕获阶段，抢在 Vditor 自身的 keydown 之前
     container.addEventListener('keydown', handleSubmitKey, true);
 
     return () => container.removeEventListener('keydown', handleSubmitKey, true);
-  }, [disabled, editorReady, onSubmit, submitLatest]);
+  }, [disabled, editorReady, onSubmit]);
 
   /**
    * @人 / 话题以链接语法承载，在 IR 里是一个节点。默认 Backspace 会先把它展开成
@@ -670,33 +635,10 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
     [onUploadFiles],
   );
 
-  /**
-   * 进出全屏都以存储态交接，由两边编辑器各自做空行互转。
-   * 不能直接交接编辑器源码：编辑态的空行是占位段落，原样交出去会变成看不见的字符行；
-   * 取实时内容而不是受控值，因为受控值滞后于正在输入的内容（input 回调有防抖）
-   */
+  // 取编辑器实时内容打开全屏，避免受控值滞后于正在输入的内容
   const openFullScreen = () => {
-    setFullScreenValue(vditorRef.current ? collapseBlankLines(vditorRef.current.getValue()) : value);
+    setFullScreenValue(vditorRef.current?.getValue?.() ?? editorValue);
     setFullScreenVisible(true);
-  };
-
-  /** 退出全屏：全屏里的内容写回输入框，返回写回后的存储态 */
-  const closeFullScreen = () => {
-    const nextValue = fullScreenEditorRef.current ? fullScreenEditorRef.current.getValue() : fullScreenValue;
-
-    setFullScreenVisible(false);
-
-    if (nextValue !== fullScreenValue) {
-      // MdMarkdown 只在编辑器失焦时用 data 覆盖内容，这里主动写回实例
-      vditorRef.current?.setValue(expandBlankLines(nextValue || ''));
-      onChange(nextValue);
-    }
-  };
-
-  /** 全屏里 Cmd + Enter：先退出全屏把内容写回，调用方提交时读到的才是全屏里的内容 */
-  const submitFromFullScreen = () => {
-    flushSync(closeFullScreen);
-    onSubmit();
   };
 
   const getCommonProps = () => ({
@@ -716,18 +658,17 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
       $fontSize={fontSize}
       $collapsed={collapsed}
       $expandedPaddingTop={expandedPaddingTop}
-      $isFullScreen={isFullScreen}
       ref={wrapRef}
     >
       {mentionsInputHolder}
+      {selectUserHolder}
       <MdMarkdown
         {...getCommonProps()}
         mode="ir"
         uploadHandler={onUploadFiles ? handleUpload : undefined}
         minHeight={minHeight}
         maxHeight={maxHeight}
-        isFullScreen={isFullScreen}
-        hideToolbar={!isFullScreen}
+        hideToolbar
         registerRef={instance => {
           vditorRef.current = instance;
           setEditorReady(true);
@@ -743,7 +684,7 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
         handleChange={handleEditorChange}
       />
 
-      {!disabled && !isFullScreen && (
+      {!disabled && (
         <Tooltip title={_l('全屏编辑')}>
           <button
             type="button"
@@ -759,39 +700,24 @@ const PostMarkdownEditor = forwardRef(function PostMarkdownEditorRender(props, r
       )}
 
       {fullScreenVisible && (
-        <Modal
-          open
-          type="fixed"
-          verticalAlign="bottom"
-          className="openMarkdownDialog"
-          title={_l('编辑内容')}
-          iconButtons={[{ type: 'fullScreen', icon: 'worksheet_narrow', tip: _l('退出'), onClick: closeFullScreen }]}
-          closable={false}
-          fullScreen
-        >
-          <PostMarkdownEditor
-            ref={fullScreenEditorRef}
-            isFullScreen
-            autoFocus
-            value={fullScreenValue}
-            placeholder={placeholder}
-            fontSize={fontSize}
-            projectId={projectId}
-            appId={appId}
-            sourceType={sourceType}
-            showCategory={showCategory}
-            isAtAll={isAtAll}
-            onUploadFiles={onUploadFiles}
-            onChange={noop}
-            onSubmit={onSubmit ? submitFromFullScreen : undefined}
-          />
-        </Modal>
+        <MarkdownDialog
+          {...getCommonProps()}
+          data={fullScreenValue}
+          controlName={_l('编辑内容')}
+          handleClose={nextValue => {
+            setFullScreenVisible(false);
+
+            if (nextValue === fullScreenValue) return;
+
+            // MdMarkdown 只在编辑器失焦时用 data 覆盖内容，这里主动写回实例（全屏编辑器输出的已是编辑态源码）
+            vditorRef.current?.setValue?.(nextValue || '');
+            handleEditorChange(nextValue);
+          }}
+        />
       )}
     </EditorWrap>
   );
 });
-
-PostMarkdownEditor.displayName = 'PostMarkdownEditor';
 
 PostMarkdownEditor.propTypes = {
   value: PropTypes.string,
@@ -810,7 +736,6 @@ PostMarkdownEditor.propTypes = {
   showCategory: PropTypes.bool,
   isAtAll: PropTypes.bool,
   autoFocus: PropTypes.bool,
-  isFullScreen: PropTypes.bool,
   onUploadFiles: PropTypes.func,
   onChange: PropTypes.func.isRequired,
   onFocus: PropTypes.func,

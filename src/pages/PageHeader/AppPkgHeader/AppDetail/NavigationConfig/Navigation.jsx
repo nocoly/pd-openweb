@@ -5,7 +5,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, SvgIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
 import appManagementApi from 'src/api/appManagement';
 import homeAppApi from 'src/api/homeApp';
 import { getTranslateInfo } from 'src/utils/services/app';
@@ -204,7 +204,7 @@ const Group = props => {
   const status = data.status === 2 || data.parentStatus === 2;
 
   const onEditIcon = () => {
-    dialogSelectIcon({
+    otherProps.openDialogSelectIcon({
       projectId: app.projectId,
       name: data.name,
       icon: data.icon,
@@ -351,6 +351,7 @@ const Group = props => {
 };
 
 const Container = props => {
+  const { open: openDialogSelectIcon, holder: dialogSelectIconHolder } = useDialogSelectIcon();
   const { app } = props;
   const [loading, setLoading] = useState(true);
   const [navigationGroup, setNavigationGroup] = useState([]);
@@ -688,20 +689,24 @@ const Container = props => {
         onMoveGroup={handleMoveGroup}
         onAddGroup={handleAddGroup}
         onDeleteGroup={handleDeleteGroup}
+        openDialogSelectIcon={openDialogSelectIcon}
       />
     );
   };
 
   return (
-    <DndProvider key="navigation" context={window} backend={HTML5Backend}>
-      <div>{navigationGroup.map((item, i) => renderGroup(item, i))}</div>
-      <div className="flexRow alignItemsCenter colorPrimary bold mBottom12">
-        <div className="pointer" onClick={() => handleAddGroup()}>
-          <Icon icon="add" />
-          <span>{_l('分组')}</span>
+    <React.Fragment>
+      {dialogSelectIconHolder}
+      <DndProvider key="navigation" context={window} backend={HTML5Backend}>
+        <div>{navigationGroup.map((item, i) => renderGroup(item, i))}</div>
+        <div className="flexRow alignItemsCenter colorPrimary bold mBottom12">
+          <div className="pointer" onClick={() => handleAddGroup()}>
+            <Icon icon="add" />
+            <span>{_l('分组')}</span>
+          </div>
         </div>
-      </div>
-    </DndProvider>
+      </DndProvider>
+    </React.Fragment>
   );
 };
 

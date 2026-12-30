@@ -1,12 +1,22 @@
-import React, { Fragment, useEffect, useState } from 'react';
+import React, { Fragment, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { arrayOf, func, number, shape } from 'prop-types';
 import styled from 'styled-components';
-import { Slider } from 'ming-ui';
-import { Radio as _Radio, Input, Radio, Select, Switch, Tooltip } from 'ming-ui/antd-components';
+import {
+  Radio as _Radio,
+  Flex,
+  Input,
+  InputNumber,
+  Radio,
+  Select,
+  Slider,
+  Switch,
+  Tooltip,
+} from 'ming-ui/antd-components';
 import ControlSelect from 'worksheet/components/ControlSelect';
 import { FILTER } from 'src/utils/domain/control/dynamicValue';
+import { getMaxQrCodeSize, getQrLabelDimensions, MIN_QR_CODE_SIZE_MM } from './codeSize';
 import {
   A4_LAYOUT_LIST,
   BAR_HEIGHT_LIST,
@@ -16,10 +26,6 @@ import {
   BAR_POSITION,
   BAR_POSITION_LIST,
   CODE_FAULT_TOLERANCE_LIST,
-  LANDSCAPE_QR_CODE_SIZE,
-  LANDSCAPE_QR_CODE_SIZE_LIST,
-  PORTRAIT_CODE_SIZE_LIST,
-  PORTRAIT_QR_CODE_SIZE,
   PRINT_TYPE,
   PRINT_TYPE_LIST,
   QR_LABEL_SIZE,
@@ -33,6 +39,12 @@ import {
   SOURCE_URL_TYPE_LIST,
 } from './enum';
 import SelectControlWithInput from './SelectControlWithInput';
+import {
+  getShowControlName,
+  getTextLineHeightMm,
+  MAX_TEXT_LINE_HEIGHT_MM,
+  MIN_TEXT_LINE_HEIGHT_MM,
+} from './textConfig';
 import { getDefaultText } from './util';
 
 const LABEL_MIN_WIDTH = 20;
@@ -155,15 +167,12 @@ function OptionsSlider(props) {
     return null;
   }
 
-  const selectedIndex = _.findIndex(options, { value }) || 0;
+  const selectedIndex = Math.max(_.findIndex(options, { value }), 0);
   return (
     <Fragment>
       <Slider
-        triggerWhenMove
         className="flex"
-        showTip={false}
-        showNumber={false}
-        showInput={false}
+        tooltip={{ open: false }}
         min={0}
         max={options.length - 1}
         step={1}
@@ -191,9 +200,7 @@ function LabeSizeConfig(props) {
     width,
     height,
   });
-  useEffect(() => {
-    setSize({ width, height });
-  }, [width, height]);
+
   function handleWidthChange(e) {
     let newValue = Number(numberFilter(e.target.value) || 0);
 
@@ -309,8 +316,77 @@ function LabeSizeConfig(props) {
   );
 }
 
+const QrCodeSizeCon = styled(Flex)`
+  width: 100%;
+  .qrCodeSizeNumber {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+  }
+`;
+
+function QrCodeSizeInput({ value, max, onChange }) {
+  const [draft, setDraft] = useState(value);
+  const [resetKey, setResetKey] = useState(0);
+  const inputText = useRef(String(value));
+  const inputChanged = useRef(false);
+
+  const commit = () => {
+    // 历史尺寸可能是小数，仅聚焦、失焦时保留原值和原排版。
+    if (!inputChanged.current) return;
+    inputChanged.current = false;
+
+    // InputNumber 会先格式化失焦值，校验应使用用户输入的原文。
+    const next = Number(inputText.current);
+
+    if (!Number.isFinite(next) || next < MIN_QR_CODE_SIZE_MM || next > max) {
+      alert(_l('二维码尺寸需为 %0 至 %1 mm 的数字', MIN_QR_CODE_SIZE_MM, max), 3);
+      setDraft(value);
+      setResetKey(key => key + 1);
+      inputText.current = String(value);
+      return;
+    }
+
+    const size = _.floor(next, 1);
+    setDraft(size);
+    onChange(size);
+  };
+
+  return (
+    <QrCodeSizeCon align="center" gap={8}>
+      <InputNumber
+        key={resetKey}
+        className="qrCodeSizeNumber"
+        aria-label={_l('二维码尺寸')}
+        value={draft}
+        min={MIN_QR_CODE_SIZE_MM}
+        max={max}
+        step={0.1}
+        precision={1}
+        changeOnBlur={false}
+        onChange={setDraft}
+        onInput={text => {
+          inputText.current = text;
+          inputChanged.current = true;
+        }}
+        onStep={next => {
+          inputText.current = String(next);
+          inputChanged.current = true;
+        }}
+        onBlur={commit}
+        onPressEnter={event => event.currentTarget.blur()}
+      />
+      <span>mm</span>
+    </QrCodeSizeCon>
+  );
+}
+
 export default function Sider(props) {
   const { config = {}, maxLineNumber, controls, onUpdate = () => {} } = props;
+  // 行高拖动期间保持字段行数稳定，避免列表重排改变侧栏高度并触发滚动。
+  const isLineHeightDragging = useRef(false);
+  const [maxLineNumberDuringDrag, setMaxLineNumberDuringDrag] = useState();
+  const displayMaxLineNumber = maxLineNumberDuringDrag ?? maxLineNumber;
   const {
     sourceType = 0,
     sourceUrlType = 0,
@@ -325,10 +401,15 @@ export default function Sider(props) {
     labelSize = 0,
     layout = 0,
     codeSize = 0,
+    qrCodeSizeMm,
     fontSize = 1,
     position = 0,
     sourceControlId,
   } = config;
+  const dimensions = printType === PRINT_TYPE.QR ? getQrLabelDimensions(config) : null;
+  const maxQrCodeSizeMm = dimensions ? getMaxQrCodeSize(dimensions.width, dimensions.height) : 0;
+  const hasTextLineHeight = printType === PRINT_TYPE.QR || printType === PRINT_TYPE.BAR;
+  const textLineHeightMm = hasTextLineHeight ? getTextLineHeightMm(config) : 0;
   return (
     <Con>
       <Tip>
@@ -360,6 +441,7 @@ export default function Sider(props) {
               sourceType: value,
               sourceControlId: newSourceControlId,
               controls,
+              showControlName: getShowControlName(showTexts[0], 0, { showControlName }),
             });
             const newShowTexts = [...showTexts];
 
@@ -406,6 +488,7 @@ export default function Sider(props) {
               sourceType,
               sourceControlId: control.controlId,
               controls,
+              showControlName: getShowControlName(showTexts[0], 0, { showControlName }),
             });
             const newShowTexts = [...showTexts];
 
@@ -436,9 +519,20 @@ export default function Sider(props) {
                 return;
               }
 
-              onUpdate({
-                printType: value,
-              });
+              const changes = { printType: value };
+
+              if (value === PRINT_TYPE.QR) {
+                changes.layout = _.includes([QR_LAYOUT.PORTRAIT, QR_LAYOUT.LANDSCAPE], layout)
+                  ? layout
+                  : QR_LAYOUT.PORTRAIT;
+                const positions =
+                  changes.layout === QR_LAYOUT.PORTRAIT
+                    ? [QR_POSITION.TOP, QR_POSITION.BOTTOM]
+                    : [QR_POSITION.LEFT, QR_POSITION.RIGHT];
+                changes.position = _.includes(positions, position) ? position : positions[0];
+              }
+
+              onUpdate(changes);
             }}
           />
         </Fragment>
@@ -459,6 +553,7 @@ export default function Sider(props) {
       {printType === PRINT_TYPE.QR && (
         <Fragment>
           <LabeSizeConfig
+            key={`${labelCustomWidth}-${labelCustomHeight}`}
             type={labelSize}
             width={labelCustomWidth}
             height={labelCustomHeight}
@@ -495,8 +590,6 @@ export default function Sider(props) {
                   onUpdate({
                     layout: e.target.value,
                     position: e.target.value === QR_LAYOUT.PORTRAIT ? QR_POSITION.TOP : QR_POSITION.LEFT,
-                    codeSize:
-                      e.target.value === QR_LAYOUT.PORTRAIT ? PORTRAIT_QR_CODE_SIZE.HUGE : LANDSCAPE_QR_CODE_SIZE.SMALL,
                   })
                 }
                 value={layout}
@@ -507,14 +600,14 @@ export default function Sider(props) {
           <TypeLabel>{_l('二维码设置')}</TypeLabel>
           <React.Fragment>
             <ConfigItem $label={_l('大小')}>
-              <OptionsSlider
-                options={layout === QR_LAYOUT.PORTRAIT ? PORTRAIT_CODE_SIZE_LIST : LANDSCAPE_QR_CODE_SIZE_LIST}
-                value={codeSize}
-                onChange={value => {
-                  onUpdate({ codeSize: value });
-                }}
+              <QrCodeSizeInput
+                key={`${qrCodeSizeMm}-${maxQrCodeSizeMm}`}
+                value={qrCodeSizeMm}
+                max={maxQrCodeSizeMm}
+                onChange={value => onUpdate({ qrCodeSizeMm: value })}
               />
             </ConfigItem>
+            <Tip>{_l('可设置范围：%0～%1 mm', MIN_QR_CODE_SIZE_MM, maxQrCodeSizeMm)}</Tip>
             <ConfigItem $label={_l('位置')}>
               <Radio.Group
                 options={layout === QR_LAYOUT.PORTRAIT ? QR_POSITION_LIST.slice(0, 2) : QR_POSITION_LIST.slice(2)}
@@ -547,6 +640,7 @@ export default function Sider(props) {
         <Fragment>
           <TypeLabel>{_l('标签打印机')}</TypeLabel>
           <LabeSizeConfig
+            key={`${labelCustomWidth}-${labelCustomHeight}`}
             type={labelSize}
             width={labelCustomWidth}
             height={labelCustomHeight}
@@ -630,11 +724,8 @@ export default function Sider(props) {
       <TypeLabel>{_l('显示字段')}</TypeLabel>
       <ConfigItem $label={_l('字号')}>
         <Slider
-          triggerWhenMove
           className="flex"
-          showNumber={false}
-          showTip={false}
-          showInput={false}
+          tooltip={{ open: false }}
           min={0.5}
           max={1.5}
           step={0.1}
@@ -645,44 +736,64 @@ export default function Sider(props) {
         />
         <span className="mLeft10 textSecondary">{fontSize}</span>
       </ConfigItem>
-      <div className="mTop15 flexRow justifyContentCenter">
-        <div>{_l('显示字段名称')}</div>
-        <div className="flex"></div>
-        <Switch
-          size="small"
-          checked={showControlName}
-          onClick={(checked, event) => {
-            event.stopPropagation();
-            return onUpdate({
-              showControlName: !showControlName,
-            });
-          }}
-        />
-      </div>
-      <Tip>{_l('当前尺寸下最大容纳%0行文字，字段内容超过1行后，默认向下换行直到完整显示。', maxLineNumber)}</Tip>
-      <div className="Relative">
-        <Tooltip title={_l('显示为标题')}>
-          <SetAsTitle
-            className={cx('icon-title', { on: firstIsBold })}
-            onClick={() => onUpdate({ firstIsBold: !firstIsBold })}
-          />
-        </Tooltip>
-      </div>
-      {[...new Array(maxLineNumber)].map((o, i) => (
+      {hasTextLineHeight && (
+        <ConfigItem $label={_l('行高')}>
+          <Flex flex={1} align="center" gap={10}>
+            <Slider
+              className="flex"
+              min={MIN_TEXT_LINE_HEIGHT_MM}
+              max={MAX_TEXT_LINE_HEIGHT_MM}
+              step={1}
+              tooltip={{ formatter: value => `${value} mm` }}
+              value={textLineHeightMm}
+              onChange={value => {
+                if (!isLineHeightDragging.current) {
+                  isLineHeightDragging.current = true;
+                  setMaxLineNumberDuringDrag(maxLineNumber);
+                }
+
+                onUpdate({ lineHeightMm: value });
+              }}
+              onChangeComplete={() => {
+                isLineHeightDragging.current = false;
+                setMaxLineNumberDuringDrag(undefined);
+              }}
+            />
+            <span className="textSecondary" style={{ whiteSpace: 'nowrap' }}>
+              {textLineHeightMm} mm
+            </span>
+          </Flex>
+        </ConfigItem>
+      )}
+      <Tip>{_l('当前尺寸下最大容纳%0行文字，字段内容超过1行后，默认向下换行直到完整显示。', displayMaxLineNumber)}</Tip>
+      {displayMaxLineNumber > 0 && (
+        <div className="Relative">
+          <Tooltip title={_l('显示为标题')}>
+            <SetAsTitle
+              className={cx('icon-title', { on: firstIsBold })}
+              onClick={() => onUpdate({ firstIsBold: !firstIsBold })}
+            />
+          </Tooltip>
+        </div>
+      )}
+      {[...new Array(displayMaxLineNumber)].map((o, i) => (
         <SelectControlWithInput
           type={(showTexts[i] || {}).type}
           value={(showTexts[i] || {}).value}
           forceInLine={(showTexts[i] || {}).forceInLine}
           name={(showTexts[i] || {}).name}
+          showControlName={getShowControlName(showTexts[i], i, { showControlName })}
           key={i}
           index={i}
           className="mTop10"
           controls={controls}
-          onChange={({ type, value, forceInLine = false, name = '' } = {}) => {
+          onChange={changes => {
             const newShowTexts = [...showTexts];
-            newShowTexts[i] = { type, value, forceInLine, name };
+            newShowTexts[i] = { ...showTexts[i], ...changes };
             onUpdate({
-              showTexts: [...newShowTexts].map(item => item || { forceInLine: false, name: '', type: 2, value: '' }),
+              showTexts: [...newShowTexts].map(
+                item => item || { forceInLine: false, showControlName, name: '', type: 2, value: '' },
+              ),
             });
           }}
         />

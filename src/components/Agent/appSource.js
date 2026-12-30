@@ -99,3 +99,27 @@ export async function fetchAppCandidates(projectId, keywords = '') {
     return [];
   }
 }
+
+export async function fetchAppsByIds(appIds) {
+  const ids = [...new Set(appIds.filter(Boolean))];
+  const apps = [];
+  let nextIndex = 0;
+  // 使用普通应用读取权限补全历史名称，不调用会准备导出令牌的管理接口。
+  // 每页只查询去重后的关联应用，最多并发四个；单个应用失效不影响其它名称。
+  await Promise.all(
+    Array.from({ length: Math.min(4, ids.length) }, async () => {
+      while (nextIndex < ids.length) {
+        const appId = ids[nextIndex++];
+
+        try {
+          const app = await homeAppAjax.getApp({ appId, getSection: false }, { silent: true });
+
+          if (app && (app.id || app.appId)) apps.push(...normalizeApps([app]));
+        } catch {
+          /* 无权访问或应用已删除时保留历史行，不暴露应用信息。 */
+        }
+      }
+    }),
+  );
+  return apps;
+}

@@ -38,6 +38,7 @@ export const updateRulesDataByRule = (
     handleChange,
     checkRuleValidator = () => {},
     disabledRuleSet = false,
+    useInitializedChildTableRows = false,
   } = props;
   let formatData = data.map(item => {
     return {
@@ -144,7 +145,9 @@ export const updateRulesDataByRule = (
           filterControlIds = [],
           availableControlIds = [],
           isAvailable,
-        } = checkValueAvailable(rule, formatData, recordId, from);
+        } = checkValueAvailable(rule, formatData, recordId, from, {
+          useInitializedChildTableRows: rule.type === 1 && useInitializedChildTableRows,
+        });
 
         rule.ruleItems.forEach(({ type, message, controls = [] }) => {
           if (rule.type === 3 && isAvailable) {

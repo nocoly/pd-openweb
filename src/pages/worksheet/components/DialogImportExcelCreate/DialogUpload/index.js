@@ -1,11 +1,13 @@
 import React, { Component } from 'react';
-import { Modal } from 'ming-ui/antd-components';
+import { LoadDiv } from 'ming-ui';
+import { Flex, Modal } from 'ming-ui/antd-components';
 import UploadFile from './UploadFile';
 import './index.less';
 
 const UPLOAD_MODAL_STYLES = {
   container: { height: 426 },
 };
+const PREVIEW_STYLE = { height: 340 };
 
 export default class DialogUpload extends Component {
   constructor(props) {
@@ -16,7 +18,7 @@ export default class DialogUpload extends Component {
     this.props.fileUploaded(file);
   };
   render() {
-    const { visible } = this.props;
+    const { visible, initialFile } = this.props;
     return (
       <Modal
         width={544}
@@ -25,7 +27,15 @@ export default class DialogUpload extends Component {
         open={visible}
         onCancel={() => this.props.onCancel()}
       >
-        <UploadFile onCancel={this.props.onCancel} fileUploaded={this.fileUploaded} />
+        {initialFile ? (
+          <Flex vertical align="center" justify="center" gap={16} style={PREVIEW_STYLE}>
+            <LoadDiv />
+            <span>{initialFile.name}</span>
+            <span className="textSecondary">{_l('正在解析文件')}</span>
+          </Flex>
+        ) : (
+          <UploadFile onCancel={this.props.onCancel} fileUploaded={this.fileUploaded} />
+        )}
       </Modal>
     );
   }

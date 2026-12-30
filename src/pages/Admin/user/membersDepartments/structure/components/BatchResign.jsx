@@ -3,7 +3,10 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { UserHead } from 'ming-ui';
 import { Button, Checkbox, Dropdown, Input, Modal, Notification } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import userAjax from 'src/api/user';
+import AdminConfirmScope from 'src/pages/Admin/components/AdminConfirmScope';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 
 const ACCOUNT_IDS_TEXTAREA_AUTO_SIZE = { minRows: 15, maxRows: 15 };
 
@@ -35,7 +38,7 @@ const FailedAccountIdItem = styled.div`
   color: var(--color-text-primary);
 `;
 
-export default class BatchResign extends Component {
+class BatchResign extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -81,7 +84,7 @@ export default class BatchResign extends Component {
       return;
     }
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('批量离职'),
       okButtonProps: {
         danger: true,
@@ -218,10 +221,10 @@ export default class BatchResign extends Component {
       });
   };
 
-  viewFailedAccountIds = () => {
+  viewFailedAccountIds = openConfirm => {
     const { failedAccountIds } = this.state;
 
-    Modal.confirm({
+    openConfirm({
       title: _l('%0个ID解析失败', failedAccountIds.length),
       width: 520,
       footer: null,
@@ -297,9 +300,16 @@ export default class BatchResign extends Component {
               {!_.isEmpty(failedAccountIds) ? (
                 <span>
                   {_l('%0个ID解析失败', failedAccountIds.length)}
-                  <span className="colorPrimary hoverColorPrimary mLeft6 Hand" onClick={this.viewFailedAccountIds}>
-                    {_l('查看')}
-                  </span>
+                  <AdminConfirmScope>
+                    {openConfirm => (
+                      <span
+                        className="colorPrimary hoverColorPrimary mLeft6 Hand"
+                        onClick={() => this.viewFailedAccountIds(openConfirm)}
+                      >
+                        {_l('查看')}
+                      </span>
+                    )}
+                  </AdminConfirmScope>
                 </span>
               ) : null}
             </div>
@@ -373,3 +383,5 @@ export default class BatchResign extends Component {
     );
   }
 }
+
+export default withOpeners(BatchResign, { openConfirm: useAdminConfirm });

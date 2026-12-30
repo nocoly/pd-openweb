@@ -199,12 +199,18 @@ class ChatPanel extends Component {
     const { toolbarConfig } = this.props;
     const rightToolbarWidth = 56;
 
+    if (toolbarConfig.backendJobsVisible) {
+      const drawerWidth = Number(localStorage.getItem(`backendJobsDrawerWidth`) || 0) || 520;
+      return drawerWidth + rightToolbarWidth;
+    }
+
     if (toolbarConfig.sessionListVisible) {
       const drawerWidth = Number(localStorage.getItem(`sessionListDrawerWidth`) || 0) || 250;
       return drawerWidth + rightToolbarWidth;
     }
 
-    if (toolbarConfig.mingoVisible) {
+    // 窗口模式不占右侧位置
+    if (toolbarConfig.mingoVisible && !toolbarConfig.mingoWindowed) {
       const drawerWidth = Number(localStorage.getItem(`mingoDrawerWidth`) || 0) || 400;
       return drawerWidth + rightToolbarWidth;
     }

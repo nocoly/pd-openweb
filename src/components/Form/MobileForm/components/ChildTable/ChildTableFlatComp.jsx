@@ -12,6 +12,7 @@ import { getTitleTextFromControls } from 'src/utils/domain/control/display';
 import { controlState } from 'src/utils/domain/control/state';
 import { getRecordCardStyle } from 'src/utils/domain/control/style';
 import { isRelateRecordTableControl } from 'src/utils/domain/control/type';
+import { getCoverUrl } from 'src/utils/domain/worksheet/view';
 import MobileCardCellControls from '../MobileCardCellControls/MobileCardCellControls';
 import SummaryCom from '../MobileCardCellControls/SummaryCom';
 
@@ -63,6 +64,29 @@ const FlattenContent = styled.div`
     position: relative;
     padding-right: 56px !important;
   }
+  .flatCardItem .rowHeader.hasCover {
+    position: relative;
+    min-height: 80px;
+    padding-right: 96px !important;
+
+    &.batchSelecting {
+      padding-right: 146px !important;
+
+      .cardCover {
+        right: 50px;
+        border-radius: 0;
+      }
+    }
+  }
+  .cardCover {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 80px;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0 8px 8px 0;
+  }
   .batchSelectArea {
     position: absolute;
     top: 0;
@@ -104,6 +128,8 @@ const FlattenContent = styled.div`
       height: 26px;
       font-size: 26px;
       color: var(--color-text-tertiary);
+      background: var(--color-background-primary);
+      border-radius: 50%;
     }
     .edit {
       color: var(--color-primary);
@@ -242,6 +268,7 @@ export default function ChildTableFlatComp(props) {
     filterControlsByPermission = true,
     widgetStyle,
     control,
+    coverControl,
     inheritCardStyle = false,
     isBatchOperate = false,
     selectedRowIds = [],
@@ -256,7 +283,7 @@ export default function ChildTableFlatComp(props) {
   const recordCardStyle = inheritCardStyle ? getRecordCardStyle(control) : {};
   const [maxShowLength, setMaxShowLength] = useState(defaultMaxLength);
   const [expandRowIndex, setExpandRowIndex] = useState();
-  const [random, setRandom] = useState(Date.now());
+  const [formVersion, setFormVersion] = useState(0);
   const timerRef = useRef(null);
   const customWidgetRefs = useRef([]);
   const rowRefs = useRef([]);
@@ -324,12 +351,24 @@ export default function ChildTableFlatComp(props) {
     )
     .map(formatMobileCardControl); // 配置可显示字段
   const expandedFields = isEdit ? showFields : showFields.filter(c => c.controlId !== showtitleid);
+  // 行内表单通过 flag 同步外部字段状态；值变化仍交给表单自身处理，避免输入时反复初始化。
+  const fieldStateFlag = isEdit
+    ? JSON.stringify(
+        controls.map(c => [
+          c.controlId,
+          c.fieldPermission,
+          c.controlPermissions,
+          c.required,
+          c.hidden || !_.some(expandedFields, { controlId: c.controlId }),
+        ]),
+      )
+    : '';
   const hasExpandedFields = expandedFields.length > 0;
   const canOpenRecordDirectly = control.type === 34 || openRecordOnClick;
 
   // 平铺展开收起
   const handleExpandFlat = (isExpand, index, rowid) => {
-    setRandom(Date.now());
+    setFormVersion(version => version + 1);
     setExpandRowIndex(!isExpand ? index : undefined);
     // 呈现&编辑均可同时展开多条
     setExpandIds(isExpand ? expandIds.filter(id => id !== rowid) : [...expandIds, rowid]);
@@ -369,7 +408,7 @@ export default function ChildTableFlatComp(props) {
   }, [expandRowIndex, isEdit, expandIds]);
 
   useEffect(() => {
-    setRandom(Date.now());
+    setFormVersion(version => version + 1);
     setExpandIds([]);
   }, [isEdit]);
 
@@ -412,6 +451,7 @@ export default function ChildTableFlatComp(props) {
         const isExpand = hasExpandedFields && (alwaysExpand || expandIds.includes(rowid));
         const selected = selectedRowIds.includes(rowid);
         const ignoreLock = /^(temp|default|empty)/.test(rowid);
+        const cover = !isExpand && !isEdit && coverControl && getCoverUrl(coverControl.controlId, item, [coverControl]);
         const title =
           getTitleTextFromControls(
             controls.map(v => (v.controlId === showtitleid ? { ...v, attribute: 1 } : { ...v, attribute: 0 })),
@@ -448,6 +488,7 @@ export default function ChildTableFlatComp(props) {
                 bgSecondary: isEdit && !disabled,
                 alwaysExpand: alwaysExpand && hasExpandedFields,
                 batchSelecting: isBatchOperate,
+                hasCover: !!cover,
               })}
               onClick={event => {
                 event.stopPropagation();
@@ -520,6 +561,7 @@ export default function ChildTableFlatComp(props) {
                   checked={selected}
                 />
               )}
+              {cover && <img className="cardCover" src={cover} alt="" />}
             </div>
             {isExpand &&
               (!isEdit ? (
@@ -551,6 +593,8 @@ export default function ChildTableFlatComp(props) {
                     projectId={projectId}
                     appId={appId}
                     from={from}
+                    // 草稿中关联的已保存记录，其附件仍按正式记录预览。
+                    attachmentPreviewFrom={control.type === 29 && from === 21 && rowid && !ignoreLock ? 3 : undefined}
                     masterData={masterData}
                     rowFormData={() => control.relationControls.map(c => ({ ...c, value: item[c.controlId] }))}
                   />
@@ -565,8 +609,9 @@ export default function ChildTableFlatComp(props) {
                   <CustomFields
                     mobileApprovalRecordInfo={mobileApprovalRecordInfo}
                     className="mobileChildTableFlatForm"
+                    renderAsRecordInfo={control.type === 34 && control.renderAsRecordInfo}
                     from={/^temp/.test(rowid) ? 2 : from}
-                    flag={random}
+                    flag={`${props.flag}-${formVersion}-${fieldStateFlag}`}
                     disabledFunctions={isEdit ? ['controlRefresh'] : []}
                     ignoreLock={ignoreLock}
                     isDraft={isDraft}
@@ -583,8 +628,8 @@ export default function ChildTableFlatComp(props) {
                       isSubList: true,
                     }))}
                     widgetStyle={{ ...widgetStyle, titlelayout_app: '1' }}
-                    disabled={!(isEdit && isExpand) || (!/^temp/.test(rowid) && !allowedit)}
-                    disabledChildTableCheck={!(isEdit && isExpand) || (!/^temp/.test(rowid) && !allowedit)}
+                    disabled={disabled || !(isEdit && isExpand) || (!/^temp/.test(rowid) && !allowedit)}
+                    disabledChildTableCheck={disabled || !(isEdit && isExpand) || (!/^temp/.test(rowid) && !allowedit)}
                     appId={appId}
                     worksheetId={worksheetId}
                     sheetSwitchPermit={sheetSwitchPermit}
@@ -617,6 +662,7 @@ export default function ChildTableFlatComp(props) {
 }
 
 ChildTableFlatComp.propTypes = {
+  coverControl: PropTypes.shape({ controlId: PropTypes.string }),
   control: PropTypes.shape({}),
   controls: PropTypes.arrayOf(PropTypes.shape({})),
   rows: PropTypes.arrayOf(PropTypes.shape({})),

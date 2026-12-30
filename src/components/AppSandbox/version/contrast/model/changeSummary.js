@@ -10,12 +10,20 @@ export const CHANGE_GROUP_CONFIG = [
   { key: 'chatBots', getLabel: () => _l('对话机器人') },
 ];
 
-/** 过滤没有差异的分组，避免渲染空的折叠面板。 */
+const CHANGE_ACTION_PRIORITY = {
+  [CHANGE_STATUS.ADDED]: 0,
+  [CHANGE_STATUS.DELETED]: 1,
+  [CHANGE_STATUS.UPDATED]: 2,
+};
+
+/** 过滤空分组，并在各模块内按新增、删除、更新稳定排序，不修改原始差异集合。 */
 export const getVersionChangeGroups = ({ changes = {} } = {}) =>
   CHANGE_GROUP_CONFIG.map(group => ({
     key: group.key,
     title: group.getLabel(),
-    changes: changes[group.key] || [],
+    changes: [...(changes[group.key] || [])].sort(
+      (left, right) => (CHANGE_ACTION_PRIORITY[left.action] ?? 3) - (CHANGE_ACTION_PRIORITY[right.action] ?? 3),
+    ),
   })).filter(group => group.changes.length);
 
 const RELEASE_ACTION_ORDER = [CHANGE_STATUS.ADDED, CHANGE_STATUS.UPDATED, CHANGE_STATUS.DELETED];

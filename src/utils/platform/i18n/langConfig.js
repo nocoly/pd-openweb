@@ -47,9 +47,31 @@ const config = [
     path: '/staticfiles/lang/ms/mdTranslation.js',
     code: 5,
   },
+  {
+    key: 'es',
+    value: 'Español',
+    languageTeam: 'Spanish',
+    language: 'es',
+    path: '/staticfiles/lang/es/mdTranslation.js',
+    code: 6,
+  },
+  {
+    key: 'ko',
+    value: '한국어',
+    languageTeam: 'Korean',
+    language: 'ko',
+    path: '/staticfiles/lang/ko/mdTranslation.js',
+    code: 7,
+  },
 ];
 
 export default config;
+
+// 官网区分香港和台湾繁体，系统共用繁体语言包。未知语言等待系统默认语言。
+export function matchCookieLang(lang) {
+  if (lang === 'zh-HK' || lang === 'zh-TW') return 'zh-Hant';
+  return config.some(item => item.key === lang) ? lang : null;
+}
 
 const APP_LANG_TO_SYSTEM_LANG = {
   zh_hans: 'zh-Hans',

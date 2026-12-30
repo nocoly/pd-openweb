@@ -4,6 +4,7 @@ import moment from 'moment';
 import { LoadDiv } from 'ming-ui';
 import { Select } from 'ming-ui/antd-components';
 import flowMonitor from 'src/pages/workflow/api/processVersion.js';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { formatter } from './enum';
 
 export default class HistoryChart extends PureComponent {
@@ -226,6 +227,7 @@ export default class HistoryChart extends PureComponent {
         },
       },
       slider: {
+        formatter: value => formatProjectDate(value, this.props.projectId, { timeFormat: 'HH:mm' }),
         height: 16,
         start: 23 / 24,
         end: 1,

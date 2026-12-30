@@ -50,6 +50,14 @@ export const canSetWidgetStyle = (item = {}) => {
   );
 };
 
+/** 判断控件是否支持字段标题样式配置。 */
+export const canSetWidgetTitleStyle = (item = {}) => !_.includes([22, 30], item.type);
+
+/** 判断关联类控件当前展示形态是否支持卡片样式配置。 */
+export const canSetWidgetCardStyle = (item = {}) =>
+  _.includes([29, 51], item.type) &&
+  (item.enumDefault !== 2 || !_.includes(['5', '6'], get(item, 'advancedSetting.showtype')));
+
 /**
  * 判断控件是否可启用字段值不允许重复的约束。
  */

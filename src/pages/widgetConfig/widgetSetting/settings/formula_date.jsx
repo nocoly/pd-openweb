@@ -6,7 +6,7 @@ import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain
 import { getFormulaControls } from 'src/utils/domain/control/controlSelection';
 import { getControlByControlId } from 'src/utils/domain/control/filters';
 import { parseDataSource } from 'src/utils/domain/control/metadata';
-import { CALC_TYPE, OUTPUT_FORMULA_DATE } from 'src/utils/domain/control/setting';
+import { CALC_TYPE, OUTPUT_FORMULA_DATE, UNIT_TYPE } from 'src/utils/domain/control/setting';
 import { ControlTag, SettingItem } from '../../styled';
 import DynamicSelectDateControl from '../components/DynamicSelectDateControl';
 import InputSuffix from '../components/formula/InputSuffix';
@@ -210,7 +210,8 @@ export default function FormulaDate(props) {
                 enumDefault: value,
                 dataSource: '',
                 sourceControlId: '',
-                ...(value === '2' ? { unit: !_.includes(['1', '3', '8', '9'], unit) ? '3' : unit, dot: 0 } : {}),
+                ...(value === 1 ? { unit: UNIT_TYPE.some(item => item.value === unit) ? unit : '3' } : {}),
+                ...(value === 2 ? { unit: !_.includes(['1', '3', '8', '9'], unit) ? '3' : unit, dot: 0 } : {}),
               });
             }}
           />

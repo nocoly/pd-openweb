@@ -89,7 +89,9 @@ function Location(props, ref) {
   );
 }
 
-Location.propTypes = {
+const ForwardedLocation = forwardRef(Location);
+
+ForwardedLocation.propTypes = {
   editable: PropTypes.bool,
   isediting: PropTypes.bool,
   className: PropTypes.string,
@@ -101,4 +103,4 @@ Location.propTypes = {
   onValidate: PropTypes.func,
 };
 
-export default forwardRef(Location);
+export default ForwardedLocation;

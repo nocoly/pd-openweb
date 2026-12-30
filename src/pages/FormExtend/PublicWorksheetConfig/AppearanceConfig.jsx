@@ -8,7 +8,7 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon, QiniuUpload, ScrollView } from 'ming-ui';
 import { Drawer, Radio, Switch, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectColor } from 'ming-ui/functions';
+import { useDialogSelectColor } from 'ming-ui/functions/dialogSelectColor';
 import { Absolute, CustomButton, H1, H3, Hr } from 'worksheet/components/Basics';
 import { getThemeColors } from 'src/utils/services/project';
 import { coverurls, LAYOUT_OPTIONS } from '../enum';
@@ -189,7 +189,8 @@ class AppearanceConfig extends React.Component {
     const index = _.findIndex(configs, l => l.key === pageConfigKey);
     configs[index < 0 ? configs.length : index] = { ...configs[index < 0 ? 0 : index], ...value, key: pageConfigKey };
 
-    saveExtendDatas({ pageConfigs: JSON.stringify(configs) });
+    // 保留完整配置供原有回调使用，同时提供实际变更用于串行保存。
+    saveExtendDatas({ pageConfigs: JSON.stringify(configs) }, { key: pageConfigKey, value });
   };
 
   handleUploaded = (up, file) => {
@@ -212,11 +213,11 @@ class AppearanceConfig extends React.Component {
               icon="task-add-member-circle"
               className="textDisabled Font30 pointer"
               onClick={() => {
-                dialogSelectColor({
+                this.props.openDialogSelectColor({
                   onSave: color => {
                     const colors = [color].concat(customColors).slice(0, 5);
                     this.setState({ customColors: colors });
-                    localStorage.setItem('customColors', colors);
+                    safeLocalStorageSetItem('customColors', colors);
                     this.handleChangePageConfig({ themeBgColor: color });
                   },
                 });
@@ -254,7 +255,11 @@ class AppearanceConfig extends React.Component {
             const checked = config.layout === l.value;
 
             return (
-              <div className="flex Hand" onClick={() => !checked && this.handleChangePageConfig({ layout: l.value })}>
+              <div
+                key={l.value}
+                className="flex Hand"
+                onClick={() => !checked && this.handleChangePageConfig({ layout: l.value })}
+              >
                 <div>
                   <img className="explainImg" src={checked ? l.bgActive : l.bg} />
                 </div>
@@ -355,6 +360,7 @@ class AppearanceConfig extends React.Component {
 
     return (
       <Drawer open={open} size={640} onClose={onClose} styles={{ body: { padding: 0 }, header: { display: 'none' } }}>
+        {this.props.modalContextHolder}
         <ScrollView>
           <Con>
             <Absolute $right="24">
@@ -421,4 +427,16 @@ const mapStateToProps = state => ({ ..._.pick(state.publicWorksheet, ['worksheet
 
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
 
-export default connect(mapStateToProps, mapDispatchToProps)(AppearanceConfig);
+const ConnectedAppearanceConfig = connect(mapStateToProps, mapDispatchToProps)(AppearanceConfig);
+
+export default function AppearanceConfigWithModal(props) {
+  const { open: openDialogSelectColor, holder: dialogSelectColorHolder } = useDialogSelectColor();
+
+  return (
+    <ConnectedAppearanceConfig
+      {...props}
+      openDialogSelectColor={openDialogSelectColor}
+      modalContextHolder={dialogSelectColorHolder}
+    />
+  );
+}

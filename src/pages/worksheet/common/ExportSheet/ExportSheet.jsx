@@ -16,6 +16,19 @@ const EXPORT_SHEET_MODAL_STYLES = {
   body: { display: 'flex', flexBasis: 800 },
   container: { padding: 0 },
 };
+
+function SaveExportConfigButton({ onConfirm }) {
+  const [modal, contextHolder] = Modal.useModal();
+  return (
+    <>
+      <span className="colorPrimary hoverColorPrimaryDark pointer" onClick={() => onConfirm(modal.confirm)}>
+        {_l('保存导出字段和配置')}
+      </span>
+      {contextHolder}
+    </>
+  );
+}
+
 export default class ExportSheet extends Component {
   static propTypes = {
     allCount: PropTypes.number,
@@ -356,7 +369,7 @@ export default class ExportSheet extends Component {
   /**
    * 保存配置
    */
-  saveConfig = () => {
+  saveConfig = openConfirm => {
     const { columnsSelected } = this.state;
     const exportControlsId = [];
 
@@ -370,7 +383,7 @@ export default class ExportSheet extends Component {
       return;
     }
 
-    Modal.confirm({
+    openConfirm({
       title: _l('保存导出配置'),
       content: (
         <div className="Font14">
@@ -757,7 +770,7 @@ export default class ExportSheet extends Component {
 
                   {exportRelationalSheet &&
                     exportMoreRecord.map(column => (
-                      <div className="flexRow">
+                      <div key={column.controlId} className="flexRow">
                         <div className="flex mLeft25">
                           <div className="mBottom10" key={column.controlId}>
                             <Checkbox
@@ -776,11 +789,7 @@ export default class ExportSheet extends Component {
             </ScrollView>
 
             <div className="flexRow alignItemsCenter mRight24">
-              {isCharge && (
-                <span className="colorPrimary hoverColorPrimaryDark pointer" onClick={this.saveConfig}>
-                  {_l('保存导出字段和配置')}
-                </span>
-              )}
+              {isCharge && <SaveExportConfigButton onConfirm={this.saveConfig} />}
               <div className="flex" />
               <Button type="primary" loading={loading} onClick={this.exportExcel}>
                 {_l('导出')}

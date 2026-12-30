@@ -4,8 +4,9 @@ import cx from 'classnames';
 import { LoadDiv } from 'ming-ui';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
 import projectSettingController from 'src/api/projectSetting';
-import { fetchRootSubordinates, initRoot, updateCollapse } from './actions';
+import { fetchRootSubordinates, initRoot, setBatchMode, updateCollapse } from './actions';
 import { setStructureForAll, setStructureSelfEdit } from './common';
+import BatchActions from './components/BatchActions';
 import Node from './components/node';
 import NodeDialog from './components/NodeDialog';
 import SearchInput from './components/searchBox';
@@ -24,6 +25,7 @@ class Root extends Component {
 
   componentDidMount() {
     const { dispatch } = this.props;
+    dispatch(setBatchMode(false));
     dispatch(initRoot());
     dispatch(fetchRootSubordinates('')).finally(() => {
       if (!this.isUnmounted) {
@@ -71,6 +73,7 @@ class Root extends Component {
   };
 
   render() {
+    const { batchMode, selectedIds, dispatch, treeVersion, movingIds } = this.props;
     const { auth, authForAll, allowStructureSelfEdit, searchUser, nodeDialogVisible, rootLoading } = this.state;
 
     return (
@@ -122,9 +125,21 @@ class Root extends Component {
         )}
         <div className={cx('AppAdminReportRelation mainContent rootBoard box-sizing', { rootBoardBox: auth })}>
           <div className="card pAll20 box-sizing mLeft16 mRight16 h100">
-            {auth && <SearchInput onChange={user => this.setState({ searchUser: user, nodeDialogVisible: true })} />}
+            {auth && (
+              <div className="reportRelationActions">
+                <BatchActions
+                  batchMode={batchMode}
+                  selectedIds={selectedIds}
+                  dispatch={dispatch}
+                  movingIds={movingIds}
+                  disabled={rootLoading}
+                />
+                <SearchInput onChange={user => this.setState({ searchUser: user, nodeDialogVisible: true })} />
+              </div>
+            )}
             {nodeDialogVisible && (
               <NodeDialog
+                key={treeVersion}
                 auth={auth}
                 id={searchUser.accountId}
                 user={searchUser}
@@ -148,7 +163,12 @@ class Root extends Component {
               {rootLoading ? (
                 <LoadDiv className="reportRelationRootLoading" />
               ) : (
-                <Node auth={auth} projectId={this.props.projectId} />
+                <Node
+                  auth={auth}
+                  projectId={this.props.projectId}
+                  batchMode={auth && batchMode}
+                  selectedIds={auth ? selectedIds : undefined}
+                />
               )}
             </div>
           </div>
@@ -158,4 +178,9 @@ class Root extends Component {
   }
 }
 
-export default connect()(Root);
+export default connect(({ batchMode, selectedIds, treeVersion, movingIds }) => ({
+  batchMode,
+  selectedIds,
+  treeVersion,
+  movingIds,
+}))(Root);

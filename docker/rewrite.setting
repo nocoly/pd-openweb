@@ -14,7 +14,6 @@ rewrite (?i)^/alimerchantguide /staticfiles/html/alimerchantguide.html break;
 
 # 主站 独立入口
 rewrite (?i)^/apps/kcshare/ /kcshare.html break;
-rewrite (?i)^/apps/kcsharelocal /kcshare.html break;
 rewrite (?i)^/apps/kcsharefolder/ /kcsharefolder.html break;
 rewrite (?i)^/recordfileupload /recordfileupload.html break;
 rewrite (?i)^/recordfile /kcshare.html break;
@@ -70,9 +69,6 @@ rewrite (?i)^/resetPassword /login.html break;
 # 注销账户
 rewrite (?i)^/cancellation /cancellation.html break;
 
-# 个人账户邮箱验证
-rewrite (?i)^/emailvalidate /emailvalidate.html break;
-
 # auth
 rewrite (?i)^/tpAuthPortal /account-login-tpAuthPortal.html break;
 rewrite (?i)^/tpAuthApp /account-login-tpAuthApp.html break;
@@ -91,6 +87,9 @@ rewrite (?i)^/microsoftAuth /microsoftAuth.html break;
 
 # 主站
 rewrite (?i)^/custom /index.html break;
+rewrite (?i)^/hap-components/?$ /index.html break;
+rewrite (?i)^/oauthConfig/ /index.html break;
+rewrite (?i)^/connect-ai/ /index.html break;
 rewrite (?i)^/app /index.html break;
 rewrite (?i)^/feed /index.html break;
 rewrite (?i)^/admin /index.html break;
@@ -118,6 +117,7 @@ rewrite (?i)^/integrationConnect /index.html break;
 rewrite (?i)^/integrationApi /index.html break;
 rewrite (?i)^/favorite /index.html break;
 rewrite (?i)^/dashboard /index.html break;
+rewrite (?i)^/compute(/|[?]|$) /index.html break;
 rewrite (?i)^/aggregation /index.html break;
 rewrite (?i)^/dataMirrorPreview /index.html break;
 rewrite (?i)^/certification /index.html break;

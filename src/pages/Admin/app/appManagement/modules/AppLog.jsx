@@ -7,6 +7,8 @@ import { Dropdown, Input, Popover, Tooltip } from 'ming-ui/antd-components';
 import ajaxRequest from 'src/api/appManagement';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
 import DatePickerFilter from 'src/pages/Admin/common/datePickerFilter';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Config from '../../../config';
 import './index.less';
 
@@ -100,8 +102,11 @@ export default class AppLog extends React.Component {
       handleType,
     });
     this.postList.then(res => {
+      const nextList = Array.isArray(res[activeTab])
+        ? res[activeTab].map(item => ({ ...item, renderKey: _.uniqueId('app-log-') }))
+        : res[activeTab];
       this.setState({
-        list: pageIndex === 1 ? res[activeTab] : list.concat(res[activeTab]),
+        list: pageIndex === 1 ? nextList : list.concat(nextList),
         isMore: res[activeTab] && res[activeTab].length === 30,
         pageIndex: pageIndex + 1,
         loading: false,
@@ -153,6 +158,7 @@ export default class AppLog extends React.Component {
           <div className="optionItem">
             {isLog && (
               <DatePickerFilter
+                dateFormat={getCurrentProject(Config.projectId).dateFormat}
                 tooltipProps={{ placement: 'top', title: _l('按日期筛选') }}
                 updateData={data => {
                   this.updateState({
@@ -166,7 +172,7 @@ export default class AppLog extends React.Component {
             )}
             {start && isLog ? (
               <div className="dateRange">
-                {_l('%0 ~ %1', start, end)}
+                {_l('%0 ~ %1', formatProjectDate(start, Config.projectId), formatProjectDate(end, Config.projectId))}
                 <span className="icon-close" onClick={() => this.updateState({ start: '', end: '' })}></span>
               </div>
             ) : null}
@@ -242,7 +248,7 @@ export default class AppLog extends React.Component {
             rUserList: [item.operator],
           });
           return (
-            <div className="appLogListItem">
+            <div key={item.renderKey} className="appLogListItem">
               <div className="appLogListItemTop textTertiary">
                 <span className="flexCenter">
                   <span className={cx('Font15 mRight10 mBottom2', optionTypeIcon[item.handleType])}></span>
@@ -255,7 +261,11 @@ export default class AppLog extends React.Component {
                     </span>
                   )}
                 </span>
-                <span>{item.createTime}</span>
+                <span>
+                  {getCurrentProject(Config.projectId).dateFormat
+                    ? formatProjectDate(item.createTime, Config.projectId, 'HH:mm:ss')
+                    : item.createTime}
+                </span>
               </div>
               <div className="appLogListItemBottom mTop5">
                 {isAppItem && <span className="textTertiary mRight8">{_l('所属应用')}</span>}

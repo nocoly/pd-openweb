@@ -6,7 +6,7 @@ import homeApp from 'src/api/homeApp';
 import worksheet from 'src/api/worksheet';
 import SelectOtherWorksheetDialog from 'src/pages/worksheet/components/SelectWorksheet/SelectOtherWorksheetDialog';
 import { PUSH_TYPE } from '../../enum';
-import { CustomTextarea, SelectNodeObject, SpecificFieldsValue } from '../components';
+import { AppSelectTitle, CustomTextarea, SelectNodeObject, SpecificFieldsValue } from '../components';
 
 const SELECT_FIELD_NAMES = { label: 'text', value: 'value' };
 
@@ -93,9 +93,10 @@ export default class OpenActionContent extends Component {
               ? () => <span className="textPlaceholder">{_l('请选择')}</span>
               : data.appId && _.isEmpty(worksheetInfo)
                 ? () => (
-                    <span className="errorColor">
-                      {isCustomPage ? _l('自定义页面无效或已删除') : _l('工作表无效或已删除')}
-                    </span>
+                    <AppSelectTitle
+                      data={data}
+                      invalidText={isCustomPage ? _l('自定义页面无效或已删除') : _l('工作表无效或已删除')}
+                    />
                   )
                 : () => (
                     <Fragment>

@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const dw = {
+var dw = {
   /**
    * 获取数据表字段信息
    *

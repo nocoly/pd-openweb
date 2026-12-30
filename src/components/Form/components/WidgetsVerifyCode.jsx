@@ -3,10 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Button } from 'ming-ui/antd-components';
 import { telIsValidNumber } from 'ming-ui/components/PhoneNumberInput/util';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import publicWorksheetAjax from 'src/api/publicWorksheet';
 
-export default class WidgetsVerifyCode extends Component {
+class WidgetsVerifyCode extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -91,7 +92,7 @@ export default class WidgetsVerifyCode extends Component {
     };
 
     const captchaFuc = () => {
-      new captcha(cb, onCancel);
+      this.props.openCaptcha({ callback: cb, onCancel });
     };
 
     // 前3次关闭图像验证
@@ -149,3 +150,5 @@ export default class WidgetsVerifyCode extends Component {
     );
   }
 }
+
+export default withOpeners(WidgetsVerifyCode, { openCaptcha: useCaptcha });

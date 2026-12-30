@@ -4,6 +4,7 @@ import cx from 'classnames';
 import styled from 'styled-components';
 import { ColorPicker } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const noop = () => {};
 
@@ -66,47 +67,61 @@ export const SelectColor = props => {
   );
 };
 
-export function dialogSelectColor(options = {}) {
-  let modal;
-  let color = options.color || '#000000';
-  const handlePopState = () => modal.destroy();
+const getDialogSelectColorProps = props => ({
+  ...props,
+  onSelectCancel: props.onCancel,
+  closeFnName: 'onDestroy',
+});
+
+export function DialogSelectColorModal(props) {
+  const { onClose, onDestroy, onSave = noop, onSelectCancel = noop } = props;
+  const [color, setColor] = useState(props.color || '#000000');
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  React.useEffect(() => {
+    const handlePopState = () => onDestroy?.();
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
 
   const handleCancel = () => {
-    if (typeof options.onCancel === 'function') {
-      options.onCancel();
+    onSelectCancel();
+    onClose();
+  };
+
+  const handleSave = async () => {
+    setConfirmLoading(true);
+
+    try {
+      await onSave(color);
+      onSelectCancel();
+      onClose();
+    } catch {
+      setConfirmLoading(false);
     }
   };
 
-  const handleSave = () => {
-    const result = typeof options.onSave === 'function' ? options.onSave(color) : undefined;
-
-    handleCancel();
-    return result;
-  };
-
-  const handleColorChange = value => {
-    color = value;
-  };
-
-  modal = Modal.info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    cancelText: _l('取消'),
-    className: 'addColorDialog',
-    content: <SelectColor {...options} onColorChange={handleColorChange} />,
-    mask: { closable: options.overlayClosable !== false },
-    okCancel: true,
-    okText: _l('保存'),
-    onCancel: handleCancel,
-    onOk: handleSave,
-    title: _l('自定义主题色'),
-    width: 520,
-    zIndex: options.zIndex,
-  });
-
-  window.addEventListener('popstate', handlePopState);
-
-  return modal;
+  return (
+    <Modal
+      open={props.visible}
+      centered
+      cancelText={_l('取消')}
+      className="addColorDialog"
+      confirmLoading={confirmLoading}
+      mask={{ closable: props.overlayClosable !== false }}
+      okText={_l('保存')}
+      onCancel={handleCancel}
+      onOk={handleSave}
+      title={_l('自定义主题色')}
+      width={520}
+      zIndex={props.zIndex}
+    >
+      <SelectColor {...props} onColorChange={setColor} />
+    </Modal>
+  );
 }
 
-export default dialogSelectColor;
+export function useDialogSelectColor() {
+  return useFunctionWrapComponent(DialogSelectColorModal, getDialogSelectColorProps);
+}

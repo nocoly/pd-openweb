@@ -11,6 +11,7 @@ import { formatDate } from 'src/pages/integration/config.js';
 import ExecNumber from 'src/pages/integration/dataIntegration/task/components/ExecNumber/index.jsx';
 import { formatNumberThousand } from 'src/utils/domain/control/number';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Sort from './Sort';
 import { Wrap } from './style';
 
@@ -218,7 +219,9 @@ export default function (props) {
           start: 0, // 1/ 24,
           end: 1,
           formatter: date =>
-            moment(date).format(3 === dimension ? 'MM-DD' : 4 === dimension ? 'YYYY-MM' : 'YYYY-MM-DD HH:mm'),
+            [3, 4].includes(dimension)
+              ? moment(date).format(dimension === 3 ? 'MM-DD' : 'YYYY-MM')
+              : formatProjectDate(date, projectId, 'HH:mm'),
           foregroundStyle: {
             fill: isDark ? '#ffffffb0' : '#1677ff',
             opacity: 0.11,
@@ -246,7 +249,7 @@ export default function (props) {
       });
       lineChart.render();
     },
-    [destroyChart, dimension, isDark, setState],
+    [destroyChart, dimension, isDark, projectId, setState],
   );
 
   useEffect(() => {
@@ -386,7 +389,7 @@ export default function (props) {
             )}
             {list.map(o => {
               return (
-                <div className={cx('trCon flexRow alignItemsCenter')}>
+                <div key={o.taskId} className={cx('trCon flexRow alignItemsCenter')}>
                   <div
                     className={cx('item flex Bold', { 'hoverColorPrimary Hand': !o.isDelete })}
                     onClick={() => {
@@ -404,7 +407,7 @@ export default function (props) {
                     {o.createTime && (
                       <React.Fragment>
                         <span className="mLeft10 textTertiary">{_l('创建于')}</span>
-                        <span className="mLeft3 textTertiary">{formatDate(o.createTime)}</span>
+                        <span className="mLeft3 textTertiary">{formatDate(o.createTime, projectId)}</span>
                       </React.Fragment>
                     )}
                   </div>

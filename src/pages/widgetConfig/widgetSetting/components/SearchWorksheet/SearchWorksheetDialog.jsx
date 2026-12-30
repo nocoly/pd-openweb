@@ -306,7 +306,7 @@ export default class SearchWorksheetDialog extends Component {
           // 查询表字段已删除
           const isDelete = item.subCid && !_.find(subControls, subControl => subControl.value === item.subCid);
           return (
-            <div className="mappingItem">
+            <div key={item.cid} className="mappingItem">
               <div className="mappingControlName overflow_ellipsis">
                 {_.get(selectControl, 'controlName') || (
                   <Tooltip title={_l('ID: %0', item.cid)} placement="bottom">
@@ -453,7 +453,9 @@ export default class SearchWorksheetDialog extends Component {
                 version={sheetId}
                 projectId={globalSheetInfo.projectId}
                 appId={globalSheetInfo.appId}
-                columns={dealRelationControls(controls)}
+                columns={dealRelationControls(controls).concat(
+                  controls.length && !controls.some(control => control.controlId === 'rowid') ? ROW_ID_CONTROL : [],
+                )}
                 conditions={filterItems}
                 sheetSwitchPermit={sheetSwitchPermit}
                 viewId={viewId}

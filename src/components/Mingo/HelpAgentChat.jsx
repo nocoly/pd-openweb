@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import Agent from 'src/components/Agent';
-import { getSavedHelpAgentSessionId, HELP_AGENT_NAME } from 'src/components/Agent/agentService';
+import { getSavedHelpAgentSessionId } from 'src/components/Agent/agentService';
 import MingoWelcome from './ChatBot/components/MingoWelcome';
 
 // 帮助中心（智能客服）单会话模型：会话 id 动态生成（无恢复目标时由 ChatPanel 自生成），
@@ -31,15 +31,11 @@ export default function HelpAgentChat({ updateIsChatting = () => {} }) {
 
   return (
     <Agent
+      // 钉住 help-agent、单会话、不走「恢复上次通用会话」：见场景 help
+      scene="help"
       runtime={{
-        agentName: HELP_AGENT_NAME,
-        helpMode: true,
-        enableMention: false,
-        autoFocus: true,
         // 本地有记录时作恢复目标自动进对话详情；为空时由 ChatPanel 自生成新会话 id
         initialSessionId: savedSessionId,
-        // 帮助会话不走「恢复上次通用会话」的 localStorage 逻辑
-        disableSessionRestore: true,
       }}
     />
   );

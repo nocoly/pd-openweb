@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from 'ming-ui';
+import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import loading from './loading.svg';
 
 const style = {
@@ -32,7 +33,16 @@ export const Overload = () => {
 };
 
 export const Abnormal = props => {
-  const { isEdit, status } = props;
+  const { isEdit, status, reportType } = props;
+
+  if (reportType === reportTypes.SankeyChart && status === -1) {
+    return (
+      <div className="flex flexColumn valignWrapper textTertiary Font16 h100" style={style}>
+        {_l('筛选条件异常，请调整筛选条件后重试')}
+      </div>
+    );
+  }
+
   const withoutPermission = (
     <div className="flex flexColumn valignWrapper textPlaceholder" style={style}>
       <Icon icon="password" className="Font64 textPlaceholder mBottom10" />

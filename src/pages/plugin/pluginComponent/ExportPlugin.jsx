@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSetState } from 'react-use';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import copy from 'copy-to-clipboard';
 import moment from 'moment';
 import styled from 'styled-components';
@@ -7,6 +8,7 @@ import { Icon } from 'ming-ui';
 import { Checkbox, DatePicker, Input, Modal, Tooltip } from 'ming-ui/antd-components';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { generateRandomPassword } from 'src/utils/core/string';
+import { getCurrentProject } from 'src/utils/services/project';
 import { API_EXTENDS, pluginApiConfig } from '../config';
 
 const FormItem = styled.div`
@@ -65,7 +67,8 @@ const FormItem = styled.div`
 const PROJECTS_TEXTAREA_STYLE = { minHeight: 100 };
 
 function ExportPlugin(props) {
-  const { onClose, pluginId, releaseId, source, onExportSuccess, pluginType } = props;
+  const { onClose, pluginId, releaseId, source, onExportSuccess, pluginType, projectId } = props;
+  const dateFormat = getCurrentProject(projectId).dateFormat || 'YYYY-MM-DD';
   const [checkSecretKey, setCheckSecretKey] = useState(false);
   const [data, setData] = useSetState({});
   const [isPwdError, setIsPwdError] = useState(false);
@@ -180,7 +183,8 @@ function ExportPlugin(props) {
                 showNow={false}
                 allowClear={true}
                 disabledDate={date => date < moment().endOf('day')}
-                format="YYYY-MM-DD 00:00"
+                format={`${dateFormat.replace(/#EN#$/, '')} 00:00`}
+                locale={dateFormat.includes('#EN#') ? en_US : undefined}
                 onChange={validityPeriod =>
                   setData({ validityPeriod: validityPeriod ? moment(validityPeriod).format('YYYY-MM-DD') : undefined })
                 }

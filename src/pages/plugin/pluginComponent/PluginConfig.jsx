@@ -2,17 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useSetState } from 'react-use';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView, SvgIcon, TagTextarea } from 'ming-ui';
 import { Input } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementApi from 'src/api/appManagement';
 import { navigateToView } from 'src/pages/widgetConfig/navigation';
 import Search from 'src/pages/workflow/components/Search';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getRgbaByColor } from 'src/utils/platform/theme/color';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { API_EXTENDS, PLUGIN_TYPE, pluginApiConfig, pluginConfigType, viewDetailTabList } from '../config';
 import { getPluginOperateText } from '../util';
 import DebugEnv from './DebugEnv';
@@ -466,7 +467,7 @@ function PluginConfig(props) {
         md.global.Account.accountId === _.get(detailData, 'creator.accountId') ||
         belongType === 'myPlugin'
       ) {
-        dialogSelectIcon({
+        props.openDialogSelectIcon({
           hideInput: true,
           iconColor: detailData.iconColor,
           icon: detailData.icon,
@@ -689,10 +690,15 @@ function PluginConfig(props) {
                     <span className="textSecondary mLeft12 flexColumn minWidth0">
                       <div>
                         {source === 0
-                          ? `${detailData.creator.fullname} ${_l('发布于')} ${moment(
+                          ? `${detailData.creator.fullname} ${_l('发布于')} ${formatProjectDate(
                               detailData.currentVersion.releaseTime,
-                            ).format(_l('YYYY年MM月DD日 HH:mm'))}`
-                          : getPluginOperateText(detailData.recentOperation)}
+                              projectId,
+                              {
+                                timeFormat: 'HH:mm',
+                                fallbackFormat: _l('YYYY年MM月DD日'),
+                              },
+                            )}`
+                          : getPluginOperateText(detailData.recentOperation, projectId)}
                       </div>
                       <div className="ellipsis">{detailData.currentVersion.versionDescription}</div>
                     </span>
@@ -728,6 +734,7 @@ function PluginConfig(props) {
 
                 {publishVisible && (
                   <PublishVersion
+                    projectId={projectId}
                     pluginType={pluginType}
                     latestVersion={detailData.latestVersion}
                     pluginId={pluginId}
@@ -793,4 +800,4 @@ function PluginConfig(props) {
   );
 }
 
-export default ClickAway.wrap(PluginConfig);
+export default withOpeners(ClickAway.wrap(PluginConfig), { openDialogSelectIcon: useDialogSelectIcon });

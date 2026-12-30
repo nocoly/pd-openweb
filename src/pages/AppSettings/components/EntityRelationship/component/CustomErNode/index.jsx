@@ -29,6 +29,7 @@ export default function CustomErNode(props) {
     list,
     updateSource,
     appId,
+    readonly,
     count,
     filter,
     allControls,
@@ -70,6 +71,8 @@ export default function CustomErNode(props) {
   };
 
   const openEdit = () => {
+    if (readonly) return;
+
     setVisible(false);
     openEditWorksheetDialog({
       worksheetId: item.worksheetId,
@@ -78,6 +81,8 @@ export default function CustomErNode(props) {
   };
 
   const openRelation = () => {
+    if (readonly) return;
+
     setVisible(false);
     openWorksheetReferenceDialog({
       globalSheetInfo: {
@@ -138,7 +143,7 @@ export default function CustomErNode(props) {
             </Tooltip>
           </span>
         )}
-        {renderMoreOp()}
+        {!readonly && renderMoreOp()}
       </div>
       <div className="splitLint"></div>
       {controls.map(control => {

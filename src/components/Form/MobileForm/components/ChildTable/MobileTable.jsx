@@ -308,8 +308,7 @@ export default function MobileTable(props) {
                     controlPermissions: c.controlPermissions || '111',
                   };
 
-                  const visible =
-                    c.fieldPermission[0] === '1' && c.fieldPermission[2] === '1' && c.controlPermissions[0] === '1';
+                  const visible = controlState(c).visible;
 
                   if (!visible) {
                     return (
@@ -385,6 +384,7 @@ export default function MobileTable(props) {
           confirmText={_l('取消关联')}
           confirmType="delete"
           title={_l('你确定要取消关联吗？')}
+          closeOnMaskClick
           visible={removeRelationRowId !== undefined}
           onCancel={() => setRemoveRelationRowId(undefined)}
           onConfirm={() => {

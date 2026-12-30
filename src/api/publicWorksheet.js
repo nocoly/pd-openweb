@@ -268,7 +268,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -316,7 +315,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -364,7 +362,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数
@@ -518,7 +515,6 @@ export default {
   * @param {string} args.endTime 结束时间 日历视图
   * @param {integer} args.kanbanSize 页大小
   * @param {integer} args.kanbanIndex 页码
-  * @param {string} args.formId 公开表单ID
   * @param {string} args.linkId 填写链接id
   * @param {string} args.reportId 统计图ID
   * @param {boolean} args.notGetTotal 不获取总记录数

@@ -4,9 +4,10 @@ import { match } from 'path-to-regexp';
 import { Icon } from 'ming-ui';
 import { Notification } from 'ming-ui/antd-components';
 import { renderBtnList } from 'ming-ui/functions/mdNotification';
-import ErrorDialog from 'src/pages/worksheet/common/WorksheetBody/ImportDataFromExcel/ErrorDialog';
+import { getAttachmentExportReportKey } from 'src/pages/worksheet/common/WorksheetBody/ImportDataFromExcel/ErrorDialog/reportLink';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { sanitizePostMessageHtml } from 'src/utils/core/sanitizeHtml';
+import { CHAT_EVENT } from 'src/utils/domain/chat/events';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { downloadFile } from 'src/utils/platform/browser/download';
 import { getPathWithoutSubPath } from 'src/utils/platform/navigation/path';
@@ -39,18 +40,27 @@ function addWebUrlForWorksheetHref(content = '') {
   });
 }
 
-export default function customNotice() {
+export default function customNotice({ openImportErrorModal, enableBackgroundJobs = false }) {
   const { socket } = window.IM || {};
 
   if (socket) {
-    $('body').on('click', 'a', function (evt) {
+    const handleNoticeLink = function (evt) {
       if ($(evt.target).closest('.customNotification').length) {
-        const href = ($(evt.target).closest('a').attr('href') || '').toLocaleLowerCase();
+        const rawHref = $(evt.target).closest('a').attr('href') || '';
+        const href = rawHref.toLocaleLowerCase();
 
         const stop = () => {
           evt.preventDefault();
           evt.stopImmediatePropagation();
         };
+
+        if (href.indexOf('exportattachmentserrorpage/') > -1) {
+          const fileKey = getAttachmentExportReportKey(rawHref);
+          if (!fileKey) return;
+          stop();
+          openImportErrorModal({ fileKey, isAttachmentExport: true });
+          return;
+        }
 
         if (href.indexOf('worksheetexcel') > -1) {
           const downloadUrl = `${__api_server__.main + href}`;
@@ -63,14 +73,14 @@ export default function customNotice() {
         if (href.indexOf('excelerrorpage') > -1) {
           const id = href.slice(href.indexOf('excelerrorpage') + 15).split('/');
 
-          ErrorDialog({ fileKey: id[0] });
+          openImportErrorModal({ fileKey: id[0] });
           stop();
         }
 
         if (href.indexOf('excelbatcherrorpage') > -1) {
           const id = href.slice(href.indexOf('excelbatcherrorpage') + 15).split('/');
 
-          ErrorDialog({ fileKey: id[1], isBatch: true });
+          openImportErrorModal({ fileKey: id[1], isBatch: true });
           stop();
         }
 
@@ -83,22 +93,32 @@ export default function customNotice() {
         if (href.indexOf('importattachmentserrorpage') > -1) {
           const arr = href.split('/');
 
-          ErrorDialog({ fileKey: arr[arr.length - 1], isAttachment: true });
+          openImportErrorModal({ fileKey: arr[arr.length - 1], isAttachmentImport: true });
           stop();
         }
       }
-    });
+    };
 
-    socket.on('custom', data => {
-      const { id, status, title, msg, link, linkText, color, type } = data;
+    $('body').on('click', 'a', handleNoticeLink);
+
+    const handleNotice = data => {
+      const { id, status, title, msg, link, linkText, color, type, jobId } = data;
       const { params } = integrationParams(getPathWithoutSubPath(location.pathname)) || {};
+      // 主站仅在排队或处理中提供后台作业入口，其他状态及独立入口沿用通知链接。
+      const isBackgroundJob = enableBackgroundJobs && Boolean(jobId) && status === 1;
       let action = '';
       const formatMsg = addWebUrlForWorksheetHref(msg);
       const safeFormatMsg = sanitizePostMessageHtml(formatMsg);
       const safeLink = getSafeNoticeLink(link);
       const linkBtn = {
         text: linkText || _l('查看详情'),
-        onClick: () => window.open(safeLink, '_blank', 'noopener,noreferrer'),
+        onClick: () => {
+          if (isBackgroundJob) {
+            emitter.emit(CHAT_EVENT.OPEN_BACKGROUND_JOBS);
+          } else {
+            window.open(safeLink, '_blank', 'noopener,noreferrer');
+          }
+        },
       };
 
       if (status === 1) {
@@ -133,12 +153,18 @@ export default function customNotice() {
         message: title,
         description: <div dangerouslySetInnerHTML={{ __html: safeFormatMsg }} />,
         loading: status === 1,
-        actions: safeLink ? renderBtnList([linkBtn]) : undefined,
+        actions: isBackgroundJob || safeLink ? renderBtnList([linkBtn]) : undefined,
         color,
         onBtnClick: () => {
           Notification.close(id);
         },
       });
-    });
+    };
+
+    socket.on('custom', handleNotice);
+    return () => {
+      $('body').off('click', 'a', handleNoticeLink);
+      socket.off('custom', handleNotice);
+    };
   }
 }

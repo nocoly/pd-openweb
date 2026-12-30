@@ -48,7 +48,7 @@ function tableState(
 
   switch (action.type) {
     case 'UPDATE_RECORDS':
-      return { ...state, count: action.records.length, originalRecords: action.records };
+      return { ...state, count: action.records.length, originalRecords: action.records, ...action.tableState };
     case 'UPDATE_TABLE_STATE':
       return Object.assign({}, state, action.value);
     case 'APPEND_RECORDS':
@@ -68,7 +68,9 @@ function tableState(
         // 否则刷新表格会把它退回打开页面时的旧值
         pageSize: state.pageSize || initialTableState.pageSize,
         sheetColumnWidths: state.sheetColumnWidths,
-        ...(action.doNotClearKeywords ? { keywords: state.keywords } : {}),
+        // 查询回包前保留关联数量。已有搜索条件也要保留，避免把搜索结果数回写到表单。
+        ...(action.keepCount ? { count: state.count, countForShow: state.countForShow } : {}),
+        ...(action.doNotClearKeywords || action.keepCount ? { keywords: state.keywords } : {}),
       };
     case 'CANCEL_CHANGE':
       return {

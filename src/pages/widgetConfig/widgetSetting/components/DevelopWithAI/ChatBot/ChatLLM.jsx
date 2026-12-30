@@ -611,7 +611,9 @@ function ChatLLM(
     </Container>
   );
 }
-ChatLLM.propTypes = {
+const ForwardedChatLLM = forwardRef(ChatLLM);
+
+ForwardedChatLLM.propTypes = {
   onCodeUpdate: PropTypes.func,
 };
-export default forwardRef(ChatLLM);
+export default ForwardedChatLLM;

@@ -3,7 +3,7 @@ import publicWorksheetAjax from 'src/api/publicWorksheet';
 import sheetAjax from 'src/api/worksheet';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
 
-export function getRowsRelation({ control, recordId, formData, parentAppId }, params = {}) {
+export function getRowsRelation({ control, recordId, formData, parentWorksheetId, parentAppId }, params = {}) {
   const { pageIndex = 1, pageSize = 50, keyWords } = params;
   const filterControls = getFilter({ control: { ...control, recordId }, formData, appId: parentAppId });
   let getFilterRowsPromise, args;
@@ -19,13 +19,14 @@ export function getRowsRelation({ control, recordId, formData, parentAppId }, pa
     getType: 7,
     filterControls: filterControls || [],
   };
-  // if (parentWorksheetId && _.get(parentWorksheetId, 'length') === 24) {
-  //   args.relationWorksheetId = parentWorksheetId;
-  //   args.rowId = recordId;
-  //   args.controlId = control.controlId;
-  // }
+  if (parentWorksheetId && _.get(parentWorksheetId, 'length') === 24) {
+    args.relationWorksheetId = parentWorksheetId;
+    args.rowId = recordId;
+    args.controlId = control.controlId;
+  }
+
   if (!window.isPublicWorksheet) {
-    getFilterRowsPromise = sheetAjax.getFilterRows;
+    getFilterRowsPromise = sheetAjax.chooseRelationRows;
   } else {
     getFilterRowsPromise = publicWorksheetAjax.getRelationRows;
     args.shareId = window.publicWorksheetShareId;

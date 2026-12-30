@@ -1,8 +1,8 @@
 import React from 'react';
 import _ from 'lodash';
 import NavShow from 'src/pages/worksheet/common/ViewConfig/components/navGroup/NavShow';
-import { NAVSHOW_TYPE } from 'src/pages/worksheet/common/ViewConfig/components/navGroup/util';
-import { NAV_SHOW_TYPE } from 'src/utils/domain/worksheet/fastFilter';
+import { getScoreItems } from 'src/utils/domain/control/score';
+import { canShowFastFilterNull, getFastFilterNavShowTypes, NAV_SHOW_TYPE } from 'src/utils/domain/worksheet/fastFilter';
 
 // 选项、人员等字段的快速筛选显示项配置。
 export default function NavShowSetting(props) {
@@ -12,25 +12,34 @@ export default function NavShowSetting(props) {
     return null;
   }
 
-  const { advancedSetting = {}, controlId } = control;
+  const { advancedSetting: savedAdvancedSetting = {}, controlId } = control;
+  // 兼容旧设计保存的“有数据的项”，等级统一按“全部”处理。
+  const advancedSetting =
+    dataType === 28 && String(savedAdvancedSetting.navshow) === '1'
+      ? { ...savedAdvancedSetting, navshow: '0' }
+      : savedAdvancedSetting;
   const info = worksheetControls.find(it => it.controlId === controlId) || {};
+  // 他表等级的数量和外观来自源字段；筛选字段标识和显示范围仍使用当前字段。
+  const scoreControl = info.type === 30 ? info.sourceControl || info : info;
   const { navshow, navfilters = [] } = advancedSetting;
 
   return (
     <NavShow
-      canShowNull
+      getType={32}
+      parentWorksheetId={currentSheetInfo?.worksheetId}
+      relationViewId={view.viewId}
+      canShowNull={canShowFastFilterNull(dataType)}
+      scoreItems={
+        dataType === 28
+          ? getScoreItems(
+              { ...scoreControl, advancedSetting: { ...scoreControl.advancedSetting, itemnames: '[]' } },
+              'tile',
+            )
+          : undefined
+      }
       fromCondition="fastFilter"
       params={{
-        types: NAVSHOW_TYPE.filter(o => o.value !== '1').filter(o => {
-          // 选项作为分组时，分组没有筛选。
-          const type = info.type === 30 ? info.sourceControlType : info.type;
-
-          if ([9, 10, 11, 26].includes(type)) {
-            return o.value !== '3';
-          }
-
-          return true;
-        }),
+        types: getFastFilterNavShowTypes(dataType),
         txt: _l('显示项'),
       }}
       value={navshow}
@@ -39,7 +48,7 @@ export default function NavShowSetting(props) {
         if (
           newValue.shownullitem !== '1' &&
           newValue.shownullitem !== advancedSetting.shownullitem &&
-          control.values[0]
+          (control.values || [])[0]
         ) {
           const data = safeParse(control.values);
 

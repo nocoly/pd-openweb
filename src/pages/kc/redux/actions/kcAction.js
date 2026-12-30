@@ -380,7 +380,7 @@ export function openUploadAssistant() {
   };
 }
 
-export function addLinkFile(isEdit = false, item = {}) {
+export function addLinkFile(isEdit = false, item = {}, openAddLinkFile) {
   return (dispatch, getState) => {
     const kcState = getState().kc;
     const { currentRoot, currentFolder } = kcState;
@@ -396,7 +396,7 @@ export function addLinkFile(isEdit = false, item = {}) {
         dispatch(reloadList());
       },
     };
-    handleAddLinkFile(args);
+    handleAddLinkFile(args, openAddLinkFile);
   };
 }
 
@@ -483,12 +483,13 @@ export function removeNodeItem(ids) {
   };
 }
 
-export function removeNode(nodeStatus) {
+export function removeNode(nodeStatus, openConfirm) {
   return (dispatch, getState) => {
     const kcState = getState().kc;
     const { list, totalCount, currentFolder, currentRoot, selectAll, selectedItems, params } = kcState;
     const { keywords } = params.toObject();
     handleRemoveNode({
+      openConfirm,
       list,
       nodeStatus,
       selectedItems,
@@ -510,11 +511,16 @@ export function removeNode(nodeStatus) {
   };
 }
 
-export function shareNode(item) {
+export function shareNode(item, openCreateShare, openShareAttachment) {
   return dispatch => {
-    handleShareNode(item, newItem => {
-      dispatch(updateNodeItem(newItem));
-    });
+    handleShareNode(
+      item,
+      newItem => {
+        dispatch(updateNodeItem(newItem));
+      },
+      openCreateShare,
+      openShareAttachment,
+    );
   };
 }
 
@@ -536,7 +542,7 @@ export function starNode(item) {
   };
 }
 
-export function moveOrCopyClick(type, rootId) {
+export function moveOrCopyClick(type, rootId, openCreateShare, openFolderSelectDialog) {
   return (dispatch, getState) => {
     const kcState = getState().kc;
     const { list, baseUrl, currentFolder, currentRoot, selectAll, selectedItems, params } = kcState;
@@ -550,6 +556,7 @@ export function moveOrCopyClick(type, rootId) {
         selectAll,
         baseUrl,
         selectedItems,
+        openFolderSelectDialog,
       },
       result => {
         handleMoveOrCopy({
@@ -569,18 +576,20 @@ export function moveOrCopyClick(type, rootId) {
           reloadList: () => {
             dispatch(reloadList());
           },
+          openCreateShare,
         });
       },
     );
   };
 }
 
-export function restoreNode() {
+export function restoreNode(openConfirm) {
   return (dispatch, getState) => {
     const kcState = getState().kc;
     const { list, selectedItems, selectAll, currentFolder, currentRoot } = kcState;
     const { keywords } = kcState.params.toObject();
     handleRestoreNode({
+      openConfirm,
       list,
       folder: currentFolder,
       root: currentRoot,

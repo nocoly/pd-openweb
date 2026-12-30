@@ -90,7 +90,7 @@ const FILE_TYPE = [
 ];
 
 export default function Attachment(props) {
-  const { data, onChange } = props;
+  const { data, onChange, capabilities, getCheckboxStatus } = props;
   const { enumDefault, advancedSetting = {} } = data;
   const { covertype = '0', showtype = '1' } = getAdvanceSetting(data);
   const { type = '', values = [] } = JSON.parse(advancedSetting.filetype || '{}');
@@ -104,41 +104,56 @@ export default function Attachment(props) {
       ? '1'
       : '0'
     : advancedSetting.showfilename;
+  const has = capability => !capabilities || capabilities.includes(capability);
+  const showFileNameState = getCheckboxStatus
+    ? getCheckboxStatus('showfilename', control => {
+        const value = _.get(control, 'advancedSetting.showfilename');
+        return _.isUndefined(value)
+          ? _.includes(['2', '3'], _.get(control, 'advancedSetting.showtype', '1'))
+          : value === '1';
+      })
+    : { checked: showfilename === '1', indeterminate: false };
 
   return (
     <Fragment>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('显示方式')}</div>
-        <DisplayMode>
-          {DISPLAY_TYPE.map(item => {
-            return (
-              <div
-                className={cx('displayItem', { active: showtype === item.value })}
-                onClick={() => {
-                  let resProps = {};
+      {has('attachmentShowType') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('显示方式')}</div>
+          <DisplayMode>
+            {DISPLAY_TYPE.map(item => {
+              return (
+                <div
+                  key={item.value}
+                  className={cx('displayItem', { active: showtype === item.value })}
+                  onClick={() => {
+                    let resProps = {};
 
-                  if (item.value === '2') {
-                    resProps.covertype = '1';
-                  } else if (item.value === '4') {
-                    resProps.covertype = '1';
-                    resProps.filetype = JSON.stringify({ type: '1', values: [] });
-                  } else {
-                    resProps.covertype = '0';
-                  }
+                    if (item.value === '2') {
+                      resProps.covertype = '1';
+                    } else if (item.value === '4') {
+                      resProps.covertype = '1';
+                      resProps.filetype = JSON.stringify({ type: '1', values: [] });
+                    } else {
+                      resProps.covertype = '0';
+                    }
 
-                  onChange(handleAdvancedSettingChange(data, { showtype: item.value, ...resProps }));
-                }}
-              >
-                <div className="mBottom4">
-                  <Icon icon={item.img} className={cx(item.value === '3' ? 'Font28' : 'Font20')} />
+                    onChange(
+                      handleAdvancedSettingChange(data, { showtype: item.value, ...resProps }),
+                      'attachmentShowType',
+                    );
+                  }}
+                >
+                  <div className="mBottom4">
+                    <Icon icon={item.img} className={cx(item.value === '3' ? 'Font28' : 'Font20')} />
+                  </div>
+                  <span className="text">{item.text}</span>
                 </div>
-                <span className="text">{item.text}</span>
-              </div>
-            );
-          })}
-        </DisplayMode>
-      </SettingItem>
-      {showtype === '1' && (
+              );
+            })}
+          </DisplayMode>
+        </SettingItem>
+      )}
+      {has('attachmentCoverType') && showtype === '1' && (
         <SectionItem>
           <div className="label Width100">{_l('填充方式')}</div>
           <Segmented
@@ -146,92 +161,107 @@ export default function Attachment(props) {
             className="flex"
             value={covertype}
             options={getFillTypeOptions()}
-            onChange={value => onChange(handleAdvancedSettingChange(data, { covertype: value }))}
+            onChange={value => onChange(handleAdvancedSettingChange(data, { covertype: value }), 'attachmentCoverType')}
           />
         </SectionItem>
       )}
-      <Checkbox
-        className="mTop16"
-        checked={showfilename === '1'}
-        onChange={event =>
-          onChange(
-            handleAdvancedSettingChange(data, {
-              showfilename: String(+event.target.checked),
-            }),
-          )
-        }
-        size="small"
-      >
-        {_l('在单元格中显示文件名')}
-      </Checkbox>
-
-      <SettingItem>
-        <div className="settingItemTitle">{_l('文件类型')}</div>
-        <Select
-          className="w100"
-          options={FILE_TYPE}
-          disabled={isFileTypeDisabled}
-          styles={isFileTypeDisabled ? DISABLED_FILE_TYPE_SELECT_STYLES : undefined}
-          value={type}
-          onChange={value => {
-            onChange({
-              ...handleAdvancedSettingChange(data, {
-                filetype: JSON.stringify({ type: value, values: [] }),
-                watermark: '',
-                getinput: '',
-                getsave: '',
-                ...(_.includes(['2', '3', '4'], value)
-                  ? { watermarkinfo: '', showwatermark: '0', watermarkstyle: '2', valuesize: '3' }
-                  : {}),
-              }),
-              enumDefault2: 0,
-              strDefault: '',
-            });
+      {has('showfilename') && (
+        <Checkbox
+          className="mTop16"
+          checked={showFileNameState.checked}
+          indeterminate={showFileNameState.indeterminate}
+          onChange={event => {
+            const getData = checked => handleAdvancedSettingChange(data, { showfilename: String(+checked) });
+            onChange(
+              getData(event.target.checked),
+              'showfilename',
+              getCheckboxStatus ? { sourceData: getData(!event.target.checked) } : undefined,
+            );
           }}
-        />
-        {type === '0' && (
-          <Input
-            style={{ marginTop: '12px' }}
-            value={values.join(',')}
-            onChange={e => {
-              const nextValues = parseCustomFileTypeInput(e.target.value);
+          size="small"
+        >
+          {_l('在单元格中显示文件名')}
+        </Checkbox>
+      )}
 
-              if (!nextValues) return;
-
+      {has('filetype') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('文件类型')}</div>
+          <Select
+            className="w100"
+            options={FILE_TYPE}
+            disabled={isFileTypeDisabled}
+            styles={isFileTypeDisabled ? DISABLED_FILE_TYPE_SELECT_STYLES : undefined}
+            value={type}
+            onChange={value => {
               onChange(
-                handleAdvancedSettingChange(data, {
-                  filetype: JSON.stringify({ type: '0', values: nextValues }),
-                }),
-              );
-            }}
-            onBlur={() => {
-              const nextValues = normalizeCustomFileTypes(values);
-
-              if (_.isEqual(values, nextValues)) return;
-
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  filetype: JSON.stringify({ type: '0', values: nextValues }),
-                }),
+                {
+                  ...handleAdvancedSettingChange(data, {
+                    filetype: JSON.stringify({ type: value, values: [] }),
+                    watermark: '',
+                    getinput: '',
+                    getsave: '',
+                    ...(_.includes(['2', '3', '4'], value)
+                      ? { watermarkinfo: '', showwatermark: '0', watermarkstyle: '2', valuesize: '3' }
+                      : {}),
+                  }),
+                  enumDefault2: 0,
+                  strDefault: '',
+                },
+                'filetype',
               );
             }}
           />
-        )}
-        {desc && <div className="textTertiary mTop8">{desc}</div>}
-      </SettingItem>
-      <SettingItem>
-        <div className="settingItemTitle">{_l('排序')}</div>
-        <Select
-          className="w100"
-          options={SORT_TYPE_OPTIONS}
-          optionRender={renderSortTypeOption}
-          value={enumDefault || 3}
-          onChange={value => onChange({ enumDefault: value })}
-        />
-      </SettingItem>
-      <SettingItem>
-        <WidgetVerify {...props} />
-      </SettingItem>
+          {type === '0' && (
+            <Input
+              style={{ marginTop: '12px' }}
+              value={values.join(',')}
+              onChange={e => {
+                const nextValues = parseCustomFileTypeInput(e.target.value);
+
+                if (!nextValues) return;
+
+                onChange(
+                  handleAdvancedSettingChange(data, {
+                    filetype: JSON.stringify({ type: '0', values: nextValues }),
+                  }),
+                  'filetype',
+                );
+              }}
+              onBlur={() => {
+                const nextValues = normalizeCustomFileTypes(values);
+
+                if (_.isEqual(values, nextValues)) return;
+
+                onChange(
+                  handleAdvancedSettingChange(data, {
+                    filetype: JSON.stringify({ type: '0', values: nextValues }),
+                  }),
+                  'filetype',
+                );
+              }}
+            />
+          )}
+          {desc && <div className="textTertiary mTop8">{desc}</div>}
+        </SettingItem>
+      )}
+      {has('attachmentSort') && (
+        <SettingItem>
+          <div className="settingItemTitle">{_l('排序')}</div>
+          <Select
+            className="w100"
+            options={SORT_TYPE_OPTIONS}
+            optionRender={renderSortTypeOption}
+            value={enumDefault || 3}
+            onChange={value => onChange({ enumDefault: value }, 'attachmentSort')}
+          />
+        </SettingItem>
+      )}
+      {!capabilities && (
+        <SettingItem>
+          <WidgetVerify {...props} />
+        </SettingItem>
+      )}
     </Fragment>
   );
 }

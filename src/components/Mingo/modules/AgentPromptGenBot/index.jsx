@@ -238,14 +238,16 @@ function AgentPromptGenBot(props, ref) {
   );
 }
 
-AgentPromptGenBot.propTypes = {
+const ForwardedAgentPromptGenBot = forwardRef(AgentPromptGenBot);
+
+ForwardedAgentPromptGenBot.propTypes = {
   className: PropTypes.string,
   maxWidth: PropTypes.number,
   updateIsChatting: PropTypes.func.isRequired,
   onBack: PropTypes.func,
 };
 
-export default forwardRef(AgentPromptGenBot);
+export default ForwardedAgentPromptGenBot;
 
 /**
  * 打开智能体提示词生成器

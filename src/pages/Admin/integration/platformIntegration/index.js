@@ -1,8 +1,9 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import { LoadDiv, UpgradeIcon } from 'ming-ui';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import roleAjax from 'src/api/role';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getFeatureStatus } from 'src/utils/services/project';
 import Config from '../../config';
 import { isPlatformHidden } from '../../util';
@@ -69,7 +70,7 @@ const configs = [
   },
 ];
 
-export default class PlatformIntegration extends Component {
+class PlatformIntegration extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -104,6 +105,8 @@ export default class PlatformIntegration extends Component {
   }
 
   handleClick = ({ type, featureId, featureType }) => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId } = _.get(this.props, 'match.params') || {};
 
     if (featureType === '2') {
@@ -208,6 +211,7 @@ export default class PlatformIntegration extends Component {
 
             return (
               <div
+                key={item.type}
                 className="integrationItem flexRow alignItemsCenter Hand"
                 onClick={() => this.handleClick({ featureType, ...item })}
               >
@@ -225,3 +229,4 @@ export default class PlatformIntegration extends Component {
     );
   }
 }
+export default withOpeners(PlatformIntegration, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });

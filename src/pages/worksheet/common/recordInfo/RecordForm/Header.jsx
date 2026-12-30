@@ -15,6 +15,7 @@ import {
   getRecordDiscussionsCountArgs,
   shouldLoadRecordHeaderDiscussionCount,
 } from 'src/pages/worksheet/components/DiscussLogFile/utils';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { RECORD_INFO_FROM } from 'src/utils/domain/worksheet/constants';
@@ -85,6 +86,7 @@ export default function InfoHeader(props) {
   const { projectId } = recordinfo;
   let { renderHeader } = props;
   const { isSmall, worksheetId, recordId, notDialog, workId, instanceId } = recordbase;
+  const isWorkflowRelatedRecord = !!(recordbase.relationMaster?.instanceId && recordbase.relationMaster?.workId);
   const rowId = useRef(recordId);
   const operatesRef = useRef(null);
   const updateDiscussCountRef = useRef(updateDiscussCount);
@@ -118,11 +120,20 @@ export default function InfoHeader(props) {
 
   const project = getCurrentProject(projectId);
   const showFav =
+    !isWorkflowRelatedRecord &&
+    !isSandboxEnvironment() &&
     !window.shareState.shareId &&
     !window.isPublicApp &&
     !md.global.Account.isPortal &&
     !_.isEmpty(project) &&
     viewId !== worksheetId;
+  const showMoreMenu =
+    !isPublicShare &&
+    (!isWorkflowRelatedRecord ||
+      (recordinfo.allowDelete &&
+        !isRecordLock &&
+        recordbase.from !== RECORD_INFO_FROM.WORKFLOW &&
+        isOpenPermit(permitList.recordDelete, sheetSwitchPermit, recordbase.viewId)));
   const showOrder = payConfig.rowDetailIsShowOrder;
   const showSideBar =
     sideBarBtnVisible &&
@@ -463,10 +474,18 @@ export default function InfoHeader(props) {
                 />
               </div>
             )}
-          {!isPublicShare && (
+          {!isPublicShare && !isWorkflowRelatedRecord && (
             <RecordPrintButton
               isCharge={isCharge || printCharge}
-              {..._.pick(recordbase, ['appId', 'workId', 'instanceId', 'worksheetId', 'viewId', 'recordId'])}
+              {..._.pick(recordbase, [
+                'appId',
+                'workId',
+                'instanceId',
+                'worksheetId',
+                'viewId',
+                'recordId',
+                'relationMaster',
+              ])}
               projectId={projectId}
               controls={_.get(recordinfo, 'formData') || []}
               printCountEnabled={_.get(worksheetInfo, 'advancedSetting.print_count_enabled') === '1'}
@@ -474,7 +493,7 @@ export default function InfoHeader(props) {
           )}
           {showFav && favBtn()}
           {showSideBar && sideBarBtn()}
-          {!isPublicShare && (
+          {showMoreMenu && (
             <MoreMenu
               hideFav
               recordbase={recordbase}

@@ -1,9 +1,10 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
-import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
-import { Checkbox, Input, Modal, Radio, Select, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Flex, Input, Radio, Select, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../../../api/flowNode';
+import { useGenerateJsonDialog } from 'src/pages/workflow/components/useWorkflowJsonDialogs';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { ACTION_ID, APP_TYPE, METHODS_TYPE } from '../../enum';
 import { checkJSON, formatTestParameters } from '../../utils';
@@ -21,20 +22,7 @@ import {
 
 const SELECT_FIELD_NAMES = { label: 'text', value: 'value' };
 
-const GenerateJSONBox = styled.textarea`
-  padding: 12px;
-  border-radius: 4px;
-  height: 340px;
-  overflow: auto;
-  width: 100%;
-  border: 1px solid var(--color-border-primary);
-  resize: none;
-  &:focus {
-    border-color: var(--color-primary);
-  }
-`;
-
-export default class WebHook extends Component {
+class WebHook extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -88,13 +76,6 @@ export default class WebHook extends Component {
           this.cacheResult = _.cloneDeep(result);
         }
 
-        if (!result.headers.length) {
-          result.headers.push({
-            name: '',
-            value: '',
-          });
-        }
-
         if (!result.formControls.length) {
           result.formControls.push({
             name: '',
@@ -108,7 +89,7 @@ export default class WebHook extends Component {
 
         this.setState({
           data: result,
-          errorMsgArray: errorMsgArray.length ? errorMsgArray : [{ key: '', value: '' }],
+          errorMsgArray,
         });
       });
   }
@@ -469,7 +450,7 @@ export default class WebHook extends Component {
   }
 
   /**
-   * 渲染URL
+   * 渲染 URL 和请求选项，面板较窄时允许选项组换行。
    */
   renderUrl() {
     const { data } = this.state;
@@ -477,38 +458,42 @@ export default class WebHook extends Component {
     return (
       <Fragment>
         <div className="Font13 bold">{_l('API URL （必填）')}</div>
-        <div className="mTop10 textSecondary flexRow">
-          <div className="flex">{_l('将向对应的HTTP地址发送请求；URL后面可以拼接参数')} </div>
-          <Checkbox
-            className="flexRow"
-            checked={data.settings.useProxy}
-            onChange={event =>
-              this.updateSource({
-                settings: Object.assign({}, data.settings, {
-                  useProxy: event.target.checked,
-                }),
-              })
-            }
-          >
-            {_l('使用网络代理')}
-          </Checkbox>
-          <Tooltip title={_l('需要管理员在「组织管理-安全-数据」中配置')}>
-            <Icon icon="info_outline" className="textSecondary mTop3 mLeft10 mRight20" />
-          </Tooltip>
-          <Checkbox
-            className="flexRow"
-            checked={data.settings.openSSL}
-            onChange={event =>
-              this.updateSource({
-                settings: Object.assign({}, data.settings, {
-                  openSSL: event.target.checked,
-                }),
-              })
-            }
-          >
-            {_l('开启SSL证书验证')}
-          </Checkbox>
-        </div>
+        <Flex className="mTop10 textSecondary" align="center" gap={12} wrap>
+          <div style={{ flex: '1 1 220px' }}>{_l('将向对应的HTTP地址发送请求；URL后面可以拼接参数')}</div>
+          <Flex align="center" gap="small" wrap style={{ minWidth: 0 }}>
+            <Flex align="center" gap={2}>
+              <Checkbox
+                style={{ alignItems: 'center' }}
+                checked={data.settings.useProxy}
+                onChange={event =>
+                  this.updateSource({
+                    settings: Object.assign({}, data.settings, {
+                      useProxy: event.target.checked,
+                    }),
+                  })
+                }
+              >
+                {_l('使用网络代理')}
+              </Checkbox>
+              <Tooltip title={_l('需要管理员在「组织管理-安全-数据」中配置')}>
+                <Icon icon="info_outline" className="textSecondary" />
+              </Tooltip>
+            </Flex>
+            <Checkbox
+              style={{ alignItems: 'center' }}
+              checked={data.settings.openSSL}
+              onChange={event =>
+                this.updateSource({
+                  settings: Object.assign({}, data.settings, {
+                    openSSL: event.target.checked,
+                  }),
+                })
+              }
+            >
+              {_l('开启SSL证书验证')}
+            </Checkbox>
+          </Flex>
+        </Flex>
 
         <div className="flexRow">
           <Select
@@ -561,7 +546,7 @@ export default class WebHook extends Component {
           sourceKey="headers"
           formulaMap={data.formulaMap}
           updateSource={this.updateSource}
-          btnText="+ header"
+          btnText="+ Header"
         />
       </Fragment>
     );
@@ -834,27 +819,17 @@ export default class WebHook extends Component {
   generateFromJSON = () => {
     const { data } = this.state;
 
-    Modal.confirm({
-      width: 640,
+    this.props.openGenerateJson({
       title: _l('从 JSON 导入响应示例'),
-      content: <GenerateJSONBox id="generateJSON">{data.json}</GenerateJSONBox>,
-      onOk: () => {
-        return new Promise((resolve, reject) => {
-          const json = document.getElementById('generateJSON').value.trim();
+      value: data.json,
+      onOk: json => {
+        if (json && !checkJSON(json)) {
+          alert(_l('JSON格式有错误'), 2);
+          return false;
+        }
 
-          if (!json.trim() || checkJSON(json)) {
-            this.updateSource({
-              json,
-            });
-            this.send(data.testMap, {
-              json,
-            });
-            resolve();
-          } else {
-            alert(_l('JSON格式有错误'), 2);
-            reject(true);
-          }
-        });
+        this.updateSource({ json });
+        this.send(data.testMap, { json });
       },
     });
   };
@@ -931,3 +906,5 @@ export default class WebHook extends Component {
     );
   }
 }
+
+export default withOpeners(WebHook, { openGenerateJson: useGenerateJsonDialog });

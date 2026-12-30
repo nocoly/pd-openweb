@@ -9,6 +9,7 @@ import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 import { hrefReg } from 'src/pages/customPage/components/previewContent/index.jsx';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import APITable from './APITable';
 
 // 表单字段配置
@@ -291,7 +292,7 @@ function PublishDialog(props) {
                   {_l('安装量')} <span className="Bold textPrimary Font20">{info.installCount}</span>
                 </span>
                 <span className="flex Green">
-                  {_l('上架时间')}：{info.time}
+                  {_l('上架时间')}：{formatProjectDate(info.time, currentProjectId, { timeFormat: 'HH:mm:ss' })}
                 </span>
               </div>
             )}

@@ -618,7 +618,7 @@ export const DropdownContentWrap = styled(DropdownContent)`
       background-color: var(--color-background-hover);
       color: var(--color-text-title);
     }
-    &.justityBetween {
+    &.justifyBetween {
       justify-content: space-between;
     }
     .countryName {
@@ -700,6 +700,10 @@ export const TitleContentWrap = styled.div`
       ${props => props.$titleStyle || ''}
       color: ${props => props.$titleColor};
     }
+  }
+
+  .tabHeaderTileWrap ~ .verifyInfo {
+    margin: 8px 20px 12px;
   }
 
   .desc {

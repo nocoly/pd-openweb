@@ -4,6 +4,7 @@ import { UserHead } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import userController from 'src/api/user';
+import AdminConfirmScope from 'src/pages/Admin/components/AdminConfirmScope';
 import UserCountLimitLink from 'src/pages/Admin/user/membersDepartments/UserCountLimitLink';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { feedbackTypes } from '../../constant';
@@ -16,8 +17,8 @@ const FeedbackDialog = styled(Modal)`
 `;
 
 // 恢复权限
-const recovery = ({ accountId, fullname, projectId, callback = () => {} }) => {
-  Modal.confirm({
+const recovery = ({ accountId, fullname, projectId, openConfirm, callback = () => {} }) => {
+  openConfirm({
     title: _l('确定恢复 %0 权限吗？', fullname),
     onOk: () => {
       userController
@@ -171,7 +172,7 @@ function AddUserFeedback(props) {
     props.onCancel();
   };
 
-  const renderFooter = actionResult => {
+  const renderFooter = (actionResult, openConfirm) => {
     const { departmentId } = props;
 
     switch (actionResult) {
@@ -241,7 +242,7 @@ function AddUserFeedback(props) {
               color="primary"
               variant="link"
               onClick={() => {
-                Modal.confirm({
+                openConfirm({
                   className: 'deleteNodeConfirm',
                   title: <span className="textError">{_l('确认取消邀请该用户吗')}</span>,
                   content: '',
@@ -321,6 +322,7 @@ function AddUserFeedback(props) {
               type="primary"
               onClick={() =>
                 recovery({
+                  openConfirm,
                   projectId,
                   fullname,
                   accountId,
@@ -388,7 +390,7 @@ function AddUserFeedback(props) {
           <div className="Font13 textSecondary">{mobile}</div>
         </div>
       </div>
-      {renderFooter(actionResult)}
+      <AdminConfirmScope>{openConfirm => renderFooter(actionResult, openConfirm)}</AdminConfirmScope>
     </FeedbackDialog>
   );
 }

@@ -3,9 +3,10 @@ import cx from 'classnames';
 import { head, includes } from 'lodash';
 import _ from 'lodash';
 import styled from 'styled-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { openControlAttachmentInNewTab } from 'worksheet/controllers/record';
 import BarCode from 'src/components/Form/DesktopForm/widgets/BarCode';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import emptyCover from 'src/pages/worksheet/assets/emptyCover.png';
 import { getCoverStyle } from 'src/pages/worksheet/common/ViewConfig/utils';
 import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
@@ -159,7 +160,7 @@ const COVER_FILL_TYPE_BACKGROUND_SIZE = {
   1: 'contain',
 };
 
-export default function CardCoverImage(props) {
+function CardCoverImage(props) {
   const { data, stateData = {}, sheetSwitchPermit = [], currentView, viewId = '', projectId } = props;
   const { allAttachments = [], coverData = {}, formData, rowId } = data;
   const { type, controlId, advancedSetting = {} } = coverData;
@@ -198,24 +199,29 @@ export default function CardCoverImage(props) {
       hideFunctions.push('download', 'share');
     }
 
+    const documentWatermark = getAdvanceSetting(coverData, 'docwatermark')?.type === 1;
     addBehaviorLog('previewFile', worksheetId, {
       fileId: _.get(allAttachments, `[${0}].fileID`),
       rowId,
     });
-    previewAttachments(
+    props.openPreviewAttachments(
       {
         index: 0,
-        attachments: allAttachments.map(attachment =>
-          Object.assign({}, attachment, {
-            previewAttachmentType: attachment.refId ? 'KC_ID' : 'COMMON_ID',
-          }),
-        ),
+        attachments: allAttachments.map(attachment => {
+          // 带水印的 PDF 需要使用记录附件接口返回的预览地址。
+          if (documentWatermark && /^\.?pdf$/i.test(attachment.ext)) {
+            return { ...attachment, path: undefined, previewAttachmentType: 'COMMON_ID' };
+          }
+
+          return { ...attachment, previewAttachmentType: attachment.refId ? 'KC_ID' : 'COMMON_ID' };
+        }),
         showThumbnail: true,
         hideFunctions: hideFunctions,
         recordId: rowId,
         worksheetId,
         controlId,
         projectId,
+        documentWatermark,
       },
       {
         openControlAttachmentInNewTab: recordAttachmentSwitch
@@ -335,3 +341,5 @@ export default function CardCoverImage(props) {
     </CoverImageWrap>
   );
 }
+
+export default withOpeners(CardCoverImage, { openPreviewAttachments: usePreviewAttachments });

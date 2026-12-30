@@ -1,45 +1,30 @@
-import React, { Component } from 'react';
+import React from 'react';
 import { withRouter } from 'react-router-dom';
-import cx from 'classnames';
 import { Icon } from 'ming-ui';
+import { TabBar } from 'ming-ui/antd-mobile-components';
 import 'mobile/MyHome/index.less';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import './index.less';
 
-let TabBar = class TabBar extends Component {
-  constructor(props) {
-    super(props);
-  }
-
-  render() {
-    const { action, history } = this.props;
-    return (
-      <div className="appTabBar">
-        <div
-          className={cx('itemTab', {
-            action: action === 'appHome',
-          })}
-          onClick={() => {
-            history.push(pathCompletion('/mobile/dashboard', { hasDomain: false }));
-          }}
-        >
-          <Icon icon="home" />
-          <span>{_l('工作台')}</span>
-        </div>
-        <div
-          className={cx('itemTab', {
-            action: action === 'myHome',
-          })}
-          onClick={() => {
-            history.push(pathCompletion('/mobile/myHome', { hasDomain: false }));
-          }}
-        >
-          <Icon className="Font26" icon="person" />
-          <span className="mTop1">{_l('我')}</span>
-        </div>
-      </div>
-    );
-  }
+const ROUTES = {
+  appHome: '/mobile/dashboard',
+  myHome: '/mobile/myHome',
 };
-TabBar = withRouter(TabBar);
-export default TabBar;
+
+function AppTabBar({ action, history }) {
+  const navigateTo = key => history.push(pathCompletion(ROUTES[key], { hasDomain: false }));
+
+  return (
+    <TabBar className="appTabBar" activeKey={action}>
+      <TabBar.Item
+        key="appHome"
+        icon={<Icon icon="home" />}
+        title={_l('工作台')}
+        onClick={() => navigateTo('appHome')}
+      />
+      <TabBar.Item key="myHome" icon={<Icon icon="person" />} title={_l('我')} onClick={() => navigateTo('myHome')} />
+    </TabBar>
+  );
+}
+
+export default withRouter(AppTabBar);

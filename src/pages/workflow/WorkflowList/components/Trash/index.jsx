@@ -4,9 +4,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
-import { DeleteReconfirm, Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Input, Modal, Tooltip, useDeleteReconfirm } from 'ming-ui/antd-components';
 import processAjax from 'src/pages/workflow/api/processVersion';
 import { START_APP_TYPE, TYPES } from 'src/pages/workflow/WorkflowList/utils/index.js';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const WrapHeader = styled.div`
   height: 53px;
@@ -98,6 +100,32 @@ const Wrap = styled.div`
     }
   }
 `;
+
+function DeleteAction({ data, onDelete }) {
+  const { open: openDeleteReconfirm, holder } = useDeleteReconfirm();
+  return (
+    <>
+      {holder}
+      <Tooltip title={_l('彻底删除')} placement="bottom">
+        <i
+          className="icon icon-trash mLeft25"
+          onClick={() => {
+            openDeleteReconfirm({
+              title: _l('将彻底删除工作流“%0”', data.name),
+              description: _l('彻底删除该数据后，将无法恢复。'),
+              data: [{ text: _l('我确定执行此操作'), value: true }],
+              okText: _l('彻底删除'),
+              buttonType: 'danger',
+              onOk: () => {
+                onDelete(data.id);
+              },
+            });
+          }}
+        ></i>
+      </Tooltip>
+    </>
+  );
+}
 
 //回收站
 export default function TrashDialog(props) {
@@ -241,7 +269,9 @@ export default function TrashDialog(props) {
       name: _l('删除时间'),
       sorter: true,
       render: data => {
-        return data.lastModifiedDate;
+        return getCurrentProject(props.projectId).dateFormat
+          ? formatProjectDate(data.lastModifiedDate, props.projectId, 'HH:mm:ss')
+          : data.lastModifiedDate;
       },
     },
     {
@@ -259,23 +289,7 @@ export default function TrashDialog(props) {
                 }}
               ></i>
             </Tooltip>
-            <Tooltip title={_l('彻底删除')} placement="bottom">
-              <i
-                className="icon icon-trash mLeft25"
-                onClick={() => {
-                  DeleteReconfirm({
-                    title: _l('将彻底删除工作流“%0”', data.name),
-                    description: _l('彻底删除该数据后，将无法恢复。'),
-                    data: [{ text: _l('我确定执行此操作'), value: true }],
-                    okText: _l('彻底删除'),
-                    buttonType: 'danger',
-                    onOk: () => {
-                      removeProcess(data.id);
-                    },
-                  });
-                }}
-              ></i>
-            </Tooltip>
+            <DeleteAction data={data} onDelete={removeProcess} />
           </div>
         );
       },
@@ -284,9 +298,13 @@ export default function TrashDialog(props) {
 
   const renderList = item => {
     return (
-      <div className="flexRow trashLi alignItemsCenter">
+      <div key={item.id} className="flexRow trashLi alignItemsCenter">
         {columns.map(o => {
-          return <div className={cx('flex minWidth0', o.className)}>{o.render(item)}</div>;
+          return (
+            <div key={o.id} className={cx('flex minWidth0', o.className)}>
+              {o.render(item)}
+            </div>
+          );
         })}
       </div>
     );
@@ -296,7 +314,11 @@ export default function TrashDialog(props) {
     return (
       <div className="flexRow trashHeader alignItemsCenter">
         {columns.map(o => {
-          return <div className={cx('flex', o.className)}>{o.id !== 'option' ? o.name : ''}</div>;
+          return (
+            <div key={o.id} className={cx('flex', o.className)}>
+              {o.id !== 'option' ? o.name : ''}
+            </div>
+          );
         })}
       </div>
     );

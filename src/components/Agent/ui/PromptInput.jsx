@@ -13,8 +13,10 @@ import cx from 'classnames';
 import { get } from 'lodash';
 import styled from 'styled-components';
 import { BgIconButton, Icon } from 'ming-ui';
-import { Tooltip } from 'ming-ui/antd-components';
+import { Dropdown, Tooltip } from 'ming-ui/antd-components';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
+import { isComputeEnabled } from 'src/utils/platform/runtime/config';
+import { COMPUTE_AGENT_NAME } from '../computeAgentDebug';
 import MentionInput from './MentionInput';
 
 const Recorder = lazy(() => import('src/components/Mingo/ChatBot/components/Recorder'));
@@ -70,13 +72,75 @@ const Footer = styled.div`
     gap: 12px;
   }
 
+  .footerStart {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .promptInputActions {
+    flex: none;
+  }
+
   .footerStart.recording {
     display: flex;
-    flex: 1;
   }
 
   .sendButton.disabled {
     opacity: 0.3;
+  }
+
+  .promptAgentTag {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 3px 8px;
+    border: 1px solid var(--color-border-secondary);
+    border-radius: 16px;
+    background: var(--color-background-card);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+    cursor: pointer;
+    .icon.agentTagClose {
+      width: 0;
+      margin-inline-start: -4px;
+      overflow: hidden;
+      opacity: 0;
+      font-size: 14px;
+      transition:
+        width 160ms ease-out,
+        margin-inline-start 160ms ease-out,
+        opacity 160ms ease-out;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+    &:not(:disabled):hover,
+    &:focus-visible {
+      background: var(--color-background-hover);
+      .agentTagClose {
+        width: 14px;
+        margin-inline-start: 0;
+        opacity: 1;
+      }
+    }
+    &:disabled {
+      cursor: default;
+    }
+    .icon {
+      flex: none;
+      font-size: 16px;
+    }
+    > span:not(.icon) {
+      color: var(--color-text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 `;
 
@@ -105,10 +169,12 @@ function PromptInput(
     attachments,
     sendHeader,
     footerStart,
+    initialMention,
     footerEnd,
     rightButtons,
     placeholder = _l('输入问题或任务...'),
     disabled = false,
+    submitDisabled = false,
     loading = false,
     submitting = false,
     canSendWhenEmpty = false,
@@ -133,11 +199,22 @@ function PromptInput(
     // @应用 相关：projectId 决定 @ 浮层数据源；enableMention 控制 @ 按钮和手输 @ 浮层
     projectId,
     enableMention = true,
+    enableAppMention = true,
     onSelectApp,
+    currentAppId,
+    enableAgentPicker = false,
+    selectedAgent = '',
+    onAgentChange,
+    agentOptions = [],
   },
   ref,
 ) {
   const editorRef = useRef(null);
+  const attachmentRef = useRef(null);
+  const selectedAgentOption = agentOptions.find(option => option.name === selectedAgent);
+  const agentMenuOptions = isComputeEnabled()
+    ? agentOptions
+    : agentOptions.filter(option => option.name !== COMPUTE_AGENT_NAME);
   const recorderRef = useRef(null);
   const recordingRef = useRef(false);
   const recordingTextRef = useRef('');
@@ -178,7 +255,8 @@ function PromptInput(
   }));
 
   const hasRecordingText = isRecording && !!recordingText.trim();
-  const sendDisabled = disabled || (!(text || '').trim() && !hasRecordingText && !canSendWhenEmpty) || isLoading;
+  const sendDisabled =
+    disabled || submitDisabled || (!(text || '').trim() && !hasRecordingText && !canSendWhenEmpty) || isLoading;
   const stopRecordingOnly = recordingButtonMode === 'stop';
   const stateClassName = getStateClassName
     ? getStateClassName({
@@ -212,6 +290,7 @@ function PromptInput(
   }
 
   function handleSubmit(textOverride) {
+    if (submitDisabled) return;
     if (sendDisabled && typeof textOverride !== 'string') return;
     // 提交瞬间实时从编辑器序列化取 @ 应用列表，避免依赖 onChange 缓存（mentionsRef）的时序，
     // 第二参回抛给调用方拼进发送 context（设计稿 mentions 字段）。
@@ -262,14 +341,26 @@ function PromptInput(
     >
       {focused && sendHeader && cloneElement(sendHeader, { onFocus: requestEditorFocus })}
       {attachments}
+      {/* 上传实例常驻，保证打开加号菜单之前也支持粘贴和拖拽文件。 */}
+      {enableAgentPicker && attachmentSlot && (
+        <span style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} aria-hidden="true">
+          {cloneElement(attachmentSlot, { ref: attachmentRef, children: <span /> })}
+        </span>
+      )}
       <MentionInput
         ref={editorRef}
         embedded
         inputId={inputId}
         projectId={projectId}
+        currentAppId={currentAppId}
+        initialMention={initialMention}
+        showReferenceIcons={enableAgentPicker}
+        agentOptions={enableAgentPicker ? agentOptions : []}
+        onAgentChange={enableAgentPicker ? onAgentChange : undefined}
         enableMention={enableMention}
+        enableAppMention={enableAppMention}
         onSelectApp={onSelectApp}
-        placeholder={placeholder}
+        placeholder={selectedAgentOption?.placeholder || placeholder}
         disabled={disabled || isRecording}
         autoFocus={autoFocus}
         onChange={handleEditorChange}
@@ -306,19 +397,77 @@ function PromptInput(
             </>
           ) : (
             <>
-              {attachmentSlot
-                ? attachmentSlot
-                : onAttachmentClick && (
-                    <BgIconButton
-                      disabled={disabled}
-                      style={{ borderRadius: '8px', padding: '6px' }}
-                      icon="attachment"
-                      tooltip={attachmentTooltip || _l('添加附件')}
-                      popupPlacement="top"
-                      onClick={onAttachmentClick}
-                    />
-                  )}
-              {enableMention && showMentionButton && (
+              {enableAgentPicker ? (
+                <Dropdown
+                  trigger={['click']}
+                  placement="topLeft"
+                  styles={{ root: { minWidth: 200 } }}
+                  menu={{
+                    items: [
+                      ...(attachmentSlot
+                        ? [
+                            {
+                              key: 'upload',
+                              label: _l('上传文件'),
+                              icon: <Icon icon="attachment" />,
+                              onClick: () => attachmentRef.current?.open(),
+                            },
+                          ]
+                        : []),
+                      ...(enableMention
+                        ? [
+                            {
+                              key: 'mention',
+                              label: _l('引用'),
+                              icon: <Icon icon="alternate_email" />,
+                              onClick: () => editorRef.current?.insertAt(),
+                            },
+                          ]
+                        : []),
+                      { type: 'divider' },
+                      ...agentMenuOptions.map(option => ({
+                        key: option.name,
+                        label: option.label,
+                        icon: <Icon icon={option.icon} />,
+                        onClick: () => {
+                          if (!onAgentChange) return;
+
+                          onAgentChange(option.name);
+                          if (!option.task) requestEditorFocus();
+                        },
+                      })),
+                    ],
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label={_l('添加')}
+                    disabled={disabled || isLoading}
+                    style={{
+                      border: 0,
+                      background: 'transparent',
+                      color: 'var(--color-text-secondary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Icon icon="add" className="Font20" />
+                  </button>
+                </Dropdown>
+              ) : attachmentSlot ? (
+                attachmentSlot
+              ) : (
+                onAttachmentClick && (
+                  <BgIconButton
+                    disabled={disabled}
+                    style={{ borderRadius: '8px', padding: '6px' }}
+                    icon="attachment"
+                    tooltip={attachmentTooltip || _l('添加附件')}
+                    popupPlacement="top"
+                    onClick={onAttachmentClick}
+                  />
+                )
+              )}
+              {enableMention && showMentionButton && !enableAgentPicker && (
                 <BgIconButton
                   className="promptMentionButton"
                   disabled={disabled}
@@ -333,6 +482,22 @@ function PromptInput(
                     if (editorRef.current) editorRef.current.insertAt();
                   }}
                 />
+              )}
+              {enableAgentPicker && selectedAgentOption && (
+                <button
+                  type="button"
+                  className="promptAgentTag"
+                  aria-label={_l('取消选择 %0', selectedAgentOption.label)}
+                  disabled={disabled || isLoading}
+                  onClick={() => {
+                    onAgentChange?.('');
+                    focusEditor();
+                  }}
+                >
+                  <Icon icon={selectedAgentOption.icon} />
+                  <span>{selectedAgentOption.label}</span>
+                  <Icon icon="cancel" className="agentTagClose textTertiary" />
+                </button>
               )}
               {footerStart}
             </>

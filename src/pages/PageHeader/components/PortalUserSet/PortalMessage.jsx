@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import { createPortal } from 'react-dom';
 import { connect } from 'react-redux';
 import cx from 'classnames';
 import styled from 'styled-components';
@@ -16,7 +17,7 @@ const Wrap = styled.div`
   justify-content: center;
   position: relative;
   color: var(--color-white);
-  margin-right: 15px;
+  margin-right: 8px;
   .unread {
     position: absolute;
     border-radius: 8px;
@@ -47,7 +48,7 @@ class PortalMessage extends Component {
   }
   componentDidMount() {
     // 注册事件
-    socketEvent.socketInitEvent.call(this);
+    this.cleanupSocketState = socketEvent.socketInitEvent.call(this);
     this.getChatCount();
   }
 
@@ -64,6 +65,11 @@ class PortalMessage extends Component {
       }
     }
   }
+
+  componentWillUnmount() {
+    this.cleanupSocketState?.();
+  }
+
   getChatCount = () => {
     ajax
       .chatSessionList({
@@ -84,6 +90,11 @@ class PortalMessage extends Component {
     const { rp } = getAppFeaturesVisible();
     const { isMobile, color } = this.props;
     const { count = 0 } = this.state;
+    const chatPanel = (
+      <div id="chatPanel" style={{ lineHeight: 1.5 }}>
+        {rp && <PortalMg />}
+      </div>
+    );
     return (
       <React.Fragment>
         <Wrap
@@ -111,7 +122,7 @@ class PortalMessage extends Component {
           )}
           <i className={cx('icon icon-notifications Font20 Hand', { textTertiary: isMobile })} onClick={() => {}}></i>
         </Wrap>
-        <div id="chatPanel">{rp && <PortalMg />}</div>
+        {isMobile ? createPortal(chatPanel, document.body) : chatPanel}
       </React.Fragment>
     );
   }

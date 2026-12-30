@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const taskFlow = {
+var taskFlow = {
   /**
    * 全量保存任务流
    *

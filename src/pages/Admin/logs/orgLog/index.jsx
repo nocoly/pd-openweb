@@ -4,14 +4,17 @@ import moment from 'moment';
 import styled from 'styled-components';
 import filterXss from 'xss';
 import { Icon, UserHead, UserName } from 'ming-ui';
-import { Button, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Button, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import actionLogAjax from 'src/api/actionLog';
 import downloadAjax from 'src/api/download';
 import roleController from 'src/api/role';
 import createLinksForMessage from 'src/components/comment/utils/createLinksForMessage';
-import { upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { UpgradeVersionContent } from 'src/components/upgradeVersion';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
-import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import PageTableCon from '../../components/PageTableCon';
 import SearchWrap from '../../components/SearchWrap';
 import { OPERATE_TYPE, ORG_LOG_OPERATOR, ORG_MANAGE_LOG_COLUMNS, PRIVATE_APP_WORKSHEET_LOG_COLUMNS } from '../enum';
@@ -26,7 +29,7 @@ const FlexWrap = styled.div`
   padding: 0 32px;
 `;
 
-export default class orgLog extends React.Component {
+class orgLog extends React.Component {
   constructor(props) {
     super(props);
     const columns =
@@ -93,7 +96,15 @@ export default class orgLog extends React.Component {
             case 'operateType':
               return <span>{(OPERATE_TYPE.find(v => v.value === operateType) || {}).label}</span>;
             case 'operationTime':
-              return <span>{dateConvertToUserZone(operationDatetime)}</span>;
+              return (
+                <span>
+                  {formatProjectDate(operationDatetime, projectId, {
+                    timeFormat: 'HH:mm:ss',
+                    toUserZone: true,
+                    fallbackFormat: 'YYYY-MM-DD',
+                  })}
+                </span>
+              );
             case 'operationContent':
               const isUser = opeartContent.indexOf('[aid]') > -1;
               const message = isUser
@@ -191,7 +202,7 @@ export default class orgLog extends React.Component {
     downloadAjax.exportOrgOperateLogs(params).then(res => {
       this.setState({ disabledExportBtn: false });
       if (!res) {
-        Modal.confirm({
+        this.props.openConfirm({
           title: _l('数据导出超过100,000行，本次仅导出前100,000行记录'),
           okText: _l('导出'),
           onOk: () => {
@@ -269,6 +280,7 @@ export default class orgLog extends React.Component {
       {
         type: 'selectTime',
         key: 'orgLogOutDate',
+        dateFormat: getCurrentProject(projectId).dateFormat,
         label: _l('操作时间'),
         placeholder: _l('最近30天'),
         maxRange: window.platformENV.isOverseas || window.platformENV.isLocal ? { value: 6, unit: 'month' } : undefined,
@@ -290,12 +302,16 @@ export default class orgLog extends React.Component {
     const licenseType = (md.global.Account.projects.find(o => o.projectId === projectId) || {}).licenseType;
 
     if (licenseType === 0) {
-      return upgradeVersionDialog({
-        projectId,
-        explainText: _l('请升级至付费版解锁'),
-        isFree: true,
-        dialogType: 'content',
-      });
+      return (
+        <UpgradeVersionContent
+          {...{
+            projectId,
+            explainText: _l('请升级至付费版解锁'),
+            isFree: true,
+            dialogType: 'content',
+          }}
+        />
+      );
     }
 
     if (showHistoryLogs) {
@@ -387,3 +403,5 @@ export default class orgLog extends React.Component {
     );
   }
 }
+
+export default withOpeners(orgLog, { openConfirm: useAdminConfirm });

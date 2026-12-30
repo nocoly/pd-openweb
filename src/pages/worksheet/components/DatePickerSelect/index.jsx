@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import moment from 'moment';
 import { DatePicker, Dropdown } from 'ming-ui/antd-components';
+import { getDateToEn } from 'src/utils/domain/control/date';
 
-const TODAY = new Date();
 const CUSTOM_TIME_FORMAT = {
   hour: 'YYYY-MM-DD HH',
   minute: 'YYYY-MM-DD HH:mm',
@@ -13,7 +14,7 @@ const CUSTOM_TIME_PICKER_FORMAT = {
   minute: 'HH:mm',
   second: 'HH:mm:ss',
 };
-const DROPDOWN_MENU_STYLE = { width: 239 };
+const DEFAULT_DROPDOWN_WIDTH = 239;
 const RANGE_PICKER_STYLES = {
   root: {
     pointerEvents: 'none',
@@ -24,52 +25,52 @@ const RANGE_PICKER_STYLES = {
   },
 };
 
-const DEFAULT_OPTIONS = [
+const getDefaultOptions = (today = moment()) => [
   {
     label: _l('今天'),
     key: 'today',
-    value: [moment(TODAY).startOf('day').format(), moment(TODAY).endOf('day').format()],
+    value: [today.clone().startOf('day').format(), today.clone().endOf('day').format()],
   },
   {
     label: _l('昨天'),
     key: 'yesterday',
     value: [
-      moment(TODAY).subtract(1, 'days').startOf('day').format(),
-      moment(TODAY).subtract(1, 'days').endOf('day').format(),
+      today.clone().subtract(1, 'days').startOf('day').format(),
+      today.clone().subtract(1, 'days').endOf('day').format(),
     ],
   },
   {
     label: _l('前天'),
     key: 'beforeYesterday',
     value: [
-      moment(TODAY).subtract(2, 'days').startOf('day').format(),
-      moment(TODAY).subtract(2, 'days').endOf('day').format(),
+      today.clone().subtract(2, 'days').startOf('day').format(),
+      today.clone().subtract(2, 'days').endOf('day').format(),
     ],
   },
   {
     label: _l('本周'),
     key: 'tswk',
-    value: [moment(TODAY).startOf('week').format(), moment(TODAY).endOf('day').format()],
+    value: [today.clone().startOf('week').format(), today.clone().endOf('day').format()],
   },
   {
     label: _l('上周'),
     key: 'lswk',
     value: [
-      moment(TODAY).subtract(1, 'w').startOf('week').format(),
-      moment(TODAY).subtract(1, 'w').endOf('week').endOf('day').format(),
+      today.clone().subtract(1, 'w').startOf('week').format(),
+      today.clone().subtract(1, 'w').endOf('week').endOf('day').format(),
     ],
   },
   {
     label: _l('本月'),
     key: 'month',
-    value: [moment(TODAY).startOf('month').format(), moment(TODAY).endOf('day').format()],
+    value: [today.clone().startOf('month').format(), today.clone().endOf('day').format()],
   },
   {
     label: _l('上月'),
     key: 'lastmonth',
     value: [
-      moment(TODAY).subtract(1, 'months').startOf('month').format(),
-      moment(TODAY).subtract(1, 'months').endOf('month').endOf('day').format(),
+      today.clone().subtract(1, 'months').startOf('month').format(),
+      today.clone().subtract(1, 'months').endOf('month').endOf('day').format(),
     ],
   },
   {
@@ -79,39 +80,62 @@ const DEFAULT_OPTIONS = [
   },
 ];
 
-function getCustomRangeLabel(value, timeMode) {
+function getCustomRangeLabel(value, timeMode, dateFormat) {
   const format = CUSTOM_TIME_FORMAT[timeMode] || CUSTOM_TIME_FORMAT.minute;
 
-  return value.map(time => moment(time).format(format)).join(' ~ ');
+  return value
+    .map(time =>
+      getDateToEn(
+        dateFormat ? format.replace('YYYY-MM-DD', dateFormat.replace(/#EN#$/, '')) : format,
+        time,
+        dateFormat || '',
+      ),
+    )
+    .join(' ~ ');
 }
 
 export default function DatePickSelect(props) {
   const {
-    options = DEFAULT_OPTIONS,
+    options,
     onChange,
     onOpenChange,
     open,
     selectedValue,
     timePicker = false,
     timeMode = 'minute',
+    dateFormat,
+    dropdownWidth = DEFAULT_DROPDOWN_WIDTH,
+    preventOpenOnClear = false,
     align,
     children,
   } = props;
   const [innerOpen, setInnerOpen] = useState(false);
   const [panelVisible, setPanelVisible] = useState(false);
+  const clearingRef = useRef(false);
   const dropdownOpen = open ?? innerOpen;
   const dateTimeFormat = CUSTOM_TIME_FORMAT[timeMode] || CUSTOM_TIME_FORMAT.minute;
   const timeFormat = CUSTOM_TIME_PICKER_FORMAT[timeMode] || CUSTOM_TIME_PICKER_FORMAT.minute;
+  const dateOptions = options || getDefaultOptions();
+  const dropdownMenuStyle = {
+    width: dropdownWidth === 'trigger' ? undefined : dropdownWidth,
+    minWidth: 0,
+  };
 
   const updateOpen = (nextOpen, info) => {
+    // 预设选项自行关闭菜单，自定义日期需要保留菜单内的日期面板。
+    if (info?.source === 'menu') return;
+
+    if (clearingRef.current) {
+      clearingRef.current = false;
+      if (nextOpen) return;
+    }
+
     setInnerOpen(nextOpen);
     if (!nextOpen) {
       setPanelVisible(false);
     }
 
-    if (info?.source !== 'menu') {
-      onOpenChange?.(nextOpen);
-    }
+    onOpenChange?.(nextOpen);
   };
 
   const handleOptionChange = item => {
@@ -126,12 +150,12 @@ export default function DatePickSelect(props) {
 
     handleOptionChange({
       ...item,
-      label: timePicker && value ? getCustomRangeLabel(value, timeMode) : item.label,
+      label: timePicker && value ? getCustomRangeLabel(value, timeMode, dateFormat) : item.label,
       value: value?.map(time => moment(time).format()),
     });
   };
 
-  const menuItems = options.map(item => {
+  const menuItems = dateOptions.map(item => {
     if (item.key !== 'custom') {
       return {
         key: item.key,
@@ -142,19 +166,22 @@ export default function DatePickSelect(props) {
 
     return {
       key: item.key,
+      onClick: () => setPanelVisible(true),
       label: (
-        <div
-          onClick={event => {
-            event.stopPropagation();
-            setPanelVisible(true);
-          }}
-        >
+        <div>
           <span>{_l('自定义日期')}</span>
           <div onClick={event => event.stopPropagation()}>
             <DatePicker.RangePicker
               open={panelVisible}
               value={selectedValue}
-              format={timePicker ? dateTimeFormat : 'YYYY-MM-DD'}
+              format={
+                dateFormat
+                  ? `${dateFormat.replace(/#EN#$/, '')}${timePicker ? ` ${timeFormat}` : ''}`
+                  : timePicker
+                    ? dateTimeFormat
+                    : 'YYYY-MM-DD'
+              }
+              locale={dateFormat?.includes('#EN#') ? en_US : undefined}
               showTime={timePicker ? { format: timeFormat } : false}
               needConfirm={timePicker}
               placement="bottomRight"
@@ -171,6 +198,17 @@ export default function DatePickSelect(props) {
       ),
     };
   });
+  const trigger = preventOpenOnClear
+    ? React.cloneElement(React.Children.only(children), {
+        onMouseDown: event => {
+          if (event.nativeEvent?._select_lazy) {
+            clearingRef.current = true;
+          }
+
+          children.props.onMouseDown?.(event);
+        },
+      })
+    : children;
 
   return (
     <Dropdown
@@ -179,9 +217,9 @@ export default function DatePickSelect(props) {
       placement="bottomRight"
       align={align}
       onOpenChange={updateOpen}
-      menu={{ items: menuItems, style: DROPDOWN_MENU_STYLE }}
+      menu={{ items: menuItems, style: dropdownMenuStyle }}
     >
-      {children}
+      {trigger}
     </Dropdown>
   );
 }

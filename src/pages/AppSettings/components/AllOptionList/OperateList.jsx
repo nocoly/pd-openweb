@@ -1,4 +1,4 @@
-import React, { Fragment, useState } from 'react';
+import React, { useState } from 'react';
 import update from 'immutability-helper';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
@@ -8,6 +8,7 @@ import SelectOtherWorksheetDialog from 'src/pages/worksheet/components/SelectWor
 import DeleteOptionList from './DeleteOptionList';
 
 export default function OperateList(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     status,
     index,
@@ -36,7 +37,7 @@ export default function OperateList(props) {
     setPopupVisible(false);
     // 没有字段引用的选项集直接删,否则需要二次确认
     if (_.isEmpty(data)) {
-      Modal.confirm({
+      confirmModal.confirm({
         title: (
           <span
             style={{
@@ -172,7 +173,8 @@ export default function OperateList(props) {
   ];
 
   return (
-    <Fragment>
+    <span onClick={event => event.stopPropagation()}>
+      {modalContextHolder}
       <Dropdown
         trigger={['click']}
         open={popupVisible}
@@ -219,6 +221,6 @@ export default function OperateList(props) {
           onOk={removeOtherApp}
         />
       )}
-    </Fragment>
+    </span>
   );
 }

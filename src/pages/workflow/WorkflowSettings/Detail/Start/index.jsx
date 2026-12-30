@@ -4,8 +4,9 @@ import _ from 'lodash';
 import moment from 'moment';
 import { v4 as uuidv4 } from 'uuid';
 import { LoadDiv, ScrollView } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../../../api/flowNode';
+import { useWorkflowConfirm } from 'src/pages/workflow/components/useWorkflowConfirm';
 import { APP_TYPE, DATE_TYPE, TRIGGER_ID } from '../../enum';
 import { checkConditionsIsNull, checkJSON, clearFlowNodeMapParameter, getIcons, getStartNodeColor } from '../../utils';
 import { DetailFooter, DetailHeader } from '../components';
@@ -24,7 +25,7 @@ import WorksheetContent from './WorksheetContent';
 
 const START_NODE_EXECUTE_DATE_TYPE = 16;
 
-export default class Start extends Component {
+class Start extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -129,6 +130,7 @@ export default class Start extends Component {
       appType,
       assignFieldId,
       assignFieldIds,
+      onlyValueChanged,
       operateCondition,
       triggerId,
       name,
@@ -269,6 +271,7 @@ export default class Start extends Component {
           appType,
           assignFieldId,
           assignFieldIds,
+          ...(appType === APP_TYPE.SHEET ? { onlyValueChanged: !!onlyValueChanged } : {}),
           processId: this.props.processId,
           nodeId: this.props.selectNodeId,
           flowNodeType: this.props.selectNodeType,
@@ -318,7 +321,7 @@ export default class Start extends Component {
     const refreshSource = () => this.getNodeDetail({ appId });
 
     if (this.state.data.appId) {
-      Modal.confirm({
+      this.props.openConfirm({
         width: 440,
         title: (
           <span
@@ -440,6 +443,7 @@ export default class Start extends Component {
                 )}
                 {data.appType === APP_TYPE.LOOP && (
                   <LoopContent
+                    companyId={flowInfo.companyId}
                     data={data}
                     updateSource={this.updateSource}
                     getNodeDetail={this.getNodeDetail}
@@ -531,3 +535,5 @@ export default class Start extends Component {
     );
   }
 }
+
+export default withOpeners(Start, { openConfirm: useWorkflowConfirm });

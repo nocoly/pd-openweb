@@ -141,7 +141,7 @@ export default class DefaultUserList extends Component {
                 visible={manageOftenUserVisible}
                 onOk={this.props.refreshOftenUser}
                 onClose={() => this.setState({ manageOftenUserVisible: false })}
-                dialogSelectUser={this.props.dialogSelectUser}
+                openDialogSelectUser={this.props.openDialogSelectUser}
               />
             </div>
           ) : null}

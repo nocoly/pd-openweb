@@ -91,6 +91,8 @@ export default function WeChatServiceAccount(props) {
     useWeChatServiceAccountsDialog();
 
   const handleChangeWeChatServiceAccount = () => {
+    if (props.disabled) return;
+
     openWeChatServiceAccountsDialog({
       projectId,
       weChatServiceAccounts,

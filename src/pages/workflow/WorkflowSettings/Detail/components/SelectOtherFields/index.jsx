@@ -2,7 +2,7 @@ import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { Menu, Tooltip } from 'ming-ui/antd-components';
+import { Menu, Popover, Tooltip } from 'ming-ui/antd-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../../../../api/flowNode';
 import { useSelectGlobalVar } from 'src/pages/Admin/app/globalVariable/components/SelectGlobalVarDialog';
@@ -16,6 +16,7 @@ class SelectOtherFields extends Component {
     isFilter: PropTypes.bool,
     sourceNodeId: PropTypes.string,
     fieldsVisible: PropTypes.bool,
+    usePopover: PropTypes.bool,
     showClear: PropTypes.bool,
     showCurrent: PropTypes.bool,
     projectId: PropTypes.string,
@@ -213,7 +214,7 @@ class SelectOtherFields extends Component {
     return (
       <ActionFields
         header={this.header()}
-        className="actionFields"
+        className={this.props.usePopover ? 'actionFieldsInPopover' : 'actionFields'}
         openSearch={!disabledInterface}
         footer={showClear && this.footer()}
         noItemTips={_l('没有可用的字段')}
@@ -290,28 +291,38 @@ class SelectOtherFields extends Component {
   }
 
   render() {
-    const { item, openLayer } = this.props;
+    const { item, openLayer, usePopover } = this.props;
+    const fieldsBox = this.renderOtherFieldsBox();
+    const trigger = (
+      <div
+        className="actionControlMore colorPrimary"
+        onClick={() => {
+          openLayer();
+          this.getFlowNodeAppDtos(item.type, item.enumDefault);
+        }}
+      >
+        <i
+          className={
+            item.fieldValueId || /\$.*\$/.test(item.fieldValue)
+              ? 'icon-workflow_ok colorPrimary'
+              : 'icon-workflow_other'
+          }
+        />
+      </div>
+    );
 
     return (
       <Fragment>
         <Tooltip title={_l('使用本流程节点对象的值')} placement="bottomLeft">
-          <div
-            className="actionControlMore colorPrimary"
-            onClick={() => {
-              openLayer();
-              this.getFlowNodeAppDtos(item.type, item.enumDefault);
-            }}
-          >
-            <i
-              className={
-                item.fieldValueId || /\$.*\$/.test(item.fieldValue)
-                  ? 'icon-workflow_ok colorPrimary'
-                  : 'icon-workflow_other'
-              }
-            />
-          </div>
+          {usePopover ? (
+            <Popover noPadding placement="bottomRight" trigger={[]} open={!!fieldsBox} content={fieldsBox}>
+              {trigger}
+            </Popover>
+          ) : (
+            trigger
+          )}
         </Tooltip>
-        {this.renderOtherFieldsBox()}
+        {!usePopover && fieldsBox}
       </Fragment>
     );
   }

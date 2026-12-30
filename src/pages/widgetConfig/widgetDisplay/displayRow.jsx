@@ -3,7 +3,7 @@ import cx from 'classnames';
 import { isEmpty } from 'lodash';
 import styled from 'styled-components';
 import { Icon, ScrollView } from 'ming-ui';
-import { Tooltip } from 'ming-ui/antd-components';
+import { Modal, Tooltip } from 'ming-ui/antd-components';
 import { useGlobalStore } from 'src/common/providers/GlobalStore';
 import { getSectionWidgets } from 'src/utils/domain/control/editorLayout';
 import { getMaxControlsCount } from 'src/utils/platform/runtime/config';
@@ -87,6 +87,7 @@ const DisplayRowListWrap = styled.div`
 `;
 
 export default function DisplayRow(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     store: { mingoCreateWorksheetAction, mingoIsCreatingWorksheetStatus },
   } = useGlobalStore();
@@ -115,6 +116,7 @@ export default function DisplayRow(props) {
                 row={row}
                 index={index}
                 {...props}
+                modal={modal}
                 commonWidgets={commonWidgets}
                 displayItemType="common"
               />
@@ -135,7 +137,7 @@ export default function DisplayRow(props) {
           {isEmpty(tabWidgets) ? (
             <BottomDragPointer displayItemType="tab" rowIndex={widgets.length} />
           ) : (
-            <DisplayTab {...props} commonLength={commonWidgets.length} tabWidgets={tabWidgets} />
+            <DisplayTab {...props} modal={modal} commonLength={commonWidgets.length} tabWidgets={tabWidgets} />
           )}
         </Fragment>
       )}
@@ -148,6 +150,7 @@ export default function DisplayRow(props) {
       $settingPanelFixed={props.settingPanelFixed}
       $widgetPanelFixed={props.widgetPanelFixed}
     >
+      {contextHolder}
       {fromType === 'public' ? (
         rowsContent
       ) : (

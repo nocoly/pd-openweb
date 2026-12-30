@@ -8,7 +8,7 @@ import { renderText as renderCellText } from 'src/utils/domain/control/display';
 const FormulaFunc = props => {
   const { advancedSetting = {}, formDisabled } = props;
   const isLink = advancedSetting.analysislink === '1';
-  const content = renderCellText(props);
+  const content = renderCellText(props, { appId: props.appId });
 
   return (
     <div className={cx('customFormControlBox customFormReadonly', formDisabled ? 'readonlyCheck' : 'readonlyRefresh')}>
@@ -20,8 +20,12 @@ const FormulaFunc = props => {
 FormulaFunc.propTypes = {
   advancedSetting: PropTypes.object,
   formDisabled: PropTypes.bool,
+  appId: PropTypes.string,
 };
 
 export default memo(FormulaFunc, (prevProps, nextProps) => {
-  return _.isEqual(_.pick(prevProps, ['value', 'formDisabled']), _.pick(nextProps, ['value', 'formDisabled']));
+  return _.isEqual(
+    _.pick(prevProps, ['value', 'formDisabled', 'enumDefault2', 'advancedSetting', 'appId']),
+    _.pick(nextProps, ['value', 'formDisabled', 'enumDefault2', 'advancedSetting', 'appId']),
+  );
 });

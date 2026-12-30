@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import JsonView from '@mingdaocom/json-view';
 import _ from 'lodash';
 import styled from 'styled-components';
@@ -55,20 +55,11 @@ const formatConditionsValue = conditions => {
   return formatValue;
 };
 
-const normalizeValues = values => {
-  return _.isArray(values)
-    ? values.map(v => {
-        const parsed = safeParse(v);
-        return parsed?.id ?? v;
-      })
-    : values;
-};
-
 const formatFilter = filter => {
-  if (filter.dataType === 29) {
+  if ((filter.dataType === 26 || filter.dataType === 29) && _.isArray(filter.values)) {
     return {
       ...filter,
-      values: normalizeValues(filter.values),
+      values: filter.values.map(value => safeParse(value)?.id ?? value),
     };
   }
 
@@ -93,13 +84,6 @@ export default function FiltersGenerate(props) {
   const [visible, setVisible] = useState(false);
   const [filters, setFilters] = useState([]);
   const [apiVersion, setApiVersion] = useState('apiV2');
-  const [apiV3Filters, setApiV3Filters] = useState({});
-
-  useEffect(() => {
-    if (apiVersion === 'apiV3') {
-      setApiV3Filters(formatFilters(filters));
-    }
-  }, [filters, apiVersion]);
 
   return (
     <React.Fragment>
@@ -147,10 +131,7 @@ export default function FiltersGenerate(props) {
                   const isEmptyGroup =
                     conditions.length === 1 && conditions[0]?.isGroup && !conditions[0]?.groupFilters?.length;
 
-                  const baseFilters = isEmptyGroup ? [] : formatConditionsValue(conditions);
-                  const finalFilters = apiVersion === 'apiV2' ? formatFiltersValue(baseFilters) : baseFilters;
-
-                  setFilters(finalFilters);
+                  setFilters(isEmptyGroup ? [] : formatConditionsValue(conditions));
                 }}
               />
             </div>
@@ -173,7 +154,10 @@ export default function FiltersGenerate(props) {
                 />
               </div>
               <div className="jsonViewWrapper">
-                <JsonView theme="light" data={apiVersion === 'apiV3' ? apiV3Filters : filters} />
+                <JsonView
+                  theme="light"
+                  data={apiVersion === 'apiV3' ? formatFilters(filters) : formatFiltersValue(filters)}
+                />
               </div>
             </div>
           </Wrapper>

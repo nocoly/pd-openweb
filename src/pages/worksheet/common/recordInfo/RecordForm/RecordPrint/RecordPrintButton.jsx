@@ -54,6 +54,7 @@ RecordPrintButton.propTypes = {
   printCountEnabled: PropTypes.bool,
   projectId: PropTypes.string,
   recordId: PropTypes.string,
+  relationMaster: PropTypes.shape({}),
   showDownload: PropTypes.bool,
   viewId: PropTypes.string,
   workId: PropTypes.string,

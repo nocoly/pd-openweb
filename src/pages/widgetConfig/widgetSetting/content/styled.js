@@ -20,6 +20,9 @@ export const SettingCollapseWrap = styled(Collapse)`
       font-size: 15px !important;
       color: var(--color-text-primary) !important;
       font-weight: bold;
+      .hap-collapse-expand-icon {
+        margin-inline-end: 8px;
+      }
       .anticon {
         color: var(--color-text-secondary) !important;
         margin-right: 8px !important;

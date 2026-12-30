@@ -2,10 +2,10 @@ import React, { Component, Fragment } from 'react';
 import { List } from 'antd-mobile';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { MobileSearch } from 'ming-ui';
 import { Radio } from 'ming-ui/antd-components';
-import { PopupWrapper } from 'ming-ui/antd-mobile-components';
+import { PopupWrapper, SearchBar } from 'ming-ui/antd-mobile-components';
 import { MAX_OPTIONS_COUNT } from 'src/utils/domain/control/config';
+import PopupOtherInput from './OtherInput/PopupOtherInput';
 import './MobileCheckbox.less';
 
 export default class MobileRadio extends Component {
@@ -15,6 +15,8 @@ export default class MobileRadio extends Component {
     callback: PropTypes.func,
     data: PropTypes.array,
     value: PropTypes.any,
+    otherValue: PropTypes.string,
+    otherHint: PropTypes.string,
     renderText: PropTypes.any,
   };
 
@@ -24,11 +26,15 @@ export default class MobileRadio extends Component {
     callback: () => {},
     data: [],
     value: [],
+    otherValue: '',
+    otherHint: '',
   };
 
   state = {
     visible: false,
     keywords: '',
+    selectedOther: false,
+    otherValue: '',
   };
 
   onChange(key) {
@@ -41,21 +47,39 @@ export default class MobileRadio extends Component {
     this.setState({ visible: false });
   };
 
+  handleOtherConfirm = () => {
+    const otherValue = this.state.otherValue.trim();
+    this.onChange(otherValue ? `other:${otherValue}` : 'other');
+  };
+
   render() {
-    const { disabled, allowAdd, children, value, renderText, controlName, delOptions = [] } = this.props;
+    const { disabled, allowAdd, children, value, renderText, controlName, delOptions = [], otherHint } = this.props;
     let { data } = this.props;
-    const { visible, keywords } = this.state;
+    const { visible, keywords, selectedOther, otherValue } = this.state;
     data = data.filter(item => !item.isDeleted && !item.hide);
     const canAddOption = data.length < MAX_OPTIONS_COUNT;
 
     return (
       <Fragment>
-        <span onClick={() => !disabled && this.setState({ visible: true })}>
+        <span
+          onClick={() =>
+            !disabled &&
+            this.setState({
+              visible: true,
+              selectedOther: _.some(value, item => item.key === 'other'),
+              otherValue: this.props.otherValue || '',
+            })
+          }
+        >
           {children ||
             data
               .filter(item => _.some(value, v => _.isEqual(v, item)))
               .map(item => {
-                return <span className="ellipsis Font15">{item.value}</span>;
+                return (
+                  <span key={item.key} className="ellipsis Font15">
+                    {item.value}
+                  </span>
+                );
               })}
         </span>
 
@@ -66,9 +90,10 @@ export default class MobileRadio extends Component {
           title={controlName}
           onClose={this.onClose}
           onClear={() => this.onChange('')}
+          onConfirm={selectedOther ? this.handleOtherConfirm : undefined}
         >
           <div className="flexColumn h100">
-            <MobileSearch
+            <SearchBar
               placeholder={allowAdd ? _l('搜索或添加选项') : _l('搜索')}
               onSearch={keywords => this.setState({ keywords })}
             />
@@ -80,22 +105,40 @@ export default class MobileRadio extends Component {
                       new RegExp(keywords.trim().replace(/([,.+?:()*[\]^$|{}\\-])/g, '\\$1'), 'i'),
                     ) !== -1,
                 )
-                .map(item => (
-                  <List.Item
-                    key={item.key}
-                    arrowIcon={false}
-                    onClick={() => {
-                      this.onChange(item.key);
-                    }}
-                  >
-                    <div className="flexRow" style={{ alignItems: 'center' }}>
-                      <Radio checked={_.some(value, v => _.isEqual(v, item))} />
-                      <span className="ellipsis Font16 flex mRight15">
-                        {renderText ? renderText(item) : item.value}
-                      </span>
-                    </div>
-                  </List.Item>
-                ))}
+                .map(item => {
+                  const isOther = item.key === 'other';
+                  const checked = selectedOther ? isOther : _.some(value, v => _.isEqual(v, item));
+
+                  return (
+                    <List.Item
+                      key={item.key}
+                      arrowIcon={false}
+                      onClick={() => {
+                        if (isOther) {
+                          this.setState({ selectedOther: true });
+                        } else {
+                          this.onChange(item.key);
+                        }
+                      }}
+                    >
+                      <div className="flexColumn">
+                        <div className="flexRow" style={{ alignItems: 'center' }}>
+                          <Radio checked={checked} />
+                          <span className="ellipsis Font16 flex mRight15">
+                            {renderText ? renderText(item) : item.value}
+                          </span>
+                        </div>
+                        {isOther && selectedOther && (
+                          <PopupOtherInput
+                            value={otherValue}
+                            placeholder={otherHint}
+                            onChange={otherValue => this.setState({ otherValue })}
+                          />
+                        )}
+                      </div>
+                    </List.Item>
+                  );
+                })}
 
               {!!keywords.length && allowAdd && !data.find(item => item.value === keywords) && canAddOption && (
                 <List.Item

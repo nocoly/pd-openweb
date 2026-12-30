@@ -1,6 +1,6 @@
 import base, { controllerName } from './base';
 
-const account = {
+var account = {
   /**
    * 获取用户信息
    *

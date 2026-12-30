@@ -64,7 +64,7 @@ function WorksheetRecordLogSubList(props) {
       <Modal
         rootClassName="worksheetRecordLogSubDialog"
         width="90%"
-        styles={{ container: { height: '90%', minHeight: '90%', maxWidth: 1600 } }}
+        style={{ height: '90%', maxWidth: 1600 }}
         open={dialog}
         mask={{ closable: true }}
         keyboard

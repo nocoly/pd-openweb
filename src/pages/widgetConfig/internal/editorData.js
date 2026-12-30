@@ -4,10 +4,10 @@ import update from 'immutability-helper';
 import _, { find, flatten, get, head, isEmpty, last } from 'lodash';
 import { v4 as uuidv4 } from 'uuid';
 import { Support } from 'ming-ui';
-import { Modal, Tooltip } from 'ming-ui/antd-components';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { Tooltip } from 'ming-ui/antd-components';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { notInsetSectionTab } from 'src/utils/domain/control/capabilities';
+import { getControlConfigCorrection } from 'src/utils/domain/control/configCorrection';
 import {
   adjustControlSize,
   fixedBottomWidgets,
@@ -30,6 +30,14 @@ const getCopyDefaultSetting = (advancedSetting = {}) => ({
   dynamicsrc: '',
   defaulttype: advancedSetting.defaulttype === '1' ? '1' : '',
 });
+
+/** 校正控件的历史异常配置，保留正常配置。 */
+export function normalizeControlConfigs(controls = []) {
+  return controls.map(control => {
+    const correction = getControlConfigCorrection(control);
+    return correction ? { ...control, advancedSetting: { ...control.advancedSetting, ...correction } } : control;
+  });
+}
 
 const WORKSHEET_OBJECT_ID_REG = /^[a-f0-9]{24}$/i;
 const RELATE_WORKSHEET_CONTROL_TYPES = [29, 35, 51];
@@ -278,7 +286,7 @@ export const scrollToVisibleRange = (data, widgetProps) => {
 
 // 清除所有原有控件，全部换成新的
 export const clearAndSetWidgets = (data, para, widgetProps, callback) => {
-  const { setWidgets, globalSheetInfo = {} } = widgetProps;
+  const { setWidgets, globalSheetInfo = {}, openBuriedUpgradeVersionDialog } = widgetProps;
 
   // 检查是否超出控件数量限制
   if (isExceedMaxControlLimit([], data.length)) {
@@ -293,7 +301,7 @@ export const clearAndSetWidgets = (data, para, widgetProps, callback) => {
     const featureType = getFeatureStatus(globalSheetInfo.projectId, tempData.featureId);
 
     if (_.includes([49, 50], tempData.type) && featureType === '2') {
-      buriedUpgradeVersionDialog(globalSheetInfo.projectId, tempData.featureId);
+      openBuriedUpgradeVersionDialog(globalSheetInfo.projectId, tempData.featureId);
       return;
     }
   }
@@ -392,13 +400,21 @@ export function batchUpdateWidgetsLayout(layoutOfAllWidgets = {}, widgetProps, c
 
 // 批量添加
 export const handleAddWidgets = (data, para = {}, widgetProps, callback) => {
-  const { widgets, activeWidget, allControls, setWidgets, setActiveWidget, globalSheetInfo = {} } = widgetProps;
+  const {
+    widgets,
+    activeWidget,
+    allControls,
+    setWidgets,
+    setActiveWidget,
+    globalSheetInfo = {},
+    openBuriedUpgradeVersionDialog,
+  } = widgetProps;
   const { mode, path, location, displayItemType, rowIndex, activePath, isMingo } = para;
   const tempData = head(data);
   const featureType = getFeatureStatus(globalSheetInfo.projectId, tempData.featureId);
 
   if (_.includes([49, 50], tempData.type) && featureType === '2') {
-    buriedUpgradeVersionDialog(globalSheetInfo.projectId, tempData.featureId);
+    openBuriedUpgradeVersionDialog(globalSheetInfo.projectId, tempData.featureId);
     return;
   }
 
@@ -713,8 +729,8 @@ export const batchResetWidgets = (props, selectWidgets = []) => {
 
 // 删除标签页
 export const deleteSection = ({ widgets = [], data }, props) => {
-  const { setActiveWidget, setWidgets } = props;
-  Modal.confirm({
+  const { setActiveWidget, setWidgets, modal } = props;
+  modal.confirm({
     title: <span className="textError">{_l('删除标签？')}</span>,
     content: _l('标签页内字段将移动到外部，不会被删除'),
     okText: _l('删除'),

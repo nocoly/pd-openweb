@@ -5,7 +5,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { MobilePersonalInfo } from 'ming-ui/antd-mobile-components';
-import { selectUser } from 'src/pages/Mobile/components/SelectUser';
+import { useSelectUser } from 'src/pages/Mobile/components/SelectUser';
 import { updateRecordOwner } from 'src/pages/worksheet/common/recordInfo/crtl.js';
 import { compatibleMDJS } from 'src/utils/services/project';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
@@ -53,6 +53,7 @@ const OwnerOptionPopup = styled(Popup)`
 `;
 
 const RecordOwner = props => {
+  const { open: openSelectUser, holder: selectUserHolder } = useSelectUser();
   const {
     projectId,
     appId,
@@ -140,7 +141,7 @@ const RecordOwner = props => {
         },
       },
       () => {
-        selectUser({
+        openSelectUser({
           type: 'user',
           projectId,
           appId,
@@ -157,6 +158,7 @@ const RecordOwner = props => {
 
   return (
     <Fragment>
+      {selectUserHolder}
       <div className="owner sheetName bold mLeft6" onClick={clickOwner}>
         <span className="ellipsis">{ownerText}</span>
       </div>

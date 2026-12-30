@@ -5,8 +5,10 @@ import moment from 'moment';
 import filterXSS from 'xss';
 import { Icon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
+import { getDatePickerConfigs } from 'src/utils/domain/control/date';
 import { renderText } from 'src/utils/domain/control/display';
 import { addSubPathOfRoute } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import {
   EDIT_TYPE_TEXT,
   FILTER_FIELD_BY_ATTR,
@@ -165,18 +167,37 @@ export function formatRelationLogTitle(value, control = {}, appId) {
 }
 
 export function handleSelectTagsValue(param) {
-  const { id, type, oldValue, newValue, control, requestType, oldText, newText, editType, appId } = param;
+  const { id, type, oldValue, newValue, control, requestType, oldText, newText, editType, appId, projectId } = param;
   let onlyNew = false;
 
   if (id.startsWith('wf') && [16].includes(type)) {
     return {
-      oldList: oldValue ? [moment(oldValue).format('YYYY-MM-DD HH:mm:ss')] : [],
-      newList: newValue ? [moment(newValue).format('YYYY-MM-DD HH:mm:ss')] : [],
+      oldList: oldValue ? [formatProjectDate(oldValue, projectId, 'HH:mm:ss')] : [],
+      newList: newValue ? [formatProjectDate(newValue, projectId, 'HH:mm:ss')] : [],
     };
   }
 
   let oldList = [];
   let newList = [];
+
+  const isAppTimeZoneDate =
+    control?.advancedSetting?.timezonetype === '1' &&
+    ((type === 38 && control.enumDefault === 2 && control.unit === '1') ||
+      (type === 37 &&
+        control.enumDefault2 === 16 &&
+        [2, 3].includes(control.enumDefault) &&
+        getDatePickerConfigs({ type: 16, advancedSetting: { showtype: control.unit } }).mode === 'datetime'));
+
+  if (isAppTimeZoneDate) {
+    const formatDateValue = (value, text) =>
+      value ? [renderText({ ...control, value }, { appId })] : text ? text.split(',').filter(l => l) : [];
+
+    return {
+      oldList: formatDateValue(oldValue, oldText),
+      newList: formatDateValue(newValue, newText),
+      onlyNew,
+    };
+  }
 
   switch (type) {
     case 26:

@@ -10,7 +10,7 @@ export default {
     return mdyAPI('AccountSetting', 'GetAccountSettings', args, options);
   },
   /**
-   * 获取用户上次签名
+   * 获取当前用户最近保存的签名配置。
    * @param {Object} args 请求参数
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
@@ -57,7 +57,7 @@ export default {
     return mdyAPI('AccountSetting', 'AutoEditAccountLangSetting', args, options);
   },
   /**
-   * 修改用户当前签名
+   * 修改当前用户的签名配置。
    * @param {Object} args 请求参数
    * @param {string} args.url 签名url
    * @param {Object} options 配置参数
@@ -68,7 +68,7 @@ export default {
     return mdyAPI('AccountSetting', 'EditSign', args, options);
   },
   /**
-  * 修改用户加入的组织排序
+  * 修改当前用户已加入组织的显示顺序。
   * @param {Object} args 请求参数
   * @param {array} args.projectIds 所有的排序组织ID
 从开始到最后排序

@@ -1,9 +1,10 @@
-import React, { Fragment, useEffect, useState } from 'react';
+import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import { Input } from 'ming-ui/antd-components';
+import { DatePicker } from 'ming-ui/antd-mobile-components';
 import { isTimeControl } from 'statistics/common/controlUtils';
 import {
   dropdownDayData,
@@ -12,7 +13,6 @@ import {
   timeDataParticle,
   timeGatherParticle,
 } from 'statistics/common/timeUtils';
-import MobileDatePicker from 'src/ming-ui/components/MobileDatePicker';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 
 const naturalTime = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21];
@@ -66,89 +66,99 @@ function Group(props) {
   );
 }
 
+function DateRangePicker({ defaultRangeType, defaultRangeValue, filter, onChange }) {
+  const { minValue, maxValue, startDateValue, endDateValue } = useMemo(() => {
+    const isCustom = defaultRangeType === 20;
+    const [minValue, maxValue] = isCustom
+      ? defaultRangeValue.split('-').map(item => moment(item))
+      : [moment(filter.startDate), moment(filter.endDate)];
+
+    return {
+      minValue,
+      maxValue,
+      startDateValue: minValue ? moment(minValue).toDate() : null,
+      endDateValue: maxValue ? moment(maxValue).toDate() : null,
+    };
+  }, [defaultRangeType, defaultRangeValue, filter.endDate, filter.startDate]);
+  const [startDate, setStartDate] = useState(null);
+  const [endDate, setEndDate] = useState(null);
+  const [startVisible, setStartVisible] = useState(false);
+  const [endVisible, setEndVisible] = useState(false);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    const start = moment(startDate || startDateValue).format('YYYY/MM/DD');
+    const end = moment(endDate || endDateValue).format('YYYY/MM/DD');
+    onChangeRef.current({ rangeType: 20, rangeValue: `${start}-${end}` });
+  }, [startDate, endDate, startDateValue, endDateValue]);
+
+  return (
+    <div className="flexRow mBottom16">
+      <div className="flex">
+        {startVisible && (
+          <DatePicker
+            mode="date"
+            title={_l('开始时间')}
+            precision="day"
+            visible={startVisible}
+            value={startDate || startDateValue}
+            min={startDateValue}
+            max={endDateValue}
+            onClose={() => setStartVisible(false)}
+            onConfirm={date => {
+              setStartDate(date);
+              setStartVisible(false);
+            }}
+          />
+        )}
+        <InputCon
+          readOnly
+          className="centerAlign"
+          placeholder={_l('开始')}
+          value={moment(startDate || minValue).format('YYYY-MM-DD') || ''}
+          onClick={() => setStartVisible(true)}
+        />
+      </div>
+      <div className="flexRow valignWrapper mLeft7 mRight7">-</div>
+      <div className="flex">
+        {endVisible && (
+          <DatePicker
+            mode="date"
+            title={_l('结束时间')}
+            precision="day"
+            visible={endVisible}
+            value={endDate || endDateValue}
+            min={startDateValue}
+            max={endDateValue}
+            onClose={() => setEndVisible(false)}
+            onConfirm={date => {
+              setEndDate(date);
+              setEndVisible(false);
+            }}
+          />
+        )}
+        <InputCon
+          readOnly
+          className="centerAlign"
+          placeholder={_l('结束')}
+          value={moment(endDate || maxValue).format('YYYY-MM-DD') || ''}
+          onClick={() => setEndVisible(true)}
+        />
+      </div>
+    </div>
+  );
+}
+
 function ChartFilter(props) {
   const datePeriod = dropdownScopeData.filter(item => ![20, 21, 24].includes(item.value));
   const { reportType, xaxes, rangeValue, rangeType } = props.data;
   const { rangeValue: defaultRangeValue, rangeType: defaultRangeType, filter } = props.defaultData;
   const xAxisisTime = isTimeControl(xaxes.controlType);
   const moreVisible = true;
-
-  const RenderDatePicker = () => {
-    const isCustom = defaultRangeType === 20;
-    const [minValue, maxValue] = isCustom
-      ? defaultRangeValue.split('-').map(item => moment(item))
-      : [moment(filter.startDate), moment(filter.endDate)];
-    const startDateValue = minValue ? moment(minValue).toDate() : null;
-    const endDateValue = maxValue ? moment(maxValue).toDate() : null;
-    const [startDate, setStartDate] = useState(null);
-    const [endDate, setEndDate] = useState(null);
-    const [startVisible, setStartVisible] = useState(false);
-    const [endVisible, setEndVisible] = useState(false);
-
-    useEffect(() => {
-      const start = moment(startDate || startDateValue).format('YYYY/MM/DD');
-      const end = moment(endDate || endDateValue).format('YYYY/MM/DD');
-      props.onChange({ rangeType: 20, rangeValue: `${start}-${end}` });
-    }, [startDate, endDate]);
-
-    return (
-      <div className="flexRow mBottom16">
-        <div className="flex">
-          {startVisible && (
-            <MobileDatePicker
-              customHeader={_l('开始时间')}
-              showType="date"
-              precision="date"
-              isOpen={startVisible}
-              value={startDate || startDateValue}
-              min={startDateValue}
-              max={endDateValue}
-              onClose={() => setStartVisible(false)}
-              onCancel={() => setStartVisible(false)}
-              onSelect={date => {
-                setStartDate(date);
-                setStartVisible(false);
-              }}
-            />
-          )}
-          <InputCon
-            readOnly
-            className="centerAlign"
-            placeholder={_l('开始')}
-            value={moment(startDate || minValue).format('YYYY-MM-DD') || ''}
-            onClick={() => setStartVisible(true)}
-          />
-        </div>
-        <div className="flexRow valignWrapper mLeft7 mRight7">-</div>
-        <div className="flex">
-          {endVisible && (
-            <MobileDatePicker
-              customHeader={_l('结束时间')}
-              showType="date"
-              precision="date"
-              isOpen={endVisible}
-              value={endDate || endDateValue}
-              min={startDateValue}
-              max={endDateValue}
-              onClose={() => setEndVisible(false)}
-              onCancel={() => setEndVisible(false)}
-              onSelect={date => {
-                setEndDate(date);
-                setEndVisible(false);
-              }}
-            />
-          )}
-          <InputCon
-            readOnly
-            className="centerAlign"
-            placeholder={_l('结束')}
-            value={moment(endDate || maxValue).format('YYYY-MM-DD') || ''}
-            onClick={() => setEndVisible(true)}
-          />
-        </div>
-      </div>
-    );
-  };
 
   return (
     <div className="filterWrapper pAll15 mBottom20">
@@ -159,7 +169,14 @@ function ChartFilter(props) {
         </div>
       </div>
 
-      {naturalTime.includes(defaultRangeType) && RenderDatePicker()}
+      {naturalTime.includes(defaultRangeType) && (
+        <DateRangePicker
+          defaultRangeType={defaultRangeType}
+          defaultRangeValue={defaultRangeValue}
+          filter={filter}
+          onChange={props.onChange}
+        />
+      )}
 
       {defaultRangeType === 0 && (
         <Fragment>

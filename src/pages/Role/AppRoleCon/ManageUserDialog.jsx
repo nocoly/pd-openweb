@@ -6,7 +6,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { LoadDiv } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import AppAjax from 'src/api/appManagement';
 import HomeAjax from 'src/api/homeApp';
 import * as actions from 'src/pages/Role/AppRoleCon/redux/actions';
@@ -49,6 +49,7 @@ const Wrapper = styled.div`
 `;
 
 function ManageUserDialog(props) {
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
   const {
     onCancel,
     appId,
@@ -99,7 +100,7 @@ function ManageUserDialog(props) {
   const transferApp = () => {
     const { projectId, appId, onCancel } = props;
 
-    dialogSelectUser({
+    openDialogSelectUser({
       showMoreInvite: false,
       SelectUserSettings: {
         projectId,
@@ -148,6 +149,7 @@ function ManageUserDialog(props) {
       styles={{ container: { padding: 0 } }}
       onCancel={onCancel}
     >
+      {dialogSelectUserHolder}
       <Wrapper className="flex flexColumn">
         {loading ? (
           <LoadDiv />

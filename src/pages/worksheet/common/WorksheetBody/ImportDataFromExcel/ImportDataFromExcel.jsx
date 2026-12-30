@@ -2,87 +2,78 @@ import React, { Component } from 'react';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Notification } from 'ming-ui/antd-components';
+import sheetAjax from 'src/api/worksheet';
 import ConfigControl from './ConfigControl';
-import ErrorDialog from './ErrorDialog';
 import ImportConfig from './ImportConfig';
 import ImportExcel from './ImportExcel';
+import ImportFailure from './ImportFailure';
 
-export const wsexcelSocketInit = () => {
+export const wsexcelSocketInit = ({ openImportErrorModal }) => {
   if (!window.IM) return;
 
-  IM.socket.on(
-    'wsexcel',
-    ({
-      accountIds,
-      addCount,
-      errorCount,
-      repeatCount,
-      skipCount,
-      updateCount,
-      id,
-      wsServiceErrorCount,
-      repeated,
-      isErrorMsg,
-    }) => {
-      if (_.includes(accountIds, md.global.Account.accountId)) {
-        const formatNum = num => {
-          return num.toString().replace(/(\d{1,3})(?=(?:\d{3})+$)/g, '$1,');
-        };
+  const socket = IM.socket;
 
-        const aCount = addCount;
-        const eCount = errorCount;
-        const rCount = repeatCount;
-        const sCount = skipCount;
-        const uCount = updateCount;
+  const handleImport = ({
+    accountIds,
+    addCount,
+    errorCount,
+    repeatCount,
+    skipCount,
+    updateCount,
+    id,
+    wsServiceErrorCount,
+    repeated,
+    isErrorMsg,
+  }) => {
+    if (_.includes(accountIds, md.global.Account.accountId)) {
+      const formatNum = num => {
+        return num.toString().replace(/(\d{1,3})(?=(?:\d{3})+$)/g, '$1,');
+      };
 
-        const title = () => {
-          const txt1 = [
-            repeated !== 3 ? _l('新增%0行', formatNum(aCount)) : '',
-            uCount || repeated === 3 ? _l('更新%0行', formatNum(uCount)) : '',
-            eCount ? _l('其中%0行错误', formatNum(eCount)) : '',
-          ]
-            .filter(o => o)
-            .join(', ');
-          const txt2 =
-            sCount && rCount && sCount - rCount
-              ? '；' +
-                _l('跳过%0行（%1行重复，%2行错误）', formatNum(sCount), formatNum(rCount), formatNum(sCount - rCount))
-              : sCount && rCount
-                ? '；' + _l('跳过%0行重复', formatNum(sCount))
-                : sCount
-                  ? '；' + _l('跳过%0行错误', formatNum(sCount))
-                  : '';
+      const aCount = addCount;
+      const eCount = errorCount;
+      const rCount = repeatCount;
+      const sCount = skipCount;
+      const uCount = updateCount;
 
-          return txt1 + txt2;
-        };
+      const title = () => {
+        const txt1 = [
+          repeated !== 3 ? _l('新增%0行', formatNum(aCount)) : '',
+          uCount || repeated === 3 ? _l('更新%0行', formatNum(uCount)) : '',
+          eCount ? _l('其中%0行错误', formatNum(eCount)) : '',
+        ]
+          .filter(o => o)
+          .join(', ');
+        const txt2 =
+          sCount && rCount && sCount - rCount
+            ? '；' +
+              _l('跳过%0行（%1行重复，%2行错误）', formatNum(sCount), formatNum(rCount), formatNum(sCount - rCount))
+            : sCount && rCount
+              ? '；' + _l('跳过%0行重复', formatNum(sCount))
+              : sCount
+                ? '；' + _l('跳过%0行错误', formatNum(sCount))
+                : '';
 
-        Notification.close(id);
-        Notification.success({
-          key: 'wsServiceErrorCountDialog',
-          title: _l('导入完成'),
-          description: wsServiceErrorCount > 0 ? _l('导入完成，部分数据未导入。请查看错误报告后重试') : title(),
-          btnText: isErrorMsg ? _l('查看错误报告') : '',
-          onBtnClick: () => {
-            ErrorDialog({ fileKey: id });
-            Notification.close('wsServiceErrorCountDialog');
-          },
-        });
-      }
-    },
-  );
-};
+        return txt1 + txt2;
+      };
 
-function getInitialImportState() {
-  return {
-    showImportConfigDialog: false,
-    showConfigControl: false,
-    fileList: [], // 上传文件的预览数据
-    fileInfo: {}, // fileName、filePath、token
-    fileKey: '', // 预览返回的 randomKey
-    importSheetInfo: {},
-    selectRow: {},
+      Notification.close(id);
+      Notification.success({
+        key: 'wsServiceErrorCountDialog',
+        title: _l('导入完成'),
+        description: wsServiceErrorCount > 0 ? _l('导入完成，部分数据未导入。请查看错误报告后重试') : title(),
+        btnText: isErrorMsg ? _l('查看错误报告') : '',
+        onBtnClick: () => {
+          openImportErrorModal({ fileKey: id });
+          Notification.close('wsServiceErrorCountDialog');
+        },
+      });
+    }
   };
-}
+
+  socket.on('wsexcel', handleImport);
+  return () => socket.off('wsexcel', handleImport);
+};
 
 export default class ImportDataFromExcel extends Component {
   static propTypes = {
@@ -94,9 +85,55 @@ export default class ImportDataFromExcel extends Component {
     hideControlIds: PropTypes.array,
     extendOptions: PropTypes.object,
   };
-  state = getInitialImportState();
+  constructor(props) {
+    super(props);
+    this.state = {
+      showUploadExcel: true, // 上传excel
+      showImportConfigDialog: false, // 导入配置弹层
+      showConfigControl: false, // 映射控件弹层
 
-  resetImport = () => this.setState(getInitialImportState());
+      fileList: [], // 上传的excel文件行列信息
+      fileInfo: {}, // 上传的excel信息 fileName名称 filePath链接 fileId知识文件Id
+      fileKey: '', // 后端的excelKey
+      importSheetInfo: {}, // 导入的sheet内容
+      selectRow: {}, // 导入的sheet表头行信息
+      templateData: null,
+      selectedTemplateId: '',
+      importError: '',
+    };
+  }
+
+  componentDidMount() {
+    sheetAjax
+      .getImportTemplates({ worksheetId: this.props.worksheetId })
+      .then(templateData => {
+        const { templates = [], onlyTemplateImport, isManager } = templateData || {};
+        this.setState({
+          templateData: templateData || { templates: [] },
+          selectedTemplateId: onlyTemplateImport && !isManager ? templates.find(item => item.enabled)?.id || '' : '',
+        });
+      })
+      .catch(() => this.setState({ templateData: { templates: [] } }));
+  }
+
+  handleImportError = message => {
+    if (this.state.fileKey) Notification.close(this.state.fileKey);
+    this.setState({ importError: message });
+  };
+
+  returnToUpload = () => {
+    this.setState({
+      importError: '',
+      showUploadExcel: true,
+      showImportConfigDialog: false,
+      showConfigControl: false,
+      fileList: [],
+      fileInfo: {},
+      fileKey: '',
+      importSheetInfo: {},
+      selectRow: {},
+    });
+  };
 
   render() {
     const {
@@ -109,8 +146,35 @@ export default class ImportDataFromExcel extends Component {
       hideControlIds = [],
       extendOptions = {},
     } = this.props;
-    const { showImportConfigDialog, showConfigControl, fileList, fileInfo, fileKey, importSheetInfo, selectRow } =
-      this.state;
+    const {
+      showImportConfigDialog,
+      showConfigControl,
+      fileList,
+      fileInfo,
+      fileKey,
+      importSheetInfo,
+      selectRow,
+      templateData,
+      selectedTemplateId,
+      importError,
+    } = this.state;
+    const templates = (templateData?.templates || []).filter(item => item.enabled);
+    const template = templates.find(item => item.id === selectedTemplateId);
+
+    if (!templateData) return null;
+
+    const onlyTemplateRequired = !!templateData.onlyTemplateImport && !templateData.isManager && templates.length > 0;
+
+    if (importError) {
+      return (
+        <ImportFailure
+          message={importError}
+          isTemplate={!!template}
+          onPrevious={this.returnToUpload}
+          onCancel={hideImportDataFromExcel}
+        />
+      );
+    }
 
     if (showImportConfigDialog) {
       return (
@@ -131,8 +195,13 @@ export default class ImportDataFromExcel extends Component {
           appId={appId}
           worksheetId={worksheetId}
           token={fileInfo.token}
+          onReset={this.returnToUpload}
           filePath={fileInfo.filePath}
+          fileName={fileInfo.fileName}
+          fileId={fileInfo.fileId}
           fileKey={fileKey}
+          template={template}
+          onError={this.handleImportError}
           onSave={key => {
             Notification.info({
               key,
@@ -142,13 +211,12 @@ export default class ImportDataFromExcel extends Component {
             });
           }}
           onCancel={hideImportDataFromExcel}
-          onReset={this.resetImport}
           selectRow={selectRow}
           importSheetInfo={importSheetInfo}
           hideControlIds={hideControlIds}
           extendOptions={extendOptions}
           onPrevious={() => {
-            this.setState({ showConfigControl: false, showImportConfigDialog: true });
+            this.setState({ showConfigControl: false, showImportConfigDialog: !template });
           }}
         />
       );
@@ -159,18 +227,38 @@ export default class ImportDataFromExcel extends Component {
         hideUploadExcel={(fileList, fileInfo, fileKey) => {
           if (!fileList) {
             hideImportDataFromExcel();
-            return;
           }
 
           this.setState({
-            showImportConfigDialog: true,
-            fileList: fileList.filter(item => item.rows.length),
+            showUploadExcel: false,
+            showImportConfigDialog: !!fileList && !template,
+            showConfigControl: !!fileList && !!template,
+            fileList: fileList ? fileList.filter(item => item.rows.length) : [],
             fileInfo,
             fileKey,
+            ...(template && fileList
+              ? {
+                  importSheetInfo: fileList.find(item => item.sheetNumber === template.sheetNumber) || {},
+                  selectRow: fileList
+                    .find(item => item.sheetNumber === template.sheetNumber)
+                    ?.rows?.find(row => row.rowNumber === template.titleNumber) || {
+                    rowNumber: template.titleNumber,
+                    cells: template.headers.map((value, columnNumber) => ({ value, columnNumber })),
+                  },
+                }
+              : {}),
           });
         }}
         worksheetId={worksheetId}
         extendOptions={extendOptions}
+        onError={this.handleImportError}
+        templates={templates}
+        template={template}
+        allowNormalImport={!onlyTemplateRequired}
+        onlyTemplateRequired={onlyTemplateRequired}
+        onTemplateChange={selectedTemplateId =>
+          this.setState({ selectedTemplateId: selectedTemplateId === 'normal' ? '' : selectedTemplateId })
+        }
       />
     );
   }

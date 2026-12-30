@@ -15,6 +15,7 @@ import ScoreConfig from './ScoreConfig';
 import SubListConfig from './SubListConfig';
 import TelConfig from './TelConfig';
 import TimeConfig from './TimeConfig';
+import TimeZoneConfig from './TimeZoneConfig';
 
 const TYPE_TO_COMP = {
   3: TelConfig,
@@ -35,69 +36,73 @@ const TYPE_TO_COMP = {
 };
 
 export default function WidgetConfig(props) {
-  const { data, onChange, from } = props;
-  const { type, enumDefault, enumDefault2, strDefault, noticeItem } = data;
-  const {
-    showxy,
-    analysislink,
-    uselast,
-    sorttype = 'zh',
-    anylevel,
-    allpath,
-    showdelete,
-    allowcustom,
-    checkusertype,
-    usetimezone = '0',
-  } = getAdvanceSetting(data);
+  const { data, onChange, from, capabilities, getCheckboxStatus } = props;
+  const { type, enumDefault, enumDefault2, strDefault } = data;
+  const { uselast, allowcustom, checkusertype, usetimezone = '0' } = getAdvanceSetting(data);
+  const has = capability => !capabilities || capabilities.includes(capability);
+  const getState = (capability, isChecked) =>
+    getCheckboxStatus ? getCheckboxStatus(capability, isChecked) : { checked: isChecked(data), indeterminate: false };
+  const handleCheckboxChange = (capability, checked, getNextData) =>
+    onChange(getNextData(checked), capability, getCheckboxStatus ? { sourceData: getNextData(!checked) } : undefined);
+
+  const renderCheckbox = ({ capability, isChecked, children, className, disabled, onCheckedChange }) => {
+    if (!has(capability)) return null;
+
+    const status = getState(capability, isChecked);
+    return (
+      <div className={className || 'labelWrap'}>
+        <Checkbox
+          checked={status.checked}
+          disabled={disabled}
+          indeterminate={status.indeterminate}
+          onChange={event => onCheckedChange(event.target.checked)}
+          size="small"
+        >
+          {children}
+        </Checkbox>
+      </div>
+    );
+  };
 
   // 文本、文本组合
   if (_.includes([2, 30, 32, 33], type) || (type === 53 && enumDefault2 === 2)) {
     return (
       <Fragment>
-        {_.includes([2, 32, 53], type) && (
-          <div className="labelWrap">
-            <Checkbox
-              checked={analysislink === '1'}
-              onChange={event =>
-                onChange(
-                  handleAdvancedSettingChange(data, {
-                    analysislink: !event.target.checked ? '0' : '1',
-                  }),
-                )
-              }
-              size="small"
-            >
-              <span>{_l('解析链接')}</span>
-            </Checkbox>
-          </div>
-        )}
-        {!(type === 2 && enumDefault === 3) && (
-          <div className="labelWrap">
-            <Checkbox
-              checked={sorttype === 'zh'}
-              onChange={event =>
-                onChange(
-                  handleAdvancedSettingChange(data, {
-                    sorttype: !event.target.checked ? 'en' : 'zh',
-                  }),
-                )
-              }
-              size="small"
-            >
-              <span>{_l('支持拼音排序')}</span>
-              <Tooltip
-                placement="bottom"
-                title={_l(
-                  '勾选后，中文可按拼音A-Z进行排序。注意，勾选了支持拼音排序时排序索引不生效。如无需要，建议不勾选。',
-                )}
-              >
-                <i className="icon icon-help textTertiary Font16"></i>
-              </Tooltip>
-            </Checkbox>
-          </div>
-        )}
+        {_.includes([2, 32, 53], type) &&
+          renderCheckbox({
+            capability: 'analysislink',
+            isChecked: control => getAdvanceSetting(control).analysislink === '1',
+            onCheckedChange: checked =>
+              handleCheckboxChange('analysislink', checked, value =>
+                handleAdvancedSettingChange(data, { analysislink: String(+value) }),
+              ),
+            children: <span>{_l('解析链接')}</span>,
+          })}
+        {!(type === 2 && enumDefault === 3) &&
+          renderCheckbox({
+            capability: 'sorttype',
+            isChecked: control => (getAdvanceSetting(control).sorttype || 'zh') === 'zh',
+            onCheckedChange: checked =>
+              handleCheckboxChange('sorttype', checked, value =>
+                handleAdvancedSettingChange(data, { sorttype: value ? 'zh' : 'en' }),
+              ),
+            children: (
+              <Fragment>
+                <span>{_l('支持拼音排序')}</span>
+                <Tooltip
+                  placement="bottom"
+                  title={_l(
+                    '勾选后，中文可按拼音A-Z进行排序。注意，勾选了支持拼音排序时排序索引不生效。如无需要，建议不勾选。',
+                  )}
+                >
+                  <i className="icon icon-help textTertiary Font16"></i>
+                </Tooltip>
+              </Fragment>
+            ),
+          })}
 
-        {type === 33 && (
+        {type === 32 && <TimeZoneConfig {...props} />}
+        {type === 33 && has('usetimezone') && (
           <div className="labelWrap">
             <Checkbox
               checked={usetimezone === '1'}
@@ -106,6 +111,7 @@ export default function WidgetConfig(props) {
                   handleAdvancedSettingChange(data, {
                     usetimezone: !event.target.checked ? '0' : '1',
                   }),
+                  'usetimezone',
                 )
               }
               size="small"
@@ -133,51 +139,39 @@ export default function WidgetConfig(props) {
   if (type === 40) {
     return (
       <Fragment>
-        <div className="labelWrap">
-          <Checkbox
-            checked={Boolean(enumDefault)}
-            onChange={event =>
-              onChange({
-                enumDefault: +event.target.checked,
-              })
-            }
-            size={'small'}
-          >
-            {_l('显示地图')}
-          </Checkbox>
-        </div>
+        {renderCheckbox({
+          capability: 'locationMap',
+          isChecked: control => Boolean(control.enumDefault),
+          onCheckedChange: checked => handleCheckboxChange('locationMap', checked, value => ({ enumDefault: +value })),
+          children: _l('显示地图'),
+        })}
         {(strDefault || '00')[0] !== '1' && (
           <Fragment>
-            <div className="labelWrap">
-              <Checkbox
-                checked={showxy === '1'}
-                onChange={event => {
-                  onChange(
-                    handleAdvancedSettingChange(data, {
-                      showxy: !event.target.checked ? '0' : '1',
-                    }),
-                  );
-                }}
-                size={'small'}
-              >
-                {_l('显示经纬度')}
-              </Checkbox>
-            </div>
-            <div className="labelWrap">
-              <Checkbox
-                checked={allowcustom === '1'}
-                onChange={event => {
-                  onChange(
-                    handleAdvancedSettingChange(data, {
-                      allowcustom: !event.target.checked ? '0' : '1',
-                    }),
-                  );
-                }}
-                size={'small'}
-              >
-                {_l('允许输入自定义位置')}
-              </Checkbox>
-            </div>
+            {renderCheckbox({
+              capability: 'locationCoordinate',
+              isChecked: control => getAdvanceSetting(control).showxy === '1',
+              onCheckedChange: checked =>
+                handleCheckboxChange('locationCoordinate', checked, value =>
+                  handleAdvancedSettingChange(data, { showxy: String(+value) }),
+                ),
+              children: _l('显示经纬度'),
+            })}
+            {has('locationAllowCustom') && (
+              <div className="labelWrap">
+                <Checkbox
+                  checked={allowcustom === '1'}
+                  onChange={event =>
+                    onChange(
+                      handleAdvancedSettingChange(data, { allowcustom: String(+event.target.checked) }),
+                      'locationAllowCustom',
+                    )
+                  }
+                  size="small"
+                >
+                  {_l('允许输入自定义位置')}
+                </Checkbox>
+              </div>
+            )}
           </Fragment>
         )}
       </Fragment>
@@ -186,37 +180,26 @@ export default function WidgetConfig(props) {
 
   // 地区
   if (_.includes([23, 24], type)) {
-    return (
-      <div className="labelWrap">
-        <Checkbox
-          checked={anylevel === '1'}
-          onChange={event =>
-            onChange(
-              handleAdvancedSettingChange(data, {
-                anylevel: !event.target.checked ? '0' : '1',
-              }),
-            )
-          }
-          size="small"
-        >
-          <span>{_l('必须选择到最后一级')}</span>
-        </Checkbox>
-      </div>
-    );
+    return renderCheckbox({
+      capability: 'areaLastLevel',
+      isChecked: control => getAdvanceSetting(control).anylevel === '1',
+      onCheckedChange: checked =>
+        handleCheckboxChange('areaLastLevel', checked, value =>
+          handleAdvancedSettingChange(data, { anylevel: String(+value) }),
+        ),
+      children: <span>{_l('必须选择到最后一级')}</span>,
+    });
   }
 
   // 签名
   if (type === 42) {
+    if (!has('signatureUseLast')) return null;
     return (
       <div className="labelWrap">
         <Checkbox
           checked={uselast === '1'}
           onChange={event =>
-            onChange(
-              handleAdvancedSettingChange(data, {
-                uselast: String(+event.target.checked),
-              }),
-            )
+            onChange(handleAdvancedSettingChange(data, { uselast: String(+event.target.checked) }), 'signatureUseLast')
           }
           size="small"
         >
@@ -229,33 +212,24 @@ export default function WidgetConfig(props) {
   if (type === 26) {
     return (
       <Fragment>
-        {from !== 'subList' && (
+        {from !== 'subList' &&
+          renderCheckbox({
+            capability: 'userNotice',
+            isChecked: control => control.noticeItem === 1,
+            onCheckedChange: checked =>
+              handleCheckboxChange('userNotice', checked, value => ({ noticeItem: Number(value) })),
+            children: _l('加入时收到通知'),
+          })}
+        {checkusertype !== '1' && has('checkusertype') && (
           <div className="labelWrap">
             <Checkbox
               className="checkboxWrap"
-              onChange={event => {
-                onChange({
-                  noticeItem: Number(event.target.checked),
-                });
-              }}
-              checked={noticeItem === 1}
-              size="small"
-            >
-              {_l('加入时收到通知')}
-            </Checkbox>
-          </div>
-        )}
-        {checkusertype !== '1' && (
-          <div className="labelWrap">
-            <Checkbox
-              className="checkboxWrap"
-              onChange={event => {
+              onChange={event =>
                 onChange(
-                  handleAdvancedSettingChange(data, {
-                    checkusertype: String(+event.target.checked),
-                  }),
-                );
-              }}
+                  handleAdvancedSettingChange(data, { checkusertype: String(+event.target.checked) }),
+                  'checkusertype',
+                )
+              }
               checked={checkusertype === '1'}
               size="small"
             >
@@ -281,41 +255,37 @@ export default function WidgetConfig(props) {
   if (type === 27) {
     return (
       <Fragment>
-        <div className="labelWrap">
-          <Checkbox
-            checked={allpath === '1'}
-            onChange={event =>
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  allpath: String(+event.target.checked),
-                }),
-              )
-            }
-            size="small"
-          >
-            <span>{_l('显示部门路径')}</span>
-          </Checkbox>
-        </div>
-        <div className="labelWrap">
-          <Checkbox
-            checked={showdelete === '1'}
-            onChange={event =>
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  showdelete: String(+event.target.checked),
-                }),
-              )
-            }
-            size="small"
-          >
-            <span>{_l('显示已删除')}</span>
-            <Tooltip placement="bottom" title={_l('勾选时，组织中被删除的部门显示为“已删除”，否则不显示')}>
-              <i className="icon-help textDisabled Font15"></i>
-            </Tooltip>
-          </Checkbox>
-        </div>
+        {renderCheckbox({
+          capability: 'departmentPath',
+          isChecked: control => getAdvanceSetting(control).allpath === '1',
+          onCheckedChange: checked =>
+            handleCheckboxChange('departmentPath', checked, value =>
+              handleAdvancedSettingChange(data, { allpath: String(+value) }),
+            ),
+          children: <span>{_l('显示部门路径')}</span>,
+        })}
+        {renderCheckbox({
+          capability: 'departmentShowDeleted',
+          isChecked: control => getAdvanceSetting(control).showdelete === '1',
+          onCheckedChange: checked =>
+            handleCheckboxChange('departmentShowDeleted', checked, value =>
+              handleAdvancedSettingChange(data, { showdelete: String(+value) }),
+            ),
+          children: (
+            <Fragment>
+              <span>{_l('显示已删除')}</span>
+              <Tooltip placement="bottom" title={_l('勾选时，组织中被删除的部门显示为“已删除”，否则不显示')}>
+                <i className="icon-help textDisabled Font15"></i>
+              </Tooltip>
+            </Fragment>
+          ),
+        })}
       </Fragment>
     );
+  }
+
+  if ((type === 37 && [2, 3].includes(enumDefault) && enumDefault2 === 16) || (type === 53 && enumDefault2 === 16)) {
+    return <TimeZoneConfig {...props} />;
   }
 
   if (type === 53) {

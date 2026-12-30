@@ -276,9 +276,11 @@ function Func(props, ref) {
   );
 }
 
-export default forwardRef(Func);
+const ForwardedFunc = forwardRef(Func);
 
-Func.propTypes = {
+export default ForwardedFunc;
+
+ForwardedFunc.propTypes = {
   control: shape({}),
   supportJavaScript: bool,
   value: shape({}),

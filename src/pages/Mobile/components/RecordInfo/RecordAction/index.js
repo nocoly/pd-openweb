@@ -3,16 +3,18 @@ import { ActionSheet, Button, Dialog, Popup } from 'antd-mobile';
 import cx from 'classnames';
 import _, { get } from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import worksheetAjax from 'src/api/worksheet';
 import processAjax from 'src/pages/workflow/api/process';
 import customBtnWorkflow from 'mobile/components/socket/customBtnWorkflow';
+import { useModalMessage } from 'mobile/components/socket/modalMessage';
 import { RecordInfoModal } from 'mobile/Record';
 import { getRowDetail } from 'worksheet/api';
-import MobileVerifyPassword from 'src/pages/Mobile/components/MobileVerifyPassword';
+import { useMobileVerifyPassword } from 'src/pages/Mobile/components/MobileVerifyPassword';
 import NewRecord from 'src/pages/worksheet/common/newRecord/MobileNewRecord';
 import FillRecordControls from 'src/pages/worksheet/common/recordInfo/FillRecordControls/MobileFillRecordControls';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { getRequest } from 'src/utils/platform/browser/device';
@@ -24,7 +26,7 @@ import { handleRecordError } from 'src/utils/services/worksheet/record';
 import MobilePrintList from '../MobilePrintList';
 import AiActionButtons from './AiActionButtons';
 import CustomButtons from './CustomButtons';
-import { doubleConfirmFunc } from './DoubleConfirm';
+import { useDoubleConfirm } from './DoubleConfirm';
 import './index.less';
 
 const CUSTOM_BUTTOM_CLICK_TYPE = {
@@ -66,14 +68,17 @@ class RecordAction extends Component {
   }
   componentDidMount() {
     if (this.props.isBatchOperate && !this.props.recordActionVisible) return;
-    customBtnWorkflow();
+    this.unsubscribeCustomBtnWorkflow = customBtnWorkflow(this.props.openModalMessage);
     emitter.on('RECORD_WORKFLOW_UPDATE', this.handleRecordWorkflowUpdate);
   }
 
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
       if (this.props.recordActionVisible !== prevProps.recordActionVisible && prevProps.isBatchOperate) {
-        customBtnWorkflow();
+        this.unsubscribeCustomBtnWorkflow?.();
+        this.unsubscribeCustomBtnWorkflow = this.props.recordActionVisible
+          ? customBtnWorkflow(this.props.openModalMessage)
+          : undefined;
       }
     }
   }
@@ -81,8 +86,7 @@ class RecordAction extends Component {
     this.actionDeleteHandler && this.actionDeleteHandler.close();
     emitter.off('RECORD_WORKFLOW_UPDATE', this.handleRecordWorkflowUpdate);
 
-    if (!window.IM) return;
-    IM.socket.off('workflow');
+    this.unsubscribeCustomBtnWorkflow?.();
   }
 
   recef = React.createRef();
@@ -180,7 +184,7 @@ class RecordAction extends Component {
         const translateInfo = getTranslateInfo(appId, worksheetId, btn.btnId);
         const { confirmcontent, enableremark, remarkname, remarkhint, remarkrequired, remarktype } =
           _.get(btn, 'advancedSetting') || {};
-        doubleConfirmFunc({
+        _this.props.openDoubleConfirm({
           projectId: !isBatchOperate ? sheetRow.projectId : worksheetInfo.projectId,
           title: btn.confirmMsg ? translateInfo.confirmMsg || btn.confirmMsg : '',
           description: confirmcontent ? translateInfo.confirmContent || confirmcontent : '',
@@ -237,12 +241,12 @@ class RecordAction extends Component {
         if (btn.verifyPwd) {
           const projectId = !isBatchOperate ? sheetRow.projectId : worksheetInfo.projectId;
 
-          verifyPassword({
+          _this.props.openVerifyPassword({
             projectId,
             checkNeedAuth: true,
             success: run,
             fail: result => {
-              MobileVerifyPassword.confirm({
+              _this.props.openMobileVerifyPassword({
                 projectId,
                 showSubTitle: true,
                 autoFocus: true,
@@ -267,10 +271,10 @@ class RecordAction extends Component {
     };
 
     if (batchOptCheckedData.length > 1000) {
-      Modal.confirm({
+      Dialog.confirm({
         title: _l('批量执行'),
         content: _l('最大支持批量执行1000行记录，是否只选中并执行前1000行数据？'),
-        onOk: () => handleTrigger(),
+        onConfirm: () => handleTrigger(),
       });
     } else {
       handleTrigger();
@@ -301,6 +305,10 @@ class RecordAction extends Component {
           }
         } else {
           alert(_l('操作失败'), 2);
+          // 流程没有启动就不会有执行结束推送，卡片上需就地解除点击态
+          if (isViewCard) {
+            this.props.updateBtnDisabled(btn.btnId, false);
+          }
         }
       });
   };
@@ -720,6 +728,7 @@ class RecordAction extends Component {
             btnRowId: rowId,
             btnRemark: this.remark,
           }}
+          writeControls={activeBtn.writeControls}
           defaultRelatedSheet={{
             worksheetId: this.masterRecord.worksheetId,
             relateSheetControlId: activeBtn.addRelationControl,
@@ -907,17 +916,21 @@ class RecordAction extends Component {
                       }}
                     />
                   )}
-                  {!isBatchOperate && !window.shareState.shareId && !md.global.Account.isPortal && !isExternal && (
-                    <div className="flexRow extraBtnItem">
-                      <Icon
-                        icon="star_3"
-                        className={cx('Font18 delIcon', { textTertiary: !isFavorite, activeStar: isFavorite })}
-                      />
-                      <div className="flex delTxt Font15 textPrimary" onClick={handleCollectRecord}>
-                        {isFavorite ? _l('取消收藏') : _l('收藏')}
+                  {!isSandboxEnvironment() &&
+                    !isBatchOperate &&
+                    !window.shareState.shareId &&
+                    !md.global.Account.isPortal &&
+                    !isExternal && (
+                      <div className="flexRow extraBtnItem">
+                        <Icon
+                          icon="star_3"
+                          className={cx('Font18 delIcon', { textTertiary: !isFavorite, activeStar: isFavorite })}
+                        />
+                        <div className="flex delTxt Font15 textPrimary" onClick={handleCollectRecord}>
+                          {isFavorite ? _l('取消收藏') : _l('收藏')}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
                   {!isBatchOperate && roleType === 2 && (
                     <div className="flexRow extraBtnItem">
                       <Icon
@@ -977,4 +990,9 @@ class RecordAction extends Component {
   }
 }
 
-export default RecordAction;
+export default withOpeners(RecordAction, {
+  openVerifyPassword: useVerifyPassword,
+  openDoubleConfirm: useDoubleConfirm,
+  openMobileVerifyPassword: useMobileVerifyPassword,
+  openModalMessage: useModalMessage,
+});

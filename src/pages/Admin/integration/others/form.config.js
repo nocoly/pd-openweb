@@ -6,10 +6,10 @@ export const formListTop = [
     errorMsg: _l('请选择用户目录类型'),
   },
   {
-    label: _l('服务器IP'),
+    label: _l('服务器地址'),
     key: 'serverIP',
-    desc: _l('如：192.168.1.1'),
-    errorMsg: _l('请输入LDAP服务器IP'),
+    desc: _l('支持 IP 或域名，如：192.168.1.1 或 ldap.example.com'),
+    errorMsg: _l('请输入LDAP服务器地址'),
   },
   {
     label: _l('端口'),

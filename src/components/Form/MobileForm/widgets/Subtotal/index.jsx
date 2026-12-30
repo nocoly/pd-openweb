@@ -1,13 +1,24 @@
 import React, { memo } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
-import moment from 'moment';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Support } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import { getDatePickerConfigs } from 'src/utils/domain/control/date';
+import { renderText } from 'src/utils/domain/control/display';
 import { formatNumberThousand, formatStrZero } from 'src/utils/domain/control/number';
+
+const DISPLAY_PROP_KEYS = [
+  'value',
+  'dot',
+  'unit',
+  'advancedSetting',
+  'enumDefault2',
+  'enumDefault',
+  'appId',
+  'formDisabled',
+];
 
 const Tips = styled.div`
   max-width: 230px;
@@ -21,7 +32,7 @@ const Tips = styled.div`
 `;
 
 const Subtotal = props => {
-  const { value, dot, unit, advancedSetting = {}, enumDefault2, enumDefault, formDisabled } = props;
+  const { value, dot, unit, advancedSetting = {}, enumDefault2, enumDefault, formDisabled, appId } = props;
 
   const getContent = () => {
     let content = value;
@@ -45,11 +56,24 @@ const Subtotal = props => {
     }
 
     if (!_.isUndefined(value) && _.includes([15, 16], enumDefault2) && _.includes([2, 3], enumDefault)) {
-      const { formatMode } = getDatePickerConfigs({
+      const { mode } = getDatePickerConfigs({
         type: enumDefault2,
         advancedSetting: { showtype: unit },
       });
-      content = moment(value).format(formatMode);
+      const useAppTimeZone = enumDefault2 === 16 && mode === 'datetime' && advancedSetting.timezonetype === '1';
+
+      content = renderText(
+        {
+          type: enumDefault2,
+          value,
+          advancedSetting: {
+            showtype: unit,
+            timezonetype: advancedSetting.timezonetype,
+            showtimezone: useAppTimeZone ? advancedSetting.showtimezone : '0',
+          },
+        },
+        { appId, doNotHandleTimeZone: !useAppTimeZone },
+      );
     }
 
     if (!_.isUndefined(value) && advancedSetting.summaryresult === '1') {
@@ -108,10 +132,12 @@ Subtotal.propTypes = {
   recordId: PropTypes.string,
   controlId: PropTypes.string,
   enumDefault2: PropTypes.number,
+  enumDefault: PropTypes.number,
+  appId: PropTypes.string,
   triggerCustomEvent: PropTypes.func,
   formDisabled: PropTypes.bool,
 };
 
 export default memo(Subtotal, (prevProps, nextProps) => {
-  return _.isEqual(_.pick(prevProps, ['value', 'formDisabled']), _.pick(nextProps, ['value', 'formDisabled']));
+  return _.isEqual(_.pick(prevProps, DISPLAY_PROP_KEYS), _.pick(nextProps, DISPLAY_PROP_KEYS));
 });

@@ -19,25 +19,18 @@ import { permitList } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
 import { RECORD_INFO_FROM } from 'src/utils/domain/worksheet/constants';
+import { pathCompletion } from 'src/utils/platform/navigation/path';
 import RecordOwner from './components/RecordOwner';
+import { isPagedRelationTable } from './relationTable';
 
 const LockWrap = styled.div`
-  .lockContent {
-    display: flex;
-    align-items: center;
-    padding-top: 10px;
-
-    .lockIcon {
-      font-size: 16px;
-      color: var(--color-text-secondary);
-
-      i {
-        margin-right: 12px;
-      }
-    }
-  }
+  display: flex;
+  align-items: center;
+  padding-top: 10px;
 `;
 let RecordForm = class RecordForm extends Component {
+  approveCountRequestId = 0;
+
   constructor(props) {
     super(props);
     this.state = {
@@ -52,6 +45,7 @@ let RecordForm = class RecordForm extends Component {
   }
 
   componentDidMount() {
+    this.unmounted = false;
     if (this.isLoadApprove) {
       this.getApproveTodoList();
     } // 兼容ios返回关闭确认支付弹层
@@ -60,39 +54,53 @@ let RecordForm = class RecordForm extends Component {
   }
 
   componentWillUnmount() {
+    this.unmounted = true;
+    this.approveCountRequestId += 1;
     window.removeEventListener('pagehide', this.handlePageHide);
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.isEmbeddedDetailView && prevProps.hideHeader !== this.props.hideHeader) {
+      this.updateFixedTabs();
+    }
+  }
+
+  get isEmbeddedDetailView() {
+    const { notModal, view = {} } = this.props;
+    return notModal && view.viewType === 6 && view.childType === 1;
   }
 
   handlePageHide = () => {
     $('.mobilePayOrderDialog').parent().parent().remove();
   };
 
-  getApproveTodoList() {
+  getApproveTodoList = () => {
+    if (this.unmounted) return;
+
     const { recordBase } = this.props;
-    instanceVersion
+    const requestId = ++this.approveCountRequestId;
+    return instanceVersion
       .getTodoCount2({
         startAppId: recordBase.worksheetId,
         startSourceId: recordBase.recordId,
       })
       .then(data => {
+        if (
+          requestId !== this.approveCountRequestId ||
+          recordBase.worksheetId !== this.props.recordBase.worksheetId ||
+          recordBase.recordId !== this.props.recordBase.recordId
+        ) {
+          return;
+        }
+
         this.setState({
           approveCount: data,
         });
       });
-  }
+  };
 
   handleScroll = () => {
-    const {
-      isEditRecord,
-      recordBase,
-      currentTab,
-      relationRow,
-      loadParams,
-      updatePageIndex = () => {},
-      view = {},
-      workflow,
-      isSingleView,
-    } = this.props;
+    const { isEditRecord, currentTab, relationRow, loadParams, updatePageIndex = () => {}, workflow } = this.props;
 
     if (isEditRecord || !this.formWrap) {
       return;
@@ -103,16 +111,24 @@ let RecordForm = class RecordForm extends Component {
     const { loading, isMore, pageIndex } = loadParams;
     const isLoadMore = _.includes([29, 51], currentTab.type) ? relationRow.count : currentTab.value;
 
-    if (targetVlaue <= scrollTop && isLoadMore && !loading && isMore) {
+    // 表格由“下一页”按需取数，页面滚动只保留页签吸顶，不重复加载关联列表。
+    if (!isPagedRelationTable(currentTab) && targetVlaue <= scrollTop && isLoadMore && !loading && isMore) {
       updatePageIndex(pageIndex + 1);
     }
 
+    this.updateFixedTabs();
+  };
+
+  updateFixedTabs = () => {
+    const { recordBase, view = {}, workflow, isSingleView, isEditRecord } = this.props;
+    if (isEditRecord || !this.formWrap) return;
+
+    const { scrollTop } = this.formWrap;
     const wrapEl = document.querySelector(`.mobileSheetRowRecord-${recordBase.recordId}`);
     const tabsEl = wrapEl?.querySelector('.tabsWrapper');
     const fixedTabsEl = wrapEl?.querySelector('.fixedTabs');
     const fixedSheetNameWrapEl = wrapEl?.querySelector('.fixedSheetNameWrap');
     const mobileFormTopEl = wrapEl?.querySelector('.mobileFormTop');
-    const singleHeader = document.querySelector('.SingleViewHeader');
 
     if (fixedSheetNameWrapEl) {
       if (scrollTop >= mobileFormTopEl.clientHeight) {
@@ -123,14 +139,27 @@ let RecordForm = class RecordForm extends Component {
     }
 
     const fixedTopHeight = window.shareState.isPublicRecord ? 44 : 55;
+    const isDetailView = this.isEmbeddedDetailView;
+    const fixedTabsTop = isDetailView ? this.formWrap.getBoundingClientRect().top : undefined;
+    const showFixedTabs =
+      tabsEl &&
+      !workflow &&
+      (isDetailView
+        ? tabsEl.getBoundingClientRect().top <= fixedTabsTop
+        : tabsEl.offsetTop - fixedTopHeight <= scrollTop);
 
-    if (tabsEl && tabsEl.offsetTop - fixedTopHeight <= scrollTop && !workflow) {
+    if (isDetailView && this.state.fixedTabsTop !== fixedTabsTop) {
+      this.setState({ fixedTabsTop });
+    }
+
+    if (showFixedTabs) {
       fixedTabsEl && fixedTabsEl.classList.remove('hide');
     } else {
       fixedTabsEl && fixedTabsEl.classList.add('hide');
     }
 
-    if (view.viewType === 6 && view.childType === 1) {
+    if (!isDetailView && view.viewType === 6 && view.childType === 1) {
+      const singleHeader = document.querySelector('.SingleViewHeader');
       fixedTabsEl && fixedTabsEl.classList.add(isSingleView && !singleHeader ? 'top0' : 'top41');
     }
   };
@@ -171,6 +200,7 @@ let RecordForm = class RecordForm extends Component {
                 }}
               >
                 <SheetWorkflow
+                  onListUpdate={this.getApproveTodoList}
                   appId={recordBase.appId}
                   isCharge={recordInfo.roleType === 2}
                   isRecordLock={isRecordLock}
@@ -230,6 +260,7 @@ let RecordForm = class RecordForm extends Component {
       onClose,
       random,
       isEditRecord,
+      hideHeader,
       recordInfo,
       recordBase,
       formData,
@@ -246,7 +277,7 @@ let RecordForm = class RecordForm extends Component {
       _.get(window, 'shareState.isPublicView') ||
       _.get(window, 'shareState.isPublicPage');
 
-    if (isEditRecord) return null;
+    if (isEditRecord || hideHeader) return null;
     const isCoverid = _.get(advancedSetting, 'coverid') && !_.isEmpty(formStyleImggeData);
 
     const ownerControl = _.find(formData, c => c.controlId === 'ownerid');
@@ -276,11 +307,15 @@ let RecordForm = class RecordForm extends Component {
             className="sheetName bold"
             onClick={() => {
               if (location.pathname.indexOf('public') > -1 || window.isPublicApp || md.global.Account.isPortal) return;
+              const url = `/mobile/recordList/${recordBase.appId}/${recordInfo.groupId}/${recordBase.worksheetId}${recordBase.viewId ? '/' + recordBase.viewId : ''}`;
+
+              if (!window.isMingDaoApp) {
+                window.open(pathCompletion(url), '_blank', 'noopener');
+                return;
+              }
+
               onClose && onClose();
-              window.mobileNavigateTo &&
-                window.mobileNavigateTo(
-                  `/mobile/recordList/${recordBase.appId}/${recordInfo.groupId}/${recordBase.worksheetId}${recordBase.viewId ? '/' + recordBase.viewId : ''}`,
-                );
+              window.mobileNavigateTo && window.mobileNavigateTo(url);
             }}
           >
             <span className="ellipsis">{recordInfo.worksheetName}</span>
@@ -352,6 +387,8 @@ let RecordForm = class RecordForm extends Component {
       resetTabToFirstFlag,
       relationActionData,
       isEditRecord,
+      isDefaultEditMode,
+      isRecordLock,
       recordInfo,
       recordBase,
       formData,
@@ -366,6 +403,14 @@ let RecordForm = class RecordForm extends Component {
       filledByAiMap,
     } = this.props;
     const { from } = recordBase;
+    // 默认编辑只开放字段交互，页面标题、页签和 footer 仍按查看态渲染。
+    const isFormEditable = (isEditRecord || isDefaultEditMode) && !this.isEditBlocked;
+    // 表单含子表字段（type 34）就按草稿 ID 和编辑状态设置 key，子表被规则隐藏时也算。
+    // 点编辑或取消时 key 改变，React 会重新挂载字段表单，把上一状态的子表筛选和加载结果留在旧实例。
+    const draftFormKey =
+      from === RECORD_INFO_FROM.DRAFT && formData.some(item => item.type === 34)
+        ? `${recordBase.recordId}-${isFormEditable}`
+        : undefined;
     const approveInfo = this.renderApprove();
     const NOT_LOGIN_HIDDEN_TYPES = [26, 27, 21, 48];
     const ignoreLock =
@@ -378,15 +423,21 @@ let RecordForm = class RecordForm extends Component {
           edit: isEditRecord,
           overflowHidden: !isEditRecord && _.includes([29, 51], currentTab.type) && !window.isDingTalk,
         })}
+        onChangeCapture={this.props.onInput}
         ref={con => (this.con = con)}
       >
         <CustomFields
+          key={draftFormKey}
           ref={customwidget}
           isCharge={recordBase.isCharge}
           ignoreLock={ignoreLock}
           showError={false}
-          disabled={workflow ? (from === 6 ? !isEditRecord : !recordInfo.allowEdit) : !isEditRecord}
-          from={from === 21 ? from : recordBase.recordId && !isEditRecord ? 3 : 6}
+          disabled={
+            this.isEditBlocked || (workflow && from !== 6 ? !recordInfo.allowEdit || isRecordLock : !isFormEditable)
+          }
+          renderAsRecordInfo={isDefaultEditMode}
+          from={from === 21 ? from : recordBase.recordId && !isFormEditable ? 3 : 6}
+          isEditing={isFormEditable}
           isDraft={isDraft || from === RECORD_INFO_FROM.DRAFT}
           flag={random.toString()}
           projectId={recordInfo.projectId}
@@ -404,7 +455,7 @@ let RecordForm = class RecordForm extends Component {
           view={view}
           data={formData.filter(item => {
             return (
-              (isEditRecord
+              (isFormEditable
                 ? true
                 : recordBase.workId && recordBase.instanceId
                   ? !(item.type === 43 && !controlState(item, from).editable)
@@ -434,27 +485,28 @@ let RecordForm = class RecordForm extends Component {
   }
 
   renderRecordLock = () => {
-    const { recordInfo, updateRecordLock = () => {} } = this.props;
+    const { recordInfo } = this.props;
     const { ruleItems = [] } = _.find(recordInfo.rules, r => r.type === 2) || {};
 
     const message = _.get(ruleItems, '0.message');
+    if (!message) return null;
 
     return (
       <LockWrap>
-        <div className="lockContent">
-          <span className="lockIcon" onClick={updateRecordLock}>
-            <Icon icon="lock" />
-          </span>
-          {message && <span className="textSecondary">{message}</span>}
-        </div>
+        <span className="textSecondary">{message}</span>
       </LockWrap>
     );
   };
+
+  get isEditBlocked() {
+    return !!(this.props.editLockRejected || this.props.editLockedUser);
+  }
 
   render() {
     const {
       isModal,
       isEditRecord,
+      isDefaultEditMode,
       recordInfo,
       recordBase,
       formData,
@@ -468,19 +520,23 @@ let RecordForm = class RecordForm extends Component {
     } = this.props;
     const { entityName } = recordInfo;
     const recordTitle = getTitleTextFromControls(formData);
+    const isFormEditable = (isEditRecord || isDefaultEditMode) && !this.isEditBlocked;
     return (
       <Fragment>
         {this.renderHeader()}
         <div
           ref={ele => (this.formWrap = ele)}
-          className="flexColumn flex recordScroll"
+          className={cx('flexColumn flex recordScroll', {
+            detailViewRecordScroll: this.isEmbeddedDetailView,
+          })}
           style={{
             overflowX: 'hidden',
             overflowY: 'auto',
+            '--mobile-record-tabs-top': `${this.state.fixedTabsTop || 0}px`,
           }}
           onScroll={this.handleScroll}
         >
-          <PullToRefreshWrapper disabled={isEditRecord} onRefresh={controlProps.refreshRecord}>
+          <PullToRefreshWrapper disabled={isFormEditable} onRefresh={controlProps.refreshRecord}>
             <DocumentTitle
               title={
                 isEditRecord
@@ -497,9 +553,20 @@ let RecordForm = class RecordForm extends Component {
               <div
                 className={cx('header', {
                   pTop10: !isModal,
+                  hasRecordStatus: isRecordLock || editLockedUser || recordInfo.allowEdit === false,
                 })}
               >
-                <div className="title">{this.props.recordTitle || recordTitle}</div>
+                <div className="title">
+                  {(isRecordLock || editLockedUser || recordInfo.allowEdit === false) && (
+                    <Icon
+                      icon="lock"
+                      className="recordTitleLock Font20 textSecondary"
+                      aria-label={isRecordLock ? _l('记录已锁定') : _l('只读')}
+                      onClick={isRecordLock ? this.props.updateRecordLock : undefined}
+                    />
+                  )}
+                  <span className="recordTitleText">{this.props.recordTitle || recordTitle}</span>
+                </div>
                 {isRecordLock && this.renderRecordLock()}
                 {editLockedUser && (
                   <div className="flexRow alignItemsCenter mTop16">

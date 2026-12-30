@@ -2,7 +2,7 @@ import React from 'react';
 import cx from 'classnames';
 import copy from 'copy-to-clipboard';
 import { Icon } from 'ming-ui';
-import { Modal, Tooltip } from 'ming-ui/antd-components';
+import { Tooltip } from 'ming-ui/antd-components';
 import { ICON_ROLE_TYPE, sysRoleType } from 'src/pages/Role/config.js';
 import DropOption from 'src/pages/Role/PortalCon/components/DropOption';
 import { navigateTo } from 'src/router/navigation/navigateTo';
@@ -41,6 +41,7 @@ export default class ItemCon extends React.Component {
       if (data.roleId) {
         optList.push({ value: 'copyId', text: _l('复制 ID') });
       }
+
       if (!isSystemRole) {
         optList.push({ value: 2, type: 'err', text: _l('删除') });
       }
@@ -79,7 +80,7 @@ export default class ItemCon extends React.Component {
               title={data.isMyRole && !isSystemRole ? _l('我所在的角色') : undefined}
               onAction={it => {
                 if (it.value === 0) {
-                  Modal.confirm({
+                  this.props.openConfirm({
                     title: <span className="textError">{_l('你确认离开此角色吗？')}</span>,
                     okButtonProps: {
                       danger: true,

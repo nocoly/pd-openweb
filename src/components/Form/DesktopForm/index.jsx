@@ -1,8 +1,9 @@
-import React, { Fragment, memo, useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import cx from 'classnames';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
+import { ConfigProvider } from 'ming-ui/antd-components';
 import { getExpandWidgetIdsMap } from 'src/utils/domain/control/editorLayout';
 import { controlState } from 'src/utils/domain/control/state';
 import { FROM } from '../core/config';
@@ -11,8 +12,10 @@ import { useControlRenderCache, useEventCallback, useWidgetLayoutCache } from '.
 import { getControlsByTab, getErrorItemsMap } from '../core/utils';
 import DeskFormWidget from './components/DeskFormWidget';
 import FormLabel from './components/FormLabel';
+import { SectionExpansionProvider } from './components/SectionExpansion';
 import WidgetSection from './components/WidgetSection';
-import './style.less';
+import { DESKTOP_FORM_THEME } from './styles/dynamicStyles';
+import './styles/index.less';
 
 const EMPTY_ARRAY = [];
 const EMPTY_OBJECT = {};
@@ -106,9 +109,7 @@ const DesktopForm = props => {
       const isFilledByAi = !!filledByAiMap[item.controlId];
 
       if ((item.row !== prevRow || forceFull) && !preIsSection && prevRow > -1) {
-        formList.push(
-          <div className={cx('customFormLine', { Visibility: isCreated })} key={`clearfix-${item.row}-${item.col}`} />,
-        );
+        formList.push(<div className="customFormLine" key={`clearfix-${item.row}-${item.col}`} />);
       }
 
       const isFull = forceFull || item.size === 12;
@@ -272,17 +273,19 @@ const DesktopForm = props => {
   }
 
   return (
-    <Fragment>
-      <div
-        className={cx('customFieldsContainer', {
-          [`${className}`]: className,
-        })}
-      >
-        {renderForm(commonData)}
-      </div>
+    <SectionExpansionProvider key={recordId} enabled instanceId={instanceId}>
+      <ConfigProvider theme={DESKTOP_FORM_THEME}>
+        <div
+          className={cx('customFieldsContainer', {
+            [`${className}`]: className,
+          })}
+        >
+          {renderForm(commonData)}
+        </div>
 
-      {!!tabData.length && renderTab(commonData, tabData)}
-    </Fragment>
+        {!!tabData.length && renderTab(commonData, tabData)}
+      </ConfigProvider>
+    </SectionExpansionProvider>
   );
 };
 

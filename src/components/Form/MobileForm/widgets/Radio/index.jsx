@@ -3,12 +3,18 @@ import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Radio } from 'ming-ui/antd-components';
+import OtherInput from 'src/components/Form/MobileForm/components/OtherInput';
 import { getCheckAndOther } from 'src/utils/domain/control/value';
 import { CustomOptionCapsule } from '../../style';
-import OtherInput from '../Checkbox/OtherInput';
+import Dropdown from '../Dropdown/dropdown';
 
 const RadioWidget = props => {
-  const { disabled, value, advancedSetting = {}, enumDefault2, options, vertical } = props;
+  const { disabled, value, advancedSetting = {}, enumDefault2, options, renderAsRecordInfo, vertical } = props;
+
+  if (renderAsRecordInfo) {
+    return <Dropdown {...props} />;
+  }
+
   const { direction = '2', readonlyshowall } = advancedSetting;
   const { checkIds } = getCheckAndOther(value);
   const readOnlyShow = readonlyshowall === '1' && disabled ? true : !disabled;
@@ -83,11 +89,12 @@ RadioWidget.propTypes = {
   width: PropTypes.number,
   direction: PropTypes.string,
   vertical: PropTypes.bool,
+  renderAsRecordInfo: PropTypes.bool,
 };
 
 export default memo(RadioWidget, (prevProps, nextProps) => {
   return _.isEqual(
-    _.pick(prevProps, ['value', 'width', 'disabled']),
-    _.pick(nextProps, ['value', 'width', 'disabled']),
+    _.pick(prevProps, ['value', 'width', 'disabled', 'options', 'advancedSetting', 'renderAsRecordInfo']),
+    _.pick(nextProps, ['value', 'width', 'disabled', 'options', 'advancedSetting', 'renderAsRecordInfo']),
   );
 });

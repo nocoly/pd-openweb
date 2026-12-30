@@ -459,9 +459,7 @@ export default {
   /**
    * 提交应用申请开通企业微信代开发模式
    * @param {Object} args 请求参数
-   * @param {string} args.projectId 网络Id
    * @param {string} args.appId 应用Id
-   * @param {string} args.appName 应用名称
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
    * @returns {Promise<Boolean, ErrorModel>}

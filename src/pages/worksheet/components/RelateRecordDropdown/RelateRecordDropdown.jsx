@@ -67,6 +67,7 @@ class RelateRecordDropdown extends React.Component {
     onClick: PropTypes.func,
     onVisibleChange: PropTypes.func,
     openSelectRecords: PropTypes.func,
+    relationMaster: PropTypes.shape({}), // 关联字段所在的主记录，打开记录时带上
   };
 
   static defaultProps = {
@@ -474,7 +475,7 @@ class RelateRecordDropdown extends React.Component {
   };
 
   handleChange({ defer } = {}) {
-    const { multiple, doNotClearKeywordsWhenChange = multiple } = this.props;
+    const { multiple, isQuickFilter, doNotClearKeywordsWhenChange = multiple } = this.props;
 
     if (multiple) {
       this.focusInput();
@@ -487,9 +488,8 @@ class RelateRecordDropdown extends React.Component {
       this.setState({ keywords: '' });
     }
 
-    // 多选面板内连续勾选时累积变更，等面板关闭再合并提交一次，
-    // 避免每勾选一条都触发表单联动、业务规则重算和工作表查询
-    if (defer && multiple && this.active) {
+    // 表单和单元格在关闭下拉时合并提交。快速筛选在选中或取消时立即应用。
+    if (defer && multiple && this.active && !isQuickFilter) {
       this.pendingChange = true;
       return;
     }
@@ -742,6 +742,7 @@ class RelateRecordDropdown extends React.Component {
               'viewId',
               'dataSource',
               'parentWorksheetId',
+              'relationViewId',
               'recordId',
               'controlId',
               'multiple',
@@ -795,6 +796,7 @@ class RelateRecordDropdown extends React.Component {
       showControls,
       appId,
       parentWorksheetId,
+      relationViewId,
       viewId,
       isediting,
       insheet,
@@ -802,6 +804,8 @@ class RelateRecordDropdown extends React.Component {
       formData,
       from,
       disabled,
+      isQuickFilter,
+      getFilterRowsGetType,
       onChange,
     } = this.props;
     const { selected, deletedIds } = this.state;
@@ -860,6 +864,11 @@ class RelateRecordDropdown extends React.Component {
             formData: formDataArray,
             relateSheetId: control.dataSource,
             parentWorksheetId,
+            // 仅快速筛选弹层沿用下拉的来源类型和视图，普通关联控件保持原请求
+            ...(isQuickFilter ? { getType: getFilterRowsGetType, relationViewId } : {}),
+            ...(isQuickFilter && this.props.fastSearchControlArgs
+              ? { fastSearchControlArgs: this.props.fastSearchControlArgs }
+              : {}),
             showControls,
             needHideRowIds: selected.map(r => r.rowid),
             ignoreRowIds: withKeepShowRowIds(deletedIds, control),
@@ -971,7 +980,7 @@ class RelateRecordDropdown extends React.Component {
               ref={this.select}
               mode={multiple ? 'multiple' : undefined}
               className={selectedClassName}
-              style={{ width: '100%', ...selectedStyle }}
+              style={{ width: '100%', ...selectedStyle, ...(disabled && !insheet ? { paddingInlineStart: 0 } : {}) }}
               popupMatchSelectWidth={320}
               variant={insheet ? 'borderless' : isFormDetail ? 'filled' : 'outlined'}
               disabled={disabled}
@@ -1064,6 +1073,7 @@ class RelateRecordDropdown extends React.Component {
               }}
               records={selected.slice(0, 1)}
               from={from}
+              relationMaster={this.props.relationMaster}
             />
           </div>
         )}
@@ -1114,6 +1124,13 @@ class RelateRecordDropdown extends React.Component {
         {from !== FROM.PUBLIC_ADD && previewRecord && (
           <RecordInfoWrapper
             visible
+            allowAdd={
+              !disabled &&
+              this.props.enumDefault2 !== 1 &&
+              this.props.enumDefault2 !== 11 &&
+              !this.props.disableNewRecord &&
+              !window.isPublicWorksheet
+            }
             disableOpenRecordFromRelateRecord={
               _.get(window, 'shareState.isPublicRecord') || _.get(window, 'shareState.isPublicView')
             }
@@ -1126,6 +1143,7 @@ class RelateRecordDropdown extends React.Component {
             recordId={previewRecord.recordId}
             worksheetId={dataSource}
             relationWorksheetId={this.props.parentWorksheetId}
+            relationMaster={this.props.relationMaster}
             currentSheetRows={selected}
             showPrevNext
             isRelateRecord={true}

@@ -1,7 +1,9 @@
 import React, { Component } from 'react';
 import { connect } from 'react-redux';
 import moment from 'moment';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import { updateTimeError, updateTimeErrorDialog } from '../../../../components/updateTimeError/updateTimeError';
 import TaskDetail from '../../../taskDetail/taskDetail';
 import TaskTimeBar from '../../component/taskTimeBar/taskTimeBar';
@@ -192,7 +194,7 @@ class TimeBarContainer extends Component {
               this.updateTaskStartTimeAndDeadline(taskId, source.data.timeLock, startTime, endTime, updateType);
             };
 
-            updateTimeErrorDialog(source, startTime, callback);
+            updateTimeErrorDialog(source, startTime, callback, this.props.openConfirm);
           }
         } else {
           updateTimeError(source);
@@ -313,7 +315,7 @@ class TimeBarContainer extends Component {
   }
 }
 
-export default connect(state => {
+const ConnectedTimeBarContainer = connect(state => {
   const { accountTasksKV, stateConfig, timeAxisSource } = state.task;
 
   return {
@@ -322,3 +324,5 @@ export default connect(state => {
     timeAxisSource,
   };
 })(TimeBarContainer);
+
+export default withOpeners(ConnectedTimeBarContainer, { openConfirm: useTaskConfirm });

@@ -4,7 +4,7 @@ import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import jobAjax from 'src/api/job';
 import PaginationWrap from 'src/pages/Admin/components/PaginationWrap';
@@ -46,7 +46,7 @@ class PositionContent extends Component {
           });
       },
     };
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromAdmin: true,
       SelectUserSettings: SelectUserSettingsForAdd,
     });
@@ -139,6 +139,7 @@ export default withOpeners(
       ),
   )(PositionContent),
   {
+    openDialogSelectUser: useDialogSelectUser,
     openUserBoardDialog: useUserBoardDialog,
   },
 );

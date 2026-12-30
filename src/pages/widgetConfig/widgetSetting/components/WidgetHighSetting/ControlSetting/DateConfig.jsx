@@ -105,7 +105,9 @@ export function ShowFormatDialog(props) {
           </div>
           <ul className="list">
             {CUSTOM_SHOW_FORMAT.map(item => (
-              <li onClick={() => setValue(item)}>{moment('2020-01-02').format(item)}</li>
+              <li key={item} onClick={() => setValue(item)}>
+                {moment('2020-01-02').format(item)}
+              </li>
             ))}
           </ul>
         </div>

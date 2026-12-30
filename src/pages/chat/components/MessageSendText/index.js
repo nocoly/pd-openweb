@@ -23,14 +23,14 @@ export default class MessageSendText extends Component {
     const { type } = this.state;
     const { value, socketState = 0 } = this.props;
     return (
-      <div className="chatPanel-message-send-text flexRow Font12 textTertiary">
-        <div className="flexRow alignItemsCenter" style={{ flex: 2 }}>
+      <div className="chatPanel-message-send-text flexRow Font12 textTertiary" style={{ flexWrap: 'wrap' }}>
+        <div className="flexRow alignItemsCenter">
           {socketState === 1 && _l('正在尝试重新连接，暂时无法发送消息。')}
           {socketState === 2 && _l('连接失败，暂时无法发送消息，请刷新页面重试。')}
         </div>
         <div
-          className="flex flexRow alignItemsCenter justifyContentRight pointer"
-          style={{ visibility: value ? 'initial' : 'hidden' }}
+          className="flex flexRow alignItemsCenter justifyContentRight nowrap pointer"
+          style={{ flexBasis: value ? 'auto' : 0, visibility: value ? 'initial' : 'hidden' }}
         >
           <Tooltip title={_l('点击切换输入方式')}>
             <div onClick={this.handleSwitchSendWay.bind(this)}>

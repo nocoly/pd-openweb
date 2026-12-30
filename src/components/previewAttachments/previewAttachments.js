@@ -1,9 +1,9 @@
-﻿import React, { lazy, Suspense, useCallback } from 'react';
-import { createRoot } from 'react-dom/client';
+﻿import React, { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { ZIndexContext } from 'ming-ui/antd-components';
 import useFunctionWrapComponent, { openFunctionWrapComponent } from 'ming-ui/hooks/useFunctionWrapComponent';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
 
 const LoadableAttachmentsPreview = lazy(() => import('src/pages/kc/common/AttachmentsPreview'));
+const PreviewAttachmentsContext = createContext(null);
 
 const getPreviewAttachmentsProps = ({ options, extra }) => ({
   extra: extra || {},
@@ -24,46 +24,46 @@ export function openPreviewAttachments(open, options, extra) {
 }
 
 export function usePreviewAttachments() {
+  const parentPreview = useContext(PreviewAttachmentsContext);
+  const zIndex = useContext(ZIndexContext);
+  const sharesParent = !!parentPreview && parentPreview.zIndex === zIndex;
   const { open, holder } = useFunctionWrapComponent(AttachmentsPreviewHolder, getPreviewAttachmentsProps);
-  const openPreviewAttachments = useCallback((options, extra) => open({ options, extra }), [open]);
+  const mounted = useRef(!sharesParent);
+
+  useEffect(() => {
+    mounted.current = !sharesParent;
+    return () => {
+      mounted.current = false;
+    };
+  }, [sharesParent]);
+
+  const openPreviewAttachments = useCallback(
+    (options, extra) => {
+      if (mounted.current) return open({ options, extra });
+    },
+    [open],
+  );
+
+  // 同一列表共享预览 holder；进入更深的 Modal/Popover 后必须使用当前层的 holder。
+  if (sharesParent) {
+    return { open: parentPreview.open, holder: null };
+  }
 
   return { open: openPreviewAttachments, holder };
 }
 
-const previewAttachments = function (options, extra) {
-  import('src/pages/kc/common/AttachmentsPreview').then(AttachmentsPreview => {
-    AttachmentsPreview = AttachmentsPreview.default;
-    const rootContainer = document.createElement('div');
-    document.body.appendChild(rootContainer);
-    const root = createRoot(rootContainer);
+export function PreviewAttachmentsProvider({ children }) {
+  const { open, holder } = usePreviewAttachments();
+  const zIndex = useContext(ZIndexContext);
+  const value = useMemo(() => ({ open, zIndex }), [open, zIndex]);
 
-    root.render(
-      <AntdConfigProvider>
-        <AttachmentsPreview
-          extra={extra || {}}
-          options={options}
-          onClose={() => {
-            try {
-              root.unmount();
-            } catch (err) {
-              console.error(err);
-            }
-
-            if (rootContainer) {
-              rootContainer.remove();
-            }
-
-            if (typeof options.closeCallback === 'function') {
-              options.closeCallback();
-            }
-          }}
-        />
-      </AntdConfigProvider>,
-    );
-  });
-};
-
-export default previewAttachments;
+  return (
+    <PreviewAttachmentsContext.Provider value={value}>
+      {holder}
+      {children}
+    </PreviewAttachmentsContext.Provider>
+  );
+}
 
 export const transformQiniuUrl = (file, options = {}) => {
   options = {

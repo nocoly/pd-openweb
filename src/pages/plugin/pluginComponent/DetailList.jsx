@@ -7,6 +7,7 @@ import { Modal, Tooltip } from 'ming-ui/antd-components';
 import { navigateToView } from 'src/pages/widgetConfig/navigation';
 import { downloadFile } from 'src/utils/platform/browser/download';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate, formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { API_EXTENDS, PLUGIN_TYPE, pluginApiConfig, pluginConfigType, pluginConstants } from '../config';
 import { useExportPlugin } from './ExportPlugin';
 import PublishVersion from './PublishVersion';
@@ -185,8 +186,9 @@ const SecretDetailItem = styled.div`
 `;
 
 function SecretKeyDialog(props) {
-  const { data, onClose } = props;
+  const { data, onClose, projectId } = props;
   const { password, projects, validityPeriod } = data;
+  const projectOccurrences = new Map();
   const nowDate = moment().format('YYYY-MM-DD');
   const expireDays = validityPeriod && moment(validityPeriod).diff(moment(nowDate), 'days');
 
@@ -214,7 +216,7 @@ function SecretKeyDialog(props) {
         <SecretDetailItem>
           <div className="labelText">{_l('授权到期时间')}</div>
           <div className="flex">
-            <span>{moment(validityPeriod).format('YYYY-MM-DD 00:00')}</span>
+            <span>{formatProjectDate(validityPeriod, projectId, '00:00')}</span>
             <span className={`mLeft8 ${expireDays > 0 ? 'textSecondary' : 'expired'}`}>
               {expireDays > 0 ? _l('(剩余') + expireDays + _l('天)') : _l('(已过期)')}
             </span>
@@ -226,9 +228,11 @@ function SecretKeyDialog(props) {
         <SecretDetailItem>
           <div className="labelText">{_l('授权给指定组织')}</div>
           <div className="flex">
-            {projects.map(item => (
-              <div>{item}</div>
-            ))}
+            {projects.map(item => {
+              const occurrence = projectOccurrences.get(item) || 0;
+              projectOccurrences.set(item, occurrence + 1);
+              return <div key={JSON.stringify([item, occurrence])}>{item}</div>;
+            })}
           </div>
         </SecretDetailItem>
       )}
@@ -259,6 +263,7 @@ const emptyInfo = {
 };
 
 export default function DetailList(props) {
+  const [modal, contextHolder] = Modal.useModal();
   const {
     belongType,
     configType,
@@ -286,7 +291,7 @@ export default function DetailList(props) {
   const isWorkflowPlugin = pluginType === PLUGIN_TYPE.WORKFLOW;
 
   const onDel = (type, id) => {
-    Modal.confirm({
+    modal.confirm({
       title: (
         <span className="textError">{type === pluginConfigType.commit ? _l('删除提交') : _l('删除历史版本')}</span>
       ),
@@ -356,7 +361,7 @@ export default function DetailList(props) {
       {
         dataIndex: 'commitTime',
         title: _l('提交时间'),
-        render: item => moment(item.commitTime).format('YYYY-MM-DD HH:mm'),
+        render: item => formatProjectDate(item.commitTime, projectId, 'HH:mm'),
       },
       {
         dataIndex: 'operate',
@@ -413,7 +418,7 @@ export default function DetailList(props) {
       {
         dataIndex: 'pubTime',
         title: source === 0 ? _l('发布时间') : _l('操作时间'),
-        render: item => <div>{item.pubTime ? createTimeSpan(item.pubTime) : ''}</div>,
+        render: item => <div>{item.pubTime ? formatProjectTimeSpan(item.pubTime, projectId) : ''}</div>,
       },
       {
         dataIndex: 'description',
@@ -438,7 +443,9 @@ export default function DetailList(props) {
             {source === 0 && (
               <span
                 className="mRight12 colorPrimary"
-                onClick={() => openExportPlugin({ pluginId, releaseId: item.id, source, onExportSuccess, pluginType })}
+                onClick={() =>
+                  openExportPlugin({ projectId, pluginId, releaseId: item.id, source, onExportSuccess, pluginType })
+                }
               >
                 {_l('导出')}
               </span>
@@ -464,7 +471,7 @@ export default function DetailList(props) {
                   <span
                     className="colorPrimary"
                     onClick={() => {
-                      Modal.confirm({
+                      modal.confirm({
                         title: _l(`切换到当前版本 （%0）`, item.versionCode),
                         onOk: () => {
                           pluginApi
@@ -529,7 +536,7 @@ export default function DetailList(props) {
       {
         dataIndex: 'createTime',
         title: _l('创建时间'),
-        render: item => moment(item.createTime).format('YYYY-MM-DD HH:mm'),
+        render: item => formatProjectDate(item.createTime, projectId, 'HH:mm'),
       },
     ],
     [pluginConfigType.exportHistory]: [
@@ -547,7 +554,7 @@ export default function DetailList(props) {
       {
         dataIndex: 'createTime',
         title: _l('导出时间'),
-        render: item => moment(item.createTime).format('YYYY-MM-DD HH:mm'),
+        render: item => formatProjectDate(item.createTime, projectId, 'HH:mm'),
       },
       {
         dataIndex: 'exportFile',
@@ -600,6 +607,7 @@ export default function DetailList(props) {
 
   return (
     <ListWrapper>
+      {contextHolder}
       {exportPluginHolder}
       {list.length ? (
         <div className={`${configType}List`}>
@@ -655,6 +663,7 @@ export default function DetailList(props) {
 
       {publishDialog.visible && (
         <PublishVersion
+          projectId={projectId}
           pluginType={pluginType}
           latestVersion={latestVersion}
           pluginId={pluginId}
@@ -667,7 +676,11 @@ export default function DetailList(props) {
       )}
 
       {secretKeyDetail.visible && (
-        <SecretKeyDialog data={secretKeyDetail.data} onClose={() => setSecretKeyDetail({ visible: false })} />
+        <SecretKeyDialog
+          projectId={projectId}
+          data={secretKeyDetail.data}
+          onClose={() => setSecretKeyDetail({ visible: false })}
+        />
       )}
     </ListWrapper>
   );

@@ -7,9 +7,11 @@ import { Cascader } from 'ming-ui/antd-components';
 import sheetAjax from 'src/api/worksheet';
 import RestrictAccessStatus from 'src/components/restrictAccessStatus';
 import { TreeSelect } from 'src/ming-ui/antd-components/AsyncAntd';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import { renderText as renderCellText } from 'src/utils/domain/control/display';
 import { checkCellIsEmpty } from 'src/utils/domain/control/value';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
+import { getRelationCandidateParams } from 'src/utils/services/worksheet/access';
 import { useWidgetEvent } from '../../../core/useFormEventManager';
 
 const { SHOW_ALL } = TreeSelect;
@@ -42,6 +44,9 @@ export default function CascaderWidget(props) {
     hint,
     formData,
     worksheetId,
+    relationViewId,
+    pageId,
+    filterGroupId,
     getType,
     formItemId,
     enumDefault,
@@ -190,13 +195,17 @@ export default function CascaderWidget(props) {
       pageSize: 10000,
       isGetWorksheet: true,
       getType: getType || 10,
+      ...getRelationCandidateParams(props, getType || 10),
       controlId,
       relationWorksheetId: worksheetId,
+      ...(relationViewId ? { relationViewId } : {}),
+      ...(pageId || filterGroupId ? { pageId, filterGroupId } : {}),
     });
 
     ajaxRef.current
       .then(result => {
         if (result.resultCode === 1) {
+          setIsError(error => (isAppSandboxNotEnabled(error) ? false : error));
           const { template } = result;
           const control = template.controls.find(item => item.attribute === 1);
           const data = result.data.map(item => {
@@ -219,7 +228,7 @@ export default function CascaderWidget(props) {
             : _.uniqBy(cacheDataRef.current.concat(result.data), 'rowid');
           deepDataUpdate(currentKeywords ? 'searchOptions' : 'options', options, data, rowId);
         } else {
-          setIsError(true);
+          setIsError(isAppSandboxNotEnabled(result.resultCode) ? result.resultCode : true);
         }
       })
       .catch(err => {
@@ -494,7 +503,7 @@ export default function CascaderWidget(props) {
       <TreeSelect
         className="w100 customAntSelect customTreeSelect"
         classNames={{ popup: { root: cx('customTreeSelectDropdown', popupClassName, `treeSelect_${controlId}`) } }}
-        dropdownPopupAlign={treePopupAlign}
+        popupAlign={treePopupAlign}
         getPopupContainer={getPopupContainer}
         ref={treeSelectCompRef}
         disabled={disabled}
@@ -508,10 +517,11 @@ export default function CascaderWidget(props) {
         value={
           _.isEmpty(widgetValue) ? [] : widgetValue.map(item => ({ value: item.sid, label: item.name || _l('未命名') }))
         }
-        selectable={!+anylevel}
         notFoundContent={
           <div className="textTertiary pLeft12 pBottom5">
-            {keywords ? (
+            {isAppSandboxNotEnabled(isError) ? (
+              <span style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</span>
+            ) : keywords ? (
               searchOptions === null ? (
                 _l('搜索中...')
               ) : (
@@ -580,7 +590,9 @@ export default function CascaderWidget(props) {
       value={widgetValue.map(i => ({ value: i.sid, label: i.name || _l('未命名') }))}
       options={keywords ? searchOptions || [] : options || []}
       notFoundContent={
-        keywords ? (
+        isAppSandboxNotEnabled(isError) ? (
+          <span style={{ color: 'var(--color-warning-border)' }}>{_l('未开启应用沙盒')}</span>
+        ) : keywords ? (
           searchOptions === null ? (
             _l('搜索中...')
           ) : (
@@ -632,5 +644,8 @@ CascaderWidget.propTypes = {
   hint: PropTypes.string,
   formData: PropTypes.array,
   worksheetId: PropTypes.string,
+  relationViewId: PropTypes.string,
+  pageId: PropTypes.string,
+  filterGroupId: PropTypes.string,
   getType: PropTypes.number,
 };

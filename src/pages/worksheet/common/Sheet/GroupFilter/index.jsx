@@ -28,14 +28,13 @@ import {
 
 let getNavGroupRequest = null;
 let preWorksheetIds = [];
+const EMPTY_OBJECT = {};
+const EMPTY_ARRAY = [];
 
 function GroupFilter(props) {
   const {
-    views = [],
     width,
     isOpenGroup,
-    base,
-    controls,
     updateGroupFilter,
     filters,
     quickFilter,
@@ -45,11 +44,15 @@ function GroupFilter(props) {
     worksheetInfo,
     isSingle,
   } = props;
+  const base = props.base ?? EMPTY_OBJECT;
+  const views = props.views ?? EMPTY_ARRAY;
+  const controls = props.controls ?? EMPTY_ARRAY;
 
   const searchRef = useRef({});
+  const requestVersion = useRef(0);
   const { viewId } = base;
-  const view = _.find(views, { viewId }) || (!viewId && views[0]) || {};
-  const navGroup = _.isEmpty(view.navGroup) ? {} : view.navGroup[0];
+  const view = _.find(views, { viewId }) || (!viewId && views[0]) || EMPTY_OBJECT;
+  const navGroup = _.isEmpty(view.navGroup) ? EMPTY_OBJECT : view.navGroup[0];
   const [navGroupData, setGroupFilterData] = useState([]); //当前的列表数据
   const [rowIdForFilter, setRowIdForFilter] = useState(''); //当前选中的项
   const [navName, setNavName] = useState(''); //创建新纪录时，需要根据当前选中的项带到的默认值
@@ -110,8 +113,15 @@ function GroupFilter(props) {
 
       source.controlId && fetch();
     }
+
+    return () => {
+      requestVersion.current += 1;
+    };
   }, [
+    base.worksheetId,
+    view.viewId,
     source.controlId,
+    source.dataSource,
     navGroup.viewId,
     navGroup.isAsc,
     isOpenGroup,
@@ -179,6 +189,8 @@ function GroupFilter(props) {
   }, [rowIdForFilter, navGroup]);
 
   const fetch = useCallback(() => {
+    // 根列表刷新后，旧搜索和旧树节点的请求不再更新当前导航。
+    requestVersion.current += 1;
     const { navGroup, view } = latestValues.current;
     let { navfilters = '[]', navshow } = getAdvanceSetting(view);
     setOpenKeys([]);
@@ -271,6 +283,13 @@ function GroupFilter(props) {
   const fetchData = useCallback(({ worksheetId, viewId, rowId, cb }) => {
     const { isOpenGroup, view, source, controls, base } = latestValues.current;
     if (!isOpenGroup) return;
+    if ([29, 35].includes(source.type) && (!base.worksheetId || !view.viewId || !worksheetId)) {
+      setGroupFilterData([]);
+      setLoading(false);
+      cb && cb();
+      return;
+    }
+
     const requestParams = prepareRequestParams(
       { worksheetId, viewId, rowId, appId: base.appId },
       view,
@@ -279,15 +298,26 @@ function GroupFilter(props) {
       searchRef.current.value,
     );
     handleRequestCancellation();
+    const version = requestVersion.current;
     const apiRequest = makeApiRequest({ worksheetId, viewId, rowId, params: requestParams });
-    apiRequest.then(result => {
-      cleanupRequest();
-      processApiResponse({ result, worksheetId, viewId, rowId, cb });
-    });
+    apiRequest
+      .then(result => {
+        if (version !== requestVersion.current) return;
+        cleanupRequest();
+        processApiResponse({ result, worksheetId, viewId, rowId, cb });
+      })
+      .catch(() => {
+        if (version !== requestVersion.current) return;
+        cleanupRequest();
+        setLoading(false);
+        cb && cb();
+      });
   }, []);
 
   //处理请求取消逻辑
   const handleRequestCancellation = () => {
+    const { base } = latestValues.current;
+
     // 如果已有请求且当前工作表在预处理列表中，则取消上一个请求
     if (
       getNavGroupRequest &&
@@ -303,7 +333,7 @@ function GroupFilter(props) {
 
   //发起API请求
   const makeApiRequest = useCallback(({ rowId, params }) => {
-    const { source, view, worksheetInfo } = latestValues.current;
+    const { source, view, worksheetInfo, base } = latestValues.current;
     const isArea = AREA.includes(source.type);
     const { navshow, navlayer } = getAdvanceSetting(view);
 
@@ -351,7 +381,14 @@ function GroupFilter(props) {
     }
 
     // 默认工作表数据请求
-    return sheetAjax.getFilterRows(getFilledRequestParams(params));
+    return sheetAjax.chooseRelationRows(
+      getFilledRequestParams({
+        ...params,
+        getType: 34, // NavGroup：筛选列表统一按视图配置验证来源。
+        relationWorksheetId: base.worksheetId,
+        relationViewId: view.viewId,
+      }),
+    );
   }, []);
 
   //处理API响应
@@ -446,6 +483,7 @@ function GroupFilter(props) {
 
   // 清理请求状态
   const cleanupRequest = () => {
+    const { base } = latestValues.current;
     getNavGroupRequest = null;
     preWorksheetIds = (preWorksheetIds || []).filter(o => o !== `${base.worksheetId}-${base.viewId}`); // 从预处理列表中移除当前工作表
   };

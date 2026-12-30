@@ -5,7 +5,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Button, Checkbox, Modal } from 'ming-ui/antd-components';
 import RoleController from 'src/api/role';
-import addFriends from 'src/components/addFriends';
+import { useAddFriends } from 'src/components/addFriends';
 import { checkCertification } from 'src/components/checkCertification';
 import PaginationWrap from 'src/pages/Admin/components/PaginationWrap';
 import * as currentActions from '../../actions/current';
@@ -83,7 +83,7 @@ class StructureContent extends Component {
   inviteMore = () => {
     const { projectId } = this.props;
 
-    addFriends({
+    this.props.openAddFriends({
       projectId: projectId,
       fromType: 4,
     });
@@ -101,7 +101,7 @@ class StructureContent extends Component {
   reInvite = () => {
     const { selectedAccountIds } = this.props;
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: _l('重新邀请'),
       content: (
         <div className="textPrimary">
@@ -119,7 +119,7 @@ class StructureContent extends Component {
   cancelAndRemove = () => {
     const { selectedAccountIds, projectId } = this.props;
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('取消邀请并移除')}</span>,
       okButtonProps: {
         danger: true,
@@ -169,7 +169,7 @@ class StructureContent extends Component {
       <Fragment>
         {!isSearch ? (
           <div className="Font17 departmentTitle">
-            <span className="departmentNameValue" title={!!departmentId && departmentName}>
+            <span className="departmentNameValue" title={departmentId ? departmentName : undefined}>
               {!!departmentId && departmentName}
             </span>
             {(typeCursor === 0 || typeCursor === 1) && !departmentId && _l('全组织')}
@@ -295,7 +295,7 @@ class StructureContent extends Component {
   }
 }
 
-export default connect(
+const ConnectedStructureContent = connect(
   state => {
     const {
       current,
@@ -361,3 +361,16 @@ export default connect(
       dispatch,
     ),
 )(StructureContent);
+
+export default function StructureContentWithAddFriends(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const { open: openAddFriends, holder: addFriendsHolder } = useAddFriends();
+
+  return (
+    <Fragment>
+      {modalContextHolder}
+      {addFriendsHolder}
+      <ConnectedStructureContent {...props} openConfirm={confirmModal.confirm} openAddFriends={openAddFriends} />
+    </Fragment>
+  );
+}

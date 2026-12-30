@@ -288,8 +288,9 @@ export default class GlobalSearchAllContent extends Component {
             title={{ width: '78px' }}
             paragraph={false}
           />
-          {[0, 1, 2, 3].map(() => (
+          {[0, 1, 2, 3].map(slot => (
             <Skeleton
+              key={slot}
               className="mBottom14"
               loading={true}
               active={true}
@@ -361,8 +362,9 @@ export default class GlobalSearchAllContent extends Component {
             title={{ width: '78px' }}
             paragraph={false}
           />
-          {[0, 1, 2, 3].map(() => (
+          {[0, 1, 2, 3].map(slot => (
             <Skeleton
+              key={slot}
               className="mBottom20"
               loading={true}
               active={true}
@@ -405,6 +407,7 @@ export default class GlobalSearchAllContent extends Component {
               searchScope === 'all'
                 ? [
                     <OrgSelect
+                      key="organization"
                       style={{ marginLeft: '18px' }}
                       currentProjectId={appProjectId}
                       needAll={false}
@@ -440,6 +443,7 @@ export default class GlobalSearchAllContent extends Component {
               searchScope === 'all'
                 ? [
                     <OrgSelect
+                      key="organization"
                       style={{ marginLeft: '18px' }}
                       currentProjectId={recordProjectId}
                       needAll={false}
@@ -450,7 +454,7 @@ export default class GlobalSearchAllContent extends Component {
                         })
                       }
                     />,
-                    <div className="mLeftAuto valignWrapper">
+                    <div key="record-filters" className="mLeftAuto valignWrapper">
                       <FilterPosition
                         className="mRight20"
                         projectId={recordProjectId}
@@ -483,7 +487,7 @@ export default class GlobalSearchAllContent extends Component {
                     </div>,
                   ]
                 : [
-                    <div className="mLeftAuto valignWrapper">
+                    <div key="record-filters" className="mLeftAuto valignWrapper">
                       <FilterPosition
                         className="mRight20"
                         projectId={recordProjectId}

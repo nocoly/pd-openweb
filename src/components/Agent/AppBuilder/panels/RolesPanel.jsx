@@ -31,8 +31,8 @@ const CardTop = styled.div`
 `;
 
 const RoleName = styled.div`
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--color-text-primary);
   line-height: 24px;
 `;
@@ -53,8 +53,8 @@ const ExternalBadge = styled.span`
 `;
 
 const Description = styled.div`
-  font-size: 13px;
-  color: var(--color-text-title);
+  font-size: 12px;
+  color: var(--color-text-secondary);
   line-height: 20px;
   margin-top: 8px;
 `;

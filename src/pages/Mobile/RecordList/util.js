@@ -87,6 +87,8 @@ export const getViewActionInfo = ({
       canAddRecord = canAddRecord && advancedSetting.hierarchyViewType !== '3' && isHaveSelectControl;
       break;
     case gunter:
+      // 甘特图底部工具栏高 40px，新增入口上移并保留 10px 间距。
+      recordActionWrapBottom += 50;
       const timeControls = controls.filter(
         item =>
           !SYS.includes(item.controlId) &&

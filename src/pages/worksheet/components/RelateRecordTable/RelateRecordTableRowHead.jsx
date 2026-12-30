@@ -3,7 +3,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { Button, Checkbox, Flex, Modal, Popover } from 'ming-ui/antd-components';
+import { Button, Checkbox, Flex, Popover } from 'ming-ui/antd-components';
 import { FlexCenter } from 'worksheet/components/Basics';
 import ChangeSheetLayout from 'worksheet/components/ChangeSheetLayout';
 import RecordOperate from 'worksheet/components/RecordOperate';
@@ -108,6 +108,7 @@ export default function RowHead(props) {
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [moreOperateVisible, setMoreOperateVisible] = useState(false);
   const {
+    openConfirm,
     tableId,
     isColumnPopup,
     tableType,
@@ -140,6 +141,7 @@ export default function RowHead(props) {
     pageSize,
     recordId,
     relateRecordControlId,
+    relationMaster,
     deleteRelateRow,
     isDraft,
     from,
@@ -153,6 +155,8 @@ export default function RowHead(props) {
     openRecord = () => {},
   } = props;
   const isShareState = !!_.get(window, 'shareState.shareId');
+  const isWorkflowRelatedRecord = !!(relationMaster?.instanceId && relationMaster?.workId);
+  const showRegularActions = showQuickFromSetting && !isWorkflowRelatedRecord;
   const useRecordOperate = row.rowid && !isShareState;
   const operateContent =
     row.rowid &&
@@ -163,22 +167,21 @@ export default function RowHead(props) {
       <RecordOperate
         {...{ appId, viewId, view, worksheetId, recordId: row.rowid, projectId }}
         relateRecordControlId={relateRecordControlId}
+        relationMaster={isWorkflowRelatedRecord ? relationMaster : undefined}
         allowCopy={allowAdd}
         allowAdd={allowAdd}
         allowRecreate={allowAdd}
         isCharge={isCharge}
         isRelateRecordTable
+        openConfirm={isColumnPopup ? openConfirm : undefined}
         disableCustomButtons={!showQuickFromSetting}
         isDraft={isDraft}
         from={from}
-        shows={
-          showQuickFromSetting
-            ? cx('share', 'print', 'copy', 'recreate', 'fav', {
-                openinnew: viewId && allowOpenRecord,
-                removeRelation: allowRemoveRelation,
-              })
-            : cx({ removeRelation: allowRemoveRelation })
-        }
+        shows={cx(showRegularActions && ['recreate', 'fav', 'share', 'print'], {
+          copy: showQuickFromSetting,
+          openinnew: showRegularActions && viewId && allowOpenRecord,
+          removeRelation: allowRemoveRelation,
+        })}
         formdata={tableControls.map(c => ({ ...c, value: row[c.controlId] }))}
         printCountEnabled={printCountEnabled}
         allowDelete={allowDelete && row.allowdelete}
@@ -195,7 +198,7 @@ export default function RowHead(props) {
         onRemoveRelation={({ confirm = true } = {}) => {
           if (confirm) {
             if (isColumnPopup) {
-              Modal.confirm({
+              openConfirm({
                 title: <span className="textError">{_l('你确定要取消关联吗？')}</span>,
                 okButtonProps: {
                   danger: true,
@@ -225,7 +228,7 @@ export default function RowHead(props) {
           key="deleteRowIcon"
           onClick={() => {
             if (isColumnPopup) {
-              Modal.confirm({
+              openConfirm({
                 title: <span className="textError">{_l('你确定要取消关联吗？')}</span>,
                 okButtonProps: {
                   danger: true,
@@ -354,6 +357,7 @@ RowHead.propTypes = {
   allowAdd: PropTypes.bool,
   projectId: PropTypes.string,
   relateRecordControlId: PropTypes.string,
+  relationMaster: PropTypes.shape({}),
   className: PropTypes.string,
   pageIndex: PropTypes.number,
   pageSize: PropTypes.number,

@@ -1,10 +1,21 @@
-import React from 'react';
+import React, { forwardRef } from 'react';
 import { Input } from 'ming-ui/antd-components';
 import { checkForm } from '../../constant';
 
-export default function TextInput(props) {
-  const { label, field, error, value, placeholder, onChange, onFocus, maxLength, ref, disabled, isRequired, type } =
-    props;
+const TextInput = forwardRef(function TextInput(props, ref) {
+  const {
+    label,
+    field,
+    error,
+    value,
+    placeholder,
+    onChange,
+    onFocus,
+    maxLength,
+    disabled,
+    isRequired,
+    type = 'text',
+  } = props;
 
   return (
     <div className="formGroup">
@@ -13,7 +24,6 @@ export default function TextInput(props) {
         {isRequired ? <span className="TxtMiddle Red">*</span> : null}
       </div>
       <Input
-        type="text"
         className="formControl"
         status={error ? 'error' : undefined}
         ref={ref}
@@ -30,4 +40,6 @@ export default function TextInput(props) {
       {error && checkForm[field] && <div className="Block Red LineHeight25 Hidden">{checkForm[field](value)}</div>}
     </div>
   );
-}
+});
+
+export default TextInput;

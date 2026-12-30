@@ -8,7 +8,8 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { RichText } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import CreateByMingDaoYun from 'src/components/CreateByMingDaoYun';
 import CustomFields from 'src/components/Form';
 import { updateRulesData } from 'src/components/Form/core/formUtils/updateRulesData';
@@ -55,7 +56,7 @@ const LoadMask = styled.div`
   z-index: 2;
 `;
 
-export default class FillWorksheet extends React.Component {
+class FillWorksheet extends React.Component {
   static propTypes = {
     loading: PropTypes.bool,
     rules: PropTypes.arrayOf(PropTypes.shape({})),
@@ -78,9 +79,7 @@ export default class FillWorksheet extends React.Component {
   }
 
   componentDidMount() {
-    const request = getRequest();
-
-    if (!this.props.isPreview && !request.isMDClient) {
+    if (!this.props.isPreview) {
       window.onbeforeunload = function (e) {
         e = e || window.event;
         if (e) {
@@ -293,7 +292,7 @@ export default class FillWorksheet extends React.Component {
       return false;
     } else {
       if (needCaptcha) {
-        captcha(submit, () => submit({}));
+        this.props.openCaptcha({ callback: submit, onCancel: () => submit({}) });
       } else {
         submit();
       }
@@ -565,3 +564,5 @@ export default class FillWorksheet extends React.Component {
     );
   }
 }
+
+export default withOpeners(FillWorksheet, { openCaptcha: useCaptcha });

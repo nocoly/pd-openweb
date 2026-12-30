@@ -2,17 +2,16 @@ import React from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import RecordInfoContext from 'worksheet/common/recordInfo/RecordInfoContext';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import SignatureComp from 'src/components/Form/DesktopForm/widgets/Signature';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
 import { WORKSHEETTABLE_FROM_MODULE } from 'src/utils/domain/worksheet/constants';
 import { FROM } from 'src/utils/domain/worksheet/relation';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { compatibleMDJS } from 'src/utils/services/project';
 import EditableCellCon from '../EditableCellCon';
 
-export default class Signature extends React.Component {
-  static contextType = RecordInfoContext;
+class Signature extends React.Component {
   static propTypes = {
     className: PropTypes.string,
     style: PropTypes.shape({}),
@@ -84,7 +83,7 @@ export default class Signature extends React.Component {
     } = this.props;
 
     compatibleMDJS('previewSignature', { url: value }, () => {
-      const openPreviewAttachments = this.context?.openPreviewAttachments || previewAttachments;
+      const { openPreviewAttachments } = this.props;
 
       openPreviewAttachments({
         index: 0,
@@ -190,3 +189,5 @@ export default class Signature extends React.Component {
     );
   }
 }
+
+export default withOpeners(Signature, { openPreviewAttachments: usePreviewAttachments });

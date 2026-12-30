@@ -126,7 +126,7 @@ export default function TelConfig({ data, onChange, globalSheetInfo = {} }) {
           popupMatchSelectWidth={false}
           optionRender={renderCountryOption}
           labelRender={renderCountryLabel}
-          notFoundContent={_l(countrySearchValue ? '暂无搜索结果' : '暂无可选项')}
+          notFoundContent={countrySearchValue ? _l('暂无搜索结果') : _l('暂无可选项')}
           open={defaultCountryVisible}
           onOpenChange={visible => setVisible({ defaultCountryVisible: visible })}
           onSearch={value => setVisible({ countrySearchValue: value })}

@@ -2,12 +2,13 @@ import React, { Fragment, useEffect, useState } from 'react';
 import cx from 'classnames';
 import { v4 as uuidv4 } from 'uuid';
 import { Icon, SortableList } from 'ming-ui';
-import { Checkbox, DeleteReconfirm as DeleteConfirm, Input, Popover, Segmented, Switch } from 'ming-ui/antd-components';
+import { Checkbox, Input, Popover, Segmented, Switch, useDeleteReconfirm } from 'ming-ui/antd-components';
 import { TabsSettingPopover } from './styled.js';
 
 let isEdit = false;
 
-export default props => {
+export default function ContainerSetting(props) {
+  const { open: openDeleteReconfirm, holder: deleteReconfirmHolder } = useDeleteReconfirm();
   const { widgetType, highlight, widget, allComponents, toolItem, handleToolClick } = props;
   const { componentConfig = {} } = widget;
   const { type, icon } = toolItem;
@@ -40,7 +41,8 @@ export default props => {
       return;
     }
 
-    DeleteConfirm({
+    setPopoverVisible(false);
+    openDeleteReconfirm({
       title: _l('删除 “%0”', tab.name),
       description: (
         <div>
@@ -126,109 +128,112 @@ export default props => {
   }, []);
 
   return (
-    <Popover
-      placement="bottomLeft"
-      classNames={{ root: 'tabsSettingPopover' }}
-      arrow={{ pointAtCenter: true }}
-      mouseLeaveDelay={0.3}
-      styles={{
-        body: {
-          padding: 24,
-        },
-      }}
-      open={popoverVisible}
-      onOpenChange={visible => {
-        if (isEdit) return;
-        setPopoverVisible(visible);
-      }}
-      content={
-        <TabsSettingPopover className="flexColumn disableDrag">
-          <div className="flexRow valignWrapper mBottom10">
-            <div className="bold flex">{_l('名称')}</div>
-            {['card'].includes(widgetType) && (
-              <Checkbox checked={showName} onChange={e => handleChangeConfig({ showName: e.target.checked })}>
-                {_l('显示')}
-              </Checkbox>
-            )}
-          </div>
-          <Input
-            value={name}
-            onChange={e => handleChangeConfig({ name: e.target.value.trim().slice(0, 20) })}
-            onFocus={() => {
-              isEdit = true;
-            }}
-            onBlur={e => {
-              isEdit = false;
-              if (!e.target.value) {
-                handleChangeConfig({ name: widgetType === 'tabs' ? _l('标签页') : _l('卡片') });
-              }
-            }}
-          />
-          <div className="flexRow valignWrapper mTop15 mBottom20">
-            <div className="bold mRight10">{_l('显示方式')}</div>
-            <Segmented
-              block
-              className="flex"
-              options={[
-                { label: _l('透明'), value: 1 },
-                { label: _l('卡片'), value: 2 },
-              ]}
-              value={showType}
-              onChange={value => handleChangeConfig({ showType: value })}
-            />
-          </div>
-          {showType === 2 && (
-            <div
-              className={cx('flexRow valignWrapper', {
-                mTop15: ['card'].includes(widgetType),
-                mBottom20: ['tabs'].includes(widgetType),
-              })}
-            >
-              <div className="bold flex">{_l('显示组件边框')}</div>
-              <div className="mLeft10">
-                <Switch checked={showBorder} onChange={value => handleChangeConfig({ showBorder: value })} />
-              </div>
+    <>
+      {deleteReconfirmHolder}
+      <Popover
+        placement="bottomLeft"
+        classNames={{ root: 'tabsSettingPopover' }}
+        arrow={{ pointAtCenter: true }}
+        mouseLeaveDelay={0.3}
+        styles={{
+          body: {
+            padding: 24,
+          },
+        }}
+        open={popoverVisible}
+        onOpenChange={visible => {
+          if (isEdit) return;
+          setPopoverVisible(visible);
+        }}
+        content={
+          <TabsSettingPopover className="flexColumn disableDrag">
+            <div className="flexRow valignWrapper mBottom10">
+              <div className="bold flex">{_l('名称')}</div>
+              {['card'].includes(widgetType) && (
+                <Checkbox checked={showName} onChange={e => handleChangeConfig({ showName: e.target.checked })}>
+                  {_l('显示')}
+                </Checkbox>
+              )}
             </div>
-          )}
-          {['tabs'].includes(widgetType) && (
-            <Fragment>
-              <div className="bold mBottom3">{_l('标签页设置')}</div>
-              <SortableList
-                useDragHandle
-                items={tabs}
-                itemKey="id"
-                renderItem={options => renderSortableTab({ ...options })}
-                onSortEnd={newItems => {
-                  handleChangeConfig({
-                    tabs: newItems,
-                  });
-                }}
+            <Input
+              value={name}
+              onChange={e => handleChangeConfig({ name: e.target.value.trim().slice(0, 20) })}
+              onFocus={() => {
+                isEdit = true;
+              }}
+              onBlur={e => {
+                isEdit = false;
+                if (!e.target.value) {
+                  handleChangeConfig({ name: widgetType === 'tabs' ? _l('标签页') : _l('卡片') });
+                }
+              }}
+            />
+            <div className="flexRow valignWrapper mTop15 mBottom20">
+              <div className="bold mRight10">{_l('显示方式')}</div>
+              <Segmented
+                block
+                className="flex"
+                options={[
+                  { label: _l('透明'), value: 1 },
+                  { label: _l('卡片'), value: 2 },
+                ]}
+                value={showType}
+                onChange={value => handleChangeConfig({ showType: value })}
               />
-              {tabs.length < 20 && (
-                <div
-                  className="flexRow valignWrapper pointer colorPrimary mTop5"
-                  onClick={() => {
+            </div>
+            {showType === 2 && (
+              <div
+                className={cx('flexRow valignWrapper', {
+                  mTop15: ['card'].includes(widgetType),
+                  mBottom20: ['tabs'].includes(widgetType),
+                })}
+              >
+                <div className="bold flex">{_l('显示组件边框')}</div>
+                <div className="mLeft10">
+                  <Switch checked={showBorder} onChange={value => handleChangeConfig({ showBorder: value })} />
+                </div>
+              </div>
+            )}
+            {['tabs'].includes(widgetType) && (
+              <Fragment>
+                <div className="bold mBottom3">{_l('标签页设置')}</div>
+                <SortableList
+                  useDragHandle
+                  items={tabs}
+                  itemKey="id"
+                  renderItem={options => renderSortableTab({ ...options })}
+                  onSortEnd={newItems => {
                     handleChangeConfig({
-                      tabs: tabs.concat({
-                        id: uuidv4(),
-                        name: _l('标签页%0', tabs.length + 1),
-                      }),
+                      tabs: newItems,
                     });
                   }}
-                >
-                  <Icon icon="add" />
-                  {_l('添加标签页')}
-                </div>
-              )}
-            </Fragment>
-          )}
-        </TabsSettingPopover>
-      }
-      getPopupContainer={() => document.body}
-    >
-      <div className={cx('toolItem', type, { highlight })} key={type}>
-        <i className={`icon-${icon} Font18`}></i>
-      </div>
-    </Popover>
+                />
+                {tabs.length < 20 && (
+                  <div
+                    className="flexRow valignWrapper pointer colorPrimary mTop5"
+                    onClick={() => {
+                      handleChangeConfig({
+                        tabs: tabs.concat({
+                          id: uuidv4(),
+                          name: _l('标签页%0', tabs.length + 1),
+                        }),
+                      });
+                    }}
+                  >
+                    <Icon icon="add" />
+                    {_l('添加标签页')}
+                  </div>
+                )}
+              </Fragment>
+            )}
+          </TabsSettingPopover>
+        }
+        getPopupContainer={() => document.body}
+      >
+        <div className={cx('toolItem', type, { highlight })} key={type}>
+          <i className={`icon-${icon} Font18`}></i>
+        </div>
+      </Popover>
+    </>
   );
-};
+}

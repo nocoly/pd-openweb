@@ -399,7 +399,7 @@ export default class AuxiliaryLine extends Component {
     const { auxiliaryLines } = displaySetup;
     const { editLineConfig } = this.state;
     return (
-      <div className="mBottom16">
+      <div>
         {auxiliaryLines.map(item => (
           <div className="valignWrapper flex mBottom12" key={item.id}>
             <InputWrap className="valignWrapper w100 Relative">

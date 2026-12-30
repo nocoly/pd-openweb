@@ -74,7 +74,7 @@ export const WorksheetField = props => {
   const renderChildItem = item => {
     const isPassiveItem = isPassive(item);
     return (
-      <Fragment>
+      <Fragment key={JSON.stringify([item.id, item.referenceType])}>
         <div
           className={cx('overflow_ellipsis mTop8 mBottom8 controlName pLeft22', {
             isPassive: isPassiveItem || !item.appId,
@@ -102,10 +102,10 @@ export const WorksheetField = props => {
 
   const renderItem = i => {
     return (
-      <Fragment>
+      <Fragment key={i.appId}>
         {(i.references || []).map(item => {
           return (
-            <div className="referenceItem">
+            <div key={item.parentId} className="referenceItem">
               <div className="textSecondary overflow_ellipsis flexCenter">
                 <Icon icon="worksheet" className="Font16 mRight8" />
                 {_.get(item, 'parentName')}
@@ -144,10 +144,10 @@ export const WorksheetField = props => {
 
 const renderWorkflowItem = item => {
   return (
-    <Fragment>
+    <Fragment key={item.appId}>
       {(item.references || []).map(i => {
         return (
-          <div className="referenceItem">
+          <div key={i.parentId} className="referenceItem">
             <div className="ruleContent">
               <div className="flex overflow_ellipsis textPrimary Bold">{i.parentName}</div>
               <div className="ruleStatus flexCenter justifyContentRight">
@@ -161,6 +161,7 @@ const renderWorkflowItem = item => {
             {(i.referenceItems || []).map(r => {
               return (
                 <div
+                  key={r.id}
                   className="flexCenter overflow_ellipsis mTop8 pointer controlName"
                   onClick={() => window.open(pathCompletion(`/workflowedit/${i.parentId}/1/${r.type}/${r.id}`))}
                 >
@@ -231,7 +232,7 @@ const renderRuleItem = i => {
     <Fragment>
       {(i.references || []).map(item => {
         return (
-          <div className="referenceItem">
+          <div key={JSON.stringify([item.parentId, item.id, item.type])} className="referenceItem">
             <div
               className="flex overflow_ellipsis Bold pointer hoverColorPrimary"
               onClick={() => window.open(pathCompletion(`/worksheet/formSet/edit/${item.parentId}/display`))}
@@ -285,12 +286,12 @@ export const WorksheetView = props => {
 
   const renderItem = i => {
     return (
-      <Fragment>
+      <Fragment key={i.appId}>
         {(i.references || []).map(item => {
           const viewType = VIEW_DISPLAY_TYPE[item.type];
           const { color, icon } = _.find(VIEW_TYPE_ICON, v => v.id === viewType) || {};
           return (
-            <div className="referenceItem">
+            <div key={JSON.stringify([item.parentId, item.id])} className="referenceItem">
               <div className="textSecondary overflow_ellipsis flexCenter">
                 <Icon icon="worksheet" className="Font16 mRight8" />
                 {item.parentName}

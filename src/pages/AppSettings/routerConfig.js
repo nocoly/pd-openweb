@@ -37,6 +37,7 @@ export const routerConfigs = [
   {
     type: 'sandbox',
     icon: 'worksheet_public',
+    featureId: VersionProductType.appSandbox,
     text: _l('沙盒'),
     component: () => import('./components/AppSandbox'),
   },

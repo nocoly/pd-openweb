@@ -5,8 +5,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, VerifyPasswordInput } from 'ming-ui';
 import { Button, Input } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { getVerifyValueError } from 'src/utils/domain/security/verification';
 
 const REMARK_TEXTAREA_AUTO_SIZE = { minRows: 1 };
@@ -167,7 +167,8 @@ const getInitRemark = remarkoptions => {
   return _.get(_.filter(list, item => item.selected)[0], 'value');
 };
 
-function DoubleConfirm(props) {
+export function DoubleConfirm(props) {
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
   const {
     title,
     description,
@@ -200,7 +201,7 @@ function DoubleConfirm(props) {
 
   useEffect(() => {
     if (verifyPwd) {
-      verifyPassword({
+      openVerifyPassword({
         projectId,
         checkNeedAuth: true,
         success: () => {
@@ -213,7 +214,7 @@ function DoubleConfirm(props) {
         },
       });
     }
-  }, [projectId, verifyPwd]);
+  }, [openVerifyPassword, projectId, verifyPwd]);
   const isFreeInput = remarktype !== '1';
 
   return (
@@ -297,7 +298,7 @@ function DoubleConfirm(props) {
                 return;
               }
 
-              verifyPassword({
+              openVerifyPassword({
                 projectId,
                 ...verifyInfo,
                 showVerifyType: true,
@@ -333,8 +334,11 @@ function DoubleConfirm(props) {
           isFreeInput={isFreeInput}
         />
       )}
+      {verifyPasswordHolder}
     </ConfirmDialogWrap>
   );
 }
 
-export const doubleConfirmFunc = props => functionWrap(DoubleConfirm, props);
+export function useDoubleConfirm() {
+  return useFunctionWrapComponent(DoubleConfirm);
+}

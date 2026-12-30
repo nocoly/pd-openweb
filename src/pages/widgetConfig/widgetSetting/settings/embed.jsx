@@ -7,11 +7,13 @@ import { Icon, LoadDiv } from 'ming-ui';
 import { Checkbox, Input } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
 import reportApi from 'statistics/api/report.js';
+import DeletedSourceMessage from 'src/components/AppSandbox/environment/DeletedSourceMessage';
 import TextInput from 'src/pages/widgetConfig/widgetSetting/components/DynamicDefaultValue/inputTypes/TextInput';
 import FilterItemTexts from 'src/pages/widgetConfig/widgetSetting/components/FilterData/FilterItemTexts';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { transferValue } from 'src/utils/domain/control/value';
 import { SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
+import { getCurrentProject } from 'src/utils/services/project';
 import { DisplayMode, EditInfo, SettingItem } from '../../styled';
 import AttachmentConfig from '../components/AttachmentConfig';
 import FilterDialog from '../components/embed/filterDialog';
@@ -63,10 +65,11 @@ export default function Embed(props) {
     sheetName: '',
     reportName: '',
   });
-  const [{ viewType, controls }, setWorksheetInfo] = useSetState({
+  const [{ viewType, controls, projectId }, setWorksheetInfo] = useSetState({
     worksheetId: '',
     viewType: '',
     controls: [],
+    projectId: '',
   });
 
   const modeInfo = _.find(EMBED_TYPES, e => e.value === enumDefault) || {};
@@ -92,6 +95,7 @@ export default function Embed(props) {
       worksheetId: '',
       viewType: '',
       controls: [],
+      projectId: '',
     });
   };
 
@@ -104,7 +108,7 @@ export default function Embed(props) {
         getTemplate: true,
         getViews: true,
       })
-      .then(({ template = {}, name, appId, views = [] }) => {
+      .then(({ template = {}, name, appId, projectId, views = [] }) => {
         if (enumDefault === 3) {
           const currentView = _.find(views, v => v.viewId === reportid);
           setChartInfo({
@@ -118,6 +122,7 @@ export default function Embed(props) {
             worksheetId: id,
             controls: template.controls || [],
             viewType: _.get(currentView, 'viewType') || type,
+            projectId,
           });
           setCommonState({ isDelete: !currentView, loading: false });
           return;
@@ -130,7 +135,7 @@ export default function Embed(props) {
           sheetName: name,
           reportName: currentReport.name,
         });
-        setWorksheetInfo({ worksheetId: id, controls: template.controls || [] });
+        setWorksheetInfo({ worksheetId: id, controls: template.controls || [], projectId });
         setCommonState({ loading: false });
       })
       .catch(() => {
@@ -204,6 +209,7 @@ export default function Embed(props) {
           {EMBED_TYPES.map(({ value, text, img }) => {
             return (
               <div
+                key={value}
                 className={cx('displayItem', { active: enumDefault === value })}
                 onClick={() => {
                   handleClear();
@@ -233,7 +239,11 @@ export default function Embed(props) {
               <EditInfo onClick={() => setCommonState({ visible: true })} className={cx({ borderError: isDelete })}>
                 <div className="overflow_ellipsis">
                   {isDelete ? (
-                    <span className="Red">{_l('%0已删除', modeInfo.headerText)}</span>
+                    <DeletedSourceMessage
+                      worksheetId={enumDefault === 3 || type !== 1 ? wsid : undefined}
+                      appId={enumDefault === 2 && type === 1 ? appid : undefined}
+                      deletedText={_l('%0已删除', modeInfo.headerText)}
+                    />
                   ) : sheetName ? (
                     <span className="textPrimary">{_l('%0 - %1', sheetName, reportName)}</span>
                   ) : (
@@ -340,6 +350,9 @@ export default function Embed(props) {
               loading={loading}
               controls={controls}
               allControls={formatControls.concat(SYSTEM_CONTROL)}
+              dateDisplayOptions={{
+                dateFormat: getCurrentProject(projectId || globalSheetInfo.projectId).dateFormat,
+              }}
               editFn={() => setCommonState({ filterVisible: true })}
             />
           )}

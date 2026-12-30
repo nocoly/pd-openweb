@@ -3,14 +3,16 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, MdLink } from 'ming-ui';
 import { Button, Input, Modal, Popover, Switch, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import Ajax from 'src/api/workWeiXin';
-import { purchaseMethodFunc } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
+import { usePurchaseMethod } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
 import CancelIntegration from '../components/CancelIntegration';
+import { useClearIntegrationDialog } from '../components/ClearISaventergrationModal';
 import { checkClearIntergrationData, integrationFailed } from '../utils';
 import clientIdImg from './img/client_id.png';
 import './style.less';
 
-export default class Welink extends React.Component {
+class Welink extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -329,6 +331,7 @@ export default class Welink extends React.Component {
                       checkClearIntergrationData({
                         projectId: this.props.projectId,
                         onSave: this.editInfo,
+                        openClearIntegrationDialog: this.props.openClearIntegrationDialog,
                       });
                     }}
                   >
@@ -532,7 +535,7 @@ export default class Welink extends React.Component {
                         className="mBottom10 mTop25"
                         onClick={() => {
                           // 前往付费
-                          purchaseMethodFunc({ projectId: this.props.projectId });
+                          this.props.openPurchaseMethod({ projectId: this.props.projectId });
                         }}
                       >
                         {_l('前往付费')}
@@ -560,3 +563,8 @@ export default class Welink extends React.Component {
     );
   }
 }
+
+export default withOpeners(Welink, {
+  openPurchaseMethod: usePurchaseMethod,
+  openClearIntegrationDialog: useClearIntegrationDialog,
+});

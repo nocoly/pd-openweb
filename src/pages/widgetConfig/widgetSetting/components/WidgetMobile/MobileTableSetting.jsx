@@ -80,7 +80,7 @@ const FIELD_DISPLAY_OPTIONS = [
 ];
 
 // 移动端设置
-export default function MobileTableSetting({ data, onChange }) {
+export default function MobileTableSetting({ data, onChange, batchMode }) {
   const { showControls = [], relationControls = [] } = data;
   const defaultH5ShowType = data.type === 34 ? '1' : '2';
   let {
@@ -100,6 +100,8 @@ export default function MobileTableSetting({ data, onChange }) {
   const showTitleDelete = showtitleid && !_.find(setTitleControls, s => s.controlId === showtitleid);
 
   useEffect(() => {
+    if (batchMode) return;
+
     if (layercontrolid && h5showtype !== '2') {
       onChange(
         handleAdvancedSettingChange(data, {
@@ -108,7 +110,7 @@ export default function MobileTableSetting({ data, onChange }) {
         }),
       );
     }
-  }, [data, h5height, h5showtype, layercontrolid, onChange]);
+  }, [batchMode, data, h5height, h5showtype, layercontrolid, onChange]);
 
   return (
     <Fragment>
@@ -120,6 +122,7 @@ export default function MobileTableSetting({ data, onChange }) {
               const active = h5showtype === i.value;
               return (
                 <div
+                  key={i.value}
                   className={cx('displayItem', { active: active })}
                   onClick={() => {
                     if (active) return;

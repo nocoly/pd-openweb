@@ -5,8 +5,8 @@ import { Icon, ScrollView, Support, SvgIcon } from 'ming-ui';
 import { Drawer, Input, Radio, Tooltip } from 'ming-ui/antd-components';
 import pluginAPI from '../../../api/Plugin';
 import { checkCertification } from 'src/components/checkCertification';
-import { dialogSelectIntegrationApi } from 'src/components/dialogSelectIntegrationApi';
-import { buriedUpgradeVersionDialog, upgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useDialogSelectIntegrationApi } from 'src/components/dialogSelectIntegrationApi';
+import { useBuriedUpgradeVersionDialog, useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import pluginBG from 'src/pages/worksheet/components/ViewItems/img/customview.png';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
@@ -16,10 +16,10 @@ import { getCurrentProject, getFeatureStatus } from 'src/utils/services/project'
 import { checkPermission } from 'src/utils/services/security/permission';
 import CodeSnippet from '../../../components/CodeSnippet';
 import SelectProcess from '../../../components/SelectProcess';
-import { ACTION_ID, APP_TYPE, NODE_TYPE, TRIGGER_ID } from '../../enum';
+import { ACTION_ID, APP_TYPE, NODE_TYPE, PUSH_TYPE, TRIGGER_ID } from '../../enum';
 import BranchDialog from './BranchDialog';
 
-export default class CreateNodeDialog extends Component {
+class CreateNodeDialog extends Component {
   constructor(props) {
     super(props);
 
@@ -472,7 +472,7 @@ export default class CreateNodeDialog extends Component {
             {
               type: 17,
               featureId: VersionProductType.interfacePush,
-              pushType: 8,
+              pushType: PUSH_TYPE.AUDIO,
               name: _l('声音播报'),
               iconColor: '#1677ff',
               iconName: 'icon-volume_up',
@@ -1102,7 +1102,7 @@ export default class CreateNodeDialog extends Component {
       props.flowInfo.child
     ) {
       this.state.list.forEach(o => {
-        _.remove(o.items, item => item.type === NODE_TYPE.PUSH);
+        _.remove(o.items, item => item.type === NODE_TYPE.PUSH && item.pushType !== PUSH_TYPE.AUDIO);
       });
     }
 
@@ -1201,7 +1201,10 @@ export default class CreateNodeDialog extends Component {
       { featureId: VersionProductType.vectorKnowledgeBase, type: [NODE_TYPE.VECTOR] },
       { featureId: VersionProductType.invoice, type: [NODE_TYPE.ACTION], appType: APP_TYPE.INVOICE },
     ].forEach(obj => {
-      if (!_.includes(['1', '2'], getFeatureStatus(props.flowInfo.companyId, obj.featureId))) {
+      if (
+        !_.includes(['1', '2'], getFeatureStatus(props.flowInfo.companyId, obj.featureId)) ||
+        (obj.appType === APP_TYPE.INVOICE && window.platformENV.isOverseas && !window.platformENV.isLocal)
+      ) {
         this.state.list.forEach(o => {
           if (obj.appType) {
             _.remove(o.items, item => _.includes(obj.type, item.type) && obj.appType === item.appType);
@@ -1275,7 +1278,12 @@ export default class CreateNodeDialog extends Component {
         this.props.isApproval
       ) {
         this.state.list.forEach(o => {
-          _.remove(o.items, item => _.includes([NODE_TYPE.APPROVAL_PROCESS, NODE_TYPE.PUSH], item.type));
+          _.remove(
+            o.items,
+            item =>
+              item.type === NODE_TYPE.APPROVAL_PROCESS ||
+              (item.type === NODE_TYPE.PUSH && item.pushType !== PUSH_TYPE.AUDIO),
+          );
         });
       }
 
@@ -1365,11 +1373,12 @@ export default class CreateNodeDialog extends Component {
     }
 
     this.cacheFlowNodeMap = selectProcessId && flowInfo.id !== selectProcessId ? approvalFlowNodeMap : flowNodeMap;
-    const { typeId, actionId } = this.cacheFlowNodeMap[nodeId] || {};
+    const { typeId, actionId, execute } = this.cacheFlowNodeMap[nodeId] || {};
 
     return (
       _.includes([NODE_TYPE.APPROVAL, NODE_TYPE.SEARCH, NODE_TYPE.FIND_SINGLE_MESSAGE], typeId) ||
-      (typeId === NODE_TYPE.ACTION && actionId === '20')
+      (typeId === NODE_TYPE.ACTION && actionId === '20') ||
+      (typeId === NODE_TYPE.GET_MORE_RECORD && actionId === ACTION_ID.FROM_WORKSHEET && execute === true)
     );
   }
 
@@ -1377,6 +1386,11 @@ export default class CreateNodeDialog extends Component {
    * 创建节点点击
    */
   createNodeClick(item) {
+    const {
+      openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
+      openUpgradeVersionDialog: upgradeVersionDialog,
+    } = this.props;
+
     const { nodeId, isLast, flowInfo, flowNodeMap } = this.props;
     const { selectItem } = this.state;
     const featureId = selectItem && selectItem.featureId ? selectItem.featureId : item.featureId;
@@ -1616,7 +1630,7 @@ export default class CreateNodeDialog extends Component {
         key: 'api',
         text: 'API',
         events: () => {
-          dialogSelectIntegrationApi({
+          this.props.openDialogSelectIntegrationApi({
             projectId: flowInfo.companyId,
             appId: flowInfo.relationId,
             onOk: id => {
@@ -1908,6 +1922,7 @@ export default class CreateNodeDialog extends Component {
         size={840}
         styles={{ body: { padding: 0 } }}
       >
+        {this.props.integrationApiHolder}
         <div className="createNodeDialog flexColumn h100">
           {selectSecond ? this.renderSecondContent() : this.renderContent()}
 
@@ -1968,3 +1983,26 @@ export default class CreateNodeDialog extends Component {
     );
   }
 }
+
+export default React.forwardRef(function CreateNodeDialogWithOpeners(props, ref) {
+  const { open, holder } = useDialogSelectIntegrationApi();
+  const { open: openUpgradeVersionDialog, holder: upgradeHolder } = useUpgradeVersionDialog();
+  const { open: openBuriedUpgradeVersionDialog, holder: buriedHolder } = useBuriedUpgradeVersionDialog();
+
+  return (
+    <CreateNodeDialog
+      {...props}
+      ref={ref}
+      openDialogSelectIntegrationApi={open}
+      openUpgradeVersionDialog={openUpgradeVersionDialog}
+      openBuriedUpgradeVersionDialog={openBuriedUpgradeVersionDialog}
+      integrationApiHolder={
+        <>
+          {holder}
+          {upgradeHolder}
+          {buriedHolder}
+        </>
+      }
+    />
+  );
+});

@@ -4,6 +4,7 @@ import cx from 'classnames';
 import moment from 'moment';
 import { LoadDiv, ScrollView } from 'ming-ui';
 import RecordCard from 'mobile/RecordList/RecordCard';
+import { WithoutRows } from 'mobile/RecordList/SheetRows';
 import { getFormateView, WEEK_DAYS } from '../../util';
 import EmptyStatus from '../EmptyStatus';
 import {
@@ -31,6 +32,7 @@ const WeeklyCalendar = forwardRef((props, ref) => {
     openRecord,
     weekOneOfDate,
     changeMonthDay,
+    waitingForSearch = false,
   } = props;
   const todayStr = moment().format(FORMAT);
   const { calendarFormatData, loading } = calendarView;
@@ -117,56 +119,64 @@ const WeeklyCalendar = forwardRef((props, ref) => {
 
   return (
     <div className="weeklyCalendarContainer">
-      <div className="weeklyCalendarHeader">
-        {weekDates.length > 0 &&
-          weekDates.map(date => {
-            const dateStr = date.format(FORMAT);
-            return (
-              <div className="weeklyCalendarItem" key={dateStr} onClick={() => updateSelectDate(dateStr)}>
-                <div
-                  className={cx('weeklyCalendarDate', {
-                    isToday: dateStr === todayStr,
-                    isSelected: dateStr === selectedDate,
-                  })}
-                >
-                  {date.date() || ''}
+      {!waitingForSearch && (
+        <div className="weeklyCalendarHeader">
+          {weekDates.length > 0 &&
+            weekDates.map(date => {
+              const dateStr = date.format(FORMAT);
+              return (
+                <div className="weeklyCalendarItem" key={dateStr} onClick={() => updateSelectDate(dateStr)}>
+                  <div
+                    className={cx('weeklyCalendarDate', {
+                      isToday: dateStr === todayStr,
+                      isSelected: dateStr === selectedDate,
+                    })}
+                  >
+                    {date.date() || ''}
+                  </div>
+                  <div className="weeklyCalendarWeek">{WEEK_DAYS[date.day()] || ''}</div>
                 </div>
-                <div className="weeklyCalendarWeek">{WEEK_DAYS[date.day()] || ''}</div>
-              </div>
-            );
-          })}
-      </div>
-      <ScrollView className="weeklyCalendarContent">
-        {loading || delayRender ? (
-          <div className="weeklyCalendarLoading">
-            <LoadDiv />
-          </div>
-        ) : (
-          <Fragment>
-            <div className="selectedDate">{formatDateWithWeekday(selectedDate)}</div>
-            {selectedDateEvents.length > 0 ? (
-              <div className="weeklyCalendarContentList">
-                {selectedDateEvents.map(item => (
-                  <RecordCard
-                    key={`${item.row.rowid}-${item.mark}`}
-                    data={item.row}
-                    view={getFormateView(view, item)}
-                    appId={base.appId}
-                    projectId={worksheetInfo.projectId}
-                    controls={controls}
-                    mark={item.mark}
-                    onClick={() => openRecord(item.row)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="weeklyCalendarEmpty">
-                <EmptyStatus />
-              </div>
-            )}
-          </Fragment>
-        )}
-      </ScrollView>
+              );
+            })}
+        </div>
+      )}
+      {waitingForSearch ? (
+        <div className="flex minHeight0">
+          <WithoutRows text={_l('执行查询后显示结果')} />
+        </div>
+      ) : (
+        <ScrollView className="weeklyCalendarContent">
+          {loading || delayRender ? (
+            <div className="weeklyCalendarLoading">
+              <LoadDiv />
+            </div>
+          ) : (
+            <Fragment>
+              <div className="selectedDate">{formatDateWithWeekday(selectedDate)}</div>
+              {selectedDateEvents.length > 0 ? (
+                <div className="weeklyCalendarContentList">
+                  {selectedDateEvents.map(item => (
+                    <RecordCard
+                      key={`${item.row.rowid}-${item.mark}`}
+                      data={item.row}
+                      view={getFormateView(view, item)}
+                      appId={base.appId}
+                      projectId={worksheetInfo.projectId}
+                      controls={controls}
+                      mark={item.mark}
+                      onClick={() => openRecord(item.row)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="weeklyCalendarEmpty">
+                  <EmptyStatus />
+                </div>
+              )}
+            </Fragment>
+          )}
+        </ScrollView>
+      )}
     </div>
   );
 });

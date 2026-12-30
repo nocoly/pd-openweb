@@ -2,12 +2,14 @@ import React, { useRef, useState } from 'react';
 import { UpgradeIcon } from 'ming-ui';
 import { InputNumber, Modal, Switch } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import './style.less';
 
 export function PrintCountSettingCard({ worksheetInfo, disabled, onChange }) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const { worksheetId, appId, projectId, advancedSetting = {} } = worksheetInfo;
   const [printCountEnabled, setPrintCountEnabled] = useState(advancedSetting.print_count_enabled === '1');
   const [saving, setSaving] = useState(false);
@@ -49,6 +51,7 @@ export function PrintCountSettingCard({ worksheetInfo, disabled, onChange }) {
 
   return (
     <div className="printCountSettingCard">
+      {buriedUpgradeVersionHolder}
       <div className="flex">
         <div className="printCountSettingTitle Font13 Bold textPrimary">{_l('统计打印次数')}</div>
         <div className="printCountSettingDescription Font13 textTertiary mTop4">
@@ -88,8 +91,8 @@ export function PrintCountSettingCard({ worksheetInfo, disabled, onChange }) {
   );
 }
 
-export function confirmDisableTemplatePrintLimit(onOk) {
-  Modal.confirm({
+export function confirmDisableTemplatePrintLimit(onOk, openConfirm) {
+  openConfirm({
     centered: true,
     width: 560,
     title: <span className="textError">{_l('确认关闭打印次数限制？')}</span>,
@@ -99,6 +102,17 @@ export function confirmDisableTemplatePrintLimit(onOk) {
     okButtonProps: { danger: true },
     onOk,
   });
+}
+
+function PrintCountLimitSwitch({ onChange, ...props }) {
+  const [modal, contextHolder] = Modal.useModal();
+
+  return (
+    <>
+      {contextHolder}
+      <Switch {...props} onChange={checked => onChange(checked, modal.confirm)} />
+    </>
+  );
 }
 
 export function PrintCountLimitModal({ value, defaultValue, onSave, onCancel }) {
@@ -127,9 +141,9 @@ export function PrintCountLimitModal({ value, defaultValue, onSave, onCancel }) 
     }
   };
 
-  const handleEnabledChange = checked => {
+  const handleEnabledChange = (checked, openConfirm) => {
     if (!checked && initiallyEnabled) {
-      confirmDisableTemplatePrintLimit(() => handleSave(null, count));
+      confirmDisableTemplatePrintLimit(() => handleSave(null, count), openConfirm);
       return;
     }
 
@@ -154,7 +168,7 @@ export function PrintCountLimitModal({ value, defaultValue, onSave, onCancel }) 
       </div>
       <div className="printCountLimitEnableRow flexRow alignItemsCenter">
         <span className="printCountLimitLabel Font13 textPrimary">{_l('启用限制')}</span>
-        <Switch size="small" checked={enabled} disabled={saving} onChange={handleEnabledChange} />
+        <PrintCountLimitSwitch size="small" checked={enabled} disabled={saving} onChange={handleEnabledChange} />
       </div>
       {enabled && (
         <div className="printCountLimitInputRow flexRow alignItemsCenter">

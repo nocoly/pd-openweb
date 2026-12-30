@@ -7,7 +7,7 @@ import { LoadDiv } from 'ming-ui';
 import { Modal } from 'ming-ui/antd-components';
 import projectApi from 'src/api/project';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
-import { purchaseMethodFunc } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
+import { openPurchaseMethodModal, usePurchaseMethod } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 import {
@@ -42,6 +42,7 @@ class NetState extends Component {
   static defaultProps = {
     onClose: _.noop,
     moduleType: 20,
+    openPurchaseMethod: openPurchaseMethodModal,
   };
 
   state = { visible: true, projectInfo: {}, projectInfoLoading: !!this.props.projectId };
@@ -77,7 +78,7 @@ class NetState extends Component {
     if (type === 'operationBtn') {
       // 体验版跳转
       if (_.includes(['experience', 'overdue'], versionType)) {
-        purchaseMethodFunc({ projectId });
+        this.props.openPurchaseMethod({ projectId });
       } else if (_.includes(['app', 'workflow', 'storage', 'portalexpand'], serviceType)) {
         navigateTo(`/admin/expansionservice/${projectId}/${serviceType}`);
       } else if (_.includes(['ocr', 'portalupgrade'], serviceType)) {
@@ -217,6 +218,17 @@ class NetState extends Component {
   }
 }
 
+function NetStateWithPurchaseMethod(props) {
+  const { open, holder } = usePurchaseMethod();
+
+  return (
+    <React.Fragment>
+      {holder}
+      <NetState {...props} openPurchaseMethod={open} />
+    </React.Fragment>
+  );
+}
+
 export default function initNetState(props) {
   if (browserIsMobile()) {
     const container = document.createElement('div');
@@ -232,7 +244,7 @@ export default function initNetState(props) {
     };
 
     document.body.appendChild(container);
-    root.render(<NetState {...props} onClose={handleClose} />);
+    root.render(<NetStateWithPurchaseMethod {...props} onClose={handleClose} />);
 
     return handleClose;
   }

@@ -1,14 +1,29 @@
 import { Parser } from 'hot-formula-parser';
 import _, { includes, isEmpty } from 'lodash';
 import { getAdvanceSetting } from './advancedSetting';
+import { getControlConfigCorrection } from './configCorrection';
 import { getControlByControlId } from './filters';
 import { checkOptionsRepeat } from './options';
 
 // 获取校验信息
 /** 获取字段配置校验结果及对应错误文案。 */
-export const getVerifyInfo = (data, { controls }) => {
+export const getVerifyInfo = (data, { controls, checkConfig }) => {
   const { type, dataSource, enumDefault, sourceControlId, advancedSetting = {} } = data;
   let isValid = true;
+
+  if (type === 29 && !dataSource) {
+    return { text: _l('关联关系已失效，请重新设置'), isValid: false };
+  }
+
+  const correction = checkConfig ? getControlConfigCorrection(data) : null;
+
+  if (type === 29 && correction) {
+    return { text: _l('筛选条件配置异常，请重新保存表单'), isValid: false };
+  }
+
+  if (type === 34 && correction) {
+    return { text: _l('子表默认值配置异常，请重新保存表单'), isValid: false };
+  }
 
   if (type === 30) {
     if (!sourceControlId) {

@@ -3,11 +3,13 @@ import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
-import { CustomScore } from 'ming-ui';
+import { Icon } from 'ming-ui';
+import { Rate } from 'ming-ui/antd-components';
+import { getScoreDisplayConfig } from 'src/utils/domain/control/score';
 import { useWidgetEvent } from '../../../core/useFormEventManager';
 
 const RangeWrapper = styled.div`
-  .Score-wrapper .StarScore-item:nth-child(${props => props.$activeIndex}) {
+  .scoreRate > li:nth-child(${props => props.$activeIndex}) {
     ${props =>
       props.$activeIndex
         ? `outline: 2px dashed var(--color-primary-focus-outer);
@@ -23,16 +25,19 @@ const Range = props => {
   const { disabled, value = 0, onChange, advancedSetting = {}, enumDefault, formItemId } = props;
   const maxCount = (advancedSetting || {}).max || (enumDefault === 1 ? 5 : 10);
   const [activeIndex, setActiveIndex] = useState(0);
-  const valueRef = useRef(value);
+  const eventPropsRef = useRef({ value, maxCount, onChange, activeIndex });
+  const score = parseInt(value) || 0;
+  const { count, icon, foregroundColor, hover, customTooltips, showText } = getScoreDisplayConfig(props, score);
 
   useEffect(() => {
-    valueRef.current = value;
-  }, [value]);
+    eventPropsRef.current = { value, maxCount, onChange, activeIndex };
+  }, [value, maxCount, onChange, activeIndex]);
 
   useWidgetEvent(
     formItemId,
     useCallback(data => {
       const { triggerType } = data;
+      const { value, maxCount, onChange, activeIndex } = eventPropsRef.current;
 
       switch (triggerType) {
         case 'trigger_tab_enter':
@@ -45,11 +50,7 @@ const Range = props => {
           setActiveIndex(prevIndex => Math.max(prevIndex - 1, 1));
           break;
         case 'Enter':
-          setActiveIndex(prevIndex => {
-            const nextValue = parseInt(valueRef.current || '0') === prevIndex ? 0 : prevIndex;
-            onChange(nextValue.toString());
-            return prevIndex;
-          });
+          onChange((parseInt(value || '0') === activeIndex ? 0 : activeIndex).toString());
           break;
         case 'trigger_tab_leave':
           setActiveIndex(0);
@@ -60,10 +61,6 @@ const Range = props => {
     }, []),
   );
 
-  const handleChange = value => {
-    onChange(value);
-  };
-
   return (
     <RangeWrapper
       className={cx('customFormControlBox customFormButton flexRow customFormControlScore', {
@@ -71,13 +68,20 @@ const Range = props => {
       })}
       $activeIndex={activeIndex}
     >
-      <CustomScore
-        from={'recordInfo'}
-        data={props}
-        hideText={false}
-        score={parseInt(value)}
+      <Rate
+        className="scoreRate"
+        count={count}
+        foregroundColor={foregroundColor}
+        hover={hover}
+        {...(customTooltips && { customTooltips })}
+        showText={showText}
+        score={score}
+        character={<Icon className="Font24" icon={icon} />}
+        backgroundColor="var(--color-text-disabled)"
         disabled={disabled}
-        callback={handleChange}
+        callback={onChange}
+        keyboard={false}
+        tabIndex={-1}
       />
     </RangeWrapper>
   );

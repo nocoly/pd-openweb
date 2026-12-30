@@ -165,13 +165,13 @@ class ContractCom extends Component {
             <div className="Font16 bold LineHeight30">
               {_l('联系人信息')} <span className="mLeft5 mRight5">CONTACT</span> INFORMATION
             </div>
-            <table cellpadding="0" cellspacing="0" className="contactTable LineHeight30">
+            <table cellPadding="0" cellSpacing="0" className="contactTable LineHeight30">
               {getContactInfo().map(item => {
                 return (
-                  <tr>
+                  <tr key={item[0].key}>
                     {item.map(v => {
                       return (
-                        <Fragment>
+                        <Fragment key={v.key}>
                           <td className="label">{v.text}</td>
                           <td className="value">{user[v.key]}</td>
                         </Fragment>
@@ -192,7 +192,7 @@ class ContractCom extends Component {
               {_l('订购详情')}
               <span className="mLeft5">ORDER DETAILS</span>
             </div>
-            <table cellpadding="0" className="w100 orderDetail LineHeight30 Font14 TxtCenter" cellspacing="0">
+            <table cellPadding="0" className="w100 orderDetail LineHeight30 Font14 TxtCenter" cellSpacing="0">
               <tr className="borderTopSolid tableBGColor bold">
                 <td className="w50">NO</td>
                 <td className="">{_l('产品名称')}</td>
@@ -215,7 +215,7 @@ class ContractCom extends Component {
                 <td>{order.price && order.price.toFixed(2)}</td>
               </tr>
               <tr className="borderBottomSolid">
-                <td colspan="6" className="bold pRight20 TxtRight">
+                <td colSpan="6" className="bold pRight20 TxtRight">
                   {_l('小计（人民币）')}
                 </td>
                 <td>{order.price && order.price.toFixed(2)}</td>
@@ -247,9 +247,9 @@ class ContractCom extends Component {
             <br />
             <br />
             <br />
-            <table cellpadding="0" cellspacing="0" className="orderSubscribe w100 LineHeight30">
+            <table cellPadding="0" cellSpacing="0" className="orderSubscribe w100 LineHeight30">
               <tr className="borderTopSolid borderBottomDashed">
-                <td className="bold" colspan="2">
+                <td className="bold" colSpan="2">
                   {_l('订单签署')}
                   <span className="mLeft8">SIGNATURE</span>
                 </td>
@@ -270,7 +270,7 @@ class ContractCom extends Component {
             <br />
             <br />
             <div className="LineHeight30">{_l('公司印章名称若和文字不一致，以公章名称为准')}</div>
-            <table className="w100 LineHeight30 lastTable" cellpadding="0" cellspacing="0">
+            <table className="w100 LineHeight30 lastTable" cellPadding="0" cellSpacing="0">
               <tr>
                 <td className="w240 tableBGColor">PROCESS CODE</td>
                 <td className="w140">PAY|ACT|AFF</td>
@@ -284,7 +284,7 @@ class ContractCom extends Component {
             <div className="LineHeight30 conditions TxtCenter Font14 mTop10 bold">{_l('条款')} TERMS & CONDITIONS</div>
             <br />
             <br />
-            <table className="LineHeight30" cellpadding="0" cellspacing="0">
+            <table className="LineHeight30" cellPadding="0" cellSpacing="0">
               <tr>
                 <td className="w415 pRight10 TxtTop">
                   {_l('约定')}

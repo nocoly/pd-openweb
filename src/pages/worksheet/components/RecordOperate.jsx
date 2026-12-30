@@ -16,6 +16,7 @@ import { segmentsFromView } from 'worksheet/common/ViewConfig/components/customB
 import { useShareDialog } from 'worksheet/components/Share';
 import { copyRow } from 'worksheet/controllers/record';
 import { navigateTo } from 'src/router/navigation/navigateTo';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { controlState } from 'src/utils/domain/control/state';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
@@ -81,10 +82,12 @@ const DangerConfirmTitle = styled.div`
 `;
 
 export function handleDeleteRecord({
+  openConfirm,
   worksheetId,
   appId,
   viewId,
   recordId,
+  relationMaster,
   onDelete,
   onDeleteSuccess,
   onRemoveRelation,
@@ -97,7 +100,7 @@ export function handleDeleteRecord({
       onDelete();
     } else {
       try {
-        await deleteRecord({ worksheetId, recordId });
+        await deleteRecord({ worksheetId, recordId, relationMaster });
         alert(_l('删除成功'));
         if (from === RECORD_INFO_FROM.DRAFT) {
           onRemoveRelation({ confirm: false });
@@ -119,7 +122,7 @@ export function handleDeleteRecord({
   }
 
   if (showRemoveRelation) {
-    const dialog = Modal.confirm({
+    const dialog = openConfirm({
       title: <DangerConfirmTitle className="textError">{_l('注意：此操作将删除原始记录')}</DangerConfirmTitle>,
       content: _l('如果只需要取消与当前记录的关联关系，仍保留原始记录。可以选择仅取消关联关系'),
       okButtonProps: {
@@ -136,7 +139,7 @@ export function handleDeleteRecord({
       },
     });
   } else {
-    Modal.confirm({
+    openConfirm({
       title: <span className="textError">{_l('是否删除此条记录')}</span>,
       okButtonProps: {
         danger: true,
@@ -147,6 +150,7 @@ export function handleDeleteRecord({
 }
 
 export function handleCopyRecord({
+  openConfirm,
   worksheetId,
   viewId,
   recordId,
@@ -158,7 +162,7 @@ export function handleCopyRecord({
   if (_.isFunction(onCopy)) {
     onCopy();
   } else {
-    Modal.confirm({
+    openConfirm({
       title: _l('您确认复制这条记录吗？'),
       onOk: () => {
         copyRow(
@@ -209,6 +213,7 @@ export function handleShareRecord({
 }
 
 function RecordOperate(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     isSubList,
     action = ['click'],
@@ -221,6 +226,7 @@ function RecordOperate(props) {
     children,
     preMenuItems = [],
     popupContainer,
+    openConfirm = confirmModal.confirm,
     from,
     relateRecordControlId,
     isCharge,
@@ -234,6 +240,7 @@ function RecordOperate(props) {
     recordId,
     workId,
     instanceId,
+    relationMaster,
     allowDelete,
     allowCopy,
     allowEdit,
@@ -285,7 +292,8 @@ function RecordOperate(props) {
   const showPrint = _.includes(shows, 'print');
   const showRemoveRelation = _.includes(shows, 'removeRelation');
   const showEditForm = _.includes(shows, 'editform') && isCharge;
-  const showOpenInNew = _.includes(shows, 'openinnew') && !isManageView;
+  const showOpenInNew =
+    _.includes(shows, 'openinnew') && !isManageView && !(relationMaster?.instanceId && relationMaster?.workId);
   const showLock = _.includes(shows, 'lock') && isAdmin;
   const [customButtons, setCustomButtons] = useState([]);
   const [customButtonLoading, setCustomButtonLoading] = useState();
@@ -351,6 +359,7 @@ function RecordOperate(props) {
   }, [defaultCustomButtons, customButtons, view, appId, worksheetId, viewId]);
   const isExternal = _.isEmpty(getCurrentProject(projectId));
   const canFav =
+    !isSandboxEnvironment() &&
     !hideFav &&
     !window.shareState.shareId &&
     !window.isPublicApp &&
@@ -376,6 +385,7 @@ function RecordOperate(props) {
     instanceId,
     sheetSwitchPermit,
     recordId,
+    relationMaster,
     printCountEnabled,
     showDownload: !isSubList && !isRelateRecordTable,
   });
@@ -471,7 +481,7 @@ function RecordOperate(props) {
 
   const openMoveRecordModal = () => {
     let modal;
-    modal = Modal.confirm({
+    modal = confirmModal.confirm({
       title: _l('移动到'),
       width: 440,
       footer: null,
@@ -497,6 +507,7 @@ function RecordOperate(props) {
     recordId,
     workId,
     instanceId,
+    relationMaster,
     isCharge,
     sheetSwitchPermit,
     isDraft,
@@ -598,6 +609,7 @@ function RecordOperate(props) {
         }
 
         handleCopyRecord({
+          openConfirm,
           worksheetId,
           viewId,
           recordId,
@@ -744,10 +756,12 @@ function RecordOperate(props) {
         }
 
         handleDeleteRecord({
+          openConfirm,
           worksheetId,
           appId,
           viewId,
           recordId,
+          relationMaster,
           onDelete,
           onDeleteSuccess,
           onRemoveRelation,
@@ -803,6 +817,7 @@ function RecordOperate(props) {
 
   return (
     <React.Fragment>
+      {modalContextHolder}
       {printMenuHolder}
       {customButtonMenuHolder}
       <Dropdown
@@ -853,9 +868,11 @@ RecordOperate.propTypes = {
   allowCopyId: PropTypes.bool,
   workId: PropTypes.string,
   instanceId: PropTypes.string,
+  relationMaster: PropTypes.shape({}),
   formdata: PropTypes.arrayOf(PropTypes.shape({})),
   /** ********** */
   sheetSwitchPermit: PropTypes.arrayOf(PropTypes.shape({})),
+  openConfirm: PropTypes.func,
   onDelete: PropTypes.func,
   onDeleteSuccess: PropTypes.func,
   onCopy: PropTypes.func,

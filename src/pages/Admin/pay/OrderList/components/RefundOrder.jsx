@@ -1,20 +1,23 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
-import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, UserHead, UserName } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import paymentAjax from 'src/api/payment';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import IsAppAdmin from 'src/pages/Admin/components/IsAppAdmin';
 import PageTableCon from 'src/pages/Admin/components/PageTableCon';
 import SearchWrap from 'src/pages/Admin/components/SearchWrap';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import Empty from '../../../common/TableEmpty';
-import { PAY_CHANNEL_TXT, REFUND_STATUS } from '../../config';
+import { PAY_CHANNEL_TXT, PAY_CHANNEL_TYPE, REFUND_STATUS } from '../../config';
+import { formatCurrencyAmount, loadCurrencySymbols } from '../../currencyAmount';
 import transactionEmptyImg from '../../images/withdrawals.png';
 
 const TransactionDetailsWrap = styled.div`
@@ -38,7 +41,7 @@ const FlexWrap = styled.div`
   overflow: hidden;
 `;
 
-export default class RefundOrder extends Component {
+class RefundOrder extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -52,7 +55,7 @@ export default class RefundOrder extends Component {
     this.columns = [
       { title: _l('退款订单'), dataIndex: 'refundOrderId', width: 290, ellipsis: true },
       {
-        title: _l('支付通道'),
+        title: _l('支付渠道'),
         dataIndex: 'merchantPaymentChannel',
         ellipsis: true,
         width: 200,
@@ -77,16 +80,16 @@ export default class RefundOrder extends Component {
         title: _l('交易金额'),
         dataIndex: 'payAmount',
         width: 170,
-        render: text => {
-          return text <= 0 ? 0 : text;
+        render: (text, record) => {
+          return formatCurrencyAmount(text <= 0 ? 0 : text, record);
         },
       },
       {
         title: _l('退款金额'),
         dataIndex: 'amount',
         width: 150,
-        render: text => {
-          return <div className="color_47">{text}</div>;
+        render: (text, record) => {
+          return <div className="color_47">{formatCurrencyAmount(text, record)}</div>;
         },
       },
       {
@@ -101,14 +104,14 @@ export default class RefundOrder extends Component {
         title: _l('申请时间'),
         dataIndex: 'createTime',
         width: 220,
-        render: text => moment(text).format('YYYY-MM-DD HH:mm:ss'),
+        render: text => formatProjectDate(text, this.props.projectId, 'HH:mm:ss'),
       },
       {
         title: _l('退款时间'),
         dataIndex: 'refundTime',
         width: 220,
         render: (text, record) => {
-          return record.status === 2 ? moment(text).format('YYYY-MM-DD HH:mm:ss') : '-';
+          return record.status === 2 ? formatProjectDate(text, this.props.projectId, 'HH:mm:ss') : '-';
         },
       },
       {
@@ -255,6 +258,10 @@ export default class RefundOrder extends Component {
     this.getDataList();
   }
 
+  componentWillUnmount() {
+    this.listPromise = null;
+  }
+
   getDataList = ({ pageIndex = 1 } = {}) => {
     const { projectId } = this.props;
     const { searchValues = {} } = this.state;
@@ -276,27 +283,32 @@ export default class RefundOrder extends Component {
     const accountIds = applicantInfo.map(item => item.accountId);
     const operatorAccountId = operatorInfo.map(item => item.accountId);
 
-    paymentAjax
-      .getRefundOrderList({
-        merchantNo,
-        projectId, // 组织Id
-        refundOrderId: _.trim(refundOrderId), // 退款单号
-        status,
-        sourceInfo: { appId: appIds, worksheetId: worksheetIds }, //支付附加信息
-        startCreateTime: applyTimeInfo.startDate, // 申请时间起始
-        endCreateTime: applyTimeInfo.endDate, // 申请时间结束
-        startRefundTime: refundTimeInfo.startDate, // 退款时间结束
-        endRefundTime: refundTimeInfo.endDate, // 退款时间结束
-        orderId: _.trim(orderId), // 订单号
-        accountId: !_.isEmpty(accountIds) ? accountIds[0] : undefined,
-        operatorAccountId: !_.isEmpty(operatorAccountId) ? operatorAccountId[0] : undefined,
-        merchantPaymentChannel: merchantPaymentChannel ? Number(merchantPaymentChannel) : undefined,
-        pageFilter: {
-          pageIndex, //页码
-          pageSize: 50, //每页条数
-        },
-      })
-      .then(({ refundOrders = [], dataCount }) => {
+    const promise = paymentAjax.getRefundOrderList({
+      merchantNo,
+      projectId, // 组织Id
+      refundOrderId: _.trim(refundOrderId), // 退款单号
+      status,
+      sourceInfo: { appId: appIds, worksheetId: worksheetIds }, //支付附加信息
+      startCreateTime: applyTimeInfo.startDate, // 申请时间起始
+      endCreateTime: applyTimeInfo.endDate, // 申请时间结束
+      startRefundTime: refundTimeInfo.startDate, // 退款时间结束
+      endRefundTime: refundTimeInfo.endDate, // 退款时间结束
+      orderId: _.trim(orderId), // 订单号
+      accountId: !_.isEmpty(accountIds) ? accountIds[0] : undefined,
+      operatorAccountId: !_.isEmpty(operatorAccountId) ? operatorAccountId[0] : undefined,
+      merchantPaymentChannel: _.isUndefined(merchantPaymentChannel) ? undefined : Number(merchantPaymentChannel),
+      pageFilter: {
+        pageIndex, //页码
+        pageSize: 50, //每页条数
+      },
+    });
+    this.listPromise = promise;
+
+    promise
+      .then(async ({ refundOrders = [], dataCount }) => {
+        await loadCurrencySymbols(refundOrders);
+        // 币种加载期间可能再次查询，过期响应不再更新页面。
+        if (promise !== this.listPromise) return;
         this.props.updateDisabledExportBtn(_.isEmpty(refundOrders));
         this.isInit = false;
         this.setState({
@@ -307,6 +319,7 @@ export default class RefundOrder extends Component {
         });
       })
       .catch(() => {
+        if (promise !== this.listPromise) return;
         this.setState({ loading: false });
       });
   };
@@ -351,7 +364,7 @@ export default class RefundOrder extends Component {
         orderId: _.trim(orderId), // 订单号
         accountId: !_.isEmpty(accountIds) ? accountIds[0] : undefined,
         operatorAccountId: !_.isEmpty(operatorAccountId) ? operatorAccountId[0] : undefined,
-        merchantPaymentChannel: merchantPaymentChannel ? Number(merchantPaymentChannel) : undefined,
+        merchantPaymentChannel: _.isUndefined(merchantPaymentChannel) ? undefined : Number(merchantPaymentChannel),
         pageFilter: {
           pageIndex, //页码
           pageSize: 50, //每页条数
@@ -478,16 +491,22 @@ export default class RefundOrder extends Component {
       {
         key: 'merchantPaymentChannel',
         type: 'select',
-        label: _l('支付通道'),
+        label: _l('支付渠道'),
         placeholder: _l('请选择'),
         allowClear: true,
         value: merchantPaymentChannel,
-        options: Object.keys(PAY_CHANNEL_TXT).map(v => ({ value: v, label: PAY_CHANNEL_TXT[v] })),
+        options: Object.keys(PAY_CHANNEL_TXT)
+          .filter(
+            v =>
+              Number(v) !== PAY_CHANNEL_TYPE.STRIPE || (window.platformENV.isOverseas && !window.platformENV.isLocal),
+          )
+          .map(v => ({ value: v, label: PAY_CHANNEL_TXT[v] })),
       },
 
       {
         key: 'applyTimeInfo',
         type: 'selectTime',
+        dateFormat: getCurrentProject(this.props.projectId).dateFormat,
         label: _l('申请时间'),
         placeholder: _l('选择日期范围'),
         suffixIcon: <Icon icon="person" className="Font16" />,
@@ -495,6 +514,7 @@ export default class RefundOrder extends Component {
       {
         key: 'refundTimeInfo',
         type: 'selectTime',
+        dateFormat: getCurrentProject(this.props.projectId).dateFormat,
         label: _l('退款时间'),
         placeholder: _l('选择日期范围'),
         suffixIcon: <Icon icon="person" className="Font16" />,
@@ -624,6 +644,8 @@ export default class RefundOrder extends Component {
 
   // 操作退款订单（同意/拒绝）
   handleRefund = (record, status) => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     // status: 4->拒绝 6:同意
     const { projectId, featureType } = this.props;
     const { refundOrderId, amount } = record;
@@ -633,12 +655,15 @@ export default class RefundOrder extends Component {
       return;
     }
 
-    Modal.confirm({
+    this.props.openConfirm({
       okButtonProps: {
         danger: (status === 4 ? 'danger' : 'primary') === 'danger',
       },
       title: status === 4 ? _l('是否拒绝退款?') : _l('是否同意退款?'),
-      content: status === 4 ? '' : _l('同意退款后，申请的退款金额 ¥%0 将原路退回到用户账户中', amount),
+      content:
+        status === 4
+          ? ''
+          : _l('同意退款后，申请的退款金额 %0 将原路退回到用户账户中', formatCurrencyAmount(amount, record)),
       okText: status === 4 ? _l('拒绝') : _l('同意'),
       onOk: () => {
         paymentAjax
@@ -708,3 +733,8 @@ export default class RefundOrder extends Component {
     );
   }
 }
+
+export default withOpeners(RefundOrder, {
+  openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog,
+  openConfirm: useAdminConfirm,
+});

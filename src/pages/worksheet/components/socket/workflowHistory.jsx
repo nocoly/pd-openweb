@@ -1,19 +1,17 @@
 import React, { Component } from 'react';
-import { createRoot } from 'react-dom/client';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Modal } from 'ming-ui/antd-components';
 import process from 'src/pages/workflow/api/process';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 
-const STATUS_TEXT = {
+const getStatusText = () => ({
   1: _l('执行成功'),
   2: _l('执行成功'),
   3: _l('执行失败'),
   4: _l('执行失败'),
-};
+});
 
 const DialogTitle = styled.div`
   font-weight: bold;
@@ -71,7 +69,7 @@ const WorkflowList = styled.ul`
     color: var(--color-text-disabled);
   }
 `;
-const STATUS = [
+const getStatuses = () => [
   {
     id: 'success',
     text: _l('成功'),
@@ -81,9 +79,7 @@ const STATUS = [
   { id: 'unFiltered', text: _l('按钮禁用') },
 ];
 
-class WorkflowHistory extends Component {
-  static propTypes = {};
-  static defaultProps = {};
+export default class WorkflowResultModal extends Component {
   state = {
     activeStatus: 'success',
     data: {},
@@ -102,7 +98,8 @@ class WorkflowHistory extends Component {
     this.setState({ activeStatus: id });
   };
   render() {
-    const { title, ...rest } = this.props;
+    const { title, onClose } = this.props;
+    const statusText = getStatusText();
     const { activeStatus, data } = this.state;
     return (
       <Modal
@@ -118,14 +115,15 @@ class WorkflowHistory extends Component {
         }
         cancelButtonProps={{ style: { display: 'none' } }}
         okText={_l('关闭')}
-        {...rest}
+        onCancel={onClose}
+        onOk={onClose}
       >
         <StatusWrap>
-          {STATUS.map(item => {
+          {getStatuses().map(item => {
             const { id } = item;
             const list = data[id] || [];
             return (
-              <li className={cx(id, { active: activeStatus === id })} onClick={() => this.switchStatus(id)}>
+              <li key={id} className={cx(id, { active: activeStatus === id })} onClick={() => this.switchStatus(id)}>
                 {item.text}
                 {<span>{`(${list.length})`}</span>}
               </li>
@@ -145,7 +143,7 @@ class WorkflowHistory extends Component {
                   {item.title}
                 </div>
                 {_.includes(['success', 'failure'], activeStatus) ? (
-                  <div className={cx(activeStatus)}>{STATUS_TEXT[item.status]}</div>
+                  <div className={cx(activeStatus)}>{statusText[item.status]}</div>
                 ) : (
                   <div className="btnDisabled">{_l('按钮禁用')}</div>
                 )}
@@ -156,31 +154,4 @@ class WorkflowHistory extends Component {
       </Modal>
     );
   }
-}
-
-export default function workflowHistory(props) {
-  const div = document.createElement('div');
-
-  document.body.appendChild(div);
-
-  const root = createRoot(div);
-
-  function handleClose() {
-    setTimeout(() => {
-      root.unmount();
-      div.remove();
-
-      if (_.isFunction(props.onCancel)) {
-        props.onCancel();
-      }
-    }, 0);
-  }
-
-  root.render(
-    <AntdConfigProvider>
-      <WorkflowHistory onCancel={handleClose} onOk={handleClose} {...props} />
-    </AntdConfigProvider>,
-  );
-
-  return handleClose;
 }

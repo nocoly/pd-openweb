@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import appSandboxAjax from 'src/api/appSandbox';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
-import { normalizePageContrastDetail } from '../model/pageContrast';
+import { normalizeLinkPageContrastDetail, normalizePageContrastDetail } from '../model/pageContrast';
 import { normalizeProcessContrastDetail } from '../model/processContrast';
 
 const EMPTY_RESULT = {
@@ -25,16 +25,25 @@ const DETAIL_CONFIG = {
   },
 };
 
-/** 页面与工作流共用的明细请求：缓存进行中和成功结果，失败后移除缓存以便再次选中时重新请求。 */
-export default function useSnapshotContrastDetail({ type, appId, contrastId, resourceId, enabled }) {
+/** 链接页面直接比较摘要；其他页面与工作流缓存明细请求，失败后移除缓存以便重试。 */
+export default function useSnapshotContrastDetail({
+  type,
+  appId,
+  contrastId,
+  resourceId,
+  enabled,
+  pageResource,
+  reverse = !isSandboxEnvironment(),
+}) {
+  const isLinkPage = type === 'page' && pageResource?.createType === 1;
   const [snapshotCache] = useState(() => new Map());
-  const requestKey = appId && contrastId && resourceId ? `${type}:${appId}:${contrastId}:${resourceId}` : '';
+  const requestKey = appId && contrastId && resourceId ? `${type}:${appId}:${contrastId}:${resourceId}:${reverse}` : '';
   const [result, setResult] = useState(EMPTY_RESULT);
   const currentResult = result.requestKey === requestKey ? result : EMPTY_RESULT;
-  const loading = Boolean(enabled && requestKey && result.requestKey !== requestKey);
+  const loading = Boolean(enabled && !isLinkPage && requestKey && result.requestKey !== requestKey);
 
   useEffect(() => {
-    if (!enabled || !requestKey) return;
+    if (!enabled || isLinkPage || !requestKey) return;
 
     let canceled = false;
     const config = DETAIL_CONFIG[type];
@@ -50,7 +59,7 @@ export default function useSnapshotContrastDetail({ type, appId, contrastId, res
 
               if (!detail || (!detail.data && !detail.originalData)) throw new Error(config.getErrorMessage());
 
-              const data = config.normalize(detail, { reverse: !isSandboxEnvironment() });
+              const data = config.normalize(detail, { reverse });
               snapshotCache.set(requestKey, { data });
               return data;
             })
@@ -72,11 +81,11 @@ export default function useSnapshotContrastDetail({ type, appId, contrastId, res
     return () => {
       canceled = true;
     };
-  }, [appId, contrastId, enabled, requestKey, resourceId, snapshotCache, type]);
+  }, [appId, contrastId, enabled, isLinkPage, requestKey, resourceId, reverse, snapshotCache, type]);
 
   return {
-    data: currentResult.data,
-    error: currentResult.error,
+    data: isLinkPage ? normalizeLinkPageContrastDetail(pageResource, { reverse }) : currentResult.data,
+    error: isLinkPage ? null : currentResult.error,
     loading,
   };
 }

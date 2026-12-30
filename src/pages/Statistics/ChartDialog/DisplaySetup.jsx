@@ -3,7 +3,7 @@ import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
-import { chartNav } from '../common/chartNav';
+import { getReportTypeName } from '../common/chartRegistry';
 import HeaderDisplaySetup from '../components/HeaderDisplaySetup';
 import * as actions from '../redux/actions.js';
 
@@ -13,13 +13,17 @@ const DisplaySetup = ({ settingVisible, currentReport, reportData, changeCurrent
   return (
     <div className="chartHeader mBottom10">
       <div className="flexRow valignWrapper Font13 textSecondary">
-        {[reportTypes.LineChart, reportTypes.BarChart, reportTypes.FunnelChart, reportTypes.DualAxes].includes(
-          currentReport.reportType,
-        ) &&
+        {[
+          reportTypes.LineChart,
+          reportTypes.BarChart,
+          reportTypes.FunnelChart,
+          reportTypes.DualAxes,
+          reportTypes.RoseChart,
+        ].includes(currentReport.reportType) &&
           settingVisible && (
             <Fragment>
               <HeaderDisplaySetup
-                title={isDualAxes ? _l('Y轴(%0)', _.find(chartNav, { type: yreportType || 1 }).name) : null}
+                title={isDualAxes ? _l('Y轴(%0)', getReportTypeName(yreportType || 1)) : null}
                 displaySetup={displaySetup}
                 mapKeys={Object.keys(reportData.map || [])}
                 reportType={isDualAxes ? yreportType : reportData.reportType}

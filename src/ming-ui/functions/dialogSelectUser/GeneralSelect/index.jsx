@@ -16,6 +16,7 @@ import DepartmentTree from './DepartmentTree';
 import ExtraUserList from './ExtraUserList';
 import NoData from './NoData';
 import Result from './Result';
+import { isAccountIncluded } from './selection';
 import './style.less';
 
 const DefaultUserTabs = isNetwork => {
@@ -108,6 +109,8 @@ export default class GeneraSelect extends Component {
        * })
        */
       selectedData: [
+        // 已选人员回显，data 需要 accountId / fullname / avatar
+        ...((props.userSettings || {}).selectedUsers || []).map(user => ({ type: ChooseType.USER, data: user })),
         ...props.departmentSettings.departments.map(department => ({ type: ChooseType.DEPARTMENT, data: department })),
       ],
     });
@@ -208,8 +211,12 @@ export default class GeneraSelect extends Component {
         const data = mainData.data || {};
         return ((data.oftenUsers || {}).list || []).concat((data.users || {}).list || []);
       case RenderTypes.RESIGNED:
-      case RenderTypes.OTHER_USER:
         return (mainData.data || {}).list || [];
+      case RenderTypes.OTHER_USER:
+        return [
+          ...(this.state.keywords ? [] : this.getTabItem().fixedOptions || []),
+          ...((mainData.data || {}).list || []),
+        ];
       default:
         return [];
     }
@@ -305,6 +312,7 @@ export default class GeneraSelect extends Component {
       // 返回结果listModel {list:[{accountId:'',avatar:'',fullname:'',department:''}],allCount:1}
       extraTabs: [],
       allowSelectNull: false, // 是否允许选择列表为空
+      maxCount: 0, // 最多可选人数，0 表示不限制
       filterAccountIds: [],
       filterProjectId: '',
       filterFriend: false,
@@ -323,8 +331,12 @@ export default class GeneraSelect extends Component {
     this.commonSettings = $.extend(defaultCommonSettings, props.commonSettings || {});
     this.userSettings = $.extend(defaultUserSettings, props.userSettings || {});
     this.departmentSettings = $.extend(defaultDepartmentSettings, props.departmentSettings || {});
-    // 兼容老组件，只有选择联系人时，默认不可以不选
-    if (this.commonSettings.selectModes.length === 1 && this.commonSettings.selectModes[0] === ChooseType.USER) {
+    // 兼容老组件，只有选择联系人时，默认不可以不选；调用方显式声明时以调用方为准
+    if (
+      this.commonSettings.selectModes.length === 1 &&
+      this.commonSettings.selectModes[0] === ChooseType.USER &&
+      _.isUndefined((props.userSettings || {}).allowSelectNull)
+    ) {
       this.userSettings.allowSelectNull = false;
     }
 
@@ -782,6 +794,8 @@ export default class GeneraSelect extends Component {
    * @param {*联系人实体} group
    */
   toogleUserSelect = user => {
+    if (!user || isAccountIncluded(user, this.userSettings.selectedAccountIds)) return;
+
     this.changeSelect(ChooseType.USER, user, 'accountId');
   };
 
@@ -1148,6 +1162,11 @@ export default class GeneraSelect extends Component {
       return;
     }
 
+    if (this.userSettings.maxCount > 0 && selectedUsers.length > this.userSettings.maxCount) {
+      alert(_l('最多选择%0人', this.userSettings.maxCount), 3);
+      return;
+    }
+
     let data = {
       users: [],
       departments: [],
@@ -1239,7 +1258,7 @@ export default class GeneraSelect extends Component {
             hideOftenUsers={this.userSettings.hideOftenUsers}
             hideManageOftenUsers={this.userSettings.hideManageOftenUsers}
             refreshOftenUser={this.refreshOftenUser}
-            dialogSelectUser={this.props.dialogSelectUser}
+            openDialogSelectUser={this.props.openDialogSelectUser}
           />
         );
       /** 渲染部门选人列表 */
@@ -1322,6 +1341,11 @@ export default class GeneraSelect extends Component {
         return (
           <ExtraUserList
             projectId={commonSettings.projectId}
+            fixedOptions={
+              mainData.renderType === RenderTypes.OTHER_USER && !this.state.keywords
+                ? this.getTabItem().fixedOptions
+                : undefined
+            }
             data={mainData.data}
             onChange={this.toogleUserSelect}
             selectedUsers={this.selectedUsers}
@@ -1347,7 +1371,14 @@ export default class GeneraSelect extends Component {
       switch (item.type) {
         case ChooseType.USER:
         case ChooseType.RESIGNED:
-          avatar = <img src={(item.data || {}).avatar} alt={_l('头像')} className="GSelect-result-subItem__avatar" />;
+          if (
+            !this.userSettings.defaultTabs.some(tab =>
+              tab.fixedOptions?.some(option => option.accountId === item.data?.accountId),
+            )
+          ) {
+            avatar = <img src={(item.data || {}).avatar} alt={_l('头像')} className="GSelect-result-subItem__avatar" />;
+          }
+
           id = (item.data || {}).accountId;
           name = (item.data || {}).fullname;
           deleteFn = accountId => {
@@ -1512,7 +1543,11 @@ export default class GeneraSelect extends Component {
             prefix={<Icon icon="search" className="textTertiary Font18" />}
           />
         </div>
-        {this.checkIsProject() && this.renderTabs()}
+        {this.props.listTitle ? (
+          <div className="mTop16 textSecondary Font14 Bold">{this.props.listTitle}</div>
+        ) : (
+          this.checkIsProject() && this.renderTabs()
+        )}
       </Fragment>
     );
   }
@@ -1559,6 +1594,9 @@ export default class GeneraSelect extends Component {
           <div className="GSelect-result-box">{this.renderResult()}</div>
         </div>
         <div className="GSelect-footer-buttonBox">
+          {this.props.footerLeftElement && (
+            <div className="flexRow alignItemsCenter flex mRight16">{this.props.footerLeftElement}</div>
+          )}
           <div className="mRight24">
             <Button
               wide

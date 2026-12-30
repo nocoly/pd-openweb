@@ -3,7 +3,8 @@ import cx from 'classnames';
 import update from 'immutability-helper';
 import _ from 'lodash';
 import { Select } from 'ming-ui/antd-components';
-import { dialogSelectOrgRole } from 'ming-ui/functions';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
 import { DYNAMIC_FROM_MODE } from 'src/utils/domain/control/dynamicValueConfig';
 import { SettingItem } from '../../../../styled';
@@ -16,13 +17,13 @@ const ROLE_RANGE = [
   { value: 1, label: _l('指定组织角色') },
 ];
 
-export default function RoleConfig(props) {
+function RoleConfig(props) {
   const { globalSheetInfo, data, onChange } = props;
   const { enumDefault2 = 0 } = data;
   const chooseRange = getAdvanceSetting(data, 'chooserange') || [];
 
   const handleClick = () => {
-    dialogSelectOrgRole({
+    props.openDialogSelectOrgRole({
       projectId: globalSheetInfo.projectId,
       unique: false,
       onSave: orgArr => {
@@ -77,7 +78,7 @@ export default function RoleConfig(props) {
   const getUserDisplay = item => {
     const organizeName = _.get(safeParse(item.staticValue || '{}'), 'organizeName');
     return (
-      <FieldInfo $hideIcon={true}>
+      <FieldInfo key={_.get(safeParse(item.staticValue || '{}'), 'organizeId')} $hideIcon={true}>
         <div className="name">{organizeName || _l('已删除')}</div>
         <div
           className="remove"
@@ -125,6 +126,7 @@ export default function RoleConfig(props) {
                   if (item.type === 4) {
                     return (
                       <OtherField
+                        key={JSON.stringify([item.rcid, item.cid])}
                         {...props}
                         from={DYNAMIC_FROM_MODE.ORG_CONFIG}
                         dynamicValue={chooseRange}
@@ -158,3 +160,5 @@ export default function RoleConfig(props) {
     </SettingItem>
   );
 }
+
+export default withOpeners(RoleConfig, { openDialogSelectOrgRole: useDialogSelectOrgRole });

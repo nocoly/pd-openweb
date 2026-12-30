@@ -4,7 +4,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentController from 'src/api/department';
 import jobController from 'src/api/job';
 import importOrgRoleListController from 'src/api/organize';
@@ -237,7 +238,7 @@ const SuccessInfo = styled.div`
 const IMPORT_BUTTON_STYLE = { display: 'block', width: 193, margin: '44px auto 0' };
 const BACK_BUTTON_STYLE = { width: 193, marginTop: 50 };
 
-export default class ImportDeptAndRole extends Component {
+class ImportDeptAndRole extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -327,7 +328,7 @@ export default class ImportDeptAndRole extends Component {
         });
     };
 
-    new captcha(callback);
+    this.props.openCaptcha({ callback });
   };
   // 返回导入
   backAct = () => {
@@ -454,3 +455,5 @@ export default class ImportDeptAndRole extends Component {
     );
   }
 }
+
+export default withOpeners(ImportDeptAndRole, { openCaptcha: useCaptcha });

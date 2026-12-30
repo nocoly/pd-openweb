@@ -8,11 +8,14 @@ import {
   DATE_RANGE,
   DIRECTION_TYPE,
   GROUP_FILTER_TYPE,
+  isScoreSelectFilter,
   LIMIT,
   MULTI_SELECT_FILTER_TYPE,
   NUMBER_FILTER_TYPE,
   OPTIONS_ALLOWITEM,
   RELA_FILTER_TYPE,
+  SCORE_DIRECTION_TYPE,
+  SCORE_FILTER_TYPE,
   SHOW_RELATE_TYPE,
   TEXT_FILTER_TYPE,
 } from 'src/utils/domain/worksheet/fastFilter';
@@ -23,16 +26,9 @@ import ShowTypeCom from './ShowTypeCom';
 
 // 快速筛选字段类型相关配置：筛选方式、显示方式、日期范围、位数和扫码。
 export default function FilterControlSettings(props) {
-  const {
-    worksheetControls,
-    control,
-    advancedSetting,
-    dataType,
-    dataControls,
-    updateViewSet,
-    setAdvancedSetting,
-    children,
-  } = props;
+  const { worksheetControls, control, advancedSetting, dataType, dataControls, updateViewSet, setAdvancedSetting } =
+    props;
+  const isScoreSelect = isScoreSelectFilter(dataType, control.filterType);
 
   const getDaterange = () => safeParse(advancedSetting.daterange, 'array');
 
@@ -49,7 +45,14 @@ export default function FilterControlSettings(props) {
   return (
     <React.Fragment>
       {/* 基础筛选方式：文本、关联、组织角色、数字、日期等类型各自对应一组条件。 */}
-      {[TEXT_FILTER_TYPE, RELA_FILTER_TYPE, GROUP_FILTER_TYPE, NUMBER_FILTER_TYPE, DATE_FILTER_TYPE].map(o => {
+      {[
+        TEXT_FILTER_TYPE,
+        RELA_FILTER_TYPE,
+        GROUP_FILTER_TYPE,
+        NUMBER_FILTER_TYPE,
+        DATE_FILTER_TYPE,
+        SCORE_FILTER_TYPE,
+      ].map(o => {
         if (o.keys.includes(dataType)) {
           return (
             <DropCom
@@ -88,10 +91,9 @@ export default function FilterControlSettings(props) {
       ) : (
         ''
       )}
-      {children}
       {/* 选项类字段控制显示形态，如平铺、下拉等。 */}
       {[OPTIONS_ALLOWITEM].map(o => {
-        if (o.keys.includes(dataType)) {
+        if (o.keys.includes(dataType) && (dataType !== 28 || isScoreSelect)) {
           return (
             <ShowTypeCom
               key={o.key}
@@ -125,8 +127,8 @@ export default function FilterControlSettings(props) {
         }
       })}
       {/* 方向和关联记录显示内容属于展示配置，统一交给 ShowTypeCom 保存到 advancedSetting。 */}
-      {[DIRECTION_TYPE, SHOW_RELATE_TYPE].map(o => {
-        if (o.keys.includes(dataType)) {
+      {[DIRECTION_TYPE, SCORE_DIRECTION_TYPE, SHOW_RELATE_TYPE].map(o => {
+        if (o.keys.includes(dataType) && (dataType !== 28 || isScoreSelect)) {
           return (
             <ShowTypeCom
               key={o.key}

@@ -1,504 +1,387 @@
-import React, { Component, lazy, Suspense } from 'react';
+import React, { Component } from 'react';
 import styled from 'styled-components';
 import { Icon, LoadDiv, SvgIcon } from 'ming-ui';
-import { Popover } from 'ming-ui/antd-components';
+import { Button, Flex, Modal, Segmented } from 'ming-ui/antd-components';
 import pluginAjax from 'src/api/plugin';
+import { MingoCreationInput as CreationInput } from 'src/components/Agent/host';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { VIEW_TYPE_ICON } from 'src/utils/domain/worksheet/constants';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { checkPermission, FEATURE_PERMISSION, hasFeaturePermission } from 'src/utils/services/security/permission';
-import bg from './img/customview.png';
-import Board from './lottie/board.json';
-import Calendar from './lottie/calendar.json';
-import Detail from './lottie/detail.json';
-import Gallery from './lottie/gallery.json';
-import Gunter from './lottie/gantt.json';
-import Map from './lottie/map.json';
-import Resource from './lottie/resources.json';
-import Structure from './lottie/structure.json';
-import Sheet from './lottie/table.json';
+
+const VIEW_MODAL_STYLES = {
+  container: {
+    padding: 24,
+    borderRadius: 8,
+    minHeight: 430,
+    boxShadow: 'none',
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  body: { display: 'flex', flexDirection: 'column', flex: 1 },
+  header: { marginBottom: 16 },
+  title: { fontSize: 18, lineHeight: '28px', fontWeight: 700 },
+  mask: { backgroundColor: 'rgb(0 0 0 / 70%)' },
+};
+
+const PLUGIN_SEGMENTED_STYLES = {
+  root: { padding: 2 },
+  label: { fontWeight: 'inherit', minHeight: 32, lineHeight: '18px' },
+};
 
 const Wrap = styled.div`
-  overflow: hidden;
-  .title {
-    padding: 0 12px 12px;
-  }
-  .typeMenuWrap {
-    border-right: 1px solid var(--color-border-primary);
-    width: 180px;
-    background: var(--color-background-secondary);
-    padding: 16px 6px;
-    .viewTypeItem {
-      line-height: 36px;
-      border-radius: 3px 3px 3px 3px;
-      padding: 0 13px;
-      position: relative;
-      &:hover {
-        background: rgba(0, 0, 0, 0.04);
-      }
-      .viewName {
-        font-weight: 400;
-      }
+  ${({ $plugins }) => $plugins && 'display: flex; flex-direction: column; flex: 1; min-height: 0;'}
+  .pluginListActions {
+    margin-block-start: auto;
+    .hap-btn {
+      padding-inline: 0;
     }
   }
-  .customView {
-    background: var(--color-background-primary);
-    width: 540px;
-    height: 440px;
-    padding: 16px 0 16px 24px;
-    .listCon {
-      overflow: auto;
-      .groupTitle {
-        width: fit-content;
-      }
+
+  .viewTypesTitle {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 18px;
+  }
+  .viewTypeButton {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding-inline: 16px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--color-background-tertiary);
+    color: var(--color-text-primary);
+    box-shadow: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 24px;
+    cursor: pointer;
+    transition: none;
+    animation: none;
+    .Icon {
+      font-size: 16px;
+      flex: none;
     }
-    .con {
-      flex-wrap: wrap;
+    > span {
+      opacity: 0.85;
     }
-    .valignWrapper {
-      min-width: 152px;
-      width: 152px;
-      max-width: 152px;
-      height: 36px;
-      border-radius: 3px 3px 3px 3px;
-      padding: 0 6px;
-      &:hover {
-        background: rgba(0, 0, 0, 0.04);
-      }
+    &:not(:disabled):hover {
+      background: var(--color-background-disabled);
+      font-weight: 700;
     }
-    .addCustomView {
-      font-weight: 600;
-      color: var(--color-text-secondary);
-      vertical-align: middle;
-      line-height: 20px;
-      .icon {
-        color: var(--color-text-secondary);
-      }
-      &:hover {
-        color: var(--color-primary);
-        .icon {
-          color: var(--color-primary);
-        }
-      }
+    &:disabled {
+      cursor: wait;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
     }
   }
-  .toCustomLib {
-    color: var(--color-text-tertiary);
-    &:hover {
+  &&& .pluginBack {
+    padding: 0;
+    width: 20px;
+    height: 26px;
+    color: var(--color-text-secondary);
+    background: transparent;
+    &:not(:disabled):hover {
       color: var(--color-primary);
+      background: transparent;
     }
   }
-  .minBold {
-    font-weight: 400;
-  }
-  .emptyCon {
-    .imgCon {
-      height: 176px;
-      text-align: center;
-      img {
-        height: 100%;
-      }
-    }
-    .Beta {
-      padding: 4px 5px;
-      background: var(--color-success);
-      border-radius: 3px;
-      color: var(--color-white);
-    }
-    .addCustomView {
-      background: var(--color-background-primary);
-      border-radius: 4px 4px 4px 4px;
-      border: 1px solid var(--color-border-primary);
-      padding: 11px 14px;
-      margin: 32px auto 48px;
-      i {
+  .pluginViewEntry {
+    border-block-start: 1px solid color-mix(in srgb, var(--color-background-overlay-light) 50%, transparent);
+    margin-block-start: 25px;
+    padding-block-start: 18px;
+    button {
+      padding: 0;
+      height: 24px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--color-text-primary);
+      gap: 7px;
+      .Icon {
         color: var(--color-text-secondary);
       }
-      .viewName {
-        color: var(--color-text-title);
-      }
-      &:hover {
-        border: 1px solid var(--color-primary);
-        i,
-        .viewName {
-          color: var(--color-primary);
-        }
+      .hap-btn-content {
+        opacity: 0.85;
       }
     }
   }
-  .customListCon {
-    gap: 6px 12px;
+  .pluginSourceTabs {
+    .hap-segmented-item {
+      font-weight: 400;
+    }
+    .hap-segmented-item-selected {
+      font-weight: 700;
+    }
   }
-  .guildDescAct {
-    animation-name: fadeInUp;
-    animation-duration: 0.66s;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: 1;
-    animation-direction: normal;
-    animation-fill-mode: forwards;
+  .pluginList {
+    flex: 1;
+    min-height: 0;
+    max-height: min(520px, calc(100vh - 240px));
+    margin-inline-end: -24px;
+    padding-inline-end: 24px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  &&& .pluginViewEntry button:not(:disabled):hover,
+  &&& .pluginListActions button:not(:disabled):hover {
+    color: var(--color-primary);
+    background: transparent;
+    .Icon {
+      color: inherit;
+    }
+  }
+  .pluginGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .pluginItem {
+    min-width: 0;
+    height: 36px;
+    padding-inline: 6px;
+    justify-content: flex-start;
+    font-size: 14px;
+    color: var(--color-text-primary);
+    > span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  .pluginEmpty {
+    padding-block: 48px;
+    text-align: center;
+    color: var(--color-text-tertiary);
   }
 `;
-const GuildWrap = styled.div`
-  width: 280px;
-  justify-content: space-between;
-  padding: 20px 20px 16px 20px;
-  box-sizing: border-box;
-  .left {
-    text-align: left;
-    margin-bottom: 16px;
-    .guildTitle {
-      line-height: 14px;
-    }
-  }
-  .rightCon {
-    > div {
-      text-align: center;
-    }
-    svg {
-      width: 98% !important;
-    }
-  }
-`;
-const GuildText = {
-  sheet: {
-    title: _l('表格视图'),
-    desc: _l('结构化展示大量数据，编辑更方便'),
-    img: Sheet,
-  },
-  board: {
-    title: _l('看板视图'),
-    desc: _l('以卡片形式展示数据，分配更灵活'),
-    img: Board,
-  },
-  calendar: {
-    title: _l('日历视图'),
-    desc: _l('按所在日期排列数据，日程安排更直观'),
-    img: Calendar,
-  },
-  gallery: {
-    title: _l('画廊视图'),
-    desc: _l('以图片为主要元素查看数据，浏览更高效'),
-    img: Gallery,
-  },
-  detail: {
-    title: _l('详情视图'),
-    desc: _l('聚焦数据详细内容，阅读更方便'),
-    img: Detail,
-  },
-  structure: {
-    title: _l('层级视图'),
-    desc: _l('根据父-子关系展示数据，结构更清晰'),
-    img: Structure,
-  },
-  map: {
-    title: _l('地图视图'),
-    desc: _l('按定位显示数据，区域分布更直观'),
-    img: Map,
-  },
-  gunter: {
-    title: _l('甘特图'),
-    desc: _l('以时间轴展示数据，项目管理更方便'),
-    img: Gunter,
-  },
-  resource: {
-    title: _l('资源视图'),
-    desc: _l('按所属资源展示数据，资源调度更方便'),
-    img: Resource,
-  },
-};
-const LoadableLottie = lazy(() => import('react-lottie'));
-const LOTTIE_EVENT_LISTENERS = [];
+
 export default class AddViewDisplayMenu extends Component {
-  static propTypes = {};
-  static defaultProps = {};
+  state = {
+    myPlugins: [],
+    orgPlugins: [],
+    loading: false,
+    loadFailed: false,
+    pluginSource: 'company',
+    showPlugins: false,
+    recommending: false,
+  };
 
-  constructor(props) {
-    super(props);
-    this.state = {
-      myPlugins: [],
-      orgPlugins: [],
-      loading: true,
-      guild: '',
-      retract: [],
-    };
+  componentWillUnmount() {
+    const request = this.request;
+    this.request = null;
+    request?.abort?.();
   }
-
-  componentDidMount() {
-    const { canAddCustomView } = this.props;
-
-    if (canAddCustomView) {
-      this.getCustomList();
-    }
-  }
-
-  //或是自定义列表，更新customList //或是自定义列表，更新customList
-
-  componentDidUpdate(prevProps) {
-    if (prevProps !== this.props) {
-      const { canAddCustomView, popupVisible } = this.props;
-
-      if (canAddCustomView && popupVisible) {
-        this.getCustomList();
-      }
-    }
-  } //或是自定义列表，更新customList
 
   getCustomList = () => {
+    this.request?.abort?.();
     const { projectId, appId } = this.props;
-    pluginAjax
-      .getAll({
-        projectId,
-        pageIndex: 1,
-        pageSize: 10000,
-        appId,
-      })
-      .then(res => {
-        const { myPlugins = [], orgPlugins = [] } = res;
-        this.setState({
-          myPlugins,
-          orgPlugins,
-          loading: false,
-        });
-      });
+    this.setState({ showPlugins: true, loading: true, loadFailed: false });
+    const request = pluginAjax.getAll({ projectId, pageIndex: 1, pageSize: 10000, appId });
+    this.request = request;
+    request.then(
+      res => {
+        if (this.request !== request) return;
+        this.setState({ myPlugins: res.myPlugins || [], orgPlugins: res.orgPlugins || [], loading: false });
+      },
+      err => {
+        if (this.request !== request) return;
+        this.setState({ loading: false, loadFailed: true });
+        alertIfNotUnauthorized(err, _l('加载失败，请重试'), 2);
+      },
+    );
   };
-  onClickGroup = key => {
-    const { retract } = this.state;
-    this.setState({
-      retract: retract.includes(key) ? retract.filter(item => item !== key) : [...retract, key],
+
+  handleRecommendBusyChange = recommending => this.setState({ recommending });
+
+  handlePluginSourceChange = pluginSource => this.setState({ pluginSource });
+
+  backToViewTypes = () => this.setState({ showPlugins: false });
+
+  createPlugin = () => {
+    this.props.onClick({
+      id: 'customize',
+      name: _l('自定义视图'),
+      pluginName: _l('自定义视图'),
+      pluginSource: 0,
+      pluginIcon: 'sys_12_4_puzzle',
+      pluginIconColor: 'var(--color-cyan-dark)',
+      isNew: true,
     });
   };
-  renderCon = (info, isDev) => {
-    const { onClick } = this.props;
-    return info.map(o => {
-      const { icon, id, iconColor = 'var(--color-cyan-dark)', name, iconUrl } = o;
-      return (
-        <div
-          className="valignWrapper flex Hand"
-          onClick={() =>
-            // pluginSource 插件来源 0:开发 1:已发布
-            onClick({
-              id: 'customize',
-              name: _l('自定义视图'),
-              pluginSource: isDev ? 0 : 1,
-              pluginId: id,
-              pluginName: name,
-              pluginIcon: icon || 'sys_12_4_puzzle',
-              pluginIconColor: iconColor,
-            })
-          }
-        >
-          <SvgIcon
-            url={iconUrl || 'https://fp1.mingdaoyun.cn/customIcon/sys_12_4_puzzle.svg'}
-            fill={iconColor || 'var(--color-cyan-dark)'}
-            size={18}
-          />
-          <span className="viewName mLeft8 WordBreak overflow_ellipsis" title={name}>
+
+  renderPluginGroup = (items, isDev = false) => {
+    if (!items.length) return <div className="pluginEmpty">{_l('暂无插件视图')}</div>;
+    return (
+      <div className="pluginGrid">
+        {items.map(({ id, name, icon, iconUrl, iconColor = 'var(--color-cyan-dark)' }) => (
+          <Button
+            key={id}
+            type="text"
+            className="pluginItem"
+            title={name}
+            icon={
+              <SvgIcon
+                url={iconUrl || 'https://fp1.mingdaoyun.cn/customIcon/sys_12_4_puzzle.svg'}
+                fill={iconColor}
+                size={18}
+              />
+            }
+            onClick={() =>
+              this.props.onClick({
+                id: 'customize',
+                name: _l('自定义视图'),
+                pluginSource: isDev ? 0 : 1,
+                pluginId: id,
+                pluginName: name,
+                pluginIcon: icon || 'sys_12_4_puzzle',
+                pluginIconColor: iconColor,
+              })
+            }
+          >
             {name}
-          </span>
-        </div>
-      );
-    });
+          </Button>
+        ))}
+      </div>
+    );
   };
 
   render() {
-    const { onClick, canAddCustomView, projectId, ...rest } = this.props;
-    const { myPlugins = [], orgPlugins = [], loading, retract } = this.state;
+    const { onClick, onClose, canAddCustomView, projectId, appId, worksheetId, worksheetName, onAiSent } = this.props;
+    const { myPlugins, orgPlugins, loading, showPlugins, recommending, loadFailed, pluginSource } = this.state;
     const hasPluginAuth =
       hasFeaturePermission(projectId, FEATURE_PERMISSION.PLUGIN) ||
       checkPermission(projectId, PERMISSION_ENUM.MANAGE_PLUGINS);
+    const viewTypes = VIEW_TYPE_ICON.filter(
+      item => item.id !== 'customize' && (md.global.SysSettings.enableMap || item.id !== 'map'),
+    );
     return (
-      <Wrap className="flexRow">
-        <div className="typeMenuWrap" {...rest}>
-          <div className="title Bold Font15">{_l('默认视图')}</div>
-          {VIEW_TYPE_ICON.filter(o => o.id !== 'customize' && (md.global.SysSettings.enableMap || o.id !== 'map')).map(
-            ({ icon, text, id, color, isNew }) => (
-              <Popover
-                key={id}
-                content={
-                  <GuildWrap className="guildWrap">
-                    <div className="left">
-                      <div className="guildTitle Font14 Bold">{GuildText[id].title}</div>
-                      <div className="guildDesc mTop8 textSecondary LineHeight20 Font13">{GuildText[id].desc}</div>
-                    </div>
-                    <div className="rightCon">
-                      <Suspense fallback={null}>
-                        <LoadableLottie
-                          options={{
-                            autoplay: true,
-                            loop: false,
-                            animationData: GuildText[id].img,
-                            rendererSettings: {
-                              preserveAspectRatio: 'xMidYMid slice',
-                            },
-                          }}
-                          eventListeners={LOTTIE_EVENT_LISTENERS}
-                        />
-                      </Suspense>
-                    </div>
-                  </GuildWrap>
-                }
-                destroyOnHidden
-                trigger="hover"
-                mouseEnterDelay={0.3}
-                placement="rightTop"
-                noPadding
-              >
-                <div
-                  className="viewTypeItem flexRow Hand"
-                  onClick={() =>
-                    onClick({
-                      id,
-                    })
-                  }
-                  onMouseEnter={() =>
-                    this.setState({
-                      guild: id,
-                    })
-                  }
-                  onMouseLeave={() =>
-                    this.setState({
-                      guild: '',
-                    })
-                  }
-                >
-                  <div className="valignWrapper flex">
-                    <Icon
-                      style={{
-                        color,
-                        fontSize: '20px',
-                      }}
-                      icon={icon}
-                    />
-                    <span className="viewName mLeft12 Bold Font14">{text}</span>
-                  </div>
-                  {isNew && (
-                    <div className="newIcon">
-                      <Icon icon="new" className="colorPrimary Font20" />
-                    </div>
+      <Modal
+        open
+        className="mingoCreationDialog"
+        closeIcon={<Icon icon="close" className="Font24 textSecondary" />}
+        width={640}
+        styles={VIEW_MODAL_STYLES}
+        title={
+          showPlugins ? (
+            <Wrap>
+              <Flex align="center" gap={8}>
+                <Button
+                  className="pluginBack"
+                  type="text"
+                  aria-label={_l('返回')}
+                  icon={<Icon icon="backspace" className="Font20" />}
+                  onClick={this.backToViewTypes}
+                />
+                <span>{_l('插件扩展视图')}</span>
+              </Flex>
+            </Wrap>
+          ) : (
+            _l('新建视图')
+          )
+        }
+        footer={null}
+        mask={{ closable: !recommending }}
+        keyboard={!recommending}
+        onCancel={() => !recommending && onClose()}
+      >
+        <Wrap $plugins={showPlugins}>
+          {showPlugins ? (
+            <Flex vertical gap={16} style={{ flex: 1, minHeight: 0 }}>
+              <Segmented
+                block
+                className="pluginSourceTabs"
+                styles={PLUGIN_SEGMENTED_STYLES}
+                value={pluginSource}
+                options={[
+                  { label: _l('组织发布的'), value: 'company' },
+                  { label: _l('我开发的'), value: 'my' },
+                ]}
+                onChange={this.handlePluginSourceChange}
+              />
+              <Flex vertical className="pluginList">
+                {loading ? (
+                  <LoadDiv />
+                ) : loadFailed ? (
+                  <Button onClick={this.getCustomList}>{_l('重新加载')}</Button>
+                ) : (
+                  this.renderPluginGroup(pluginSource === 'my' ? myPlugins : orgPlugins, pluginSource === 'my')
+                )}
+              </Flex>
+              {hasPluginAuth && (
+                <Flex className="pluginListActions" gap={32}>
+                  <Button type="text" icon={<Icon icon="plus" />} onClick={this.createPlugin}>
+                    {_l('开发视图插件')}
+                  </Button>
+                  {!isSandboxEnvironment() && (
+                    <Button
+                      type="text"
+                      icon={<Icon icon="launch" />}
+                      iconPlacement="end"
+                      onClick={() => window.open(pathCompletion('/plugin'))}
+                    >
+                      {_l('管理插件')}
+                    </Button>
                   )}
+                </Flex>
+              )}
+            </Flex>
+          ) : (
+            <Flex vertical>
+              <CreationInput
+                inline
+                appId={appId}
+                projectId={projectId}
+                worksheetId={worksheetId}
+                worksheetName={worksheetName}
+                objectType="view"
+                constraints={{ supportedViewTypes: viewTypes.map(item => item.id) }}
+                onSent={onAiSent}
+                onBusyChange={this.handleRecommendBusyChange}
+              />
+              <Flex vertical gap={16} style={{ paddingBlockStart: 32 }}>
+                <span className="viewTypesTitle">{_l('选择视图类型')}</span>
+                <Flex wrap gap="13px 12px">
+                  {viewTypes.map(({ id, icon, text, color }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="viewTypeButton"
+                      aria-label={text}
+                      disabled={recommending}
+                      onClick={() => onClick({ id })}
+                    >
+                      <Icon icon={icon} style={{ color }} />
+                      <span>{text}</span>
+                    </button>
+                  ))}
+                </Flex>
+              </Flex>
+              {canAddCustomView && !md.global.SysSettings.hidePlugin && (
+                <div className="pluginViewEntry">
+                  <Button
+                    type="text"
+                    icon={<Icon icon="extension" className="Font16" />}
+                    disabled={recommending}
+                    onClick={this.getCustomList}
+                  >
+                    {_l('插件扩展视图')}
+                  </Button>
                 </div>
-              </Popover>
-            ),
+              )}
+            </Flex>
           )}
-        </div>
-        {canAddCustomView && !md.global.SysSettings.hidePlugin && (
-          <div className="customView flex flexColumn">
-            <div className="">
-              <span className="viewName Font15 Bold">{_l('插件视图')}</span>
-            </div>
-            {loading ? (
-              <LoadDiv className="mTop80" />
-            ) : [...orgPlugins, ...myPlugins].length > 0 ? (
-              <React.Fragment>
-                <div className="flex pRight24 listCon">
-                  <div className="">
-                    {orgPlugins.length > 0 && (
-                      <React.Fragment>
-                        <div
-                          className="textTertiary mTop16 Bold Hand groupTitle"
-                          onClick={() => this.onClickGroup('company')}
-                        >
-                          <Icon
-                            icon={retract.includes('company') ? 'arrow-right-tip' : 'arrow-down'}
-                            className="Font13 mRight8"
-                          />
-                          {_l('组织发布的')}
-                        </div>
-                        {!retract.includes('company') && (
-                          <div className="flexRow con customListCon mTop8">{this.renderCon(orgPlugins)}</div>
-                        )}
-                      </React.Fragment>
-                    )}
-                    {myPlugins.length > 0 && (
-                      <React.Fragment>
-                        <div
-                          className="textTertiary mTop24 Bold Hand groupTitle"
-                          onClick={() => this.onClickGroup('my')}
-                        >
-                          <Icon
-                            icon={retract.includes('my') ? 'arrow-right-tip' : 'arrow-down'}
-                            className="Font13 mRight8"
-                          />
-                          {_l('我开发的')}
-                        </div>
-                        {!retract.includes('my') && (
-                          <div className="flexRow con customListCon mTop8">{this.renderCon(myPlugins, true)}</div>
-                        )}
-                      </React.Fragment>
-                    )}
-                  </div>
-                </div>
-                {hasPluginAuth && (
-                  <div className="mTop24">
-                    <span
-                      className="addCustomView Hand"
-                      onClick={() =>
-                        onClick({
-                          id: 'customize',
-                          name: _l('自定义视图'),
-                          pluginName: _l('自定义视图'),
-                          pluginSource: 0,
-                          pluginIcon: 'sys_12_4_puzzle',
-                          pluginIconColor: 'var(--color-cyan-dark)',
-                          isNew: true,
-                        })
-                      }
-                    >
-                      <Icon icon={'plus'} />
-                      <span className="viewName mLeft6">{_l('开发视图插件')}</span>
-                    </span>
-                    <span
-                      className="mLeft40 Hand addCustomView"
-                      onClick={() => {
-                        window.open(pathCompletion('/plugin'));
-                      }}
-                    >
-                      <span className="viewName">{_l('管理插件')}</span>
-                      <Icon icon={'launch'} className="mLeft6 Hand toCustomLib Font14" />
-                    </span>
-                  </div>
-                )}
-              </React.Fragment>
-            ) : (
-              <div className="emptyCon">
-                <div className="imgCon mTop24">
-                  <img src={bg} />
-                </div>
-                <div className="TxtCenter mTop32">
-                  <span className="Font16 Bold">{_l('自定义视图')}</span>
-                  <span className="Beta mLeft8 Bold">Beta</span>
-                </div>
-                <div className="mTop16 minBold Font14 TxtCenter">{_l('通过插件开发，定制自己的视图')}</div>
-
-                {hasPluginAuth && (
-                  <div className="flexRow alignItemsCenter">
-                    <span
-                      className="addCustomView Hand"
-                      onClick={() =>
-                        onClick(
-                          {
-                            id: 'customize',
-                            name: _l('自定义视图'),
-                            pluginName: _l('自定义视图'),
-                            pluginSource: 0,
-                            pluginIcon: 'sys_12_4_puzzle',
-                            pluginIconColor: 'var(--color-cyan-dark)',
-                            isNew: true,
-                          },
-                          true,
-                        )
-                      }
-                    >
-                      <Icon icon={'plus'} className="Font16" />
-                      <span className="viewName mLeft8 Bold">{_l('开发视图插件')}</span>
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </Wrap>
+        </Wrap>
+      </Modal>
     );
   }
 }

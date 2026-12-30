@@ -5,19 +5,22 @@ import { bool, func, oneOf, string } from 'prop-types';
 import { Icon, MdLink, SvgIcon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
-import { dialogSelectIcon } from 'ming-ui/functions';
-import CopyApp from 'src/pages/AppHomepage/components/CopyApp';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import CopyApp, { useCopyAppFailure } from 'src/pages/AppHomepage/components/CopyApp';
 import LineClampTextBox from 'src/pages/AppHomepage/components/LineClampTextBox';
 import VerifyDel from 'src/pages/AppHomepage/components/VerifyDel';
 import { getAppIconColors } from 'src/utils/domain/app/color';
 import { compareProps } from 'src/utils/domain/app/model';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { canEditApp, canEditData } from 'src/utils/domain/permission/app';
-import { getAppNavigateUrl, transferExternalLinkUrl } from 'src/utils/services/appCenter';
+import { getAppNavigateUrl, openComputePage, transferExternalLinkUrl } from 'src/utils/services/appCenter';
 import { addBehaviorLog } from 'src/utils/services/project';
 import AppOperator from './AppOperator';
 import AppStatusComp from './AppStatus';
 
 const LoadableExternalLinkDialog = lazy(() => import('./ExternalLinkDialog'));
+const LoadableComputeAppDialog = lazy(() => import('./ComputeAppDialog'));
 const LoadableManageUserDialog = lazy(() => import('src/pages/Role/AppRoleCon/ManageUserDialog.jsx'));
 
 let MyAppItem = class MyAppItem extends Component {
@@ -33,6 +36,7 @@ let MyAppItem = class MyAppItem extends Component {
     handleApp: func,
     permissionType: oneOf([0, 1, 2, 10, 50, 100, 200, 300]),
     isMarked: bool,
+    createType: oneOf([0, 1, 2]),
     newAppItemId: string,
     clearNewAppItemId: func,
   };
@@ -49,6 +53,7 @@ let MyAppItem = class MyAppItem extends Component {
     delAppConfirmVisible: false,
     copyAppVisible: false,
     externalLinkVisible: false,
+    computeAppVisible: false,
     showRoleDialog: false,
     selectIconLeft: false,
   };
@@ -68,11 +73,14 @@ let MyAppItem = class MyAppItem extends Component {
         'icon',
         'groupIds',
         'urlTemplate',
+        'externalLinkId',
         'pcDisplay',
         'webMobileDisplay',
         'appDisplay',
         'isNew',
         'appLang',
+        'createType',
+        'myPermissions',
       ]) ||
       compareProps(nextState, this.state) ||
       id === this.props.newAppItemId ||
@@ -135,7 +143,7 @@ let MyAppItem = class MyAppItem extends Component {
 
     switch (type) {
       case 'edit':
-        dialogSelectIcon({
+        this.props.openDialogSelectIcon({
           projectId,
           ..._.pick(this.props, ['icon', 'name', 'iconColor', 'navColor', 'lightColor']),
           onModify: this.handleModify,
@@ -167,6 +175,10 @@ let MyAppItem = class MyAppItem extends Component {
         });
         break;
 
+      case 'editCompute':
+        this.switchVisible({ computeAppVisible: true });
+        break;
+
       default:
         break;
     }
@@ -181,7 +193,14 @@ let MyAppItem = class MyAppItem extends Component {
   };
 
   render() {
-    const { editAppVisible, delAppConfirmVisible, copyAppVisible, externalLinkVisible, showRoleDialog } = this.state;
+    const {
+      editAppVisible,
+      delAppConfirmVisible,
+      copyAppVisible,
+      externalLinkVisible,
+      computeAppVisible,
+      showRoleDialog,
+    } = this.state;
     const {
       groupId,
       groupType,
@@ -204,6 +223,7 @@ let MyAppItem = class MyAppItem extends Component {
       selectAppItmeType,
       createType,
       urlTemplate,
+      externalLinkId,
       pcDisplay,
       webMobileDisplay,
       appDisplay,
@@ -215,6 +235,7 @@ let MyAppItem = class MyAppItem extends Component {
       isGoodsStatus,
       exported,
     } = this.props;
+    const isComputeApp = createType === 2;
     const { backgroundColor, iconColor } = getAppIconColors(this.props);
     const appName =
       _.get(
@@ -223,7 +244,7 @@ let MyAppItem = class MyAppItem extends Component {
         }),
         'value',
       ) || name;
-    const hideTrigger = sourceType === 60 && !isGoodsStatus && isDashboard;
+    const hideTrigger = !isComputeApp && sourceType === 60 && !isGoodsStatus && isDashboard;
     return (
       <div
         ref={this.$myAppItem}
@@ -238,14 +259,17 @@ let MyAppItem = class MyAppItem extends Component {
             onClick={e => {
               addBehaviorLog('app', id); // 浏览应用埋点
 
-              if (createType === 1) {
-                //是外部链接应用
+              if (createType === 1 || isComputeApp) {
                 e.stopPropagation();
                 e.preventDefault();
                 this.props.isNew &&
                   this.handleModify({
                     isNew: false,
                   });
+                if (isComputeApp) {
+                  return openComputePage({ urlTemplate });
+                }
+
                 window.open(transferExternalLinkUrl(urlTemplate, projectId, id));
               }
             }}
@@ -274,23 +298,26 @@ let MyAppItem = class MyAppItem extends Component {
               <LineClampTextBox className="appExplain" text={appName} title={appName} />
             )}
           </MdLink>
-          <Tooltip title={isMarked ? _l('取消收藏') : _l('收藏')}>
-            <div
-              className="star appItemIcon"
-              onClick={() =>
-                handleApp({
-                  mode: 'mark',
-                  appId: id,
-                  projectId,
-                  isMark: !isMarked,
-                  groupType: type,
-                })
-              }
-            >
-              <Icon className="Font16" icon={isMarked ? 'task-star' : 'star-hollow'} />
-            </div>
-          </Tooltip>
-          {(canEditApp(permissionType, isLock) ||
+          {!isSandboxEnvironment() && (
+            <Tooltip title={isMarked ? _l('取消收藏') : _l('收藏')}>
+              <div
+                className="star appItemIcon"
+                onClick={() =>
+                  handleApp({
+                    mode: 'mark',
+                    appId: id,
+                    projectId,
+                    isMark: !isMarked,
+                    groupType: type,
+                  })
+                }
+              >
+                <Icon className="Font16" icon={isMarked ? 'task-star' : 'star-hollow'} />
+              </div>
+            </Tooltip>
+          )}
+          {(isComputeApp ||
+            canEditApp(permissionType, isLock) ||
             canEditData(permissionType) ||
             (!_.includes(['external', 'star', 'personal'], type) && !isDashboard)) &&
             !hideTrigger && (
@@ -362,6 +389,7 @@ let MyAppItem = class MyAppItem extends Component {
           )}
           {copyAppVisible && (
             <CopyApp
+              openCopyFailure={this.props.openCopyFailure}
               title={name}
               projectId={projectId}
               para={{
@@ -407,6 +435,17 @@ let MyAppItem = class MyAppItem extends Component {
               />
             </Suspense>
           )}
+          {computeAppVisible && (
+            <Suspense fallback={null}>
+              <LoadableComputeAppDialog
+                projectId={projectId}
+                isEdit
+                record={{ id, name, externalLinkId, pcDisplay, webMobileDisplay, appDisplay }}
+                onAppChange={this.props.onAppChange}
+                onCancel={() => this.switchVisible({ computeAppVisible: false })}
+              />
+            </Suspense>
+          )}
           {showRoleDialog && (
             <Suspense fallback={null}>
               <LoadableManageUserDialog
@@ -426,4 +465,7 @@ let MyAppItem = class MyAppItem extends Component {
   }
 };
 MyAppItem = ClickAway.wrap(MyAppItem);
-export default MyAppItem;
+export default withOpeners(MyAppItem, {
+  openDialogSelectIcon: useDialogSelectIcon,
+  openCopyFailure: useCopyAppFailure,
+});

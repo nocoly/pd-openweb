@@ -7,8 +7,9 @@ import qs from 'query-string';
 import { Button } from 'ming-ui/antd-components';
 import Icon from 'ming-ui/components/Icon';
 import { mdNotification } from 'ming-ui/functions';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import service from '../../api/service';
-import folderDg from 'src/components/kc/folderSelectDialog/folderSelectDialog';
+import { useFolderSelectDialog } from 'src/components/kc/folderSelectDialog/folderSelectDialog';
 import createUploader from 'src/library/plupload/createUploader';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import { MAX_FILE_COUNT, PICK_TYPE, UPLOAD_ERROR, UPLOAD_STATUS } from '../../constant/enum';
@@ -106,6 +107,10 @@ class UploadAction extends React.Component {
 }
 
 class UploadAssistant extends React.Component {
+  static propTypes = {
+    openFolderSelectDialog: PropTypes.func,
+  };
+
   state = {
     uploadPath: _l('我的文件'),
     parentId: '',
@@ -283,18 +288,7 @@ class UploadAssistant extends React.Component {
               });
               comp._isMounted && comp.setState({ fileList });
 
-              if (
-                location.search &&
-                qs.parse(location.search.slice(1)).isMDClient &&
-                typeof window.require !== 'undefined'
-              ) {
-                var ipcRenderer = window.require('electron').ipcRenderer;
-                ipcRenderer.send('kc', {
-                  rootId: item.rootId,
-                  parentId: item.parentId,
-                  fsize: parseInt(fsize, 10),
-                });
-              } else if (window.opener && window.opener.reloadNodeList) {
+              if (window.opener && window.opener.reloadNodeList) {
                 window.opener.reloadNodeList(item.rootId, item.parentId, parseInt(fsize, 10));
               }
             })
@@ -398,33 +392,35 @@ class UploadAssistant extends React.Component {
     // if(document.body.clientWidth < 620 || document.body.clientHeight < 620) {
     //   window.resizeTo(620, 700);
     // }
-    folderDg({
-      dialogTitle: _l('上传到'),
-      isFolderNode: 1,
-    }).then(result => {
-      let uploadPathPromise, rootId, parentId;
+    this.props
+      .openFolderSelectDialog({
+        dialogTitle: _l('上传到'),
+        isFolderNode: 1,
+      })
+      .then(result => {
+        let uploadPathPromise, rootId, parentId;
 
-      switch (result.type) {
-        case PICK_TYPE.NODE:
-          uploadPathPromise = service.getReadablePosition(result.node.position);
-          rootId = result.node.rootId;
-          parentId = result.node.id;
-          break;
-        case PICK_TYPE.ROOT:
-          uploadPathPromise = service.getReadablePosition('/' + result.node.id);
-          rootId = parentId = result.node.id;
-          break;
-        case PICK_TYPE.MY:
-        default:
-          uploadPathPromise = _l('我的文件');
-          rootId = parentId = '';
-          break;
-      }
+        switch (result.type) {
+          case PICK_TYPE.NODE:
+            uploadPathPromise = service.getReadablePosition(result.node.position);
+            rootId = result.node.rootId;
+            parentId = result.node.id;
+            break;
+          case PICK_TYPE.ROOT:
+            uploadPathPromise = service.getReadablePosition('/' + result.node.id);
+            rootId = parentId = result.node.id;
+            break;
+          case PICK_TYPE.MY:
+          default:
+            uploadPathPromise = _l('我的文件');
+            rootId = parentId = '';
+            break;
+        }
 
-      Promise.all([uploadPathPromise]).then(([uploadPath]) => {
-        this._isMounted && this.setState({ uploadPath, rootId, parentId });
+        Promise.all([uploadPathPromise]).then(([uploadPath]) => {
+          this._isMounted && this.setState({ uploadPath, rootId, parentId });
+        });
       });
-    });
   };
 
   isSupportDirectory = () => {
@@ -474,11 +470,9 @@ class UploadAssistant extends React.Component {
               {_l('选择文件')}
             </Button>
 
-            {!window.isMDClient && (
-              <Button type="primary" size="large" wide onClick={this.selectDirectory} className="mLeft20">
-                {_l('选择文件夹')}
-              </Button>
-            )}
+            <Button type="primary" size="large" wide onClick={this.selectDirectory} className="mLeft20">
+              {_l('选择文件夹')}
+            </Button>
             <div
               className="hide"
               dangerouslySetInnerHTML={{
@@ -563,4 +557,6 @@ class UploadAssistant extends React.Component {
   }
 }
 
-export default UploadAssistant;
+export default withOpeners(UploadAssistant, {
+  openFolderSelectDialog: useFolderSelectDialog,
+});

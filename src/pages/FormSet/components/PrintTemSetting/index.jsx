@@ -107,10 +107,10 @@ function PrintTemSetting(props) {
 
   const getExampleData = useCallback(() => {
     sheetAjax
-      .getFilterRows({
+      .chooseRelationRows({
         fastFilters: [],
         filterControls: [],
-        getType: 7,
+        getType: 5,
         isGetWorksheet: false,
         keyWords: '',
         pageIndex: 1,

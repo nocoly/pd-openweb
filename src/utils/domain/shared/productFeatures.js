@@ -59,6 +59,7 @@ export const VersionProductType = {
   cloudService: 57, // 云服务(统一云服务—AI 模型服务)
   printCountLimit: 58, // 打印次数限制
   appSandbox: 59, // 应用沙盒
+  compute: 60, // HAP Compute
 };
 
 /** 版本功能对应的帮助文档地址。 */

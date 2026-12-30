@@ -7,6 +7,7 @@ let cachePermission = {};
 
 export const FEATURE_PERMISSION = {
   CREATE_APP: 'cannotCreateApp',
+  CREATE_COMPUTE: 'allowCreateCompute',
   DELETE_APP: 'cannotDeleteApp',
   API_INTEGRATION: 'allowAPIIntegration',
   DATA_PIPELINE: 'allowDataPipeline',

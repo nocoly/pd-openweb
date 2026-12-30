@@ -1,6 +1,7 @@
 import React from 'react';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
+import { Modal } from 'ming-ui/antd-components';
 import LoadDiv from 'ming-ui/components/LoadDiv';
 import discussionAjax from 'src/api/discussion';
 import { FILTER_OPTIONS } from 'src/pages/worksheet/components/DiscussLogFile/config';
@@ -246,6 +247,7 @@ class CommentList extends React.Component {
             <CommentListItem
               key={item.discussionId}
               comment={item}
+              modal={this.props.modal}
               storageId={`${sourceId}-${item.discussionId}`}
               sourceType={sourceType}
               switchReplyComment={this.switchReplyComment}
@@ -271,4 +273,15 @@ class CommentList extends React.Component {
 
 CommentList.TYPES = SOURCE_TYPE;
 
-export default CommentList;
+const CommentListWithModal = React.forwardRef(function CommentListWithModal(props, ref) {
+  const [modal, contextHolder] = Modal.useModal();
+  return (
+    <>
+      {contextHolder}
+      <CommentList {...props} modal={modal} ref={ref} />
+    </>
+  );
+});
+CommentListWithModal.TYPES = SOURCE_TYPE;
+
+export default CommentListWithModal;

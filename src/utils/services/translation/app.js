@@ -4,9 +4,13 @@ import { getTranslateInfo } from 'src/utils/services/app';
 
 const replaceOptionControlTranslateInfo = (data, { translateInfo, optionTranslateInfo }) => {
   data.options = data.options.map(item => {
+    const translatedValue = item.value ? optionTranslateInfo[item.key] || item.value : '';
+
     return {
       ...item,
-      value: item.value ? optionTranslateInfo[item.key] || item.value : '',
+      value: translatedValue,
+      // 译文覆盖原文后，公式函数等按文案比较的场景无法还原原始选项名，这里保留原文供其读取
+      ...(translatedValue === item.value ? {} : { originalValue: item.value }),
     };
   });
   if (data.advancedSetting.otherhint) {
@@ -144,6 +148,9 @@ export const replaceRulesTranslateInfo = (appId, worksheetId, rules) => {
     return rule;
   });
 };
+
+export const getWorksheetButtonDisplayName = (appId, { btnId, name, translate_name }) =>
+  translate_name ?? (appId && btnId ? getTranslateInfo(appId, null, btnId).name : undefined) ?? name;
 
 /**
  * 用应用语言包替换自定义按钮的名称与描述。

@@ -2,7 +2,7 @@ import React from 'react';
 import { useSetState } from 'react-use';
 import styled from 'styled-components';
 import { Icon, Support } from 'ming-ui';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { BuriedUpgradeVersionContent } from 'src/components/upgradeVersion';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
 import CreateDialog from './components/CreateDialog.jsx';
@@ -73,9 +73,13 @@ export default function DataMirror(props) {
       {featureType === '2' ? (
         <React.Fragment>
           <div className="h100">
-            {buriedUpgradeVersionDialog(props.currentProjectId, VersionProductType.dataMirror, {
-              dialogType: 'content',
-            })}
+            <BuriedUpgradeVersionContent
+              projectId={props.currentProjectId}
+              featureId={VersionProductType.dataMirror}
+              {...{
+                dialogType: 'content',
+              }}
+            />
           </div>
         </React.Fragment>
       ) : (

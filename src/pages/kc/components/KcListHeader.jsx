@@ -5,11 +5,12 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Icon } from 'ming-ui';
 import { Button, Dropdown, Tooltip } from 'ming-ui/antd-components';
-import { expireDialogAsync } from 'src/components/upgradeVersion';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useExpireDialogAsync } from 'src/components/upgradeVersion';
 import { NODE_STATUS, PICK_TYPE } from '../constant/enum';
 import HoverState from '../decorators/withHoverState';
 
-export default class KcListHeader extends Component {
+class KcListHeader extends Component {
   static propTypes = {
     currentRoot: PropTypes.oneOfType([PropTypes.number, PropTypes.shape({})]),
     baseUrl: PropTypes.string,
@@ -44,6 +45,8 @@ export default class KcListHeader extends Component {
   }
 
   handleAddNodeBtn = () => {
+    const { openExpireDialogAsync: expireDialogAsync } = this.props;
+
     const { currentRoot } = this.props;
 
     if (typeof currentRoot === 'object' && currentRoot.project) {
@@ -133,7 +136,11 @@ export default class KcListHeader extends Component {
                     </span>
                   );
                 } else if (i === 2) {
-                  return <span className="positionSpan">&nbsp;> ...</span>;
+                  return (
+                    <span key="collapsed-path" className="positionSpan">
+                      &nbsp;> ...
+                    </span>
+                  );
                 }
 
                 return '';
@@ -249,3 +256,4 @@ export default class KcListHeader extends Component {
     );
   }
 }
+export default withOpeners(KcListHeader, { openExpireDialogAsync: useExpireDialogAsync });

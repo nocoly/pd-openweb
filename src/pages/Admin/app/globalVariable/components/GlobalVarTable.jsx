@@ -3,9 +3,9 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
-import { Tooltip } from 'ming-ui/antd-components';
+import { Modal, Tooltip } from 'ming-ui/antd-components';
 import variableApi from 'src/api/variable';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getIconByType } from 'src/utils/domain/control/metadata';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -141,6 +141,9 @@ const NoDataWrapper = styled.div`
 `;
 
 export default function GlobalVarTable(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
+  const [modal, contextHolder] = Modal.useModal();
   const {
     data,
     loading,
@@ -263,6 +266,7 @@ export default function GlobalVarTable(props) {
       render: item => {
         return !readOnly ? (
           <OptionColumn
+            openConfirm={modal.confirm}
             isDirOption={item.hasChild}
             hideDelete={hideDelete}
             onAdd={() => {
@@ -299,7 +303,7 @@ export default function GlobalVarTable(props) {
       const children = varTreeList.filter(item => item.pid === varItem.key) || [];
 
       return (
-        <React.Fragment>
+        <React.Fragment key={varItem.hasChild ? varItem.key : varItem.id}>
           <div
             key={varItem.hasChild ? varItem.key : varItem.id}
             className={cx('dataItem', {
@@ -339,6 +343,8 @@ export default function GlobalVarTable(props) {
 
   return (
     <Wrapper>
+      {buriedUpgradeVersionHolder}
+      {contextHolder}
       <div className={cx('headTr', { emptyNoBorder: emptyNoBorder && !varTreeList.length })}>
         {columns.map((item, index) => {
           return (

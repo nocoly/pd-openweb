@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSetState } from 'react-use';
 import cx from 'classnames';
 import { Icon, UserHead } from 'ming-ui';
-import { Dropdown, Modal, Switch, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Dropdown, Flex, Modal, Switch, Tooltip } from 'ming-ui/antd-components';
 import AggTableAjax from 'src/pages/integration/api/aggTable.js';
 import SyncTask from 'src/pages/integration/api/syncTask.js';
 import workflowAjax from 'src/pages/workflow/api/worksheetReference';
@@ -11,6 +11,7 @@ import ChangeName from 'src/pages/integration/components/ChangeName.jsx';
 import { TASK_STATUS_TYPE } from 'src/pages/integration/dataIntegration/constant.js';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { getTranslateInfo } from 'src/utils/services/app';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import MoveDialog from '../MoveDialog';
 import { Wrap, WrapDialog } from './style';
 
@@ -115,7 +116,23 @@ const getFullName = o => {
 };
 
 export default function ItemCard(props) {
-  const { item, items, onEdit, onChange, projectId, displayType, appId, onRefresh, canEdit, canView } = props;
+  const [confirmModal, modalContextHolder] = Modal.useModal();
+  const {
+    item,
+    items,
+    onEdit,
+    onChange,
+    projectId,
+    displayType,
+    appId,
+    onRefresh,
+    canEdit,
+    canView,
+    batchSelected,
+    batchSelectable,
+    batchPublishing,
+    onBatchSelect,
+  } = props;
   const [{ showChangeName, showMoreOption, updating, showMoveDialog, showReSync }, setState] = useSetState({
     showChangeName: false,
     showMoreOption: false,
@@ -205,7 +222,7 @@ export default function ItemCard(props) {
 
   const checkItem = () => {
     const deleteDia = () => {
-      Modal.confirm({
+      confirmModal.confirm({
         title: (
           <span
             style={{
@@ -243,7 +260,7 @@ export default function ItemCard(props) {
         const hasGet = reportsRes.length > 0 || referencesRes?.data?.length > 0;
 
         if (hasGet) {
-          Modal.confirm({
+          confirmModal.confirm({
             title: (
               <span
                 style={{
@@ -323,9 +340,18 @@ export default function ItemCard(props) {
   };
 
   return (
-    <Wrap className="flexRow alignItemsCenter">
+    <Wrap className="flexRow alignItemsCenter pTop12 pBottom12 mLeft40 mRight40">
+      {modalContextHolder}
+      <Flex
+        className="batchCheckboxColumn flex-shrink-0"
+        align="center"
+        justify="center"
+        onClick={event => event.stopPropagation()}
+      >
+        <Checkbox checked={batchSelected} disabled={!batchSelectable || batchPublishing} onChange={onBatchSelect} />
+      </Flex>
       <div
-        className="flex mLeft10 mRight20 flexRow alignItemsCenter Hand"
+        className="flex mRight20 flexRow alignItemsCenter Hand"
         style={{ minWidth: 120 }}
         onClick={e => {
           if (!canEdit) return;
@@ -336,16 +362,16 @@ export default function ItemCard(props) {
       >
         <div
           className={cx(
-            'iconCon flexRow alignItemsCenter justifyContentCenter flexShrink0',
+            'iconCon flexRow alignItemsCenter justifyContentCenter flex-shrink-0 minWidth0 boderRadAll_5',
             item.taskStatus !== TASK_STATUS_TYPE.RUNNING ? '' : 'isRun',
           )}
         >
-          <Icon icon={'aggregate_table'} className={cx('iconTitle Font24')} />
+          <Icon icon="aggregate_table" className="textWhite Font24" />
         </div>
         <Tooltip placement="topLeft" title={<span className="InlineBlock WordBreak">{item.name}</span>}>
           <span
             className={cx(
-              'mLeft12 flex WordBreak overflow_ellipsis flexShrink0 hoverColorPrimary Hand Font14',
+              'mLeft12 flex WordBreak overflow_ellipsis flex-shrink-0 minWidth0 hoverColorPrimary Hand Font14',
               item.taskStatus !== TASK_STATUS_TYPE.RUNNING ? 'textSecondary' : 'textPrimary',
             )}
           >
@@ -370,7 +396,7 @@ export default function ItemCard(props) {
         >
           <span
             className={cx(
-              'flex WordBreak flexShrink0 Hand Font14',
+              'flex WordBreak flex-shrink-0 minWidth0 Hand Font14',
               item.taskStatus !== TASK_STATUS_TYPE.RUNNING ? 'textSecondary' : 'textPrimary',
             )}
           >
@@ -392,9 +418,9 @@ export default function ItemCard(props) {
             unCheckedChildren={_l('关闭%01019')}
             className="TxtMiddle tableSwitch mRight10"
             checked={item.taskStatus === TASK_STATUS_TYPE.RUNNING}
-            disabled={!canEdit}
+            disabled={!canEdit || batchPublishing}
             onChange={() => {
-              if (!canEdit) return;
+              if (!canEdit || batchPublishing) return;
               changeTask(item.taskStatus);
             }}
             loading={updating}
@@ -407,8 +433,8 @@ export default function ItemCard(props) {
           )}
         </div>
       </div>
-      <div className="w180px pRight20 mRight20 flexRow alignItemsCenter">
-        <span className="textTertiary">{`${createTimeSpan(item[displayType])}`}</span>
+      <div className="Width180 pRight20 mRight20 flexRow alignItemsCenter">
+        <span className="textTertiary">{`${formatProjectTimeSpan(item[displayType], projectId)}`}</span>
       </div>
       <div className="w100px minWidth100 mRight20 textSecondary flexRow alignItemsCenter">
         <UserHead
@@ -425,7 +451,7 @@ export default function ItemCard(props) {
       </div>
       <div
         className={cx(
-          'w50px mRight20 Bold ',
+          'w50px flex-shrink-0 mRight20 Bold ',
           item.aggTableTaskStatus !== 0 ? 'colorPrimary Hand hoverColorPrimary' : 'textTertiary',
         )}
         onClick={() => {

@@ -14,7 +14,7 @@ const Title = styled.span`
   max-width: 100%;
 `;
 
-const DataDBInstances = [{ label: _l('系统默认数据库'), value: '' }];
+const getDefaultDBInstances = () => [{ label: _l('系统默认数据库'), value: '' }];
 
 export default class CopyApp extends Component {
   static propTypes = {};
@@ -46,7 +46,7 @@ export default class CopyApp extends Component {
           alert(_l('复制成功'));
           onCopy && onCopy({ appId: result });
         } else {
-          Modal.confirm({
+          this.props.openCopyFailure({
             title: _l('复制失败'),
             cancelButtonProps: {
               style: {
@@ -92,7 +92,7 @@ export default class CopyApp extends Component {
 
         if (res && res.length) {
           this.setState({
-            dataDBInstances: DataDBInstances.concat(list),
+            dataDBInstances: getDefaultDBInstances().concat(list),
             DBInstancesDialog: true,
             visible: false,
           });
@@ -106,7 +106,8 @@ export default class CopyApp extends Component {
   };
 
   render() {
-    const { title, ...rest } = this.props;
+    const { title } = this.props;
+    const rest = _.omit(this.props, ['title', 'openCopyFailure']);
     const { pending, visible, DBInstancesDialog, dataDBInstances } = this.state;
     return (
       <Fragment>
@@ -137,4 +138,9 @@ export default class CopyApp extends Component {
       </Fragment>
     );
   }
+}
+
+export function useCopyAppFailure() {
+  const [modal, holder] = Modal.useModal();
+  return { open: modal.confirm, holder };
 }

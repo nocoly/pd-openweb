@@ -5,9 +5,10 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Dropdown } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import * as actions from 'src/pages/chat/redux/actions';
 import { createDiscussion } from 'src/pages/chat/utils/group';
-import createGroup from 'src/pages/Group/createGroup/load';
+import { useCreateGroup } from 'src/pages/Group/createGroup/load';
 
 const CreateWrap = styled.div`
   width: 48px;
@@ -27,30 +28,39 @@ const CreateWrap = styled.div`
 `;
 
 const CreateGroup = props => {
+  const { open: openCreateGroup, holder: createGroupHolder } = useCreateGroup();
+  const { open: openDialogSelectUser, holder: dialogSelectUserHolder } = useDialogSelectUser();
+
   const handleAddSession = () => {
-    createDiscussion(undefined, (result, isGroup) => {
-      if (isGroup) {
-        // const message = {
-        //   count: 0,
-        //   msg: {
-        //     con: `${_l('我')}：${_l('聊天创建成功')}`,
-        //   },
-        // };
-        // this.props.dispatch(actions.setCurrentSessionId(result.groupId, message));
-      } else {
-        const { accountId, avatar, fullname } = result[0];
-        const msg = {
-          logo: avatar,
-          uname: fullname,
-          sysType: 1,
-        };
-        props.addUserSession(accountId, msg);
-      }
-    });
+    createDiscussion(
+      undefined,
+      (result, isGroup) => {
+        if (isGroup) {
+          // const message = {
+          //   count: 0,
+          //   msg: {
+          //     con: `${_l('我')}：${_l('聊天创建成功')}`,
+          //   },
+          // };
+          // this.props.dispatch(actions.setCurrentSessionId(result.groupId, message));
+        } else {
+          const { accountId, avatar, fullname } = result[0];
+          const msg = {
+            logo: avatar,
+            uname: fullname,
+            sysType: 1,
+          };
+          props.addUserSession(accountId, msg);
+        }
+      },
+      openDialogSelectUser,
+    );
   };
 
   return (
     <Fragment>
+      {createGroupHolder}
+      {dialogSelectUserHolder}
       <Dropdown
         placement="topRight"
         menu={{
@@ -68,7 +78,7 @@ const CreateGroup = props => {
               style: { padding: '7px 12px' },
               icon: <Icon icon="group" className="textSecondary Font20" />,
               label: _l('创建群组'),
-              onClick: () => createGroup({}),
+              onClick: () => openCreateGroup({}),
             },
           ],
         }}
@@ -81,7 +91,9 @@ const CreateGroup = props => {
   );
 };
 
-export default connect(
+const ConnectedCreateGroup = connect(
   () => ({}),
   dispatch => bindActionCreators(_.pick(actions, ['addUserSession']), dispatch),
 )(CreateGroup);
+
+export default ConnectedCreateGroup;

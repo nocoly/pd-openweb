@@ -1,14 +1,21 @@
 import React, { cloneElement, Fragment, useCallback, useEffect, useState } from 'react';
+import { withRouter } from 'react-router-dom';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Drawer } from 'ming-ui/antd-components';
 import DragMask from 'worksheet/common/DragMask';
+import { getDrawerSessionScope } from 'src/components/Mingo/drawerSessionScope';
+import { canShowMingoPanel } from 'src/components/Mingo/permission';
+import BackendJobs from 'src/pages/chat/containers/BackendJobsDrawer';
 import Favorite from 'src/pages/chat/containers/FavoriteDrawer';
 import Mingo from 'src/pages/chat/containers/MingoDrawer';
+import ExecutionGlow from 'src/pages/chat/containers/MingoDrawer/ExecutionGlow';
+import MingoWindow from 'src/pages/chat/containers/MingoDrawer/MingoWindow';
 import SessionList from 'src/pages/chat/containers/SessionListDrawer';
 import * as actions from 'src/pages/chat/redux/actions';
+import { useWorkspaceEnv } from 'src/utils/platform/runtime/useWorkspaceEnv';
 
 const FixingWrap = styled.div`
   border-left: 2px solid var(--color-border-secondary);
@@ -37,7 +44,7 @@ const MIN_DRAWER_WIDTH = 250;
 const getBodyWidth = () => _.get(document.body, 'clientWidth', window.innerWidth || 0);
 
 const ToolbarDrawer = props => {
-  const { type, fixing, visible, width, onClose } = props;
+  const { type, fixing, visible, width, onClose, drawerSessionScope, destroyOnHidden = false } = props;
   const [dragMaskVisible, setDragMaskVisible] = useState(false);
   const bodyWidth = getBodyWidth();
   const maxDrawerWidth = MAX_DRAWER_WIDTH_BY_TYPE[type] || DEFAULT_MAX_DRAWER_WIDTH;
@@ -105,6 +112,13 @@ const ToolbarDrawer = props => {
 
   return (
     <Fragment>
+      {type === 'mingo' && visible && drawerSessionScope && (
+        <ExecutionGlow
+          key={drawerSessionScope}
+          drawerSessionScope={drawerSessionScope}
+          right={drawerWidht + rightToolbarWidth}
+        />
+      )}
       {fixing ? (
         visible && (
           <FixingWrap style={{ width: drawerWidht }}>
@@ -116,7 +130,7 @@ const ToolbarDrawer = props => {
         <Drawer
           placement="right"
           open={visible}
-          destroyOnHidden={false}
+          destroyOnHidden={destroyOnHidden}
           focusable={{ trap: false }}
           closable={false}
           onClose={() => {
@@ -150,24 +164,45 @@ const ToolbarDrawer = props => {
 };
 
 const DrawerWrap = props => {
+  // 面板独立于应用路由存活，需要订阅应用 / 组织环境变化重新校验。
+  const workspaceEnv = useWorkspaceEnv();
+  const mingoAllowed = canShowMingoPanel();
   const { toolbarConfig, setToolbarConfig } = props;
-  const { mingoVisible, mingoFixing, sessionListVisible, sessionListFixing, favoriteVisible, favoriteFixing } =
-    toolbarConfig;
+  const {
+    mingoVisible,
+    mingoFixing,
+    mingoWindowed,
+    sessionListVisible,
+    sessionListFixing,
+    favoriteVisible,
+    favoriteFixing,
+    backendJobsVisible,
+  } = toolbarConfig;
   const mingoDrawerWidth = Number(localStorage.getItem(`mingoDrawerWidth`) || defaultWidth);
   const sessionListDrawerWidth = Number(localStorage.getItem(`sessionListDrawerWidth`) || 250);
   const favoriteDrawerWidth = Number(localStorage.getItem(`favoriteDrawerWidth`) || defaultWidth);
+  const backendJobsDrawerWidth = Number(localStorage.getItem(`backendJobsDrawerWidth`) || 520);
 
   return (
     <Fragment>
-      <ToolbarDrawer
-        type="mingo"
-        width={mingoDrawerWidth}
-        fixing={mingoFixing}
-        visible={mingoVisible}
-        onClose={() => setToolbarConfig({ mingoVisible: false })}
-      >
-        <Mingo />
-      </ToolbarDrawer>
+      {/* 窗口模式：浮动窗口，可拖拽移动、调整大小；否则沿用侧边抽屉 / 固定 */}
+      {mingoAllowed &&
+        (mingoWindowed ? (
+          <MingoWindow visible={mingoVisible}>
+            <Mingo drawerVisible={mingoVisible} />
+          </MingoWindow>
+        ) : (
+          <ToolbarDrawer
+            type="mingo"
+            drawerSessionScope={getDrawerSessionScope(props.location, workspaceEnv)}
+            width={mingoDrawerWidth}
+            fixing={mingoFixing}
+            visible={mingoVisible}
+            onClose={() => setToolbarConfig({ mingoVisible: false })}
+          >
+            <Mingo />
+          </ToolbarDrawer>
+        ))}
       <ToolbarDrawer
         type="sessionList"
         width={sessionListDrawerWidth}
@@ -186,13 +221,25 @@ const DrawerWrap = props => {
       >
         <Favorite />
       </ToolbarDrawer>
+      <ToolbarDrawer
+        type="backendJobs"
+        width={backendJobsDrawerWidth}
+        fixing={false}
+        visible={backendJobsVisible}
+        destroyOnHidden
+        onClose={() => setToolbarConfig({ backendJobsVisible: false })}
+      >
+        <BackendJobs visible={backendJobsVisible} onClose={() => setToolbarConfig({ backendJobsVisible: false })} />
+      </ToolbarDrawer>
     </Fragment>
   );
 };
 
-export default connect(
-  state => ({
-    toolbarConfig: state.chat.toolbarConfig,
-  }),
-  dispatch => bindActionCreators(_.pick(actions, ['setToolbarConfig']), dispatch),
-)(DrawerWrap);
+export default withRouter(
+  connect(
+    state => ({
+      toolbarConfig: state.chat.toolbarConfig,
+    }),
+    dispatch => bindActionCreators(_.pick(actions, ['setToolbarConfig']), dispatch),
+  )(DrawerWrap),
+);

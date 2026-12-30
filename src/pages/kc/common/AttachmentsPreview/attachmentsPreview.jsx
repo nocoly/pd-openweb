@@ -182,6 +182,7 @@ class AttachmentsPreview extends React.Component {
     const { isShare, attachments, index, hideFunctions, extra, error, options = {}, previewService } = this.props;
     const currentAttachment = attachments[index];
     const { ext, name, previewAttachmentType } = currentAttachment;
+    const useDocumentWatermark = options.documentWatermark === true && (ext || '').toLowerCase() === 'pdf';
     let { previewType } = currentAttachment;
     let { viewUrl = '' } = currentAttachment;
     let { canDownload, showDownload } = previewUtil.getPermission(currentAttachment, { hideFunctions });
@@ -229,6 +230,7 @@ class AttachmentsPreview extends React.Component {
       <div
         className={cx('attachmentsPreview flexColumn', options.theme, { fullscreen: isFullScreen })}
         style={{ ...this.state.style, zIndex: this.props.zIndex }}
+        onClick={event => event.stopPropagation()}
         onWheel={this.onWheel}
       >
         {isShare && <DocumentTitle title={name + '.' + ext} />}
@@ -362,6 +364,7 @@ class AttachmentsPreview extends React.Component {
                   case PREVIEW_TYPE.IFRAME:
                     if (
                       (ext || '').toLocaleLowerCase() === 'pdf' &&
+                      !useDocumentWatermark &&
                       !window.isDingTalk &&
                       previewService !== 'wps' &&
                       !window.platformENV.isOverseas &&
@@ -398,7 +401,11 @@ class AttachmentsPreview extends React.Component {
                       viewUrl = addToken(viewUrl, false);
                     }
 
-                    const iframeMode = htmlPreviewUrl ? 'html' : previewService === 'wps' ? 'wps' : 'file';
+                    const iframeMode = htmlPreviewUrl
+                      ? 'html'
+                      : useDocumentWatermark || previewService === 'wps'
+                        ? 'wps'
+                        : 'file';
 
                     return (
                       <iframe

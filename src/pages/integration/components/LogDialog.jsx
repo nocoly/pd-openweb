@@ -10,6 +10,7 @@ import { Modal } from 'ming-ui/antd-components';
 import packageVersionAjax from 'src/pages/workflow/api/packageVersion';
 import { METHODS_TYPE } from 'src/pages/workflow/WorkflowSettings/enum.js';
 import { FLOW_STATUS } from 'src/pages/workflow/WorkflowSettings/History/config.js';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const TABLIST = [_l('请求参数'), _l('返回值')];
 
@@ -105,6 +106,7 @@ export default function LogDialog(props) {
           {TABLIST.map((o, i) => {
             return (
               <li
+                key={i}
                 className={cx('Hand Font15', { isCur: tab === i })}
                 onClick={() => {
                   setState({ tab: i });
@@ -118,6 +120,10 @@ export default function LogDialog(props) {
       </div>
     );
   };
+
+  const { createDate, completeDate } = props.info;
+  const requestTime = formatProjectDate(createDate, props.projectId, { timeFormat: 'HH:mm:ss' });
+  const duration = completeDate ? moment(completeDate).diff(moment(createDate), 'seconds') : '';
 
   return (
     <Modal
@@ -148,28 +154,9 @@ export default function LogDialog(props) {
                   </React.Fragment>
                 ) : (
                   <React.Fragment>
-                    {!_.get(data, 'json.code')
-                      ? _l(
-                          '请求时间 %0, 耗时 %1 秒',
-                          _.get(props, 'info.createDate'),
-                          !_.get(props, 'info.completeDate')
-                            ? ''
-                            : moment(_.get(props, 'info.completeDate')).diff(
-                                moment(_.get(props, 'info.createDate')),
-                                'seconds',
-                              ),
-                        )
-                      : _l(
-                          '请求时间 %0, 状态码 %1，耗时 %2 秒',
-                          _.get(props, 'info.createDate'),
-                          _.get(data, 'json.code'),
-                          !_.get(props, 'info.completeDate')
-                            ? ''
-                            : moment(_.get(props, 'info.completeDate')).diff(
-                                moment(_.get(props, 'info.createDate')),
-                                'seconds',
-                              ),
-                        )}
+                    {!data?.json?.code
+                      ? _l('请求时间 %0, 耗时 %1 秒', requestTime, duration)
+                      : _l('请求时间 %0, 状态码 %1，耗时 %2 秒', requestTime, data.json.code, duration)}
                     ，{_l('请求结果')}
                     <span className={cx('mLeft5', { Red: _.get(props, 'info.status') === 4 })}>
                       {FLOW_STATUS[_.get(props, 'info.status')].text}

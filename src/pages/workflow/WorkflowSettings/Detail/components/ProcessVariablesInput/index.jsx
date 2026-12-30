@@ -51,7 +51,7 @@ export default ({ companyId, processId, relationId, selectNodeId, data, selectPr
           <div
             className="pointer colorPrimary hoverColorPrimaryDark"
             onClick={() => {
-              setProcessVariables(data.subProcessVariables);
+              setProcessVariables(_.cloneDeep(data.subProcessVariables));
               setShowDialog(true);
             }}
           >
@@ -68,7 +68,7 @@ export default ({ companyId, processId, relationId, selectNodeId, data, selectPr
         processId={processId}
         relationId={relationId}
         selectNodeId={selectNodeId}
-        controls={data.subProcessVariables}
+        controls={data.subProcessVariables.filter(o => o.processVariableType === 0)}
         fields={data.fields}
         formulaMap={data.formulaMap}
         updateSource={updateSource}

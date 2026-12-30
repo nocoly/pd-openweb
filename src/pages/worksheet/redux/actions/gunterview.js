@@ -3,12 +3,15 @@ import moment from 'moment';
 import sheetAjax from 'src/api/worksheet';
 import { getDynamicValue } from 'src/components/Form/core/formUtils';
 import { PERIOD_TYPE } from 'src/pages/worksheet/views/GunterView/config';
+import { getRecordPlanTime } from 'src/pages/worksheet/views/GunterView/planTime';
+import { getTimeBlockConfig, getTimeBlockRow, isPlanMode } from 'src/pages/worksheet/views/GunterView/timeMode';
 import {
   changeViewConfig,
   fillRecordsTimeBlockColor,
   fillRecordTimeBlockColor,
   formatRecordTime,
   formatWeekDay,
+  getControlsForGunter,
   getDays,
   getMaxTime,
   getMonths,
@@ -21,9 +24,11 @@ import {
   groupingTimeBlock,
   sortGrouping,
 } from 'src/pages/worksheet/views/GunterView/util';
+import { GUNTER_ROW_HEIGHT } from 'src/pages/worksheet/views/GunterView/virtual';
 import { controlState } from 'src/utils/domain/control/state';
 import { isTimeStyle } from 'src/utils/domain/control/type';
 import { formatQuickFilter } from 'src/utils/domain/worksheet/filter';
+import { browserIsMobile } from 'src/utils/platform/browser/device';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
 import { dateConvertToServerZone, dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { handleRecordError } from 'src/utils/services/worksheet/record';
@@ -91,7 +96,7 @@ export const restoreGunterExportFilters = ({ filters, quickFilter }) => {
 export const fetchRows = callBackFun => {
   return (dispatch, getState) => {
     const { base, controls, views, filters, quickFilter = [] } = getState().sheet;
-    const { filterControls } = getState().mobile;
+    const { filterControls, base: mobileBase = {} } = getState().mobile;
     const requestViewId = base.viewId;
     const requestWorksheetId = base.worksheetId;
     const requestKey = `${requestWorksheetId}-${requestViewId}`;
@@ -117,6 +122,19 @@ export const fetchRows = callBackFun => {
 
     if (request && request.abort) {
       request.abort();
+    }
+
+    if (
+      browserIsMobile() &&
+      mobileBase.worksheetId === requestWorksheetId &&
+      mobileBase.viewId === requestViewId &&
+      _.get(view, 'advancedSetting.clicksearch') === '1' &&
+      _.isEmpty(quickFilter)
+    ) {
+      dispatch({ type: 'CHANGE_GUNTER_GROUPING', data: [] });
+      dispatch({ type: 'CHANGE_GUNTER_LOADINNG', data: false });
+      callBackFun && callBackFun([]);
+      return;
     }
 
     const isStaleRequest = () => {
@@ -196,7 +214,7 @@ export const fetchRows = callBackFun => {
                   groupId: item.key,
                 };
               });
-              const times = getRowsTime(rows);
+              const times = getRowsTime(rows, gunterView.viewConfig);
               const key = `gunter-sub-visible-${item.key}`;
               const name = _.get(selectControl, 'options.length')
                 ? _.get(_.find(selectControl.options, { key: item.key }), 'value') || item.name
@@ -226,7 +244,10 @@ export const fetchRows = callBackFun => {
             const exportViewConfig = changeViewConfig(type, gunterView.viewConfig);
             dispatch({ type: 'CHANGE_GUNTER_PERIOD_TYPE', data: type });
             dispatch({ type: 'CHANGE_GUNTER_VIEW_CONFIG', data: exportViewConfig });
-            const periodList = getExportPeriodList(type, getRowsTime(grouping), exportViewConfig);
+            const planTimes = grouping.flatMap(group =>
+              group.rows.map(row => getRecordPlanTime(row, exportViewConfig)).filter(Boolean),
+            );
+            const periodList = getExportPeriodList(type, getRowsTime([...grouping, ...planTimes]), exportViewConfig);
             dispatch(updatePeriodList(periodList));
             groupingWithTime = groupingTimeBlock(grouping, periodList.result, exportViewConfig);
           } else {
@@ -258,7 +279,9 @@ export const updateGroupingData = grouping => {
     const { viewControl } = viewConfig;
     let lastOpenCount = 0;
     const newGrouping = grouping.map(item => {
-      const rowLength = withoutArrangementVisible ? item.rows.length : item.rows.filter(item => item.diff > 0).length;
+      const rowLength = withoutArrangementVisible
+        ? item.rows.length
+        : item.rows.filter(item => (item.chartTime?.diff ?? item.diff) > 0).length;
       const count = 1 + (item.subVisible ? rowLength : 0);
       let openCount = lastOpenCount ? count + lastOpenCount : count;
       let subVisible = item.subVisible;
@@ -296,6 +319,20 @@ export const updateRecordTimeBlockColor = () => {
     const { colorId } = viewConfig;
     const colorControl = _.find(controls, { controlId: colorId });
     dispatch({ type: 'CHANGE_GUNTER_GROUPING', data: fillRecordsTimeBlockColor(grouping, colorControl) });
+  };
+};
+
+export const changeTimeMode = timeMode => {
+  return (dispatch, getState) => {
+    const { base, gunterView } = getState().sheet;
+    if (!['actualAndPlan', 'plan'].includes(timeMode) || (timeMode === 'plan' && !gunterView.viewConfig.enablePlanTime))
+      return;
+    safeLocalStorageSetItem(`gunterTimeMode-${base.viewId}`, timeMode);
+    const viewConfig = { ...gunterView.viewConfig, timeMode };
+    dispatch({ type: 'CHANGE_GUNTER_VIEW_CONFIG', data: viewConfig });
+    const grouping = groupingTimeBlock(gunterView.grouping, gunterView.periodList, viewConfig);
+    dispatch(updateGroupingData(grouping));
+    dispatch(updateEditIndex(null));
   };
 };
 
@@ -403,6 +440,10 @@ export const updateViewConfig = () => {
       unweekday,
       begindate,
       enddate,
+      enableplantime,
+      planbegindate,
+      planenddate,
+      hideplandiff,
       colorid,
       calendartype,
       milepost,
@@ -414,6 +455,9 @@ export const updateViewConfig = () => {
     const titleControlData = _.find(controls, { attribute: 1 }) || {};
     const startControlData = _.find(controls, { controlId: begindate }) || {};
     const endControlData = _.find(controls, { controlId: enddate }) || {};
+    const timeControls = getControlsForGunter(controls);
+    const planStartControl = _.find(timeControls, { controlId: planbegindate });
+    const planEndControl = _.find(timeControls, { controlId: planenddate });
     const isShareView = _.get(window, 'shareState.shareId');
     const titleControl = {
       ...titleControlData,
@@ -444,6 +488,29 @@ export const updateViewConfig = () => {
       dayOff: formatWeekDay(unweekday),
       startId: begindate,
       endId: enddate,
+      enablePlanTime: enableplantime === '1' && !!planStartControl && !!planEndControl,
+      timeMode:
+        enableplantime === '1' &&
+        planStartControl &&
+        planEndControl &&
+        localStorage.getItem(`gunterTimeMode-${base.viewId}`) === 'plan'
+          ? 'plan'
+          : 'actualAndPlan',
+      showPlanDiff: hideplandiff === '0',
+      planStartDisable:
+        !planStartControl ||
+        isShareView ||
+        [30, 38].includes(planStartControl.type) ||
+        planStartControl.disabled ||
+        !controlState(planStartControl, 3).editable,
+      planEndDisable:
+        !planEndControl ||
+        isShareView ||
+        [30, 38].includes(planEndControl.type) ||
+        planEndControl.disabled ||
+        !controlState(planEndControl, 3).editable,
+      planStartControl,
+      planEndControl,
       viewControl,
       displayControls: displayControls.map(c => _.find(controls, { controlId: c })).filter(_ => _),
       colorId: colorid,
@@ -471,8 +538,10 @@ export const createRecord = (id, isMilepost = false) => {
   return (dispatch, getState) => {
     const { controls, gunterView } = getState().sheet;
     const { grouping, viewConfig, periodList } = gunterView;
-    const { startId, endId, startType, endType, milepost } = viewConfig;
+    const { startId, endId, startType, endType, milepost, viewControl, colorId } = viewConfig;
     const titleControl = _.find(controls, { attribute: 1 }) || {};
+    const groupControl = _.find(controls, { controlId: viewControl });
+    const colorControl = _.find(controls, { controlId: colorId });
     let editIndex = null;
     let newGrouping = grouping.map(group => {
       if (group.key === id) {
@@ -493,13 +562,17 @@ export const createRecord = (id, isMilepost = false) => {
           isMilepost,
         };
 
+        if ([9, 11].includes(groupControl?.type) && id !== '-1') {
+          record[viewControl] = JSON.stringify([id]);
+        }
+
         if (isMilepost) {
           record[milepost] = '1';
         }
 
         return {
           ...group,
-          rows: group.rows.concat(record),
+          rows: group.rows.concat(fillRecordTimeBlockColor(record, colorControl)),
         };
       }
 
@@ -675,7 +748,7 @@ export const removeRecord = id => {
         if (data.isSuccess) {
           let newGrouping = gunterView.grouping.map(item => {
             const newRows = item.rows.filter(row => row.rowid !== id);
-            const times = getRowsTime(newRows);
+            const times = getRowsTime(newRows, gunterView.viewConfig);
             return {
               ...item,
               ...times,
@@ -694,7 +767,7 @@ export const hideRecord = id => {
     const { gunterView } = getState().sheet;
     let newGrouping = gunterView.grouping.map(item => {
       const newRows = item.rows.filter(row => row.rowid !== id);
-      const times = getRowsTime(newRows);
+      const times = getRowsTime(newRows, gunterView.viewConfig);
       return {
         ...item,
         ...times,
@@ -741,10 +814,20 @@ export const updateRecord = (row, updateControls, newItem) => {
   };
 };
 
-export const updateRecordTime = (row, start, end) => {
+export const updateRecordTime = (row, start, end, timeMode = 'actualAndPlan') => {
   return (dispatch, getState) => {
     const { base, gunterView, controls } = getState().sheet;
-    const { startId, endId } = gunterView.viewConfig;
+    const planMode = timeMode === 'plan';
+    const timeConfig = planMode ? getTimeBlockConfig({ ...gunterView.viewConfig, timeMode }) : gunterView.viewConfig;
+    if (
+      planMode &&
+      (!isPlanMode(timeConfig) ||
+        row.allowedit === false ||
+        (start !== null && timeConfig.startDisable) ||
+        (end !== null && timeConfig.endDisable))
+    )
+      return;
+    const { startId, endId } = timeConfig;
     const startControl = _.find(controls, { controlId: startId });
     const endControl = _.find(controls, { controlId: endId });
     const { allowweek: startAllowweek } = startControl.advancedSetting || {};
@@ -780,8 +863,8 @@ export const updateRecordTime = (row, start, end) => {
       });
       updatedRow = {
         ...updatedRow,
-        [startId]: start,
-        startTime: start,
+        [startId]: planMode ? dateConvertToServerZone(start) : start,
+        ...(!planMode ? { startTime: start, originalStartTime: dateConvertToServerZone(start) } : {}),
       };
     }
 
@@ -795,9 +878,30 @@ export const updateRecordTime = (row, start, end) => {
       });
       updatedRow = {
         ...updatedRow,
-        [endId]: end,
-        endTime: end,
+        [endId]: planMode ? dateConvertToServerZone(end) : end,
+        ...(!planMode ? { endTime: end, originalEndTime: dateConvertToServerZone(end) } : {}),
       };
+    }
+
+    if (planMode) {
+      // 计划和实际可以选择同一字段，原始值仍按服务端时区保存。
+      const actualConfig = gunterView.viewConfig;
+
+      for (const [id, value] of [
+        [startId, start],
+        [endId, end],
+      ]) {
+        if (value === null) continue;
+        if (id === actualConfig.startId) {
+          updatedRow[id] = value;
+          updatedRow.originalStartTime = dateConvertToServerZone(value);
+        }
+
+        if (id === actualConfig.endId) {
+          updatedRow[id] = value;
+          updatedRow.originalEndTime = dateConvertToServerZone(value);
+        }
+      }
     }
 
     updatedRow = {
@@ -899,7 +1003,7 @@ export const updateGroupingRow = (data, id) => {
 
         return row;
       });
-      const times = getRowsTime(newRows);
+      const times = getRowsTime(newRows, gunterView.viewConfig);
       return {
         ...item,
         ...times,
@@ -907,7 +1011,7 @@ export const updateGroupingRow = (data, id) => {
       };
     });
     newGrouping = groupingTimeBlock(newGrouping, periodList, viewConfig);
-    dispatch({ type: 'CHANGE_GUNTER_GROUPING', data: newGrouping });
+    dispatch(updateGroupingData(newGrouping));
   };
 };
 
@@ -929,7 +1033,7 @@ export const moveGroupingRow = (data, newKey, oldKey) => {
         });
       }
 
-      const times = getRowsTime(newRows);
+      const times = getRowsTime(newRows, gunterView.viewConfig);
       return {
         ...item,
         ...times,
@@ -1068,14 +1172,16 @@ export const updateGunterSearchRecord = record => {
 
       setTimeout(() => {
         const index = getRecordIndex(record.rowid, grouping, withoutArrangementVisible);
-        const top = index * 32;
+        const top = index * GUNTER_ROW_HEIGHT;
         const percentage = (top / chartScroll.scrollerHeight) * 100;
         const value = (percentage / 100) * Math.abs(chartScroll.maxScrollY);
         chartScroll.scrollTo(chartScroll.x, -value);
         groupingScroll && groupingScroll.scrollTo(groupingScroll.x, -value);
         chartScroll._execEvent('scroll');
         dispatch(updateEditIndex(index));
-        dispatch(refreshGunterView(record.startTime));
+        const currentRow = group.rows.find(row => row.rowid === record.rowid) || record;
+        const timeRow = getTimeBlockRow(currentRow);
+        dispatch(refreshGunterView(timeRow.startTime || timeRow.endTime));
         dispatch({ type: 'CHANGE_GUNTER_SEARCH_RECORD_ID', data: record.rowid });
       }, time);
     } else {
@@ -1122,6 +1228,7 @@ export const loadLeftPeriodList = () => {
     }
 
     dispatch(updatePeriodList(data));
+    return true;
   };
 };
 
@@ -1162,5 +1269,6 @@ export const loadRightPeriodList = () => {
     }
 
     dispatch(updatePeriodList(data));
+    return true;
   };
 };

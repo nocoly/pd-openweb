@@ -9,20 +9,8 @@ import { getIconByType } from 'src/utils/domain/control/metadata';
 import { SYS } from 'src/utils/domain/control/widget';
 
 const DropDownSetChoose = styled.div`
-  position: relative;
-  .Red {
-    position: absolute;
-    left: 10px;
-    top: 8px;
-  }
   .dropDropDownSet {
     width: 100%;
-    &.isDelete {
-      .hap-select-selection-item {
-        opacity: 0;
-        z-index: 1;
-      }
-    }
   }
   li {
     .itemText {
@@ -63,8 +51,8 @@ export default class DropDownSet extends React.Component {
     } = this.props;
     const { visible } = this.state;
     const setDataId = this.props.setDataId || _.get(view, ['advancedSetting', key]);
-    let controlData = controlList.find(it => it.controlId === setDataId);
-    let isDelete = setDataId && !controlData;
+    const controlData = controlList.find(it => it.controlId === setDataId);
+    const isDelete = setDataId && !controlData;
     return (
       <div className={className}>
         <div className="title Font13 bold">{title}</div>
@@ -72,8 +60,9 @@ export default class DropDownSet extends React.Component {
           <p className="mTop6 mBottom8 textSecondary viewSetText">{txt}</p>
           <DropDownSetChoose>
             <Select
-              className={cx('dropDropDownSet', { isDelete })}
+              className="dropDropDownSet"
               optionLabelProp="label"
+              labelRender={({ label }) => (isDelete ? <span className="Red">{invalidValueText}</span> : label)}
               placeholder={_l('请选择')}
               // 空值用 null 保持受控，避免“添加字段”操作被回显为选中项。
               value={setDataId || null}
@@ -122,7 +111,6 @@ export default class DropDownSet extends React.Component {
                 },
               ].filter(Boolean)}
             />
-            {isDelete && <span className="Red">{invalidValueText}</span>}
           </DropDownSetChoose>
         </div>
         {visible && (

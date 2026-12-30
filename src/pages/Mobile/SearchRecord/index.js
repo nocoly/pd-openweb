@@ -1,8 +1,9 @@
-﻿import React, { Component, Fragment } from 'react';
+import React, { Component, Fragment } from 'react';
 import { SpinLoading } from 'antd-mobile';
 import _ from 'lodash';
 import sheetApi from 'src/api/worksheet';
 import CustomRecordCard from 'mobile/RecordList/RecordCard';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import { formatValuesOfOriginConditions } from 'src/utils/domain/worksheet/filterValue';
 import { getRequest } from 'src/utils/platform/browser/device';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -214,4 +215,10 @@ class Search extends Component {
   }
 }
 
-export default Search;
+export default function SearchWithPreview(props) {
+  return (
+    <PreviewAttachmentsProvider>
+      <Search {...props} />
+    </PreviewAttachmentsProvider>
+  );
+}

@@ -67,7 +67,7 @@ export default class Quadrant extends Component {
     const { quadrant, onChangeQuadrant } = this.props;
     return (
       <Fragment>
-        <div className="flexRow valignWrapper mBottom12">
+        <div className="flexRow valignWrapper mTop12">
           <QuadrantName data={data} {...this.props} />
           <ColorPicker
             isPopupBody
@@ -150,8 +150,8 @@ export default class Quadrant extends Component {
             </div>
           </div>
         </div>
-        <div className="mBottom16">
-          <div className="mBottom12 textSecondary">{_l('象限名称和背景色')}</div>
+        <div>
+          <div className="textSecondary">{_l('象限名称和背景色')}</div>
           {this.renderQuadrantItem({
             textKey: 'topRightText',
             bgColorKey: 'topRightBgColor',

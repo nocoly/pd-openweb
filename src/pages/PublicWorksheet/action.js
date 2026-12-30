@@ -10,6 +10,7 @@ import worksheetAjax from 'src/api/worksheet';
 import preall from 'src/common/entries/preall';
 import { formatControlToServer } from 'src/components/Form/core/utils';
 import { themes } from 'src/pages/FormExtend/enum';
+import { getLinkParamControls } from 'src/pages/FormExtend/linkParams';
 import { getDisabledControls, overridePos } from 'src/pages/FormExtend/utils';
 import { formatAttachmentValue } from 'src/utils/domain/control/attachment';
 import { isSheetDisplay } from 'src/utils/domain/control/style';
@@ -25,8 +26,7 @@ import {
 } from 'src/utils/services/translation/app';
 import { WECHAT_FIELD_KEY } from '../FormExtend/enum';
 import { FILL_STATUS, SYSTEM_FIELD_IDS } from './enum';
-import { getInfo } from './utils';
-import { canSubmitByLimitFrequency } from './utils';
+import { canSubmitByLimitFrequency, getSource } from './utils';
 
 function getVisibleControls(data) {
   const disabledControlIds = getDisabledControls(
@@ -37,6 +37,7 @@ function getVisibleControls(data) {
       'deviceControlId',
       'systemControlId',
       'extendSourceId',
+      'extendDatas',
       'ipControlId',
       'weChatSetting',
     ]),
@@ -395,8 +396,20 @@ export async function getFormData(data, status) {
 
     if (cacheFormData.length) {
       let formData = controls.map(item => {
-        const cacheField = cacheFormData.filter(c => c.controlId === item.controlId)[0] || {};
-        return item.type !== 29 ? { ...item, value: cacheField.value } : item;
+        if (item.type === 29) return item;
+
+        const { value } = cacheFormData.filter(c => c.controlId === item.controlId)[0] || {};
+
+        // 标记已恢复草稿行的子表，避免初始化查询覆盖这些行。
+        if (item.type === 34 && typeof value === 'string') {
+          const rows = safeParse(value, 'array');
+
+          if (Array.isArray(rows) && rows.length) {
+            return { ...item, value, isRestoredFromPublicDraft: true };
+          }
+        }
+
+        return { ...item, value };
       });
 
       if (weChatSetting.isCollectWxInfo) {
@@ -579,27 +592,10 @@ export function getPublicWorksheet(params, cb = () => {}) {
     });
 }
 
-function getInfoControl(formData, publicWorksheetInfo) {
-  const info = getInfo();
-  const { originalControls } = publicWorksheetInfo;
-  const staticControlIds = [
-    publicWorksheetInfo.browserControlId,
-    publicWorksheetInfo.deviceControlId,
-    publicWorksheetInfo.systemControlId,
-    publicWorksheetInfo.extendSourceId,
-    publicWorksheetInfo.ipControlId,
-  ];
-
-  const staticControls = originalControls.filter(control =>
-    _.find(staticControlIds, scid => scid && scid === control.controlId),
-  );
-  return staticControls.map(item => {
-    const indexOfId = staticControlIds.indexOf(item.controlId);
-    return {
-      ..._.pick(item, ['controlId', 'controlName', 'type']),
-      value: info[['browser', 'device', 'system', 'source'][indexOfId]],
-    };
-  });
+// 来源渠道以当前链接为准，覆盖草稿中的旧值。
+function getInfoControl({ originalControls, extendSourceId }) {
+  const control = extendSourceId && originalControls.find(item => item.controlId === extendSourceId);
+  return control ? [{ ..._.pick(control, ['controlId', 'controlName', 'type']), value: getSource() }] : [];
 }
 
 // 举报表单 自动填充
@@ -667,7 +663,9 @@ export function addWorksheetRow(
   },
   cb = () => {},
 ) {
-  const infoControl = getInfoControl(formData, publicWorksheetInfo);
+  const infoControl = getInfoControl(publicWorksheetInfo).concat(
+    getLinkParamControls(publicWorksheetInfo, location.search),
+  );
   let receiveControls = formData
     .filter(c => !_.find(infoControl, ic => c.controlId === ic.controlId))
     .concat(infoControl)
@@ -678,7 +676,10 @@ export function addWorksheetRow(
     receiveControls = fillReportSource(receiveControls, publicWorksheetInfo);
   }
 
-  receiveControls = formatFileControls(receiveControls);
+  // 设备信息由服务端根据请求写入，排除隐藏字段的空值和草稿旧值。
+  const { ipControlId, browserControlId, deviceControlId, systemControlId } = publicWorksheetInfo;
+  const deviceControlIds = _.compact([ipControlId, browserControlId, deviceControlId, systemControlId]);
+  receiveControls = formatFileControls(receiveControls.filter(item => !deviceControlIds.includes(item.controlId)));
 
   publicWorksheetAjax
     .addRow({

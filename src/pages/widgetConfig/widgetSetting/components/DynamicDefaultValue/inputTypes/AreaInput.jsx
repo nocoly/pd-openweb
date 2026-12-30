@@ -82,6 +82,7 @@ export default function (props) {
             callback={handleChange}
           >
             <Input
+              className="CityPicker-input-placeholder-Gray3"
               placeholder={value}
               value={search}
               onChange={e => {

@@ -3,7 +3,8 @@ import copy from 'copy-to-clipboard';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView, UserBaseProfile } from 'ming-ui';
 import { Dropdown, Modal } from 'ming-ui/antd-components';
-import { addFriendConfirm as addFriendConfirmFun } from 'ming-ui/functions';
+import { useAddFriendConfirm } from 'ming-ui/functions/addFriendConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { checkCertification } from 'src/components/checkCertification';
 import UserMoreProfile from 'src/components/UserInfoComponents/UserMoreProfile.jsx';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
@@ -16,7 +17,7 @@ const defaultState = {
   isLoading: false,
 };
 
-export default class UserDetail extends React.Component {
+class UserDetail extends React.Component {
   constructor(props) {
     super(props);
 
@@ -77,14 +78,14 @@ export default class UserDetail extends React.Component {
 
   addFriendConfirm() {
     const { accountId } = this.props;
-    addFriendConfirmFun({
+    this.props.openAddFriendConfirm({
       accountId,
     });
   }
 
   deleteFriendConfirm() {
     const { accountId } = this.props;
-    Modal.confirm({
+    this.props.modal.confirm({
       title: <span className="textError">{_l('确认删除当前好友？')}</span>,
       content: _l('删除后您将不显示在对方的好友列表里'),
       onOk: () => {
@@ -261,3 +262,15 @@ export default class UserDetail extends React.Component {
     );
   }
 }
+
+const UserDetailWithOpeners = withOpeners(UserDetail, { openAddFriendConfirm: useAddFriendConfirm });
+
+export default React.forwardRef(function UserDetailWithModal(props, ref) {
+  const [modal, contextHolder] = Modal.useModal();
+  return (
+    <>
+      {contextHolder}
+      <UserDetailWithOpeners {...props} modal={modal} ref={ref} />
+    </>
+  );
+});

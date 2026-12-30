@@ -4,8 +4,11 @@ import _ from 'lodash';
 import moment from 'moment';
 import PropTypes from 'prop-types';
 import { ScrollView } from 'ming-ui';
-import { dialogSelectUser } from 'ming-ui/functions';
-import loadCreateTask from 'src/components/createTask/load';
+import { Modal } from 'ming-ui/antd-components';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useCreateShare } from 'src/components/createShare/createShare';
+import useCreateTask from 'src/components/createTask/useCreateTask';
 import { addToken } from 'src/utils/platform/browser/download';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import Comm from '../comm/comm';
@@ -20,6 +23,12 @@ import { default as postMessageDialog } from './lib/postMessage';
 import './style.less';
 
 const Config = Common.Config;
+
+function useCalendarConfirm() {
+  const [modal, holder] = Modal.useModal();
+
+  return { open: modal.confirm, holder };
+}
 
 const getStateIsRecurChange = (oldState, state) => {
   // 重复日程改变
@@ -75,7 +84,7 @@ const getStateIsShowUpdateBar = (oldState, state) => {
   return !_.isEqual(stateA, stateB);
 };
 
-export default class CalendarDetail extends Component {
+class CalendarDetail extends Component {
   static propTypes = {
     data: PropTypes.object,
   };
@@ -217,6 +226,7 @@ export default class CalendarDetail extends Component {
       this.setState({ isSaving: true });
 
       Common.editCalendar(_.omit(this.state, this.omitKeys), true, {
+        openConfirm: this.props.openConfirm,
         originStartTime: this.state.originStartTime,
         originEndTime: this.state.originEndTime,
       })
@@ -272,6 +282,7 @@ export default class CalendarDetail extends Component {
       const { id, recurTime } = this.state;
       this.setState({ isRefuseDialogOpen: true });
       Comm.inviteCalendar.refuse(id, recurTime, {
+        openConfirm: this.props.openConfirm,
         onSuccess: () => this.props.reFetchData(false),
         onClose: () => this.setState({ isRefuseDialogOpen: false }),
       });
@@ -342,7 +353,7 @@ export default class CalendarDetail extends Component {
       const { members } = this.state;
 
       if (members && members.length > 1) {
-        postMessageDialog(this.state);
+        postMessageDialog(this.state, this.props.openConfirm);
       } else {
         alert(_l('请先添加成员'), 3);
       }
@@ -369,17 +380,24 @@ export default class CalendarDetail extends Component {
             token: newToken,
           });
         },
+        this.props.openCreateShare,
       );
     };
 
     const exitCalendar = () => {
       const { id, recurTime, originRecur, isChildCalendar } = this.state;
-      Common.removeMember(md.global.Account.accountId, { id, recurTime, originRecur, isChildCalendar });
+      Common.removeMember(md.global.Account.accountId, {
+        id,
+        recurTime,
+        originRecur,
+        isChildCalendar,
+        openConfirm: this.props.openConfirm,
+      });
     };
 
     const deleteCalendar = () => {
       const { id, recurTime, originRecur, isChildCalendar } = this.state;
-      Common.deleteCalendar({ id, recurTime, originRecur, isChildCalendar });
+      Common.deleteCalendar({ id, recurTime, originRecur, isChildCalendar, openConfirm: this.props.openConfirm });
     };
 
     const createTask = () => {
@@ -395,7 +413,7 @@ export default class CalendarDetail extends Component {
         }
       });
 
-      loadCreateTask({
+      this.props.openCreateTask({
         CalenderID: id,
         recurTime,
         TaskName: title,
@@ -429,6 +447,8 @@ export default class CalendarDetail extends Component {
   }
 
   renderMain() {
+    const { openConfirm } = this.props;
+
     const addCalendarMember = () => {
       const { id, originRecur, isChildCalendar, recurTime, members } = this.state;
 
@@ -442,7 +462,7 @@ export default class CalendarDetail extends Component {
         });
       };
 
-      dialogSelectUser({
+      this.props.openDialogSelectUser({
         sourceId: originRecur && isChildCalendar ? id + '|' + recurTime : id,
         fromType: 5,
         SelectUserSettings: {
@@ -454,6 +474,7 @@ export default class CalendarDetail extends Component {
                 users,
               },
               {
+                openConfirm,
                 recurTime,
                 originRecur,
                 id,
@@ -467,7 +488,7 @@ export default class CalendarDetail extends Component {
 
     const removeMember = accountId => {
       const { members, id, recurTime, isChildCalendar, originRecur } = this.state;
-      const argsProps = { id, recurTime, isChildCalendar, originRecur };
+      const argsProps = { id, recurTime, isChildCalendar, originRecur, openConfirm: this.props.openConfirm };
       Common.removeMember(accountId, argsProps).then(({ isAllCalendar }) => {
         this.setState({
           members: members.filter(member => member.accountID !== accountId),
@@ -481,7 +502,7 @@ export default class CalendarDetail extends Component {
 
     const removeWxMember = thirdID => {
       const { thirdUser, id, recurTime, isChildCalendar, originRecur } = this.state;
-      const argsProps = { id, recurTime, isChildCalendar, originRecur };
+      const argsProps = { id, recurTime, isChildCalendar, originRecur, openConfirm: this.props.openConfirm };
       Common.removeWxMember(thirdID, argsProps).then(({ isAllCalendar }) => {
         this.setState({
           thirdUser: thirdUser.filter(member => member.thirdID !== thirdID),
@@ -495,7 +516,7 @@ export default class CalendarDetail extends Component {
 
     const reInvite = accountId => {
       const { members, id, recurTime, isChildCalendar, originRecur } = this.state;
-      const argsProps = { id, recurTime, isChildCalendar, originRecur };
+      const argsProps = { id, recurTime, isChildCalendar, originRecur, openConfirm: this.props.openConfirm };
       Common.reInvite(accountId, argsProps).then(({ isAllCalendar }) => {
         this.setState({
           members: members.map(member =>
@@ -605,3 +626,10 @@ export default class CalendarDetail extends Component {
     }
   }
 }
+
+export default withOpeners(CalendarDetail, {
+  openCreateTask: useCreateTask,
+  openConfirm: useCalendarConfirm,
+  openDialogSelectUser: useDialogSelectUser,
+  openCreateShare: useCreateShare,
+});

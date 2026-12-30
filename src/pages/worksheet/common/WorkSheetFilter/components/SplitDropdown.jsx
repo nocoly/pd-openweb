@@ -49,7 +49,7 @@ const SelectCon = styled.div`
   top: 0;
   background: var(--color-background-card);
   .splitRelationSelect {
-    width: 52px;
+    min-width: 52px;
   }
 `;
 

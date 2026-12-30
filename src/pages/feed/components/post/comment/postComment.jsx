@@ -3,7 +3,6 @@ import { connect } from 'react-redux';
 import cx from 'classnames';
 import PropTypes from 'prop-types';
 import { UserHead } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
 import UploadFiles from 'src/components/UploadFiles';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { checkPermission } from 'src/utils/services/security/permission';
@@ -72,7 +71,7 @@ class PostComment extends React.Component {
 
   handleRemoveComment = () => {
     const { commentItem, dispatch } = this.props;
-    Modal.confirm({
+    this.props.openConfirm({
       width: 420,
       title: _l('确认删除此条回复') + '?',
       okText: _l('确定'),

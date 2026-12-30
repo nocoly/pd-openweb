@@ -1,0 +1,103 @@
+.createCustomBtnConDraw {
+  .hap-drawer-mask {
+    background: rgba(0, 0, 0, 0.2);
+    position: fixed;
+  }
+}
+.createCustomBtnCon {
+  width: 640px;
+  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.3);
+  z-index: 12;
+  .LineHeight19 {
+    line-height: 19px;
+  }
+
+  .title {
+    height: 50px;
+    padding: 0 24px;
+    justify-content: start;
+    border-bottom: 1px solid var(--color-border-primary);
+
+    .closeIcon {
+      width: 20px;
+    }
+  }
+
+  .createBtnBox {
+    padding: 0 24px 32px;
+    .line {
+      border-top: 1px solid var(--color-border-secondary);
+      margin: 32px 0;
+    }
+
+    h5 {
+      margin: 0;
+      padding: 0;
+      // padding-top: 24px;
+      font-weight: 500;
+    }
+
+    .errorMessage {
+      padding: 0;
+      margin: 0;
+    }
+
+    label {
+      margin-top: 10px;
+      min-width: 28%;
+    }
+
+    .filterTextCon {
+      background: var(--color-background-secondary);
+      border: 1px solid var(--color-border-primary);
+      border-radius: 3px;
+      padding: 16px;
+      box-sizing: border-box;
+      color: var(--color-text-title);
+      margin-top: 12px;
+      &.createCon {
+        background: var(--color-background-primary);
+        display: block;
+      }
+
+      .txtFilter {
+        color: var(--color-text-title);
+        line-height: 24px;
+
+        p {
+          line-height: 22px;
+          padding: 0;
+          margin: 0;
+
+          .titleTxt {
+            width: 100px;
+          }
+
+          .txt {
+            font-weight: 500;
+          }
+        }
+      }
+
+      .editFilter {
+        width: 20px;
+      }
+    }
+  }
+
+  .conBox {
+    min-width: 140px;
+    border: 1px solid var(--color-border-primary);
+    opacity: 1;
+    border-radius: 3px;
+    padding: 4px;
+    .colorCon {
+      width: 102px;
+      height: 28px;
+      border: 1px solid var(--color-border-secondary);
+      opacity: 1;
+      border-radius: 3px;
+      color: var(--color-white);
+    }
+  }
+}

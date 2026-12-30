@@ -14,10 +14,21 @@ import { bgImages } from 'statistics/components/ChartStyle/components/BgPicker/s
 import { updatePageInfo } from 'src/pages/customPage/redux/action';
 import { replaceColor } from 'src/utils/domain/customPage/model';
 import { isLightThemeColor as isLightColor } from 'src/utils/domain/project/colors';
-import WidgetContent from '../components/WidgetContent';
+import WidgetContent, { LAYOUT_CONFIG } from '../components/WidgetContent';
+import useScrollToNewWidget from './useScrollToNewWidget';
 
 const EditWidget = lazy(() => import('../components/editWidget'));
 const WidgetList = lazy(() => import('../components/WidgetList'));
+
+const { cols, margin } = LAYOUT_CONFIG.web;
+const columnStep = `(100% - ${margin[0]}px) / ${cols}`;
+const dragLines = Array.from({ length: cols }, (_, index) => (
+  <div
+    key={index}
+    className="pageDragLine dragLine"
+    style={{ width: `calc(${columnStep} - ${margin[0]}px)`, left: `calc(${columnStep} * ${index} + ${margin[0]}px)` }}
+  />
+));
 
 const BgImageWrap = styled(ReactSVG)`
   > div,
@@ -89,15 +100,20 @@ const ContentWrap = styled.div`
     flex: 1;
     position: relative;
   }
+  &.adjustScreen > .componentsWrap {
+    height: 100%;
+    box-sizing: border-box;
+  }
   .react-grid-layout {
     position: relative;
     z-index: 1;
   }
 `;
 
-const getTabsContainerForCard = event => {
-  const tabContainers = document.querySelectorAll('.widgetContent.tabs, .widgetContent.card');
-  const otherContainers = [...document.querySelectorAll('.widgetContent')]
+const getTabsContainerForCard = (wrap, event) => {
+  const tabContainers = wrap.querySelectorAll('.widgetContent.tabs, .widgetContent.card');
+  if (!tabContainers.length) return null;
+  const otherContainers = [...wrap.querySelectorAll('.widgetContent')]
     .filter(el => !(el.classList.contains('tabs') || el.classList.contains('card')))
     .map(el => el.parentNode);
 
@@ -144,12 +160,20 @@ function WebLayout(props) {
   const [editingWidget, setWidget] = useState({});
   const [presetBgImage, setPresetBgImage] = useState({});
   const $ref = useRef(null);
+  const gridContainerRef = useRef(null);
   const { adjustScreen } = rest;
+  const activeSectionId = props.activeContainerInfo?.sectionId;
+  const activeTabId = props.activeContainerInfo?.tabId;
+  const setPageInfo = props.updatePageInfo;
   const iconColor = appPkg.iconColor || rest.apk.iconColor;
   const pageConfig = replaceColor(config || {}, iconColor);
   const bgStyleValue = getPageBgStyleValue(pageConfig);
   const presetBgImageIndex = bgStyleValue === 'image' ? normalizePresetImageIndex(pageConfig.bgImageIndex) : null;
   const components = props.components || [];
+  const newWidgetId = components.some(widget => (widget.id || widget.uuid) === props.newWidgetId)
+    ? props.newWidgetId
+    : null;
+  useScrollToNewWidget($ref, editable ? newWidgetId : null, setPageInfo);
   const bgIsDark = pageConfig.pageBgColor && !isLightColor(pageConfig.pageBgColor);
   const widgetIsDark = pageConfig.widgetBgColor && !isLightColor(pageConfig.widgetBgColor);
   const backgroundColor =
@@ -176,10 +200,12 @@ function WebLayout(props) {
   }, [presetBgImageIndex]);
 
   useEffect(() => {
-    const componentsWrap = document.querySelector('#componentsWrap');
+    const componentsWrap = $ref.current;
+    if (!editable || !componentsWrap) return;
 
     const handleClickActiveWrap = event => {
-      const tabsContainer = getTabsContainerForCard(event);
+      const tabsContainer = getTabsContainerForCard(componentsWrap, event);
+      let next = {};
 
       if (tabsContainer) {
         const sectionId = getTabsIdentifierId(tabsContainer.className);
@@ -192,27 +218,19 @@ function WebLayout(props) {
                 'className',
               ),
             );
-        props.updatePageInfo({
-          activeContainerInfo: {
-            sectionId,
-            tabId,
-          },
-        });
-      } else {
-        props.updatePageInfo({
-          activeContainerInfo: {},
-        });
+        next = { sectionId, tabId };
+      }
+
+      if (next.sectionId !== activeSectionId || next.tabId !== activeTabId) {
+        setPageInfo({ activeContainerInfo: next });
       }
     };
 
-    if (editable) {
-      componentsWrap.addEventListener('click', handleClickActiveWrap);
-    }
-
+    componentsWrap.addEventListener('click', handleClickActiveWrap);
     return () => {
       componentsWrap.removeEventListener('click', handleClickActiveWrap);
     };
-  }, []);
+  }, [editable, activeSectionId, activeTabId, setPageInfo]);
 
   const renderPageBg = () => {
     const style = {
@@ -261,29 +279,6 @@ function WebLayout(props) {
     ) : null;
   };
 
-  const renderGrid = () => {
-    const el = _.get($ref, 'current') ? $ref.current.querySelector('.componentsWrap') : null;
-
-    if (el) {
-      const clientWidth = el.clientWidth - 10;
-      const cols = 48;
-      const colWidth = clientWidth / cols;
-      return (
-        <Fragment>
-          {Array.from({ length: cols }).map((_, index) => {
-            const stripeWidth = colWidth - 10;
-            const offset = stripeWidth * index + 10 + index * 10;
-            return (
-              <div key={index} className="pageDragLine dragLine" style={{ width: stripeWidth, left: offset }}></div>
-            );
-          })}
-        </Fragment>
-      );
-    } else {
-      return null;
-    }
-  };
-
   return (
     <Fragment>
       {editable && (
@@ -314,16 +309,17 @@ function WebLayout(props) {
       >
         {bgStyleValue && editable && renderPageBg()}
         {components.length > 0 ? (
-          <div className="componentsWrap">
+          <div ref={gridContainerRef} className={cx('componentsWrap', { h100: rest.layoutType === 'mobile' })}>
             <WidgetContent
               {...props}
+              gridContainerRef={gridContainerRef}
               components={components}
               editingWidget={editingWidget}
               setWidget={setWidget}
               config={pageConfig}
               widgetIsDark={widgetIsDark}
             />
-            {editable && renderGrid()}
+            {editable && dragLines}
           </div>
         ) : (
           emptyPlaceholder || (
@@ -352,6 +348,7 @@ function WebLayout(props) {
 export default connect(
   state => ({
     components: state.customPage.components,
+    newWidgetId: state.customPage.newWidgetId,
     apk: state.customPage.apk,
   }),
   dispatch => bindActionCreators({ updatePageInfo }, dispatch),

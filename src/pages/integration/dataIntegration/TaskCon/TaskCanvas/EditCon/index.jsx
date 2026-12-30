@@ -194,6 +194,7 @@ export default class EditorCon extends Component {
       maxTable: false,
       fieldNames: [],
       rows: [],
+      previewRowKeys: [],
       showEditControl: false,
       loading: false,
     };
@@ -265,6 +266,7 @@ export default class EditorCon extends Component {
         this.setState({
           fieldNames,
           rows: _.get(res[1], 'data'),
+          previewRowKeys: (_.get(res[1], 'data') || []).map(row => row.rowid),
           loading: false,
         });
         if ((_.get(res[0], 'template.controls') || []).length <= 0) {
@@ -282,6 +284,7 @@ export default class EditorCon extends Component {
           this.setState({
             fieldNames: fieldNames || [],
             rows: rows || [],
+            previewRowKeys: (rows || []).map(() => _.uniqueId('preview-row-')),
             loading: false,
           });
           if (!isSucceeded && msg) {
@@ -402,7 +405,7 @@ export default class EditorCon extends Component {
   renderRCon = () => {
     const { node = {}, list } = this.props;
     const { nodeType = '' } = node;
-    const { rows = [], fieldNames = [], maxTable, loading } = this.state;
+    const { rows = [], fieldNames = [], previewRowKeys, maxTable, loading } = this.state;
     let canEditControl = false; //能否编辑字段
     const showMDCell = this.isShowMDCell();
 
@@ -564,7 +567,10 @@ export default class EditorCon extends Component {
                     <div className="tag flexRow alignItemsCenter itemCon InlineBlock">#</div>
                     {fieldNames.map(o => {
                       return (
-                        <div className="itemCon flexRow alignItemsCenter InlineBlock">
+                        <div
+                          key={showMDCell ? o.controlId : o}
+                          className="itemCon flexRow alignItemsCenter InlineBlock"
+                        >
                           <EditFeildsName
                             title={showMDCell ? o.controlName : o}
                             // canEdit
@@ -633,12 +639,12 @@ export default class EditorCon extends Component {
                   <React.Fragment>
                     {rows.map((o, i) => {
                       return (
-                        <div className="rowCon flexRow">
+                        <div key={previewRowKeys[i]} className="rowCon flexRow">
                           <div className="tag flexRow alignItemsCenter itemCon InlineBlock">{i + 1}</div>
                           {fieldNames.map(item => {
                             if (showMDCell) {
                               return (
-                                <div className="itemCon">
+                                <div key={item.controlId} className="itemCon">
                                   <CellControl
                                     cell={{ ...item, value: o[item.controlId] }}
                                     worksheetId={_.get(node, 'nodeConfig.config.workSheetId')}
@@ -650,6 +656,7 @@ export default class EditorCon extends Component {
                             } else {
                               return (
                                 <div
+                                  key={item}
                                   className="itemCon flexRow alignItemsCenter InlineBlock"
                                   dangerouslySetInnerHTML={{ __html: sanitizeHtml(o[item]) }}
                                 ></div>

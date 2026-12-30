@@ -387,7 +387,7 @@ export function WidgetStyleSetting(props) {
                   <div className="settingItemTitle">{_l('字段名称位置')}</div>
                   {WIDGET_TITLE.map(item => {
                     return (
-                      <SettingItem>
+                      <SettingItem key={item.displayKey}>
                         <div className="settingItemTitle Normal">{item.title}</div>
                         <DisplayMode>
                           {TITLE_TYPE.map(i => {
@@ -395,6 +395,7 @@ export function WidgetStyleSetting(props) {
                               (i.key === 'title' ? info[item.displayKey] || '1' : info[item.alignKey]) === i.value;
                             return (
                               <div
+                                key={`${i.key}-${i.value}`}
                                 className={cx('displayItem', { active: active })}
                                 onClick={() => {
                                   if (i.key === 'title') {
@@ -465,6 +466,7 @@ export function WidgetStyleSetting(props) {
                   <DisplayMode>
                     {TAB_POSITION_TYPE.map(item => (
                       <div
+                        key={item.value}
                         className={cx('displayItem', { active: tabposition === item.value })}
                         onClick={() => {
                           handleChange({ tabposition: item.value });

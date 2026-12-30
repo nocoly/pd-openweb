@@ -1,17 +1,25 @@
-import React, { Fragment, memo, useEffect, useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import cx from 'classnames';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import { Icon, MobileDatePicker } from 'ming-ui';
-import { getTimeZoneText } from 'src/utils/domain/control/date';
-import { getDatePickerConfigs, getDateToEn, getShowFormat } from 'src/utils/domain/control/date';
+import { Icon } from 'ming-ui';
+import { DatePicker } from 'ming-ui/antd-mobile-components';
+import { getDatePickerConfigs, getDateToEn, getShowFormat, getTimeZoneText } from 'src/utils/domain/control/date';
 import {
   dateAppZoneToServerZone,
   dateConvertToServerZone,
   dateConvertToUserZone,
   dateServerZoneToAppZone,
 } from 'src/utils/platform/runtime/timeZone';
-import { getDynamicValue } from '../../../core/formUtils';
+import { getDynamicBoundaryValue, isInvalidDateTimeValue } from '../../tools/dateTimePicker';
+
+const getPrecision = ({ mode, formatMode }) => {
+  if (['year', 'month'].includes(mode)) return mode;
+  if (mode === 'date') return 'day';
+  if (formatMode === 'YYYY-MM-DD HH') return 'hour';
+  if (formatMode === 'YYYY-MM-DD HH:mm') return 'minute';
+  return 'second';
+};
 
 const DateWidget = props => {
   const {
@@ -29,29 +37,28 @@ const DateWidget = props => {
     appId,
   } = props;
   const showformat = getShowFormat(props);
-  const timeInterval = parseInt(advancedSetting.timeinterval || '1');
   const appTimeZone = window[`timeZone_${appId}`];
   const timeZoneText = advancedSetting.showtimezone === '1' ? getTimeZoneText(props, appId) : '';
-
-  const [dateProps, setDateProps] = useState(getDatePickerConfigs(props));
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [minDate, setMinDate] = useState(null);
-  const [maxDate, setMaxDate] = useState(null);
-  const [dateTime, setDateTime] = useState(null);
-  const precision = useMemo(() => {
-    let mode =
-      dateProps.formatMode === 'YYYY-MM-DD HH'
-        ? 'hour'
-        : dateProps.formatMode === 'YYYY-MM-DD HH:mm'
-          ? 'minite'
-          : 'second';
-    return ['year', 'month', 'date'].includes(dateProps.mode) ? dateProps.mode : mode;
-  }, [dateProps.mode, dateProps.formatMode]);
+  const dateProps = getDatePickerConfigs(props);
+  const precision = getPrecision(dateProps);
+  const minDate = getDynamicBoundaryValue({ source: advancedSetting.min, formData, masterData, control: props });
+  const maxDate = getDynamicBoundaryValue({ source: advancedSetting.max, formData, masterData, control: props });
+  const dateTime = useMemo(() => {
+    const normalizedValue = isInvalidDateTimeValue(value) ? '' : value;
+    const isLocationBegin = !!minDate && advancedSetting.locationbegin === '1';
+    const defaultValue = isLocationBegin ? moment(minDate).toDate() : new Date();
 
-  const onChange = value => {
-    if (value) {
-      const date = moment(moment(value).format(dateProps.formatMode));
-      value =
+    if (!normalizedValue) return defaultValue;
+    if (type === 15 || notConvertZone) return normalizedValue;
+    if (advancedSetting.timezonetype === '1') return dateServerZoneToAppZone(normalizedValue, appTimeZone);
+    return dateConvertToUserZone(normalizedValue);
+  }, [value, minDate, advancedSetting.locationbegin, advancedSetting.timezonetype, type, notConvertZone, appTimeZone]);
+
+  const handleChange = nextValue => {
+    if (nextValue) {
+      const date = moment(moment(nextValue).format(dateProps.formatMode));
+      nextValue =
         type === 15
           ? date.format('YYYY-MM-DD')
           : notConvertZone
@@ -61,65 +68,11 @@ const DateWidget = props => {
               : dateConvertToServerZone(date);
     }
 
-    props.onChange(value);
+    props.onChange(nextValue);
   };
 
-  useEffect(() => {
-    let _value = value;
-
-    if (/^\d+$/.test(String(_value)) && String(_value).length < 5) {
-      _value = '';
-    }
-
-    const isLocationBegin = !!minDate && advancedSetting.locationbegin === '1';
-    const defaultDate = isLocationBegin ? moment(minDate) : moment();
-
-    const currentMinute = defaultDate.minute();
-    const baseMinute = currentMinute - (currentMinute % timeInterval);
-    const adjustedMinute = isLocationBegin ? baseMinute + timeInterval : baseMinute;
-
-    const defaultValue = timeInterval === 1 ? defaultDate.toDate() : defaultDate.clone().minute(adjustedMinute);
-    const _dateTime = _value
-      ? type === 15 || notConvertZone
-        ? _value
-        : advancedSetting.timezonetype === '1'
-          ? dateServerZoneToAppZone(_value, appTimeZone)
-          : dateConvertToUserZone(_value)
-      : defaultValue;
-
-    setDateTime(_dateTime);
-  }, [value, type, notConvertZone, minDate, advancedSetting.timeinterval, advancedSetting.locationbegin]);
-
-  useEffect(() => {
-    setDateProps(getDatePickerConfigs(props));
-  }, [advancedSetting.showtype]);
-
-  useEffect(() => {
-    if (advancedSetting.min) {
-      setMinDate(
-        getDynamicValue(
-          formData,
-          Object.assign({}, props, { advancedSetting: { defsource: advancedSetting.min } }),
-          masterData,
-        ),
-      );
-    }
-  }, [formData, masterData, advancedSetting.min]);
-
-  useEffect(() => {
-    if (advancedSetting.max) {
-      setMaxDate(
-        getDynamicValue(
-          formData,
-          Object.assign({}, props, { advancedSetting: { defsource: advancedSetting.max } }),
-          masterData,
-        ),
-      );
-    }
-  }, [formData, masterData, advancedSetting.max]);
-
   return (
-    <Fragment>
+    <>
       <div
         className={cx('customFormControlBox bgInput flexRow flexCenter', {
           controlEditReadonly: !formDisabled && value && disabled,
@@ -138,27 +91,29 @@ const DateWidget = props => {
         )}
       </div>
       {showDatePicker && (
-        <MobileDatePicker
-          minuteStep={timeInterval}
-          customHeader={controlName}
-          isOpen={showDatePicker}
+        <DatePicker
+          mode={type === 15 ? 'date' : 'datetime'}
+          minuteStep={advancedSetting.timeinterval}
+          title={controlName}
+          visible={showDatePicker}
           precision={precision}
           value={dateTime}
-          min={minDate ? new Date(moment(minDate)) : new Date(1900, 1, 1, 0, 0, 0)}
-          max={maxDate ? new Date(moment(maxDate)) : new Date(2100, 12, 31, 23, 59, 59)}
+          min={minDate ? moment(minDate).toDate() : undefined}
+          max={maxDate ? moment(maxDate).toDate() : undefined}
           disabled={disabled}
+          clearDisabled={!value}
           onClose={() => setShowDatePicker(false)}
-          onSelect={date => {
-            onChange(date);
+          onConfirm={date => {
+            handleChange(date);
             setShowDatePicker(false);
           }}
-          onCancel={() => {
+          onClear={() => {
             setShowDatePicker(false);
-            onChange(null);
+            handleChange(null);
           }}
         />
       )}
-    </Fragment>
+    </>
   );
 };
 

@@ -19,7 +19,8 @@
     .languageWrapper,
     .businessWrapper,
     .themeWrapper,
-    .businessWrapper {
+    .preferenceWrapper,
+    .recordModeWrapper {
       color: var(--color-white);
       width: 28px;
       height: 28px;
@@ -29,8 +30,12 @@
     .businessWrapper {
       background-color: var(--color-task);
     }
-    .themeWrapper {
-      background-color: #3cbaba;
+    .themeWrapper,
+    .preferenceWrapper {
+      background-color: var(--color-cyan);
+    }
+    .recordModeWrapper {
+      background-color: var(--color-success);
     }
     .languageWrapper {
       background-color: var(--color-primary);
@@ -42,6 +47,7 @@
       color: var(--color-cyan-dark);
     }
     .adm-list-body {
+      border-top: unset;
       border-bottom: unset;
     }
   }
@@ -51,6 +57,7 @@
     margin: 0 auto;
     display: flex;
     font-size: 17px;
+    font-weight: 600;
     align-items: center;
     justify-content: center;
     padding: 10px 0;
@@ -78,7 +85,8 @@
 }
 
 .themeActionSheetItem,
-.languageActionSheetItem {
+.languageActionSheetItem,
+.recordModeActionSheetItem {
   width: 100%;
   height: 30px;
   align-items: center;
@@ -97,5 +105,43 @@
   .icon-done {
     font-size: 30px;
     color: var(--color-primary);
+  }
+}
+
+.MyHome .preferencesBack {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 23px;
+
+  .icon {
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+  }
+}
+
+.recordModeActionSheetItem {
+  height: auto;
+  min-height: 56px;
+  gap: 12px;
+  text-align: left;
+
+  .recordModeDescription {
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: normal;
+    color: var(--color-text-tertiary);
+  }
+
+  .icon-done {
+    flex-shrink: 0;
   }
 }

@@ -76,6 +76,19 @@ export const getCssVariableColorStyle = (color, rootPrefixCls) => {
   return isCssVariableColor(color) ? getCustomColorStyle(color, rootPrefixCls) : undefined;
 };
 
+export const getCustomColorMixes = (color, rootPrefixCls, style) =>
+  isCustomColor(color)
+    ? COLOR_MIX_LEVELS.reduce((mixes, [slot, percent, mixColor]) => {
+        const name = `--${rootPrefixCls}-btn-${slot}`;
+
+        if (!Object.prototype.hasOwnProperty.call(style || {}, name)) {
+          mixes[name] = { color, percent, mixColor };
+        }
+
+        return mixes;
+      }, {})
+    : null;
+
 export const mergeEllipsisClassNames = classNames => {
   const mergeClassNames = currentClassNames => ({
     ...currentClassNames,
@@ -98,21 +111,7 @@ const Button = forwardRef(
     const rootPrefixCls = getPrefixCls();
     const hasCustomColor = isCustomColor(color);
     const isTextBordered = variant === TEXT_BORDERED_VARIANT;
-    const colorMixes = useMemo(
-      () =>
-        hasCustomColor
-          ? COLOR_MIX_LEVELS.reduce((mixes, [slot, percent, mixColor]) => {
-              const name = `--${rootPrefixCls}-btn-${slot}`;
-
-              if (!Object.prototype.hasOwnProperty.call(style || {}, name)) {
-                mixes[name] = { color, percent, mixColor };
-              }
-
-              return mixes;
-            }, {})
-          : null,
-      [color, hasCustomColor, rootPrefixCls, style],
-    );
+    const colorMixes = useMemo(() => getCustomColorMixes(color, rootPrefixCls, style), [color, rootPrefixCls, style]);
     const colorMixRef = useColorMix(colorMixes, ref);
     const mergedClassNames = useMemo(
       () => (ellipsis ? mergeEllipsisClassNames(classNames) : classNames),

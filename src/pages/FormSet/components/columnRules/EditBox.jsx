@@ -25,9 +25,12 @@ import {
   SUBMIT_DISPLAY,
   TAB_TYPES,
 } from './config';
+import { createRuleItemKeys } from './listKeys';
 import * as actions from './redux/actions/columnRules';
 
 class EditBox extends React.Component {
+  ruleItemKeys = createRuleItemKeys();
+
   constructor(props) {
     super(props);
     this.state = {
@@ -158,7 +161,7 @@ class EditBox extends React.Component {
                     { controlId: control.controlId, type: '', value: '' },
                   ]),
                 };
-                ruleItems.splice(actionIndex, 1, newActionData);
+                ruleItems.splice(actionIndex, 1, this.ruleItemKeys.preserveKey(ruleItems[actionIndex], newActionData));
                 updateSelectRule('ruleItems', ruleItems);
                 this.setState({ fieldVisibleId: '' });
               }}
@@ -205,7 +208,7 @@ class EditBox extends React.Component {
           const queryId = i.type === '2' && _.get(safeParse(i.value), 'id');
           const error = setValueError[`${actionIndex}-${childIndex}`];
           return (
-            <div className="flexColumn mBottom12">
+            <div key={i.controlId} className="flexColumn mBottom12">
               <div className="setFieldContainer mBottom12">
                 <div className="fieldItem overflowEllipsis" key={i.controlId}>
                   <span className={cx({ Red: !control })}>{control ? control.controlName : _l('字段已删除')}</span>
@@ -220,7 +223,11 @@ class EditBox extends React.Component {
                     };
                     controls.length === 1
                       ? ruleItems.splice(actionIndex, 1)
-                      : ruleItems.splice(actionIndex, 1, newActionData);
+                      : ruleItems.splice(
+                          actionIndex,
+                          1,
+                          this.ruleItemKeys.preserveKey(ruleItems[actionIndex], newActionData),
+                        );
 
                     updateSelectRule('ruleItems', ruleItems);
                     updateError('setValue', 'delete', `${actionIndex}-${childIndex}`);
@@ -267,7 +274,11 @@ class EditBox extends React.Component {
                             return cIndex === childIndex ? { ...c, ...tempValue } : c;
                           }),
                         };
-                        ruleItems.splice(actionIndex, 1, newActionData);
+                        ruleItems.splice(
+                          actionIndex,
+                          1,
+                          this.ruleItemKeys.preserveKey(ruleItems[actionIndex], newActionData),
+                        );
                         updateSelectRule('ruleItems', ruleItems);
                         updateError('setValue', dataDetail, `${actionIndex}-${childIndex}`);
                       }}
@@ -303,7 +314,7 @@ class EditBox extends React.Component {
         {ruleItems.map((actionItem, actionIndex) => {
           const actionError = (ruleError.actionError || {})[actionIndex] || false;
           return (
-            <div className="actionItemCon">
+            <div key={this.ruleItemKeys.getKey(actionItem)} className="actionItemCon">
               <Select
                 className={cx('ruleListSelect', { flexItem: _.includes([7], actionItem.type) })}
                 classNames={{ popup: { root: 'ruleListSelectDropdown' } }}
@@ -324,7 +335,11 @@ class EditBox extends React.Component {
                     currentActionData = filterUnAvailable(currentActionData, worksheetControls, type);
                   }
 
-                  ruleItems.splice(actionIndex, 1, currentActionData);
+                  ruleItems.splice(
+                    actionIndex,
+                    1,
+                    this.ruleItemKeys.preserveKey(ruleItems[actionIndex], currentActionData),
+                  );
                   updateSelectRule('ruleItems', ruleItems);
                 }}
               />
@@ -343,7 +358,11 @@ class EditBox extends React.Component {
                       onChange={(key, value) => {
                         let currentActionData = { ...ruleItems[actionIndex] };
                         currentActionData[key] = value;
-                        ruleItems.splice(actionIndex, 1, currentActionData);
+                        ruleItems.splice(
+                          actionIndex,
+                          1,
+                          this.ruleItemKeys.preserveKey(ruleItems[actionIndex], currentActionData),
+                        );
                         updateSelectRule('ruleItems', ruleItems);
                         updateError('action', '', actionIndex);
                       }}
@@ -376,6 +395,7 @@ class EditBox extends React.Component {
             <div className="addConditionMenu">
               {listData.map(i => (
                 <div
+                  key={i.value}
                   onClick={() =>
                     updateSelectRule('ruleItems', ruleItems.concat({ ...originActionItem, type: i.value }))
                   }

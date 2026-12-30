@@ -10,7 +10,6 @@ const serve = require('../CI/serve');
 const { findEntryMap, uploadFunctionFileToWorksheet, webpackTaskFactory } = require('../CI/utils');
 const webpackConfig = require('../CI/webpack.config');
 const webpackConfigForMdFunction = require('../CI/webpack.mdfunction.config');
-const webpackConfigForMingoEntryWidget = require('../CI/webpack.mingo-entry-widget.config');
 const { ROOT_PATH } = require('./utils');
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -195,11 +194,6 @@ function buildMdFunctionWebpack() {
   return runWebpackTask(webpackConfigForMdFunction);
 }
 
-// 构建官网免登录输入框 JS 直嵌包。
-function buildMingoEntryWidgetWebpack() {
-  return runWebpackTask(webpackConfigForMingoEntryWidget);
-}
-
 // 清理发布目录中的旧静态资源，避免残留文件被再次发布。
 function cleanStatic() {
   console.log('Removing old static files');
@@ -292,27 +286,9 @@ async function release() {
   await buildWebpack();
   await buildSingleEntryExtractModulesWebpack();
   await buildSingleEntryWebpack();
-  await buildMingoEntryWidget();
 
   const duration = Number(process.hrtime.bigint() - startTime) / 1e6;
   console.log(chalk.green(`release success, duration: ${formatDuration(duration)}`));
-}
-
-// 生成可被 MDHome 直接 script 引入的官网免登录输入框 widget。
-async function buildMingoEntryWidget() {
-  const outputPath = webpackConfigForMingoEntryWidget.output.path;
-  const filePath = path.join(outputPath, webpackConfigForMingoEntryWidget.output.filename);
-
-  fs.rmSync(outputPath, { recursive: true, force: true });
-
-  await buildMingoEntryWidgetWebpack();
-
-  if (!fs.existsSync(filePath)) {
-    console.log(chalk.red('mingo-entry-widget.js was not generated'));
-    return;
-  }
-
-  console.log(chalk.green('mingo-entry-widget.js build success'));
 }
 
 // 删除 source map 和 LICENSE 文件，减少 publish 后的产物体积。
@@ -396,7 +372,6 @@ const commandMap = {
   'clean-build': cleanBuild,
   'clean-file': cleanFile,
   mdFunctionWebpack: buildMdFunctionWebpack,
-  mingoEntryWidgetWebpack: buildMingoEntryWidgetWebpack,
   publish,
   release,
   server: startServer,
@@ -404,7 +379,6 @@ const commandMap = {
   singleEntryExtractModulesWebpack: buildSingleEntryExtractModulesWebpack,
   singleEntryWebpack: buildSingleEntryWebpack,
   'build-md-function': buildMdFunction,
-  'build-mingo-entry-widget': buildMingoEntryWidget,
   'upload-md-function': uploadMdFunction,
   watch: watchWebpack,
   webpack: buildWebpack,

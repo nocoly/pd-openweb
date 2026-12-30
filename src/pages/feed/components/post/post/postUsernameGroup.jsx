@@ -42,9 +42,8 @@ class PostUsernameGroup extends React.Component {
         _.forEach(shareGroups, g => {
           if (g.status === 1 /* open*/) {
             children.push(
-              <UserCard sourceId={g.groupId} type={2}>
+              <UserCard key={'group' + g.groupId} sourceId={g.groupId} type={2}>
                 <a
-                  key={'group' + g.groupId}
                   className="InlineBlock wMax100 breakAll ellipsis"
                   href={pathCompletion('/group/groupValidate?gID=' + g.groupId)}
                 >
@@ -54,10 +53,8 @@ class PostUsernameGroup extends React.Component {
             );
           } else {
             children.push(
-              <UserCard sourceId={g.groupId} type={2}>
-                <span key={'group' + g.groupId} className="InlineBlock wMax100 breakAll ellipsis">
-                  {g.name}
-                </span>
+              <UserCard key={'group' + g.groupId} sourceId={g.groupId} type={2}>
+                <span className="InlineBlock wMax100 breakAll ellipsis">{g.name}</span>
               </UserCard>,
             );
           }
@@ -106,8 +103,8 @@ class PostUsernameGroup extends React.Component {
 
     if (icon) {
       children.push(
-        <Tooltip title={postTypeName}>
-          <i key="icon" className={'mLeft5 Font16 colorPrimary icon-' + icon} />
+        <Tooltip key="icon" title={postTypeName}>
+          <i className={'mLeft5 Font16 colorPrimary icon-' + icon} />
         </Tooltip>,
       );
     }

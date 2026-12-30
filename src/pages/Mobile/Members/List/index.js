@@ -1,10 +1,9 @@
 import React, { Component, Fragment } from 'react';
 import { connect } from 'react-redux';
-import { ActionSheet, Button, List, SpinLoading } from 'antd-mobile';
+import { ActionSheet, Button, Dialog, List, SpinLoading } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
 import AppManagement from 'src/api/appManagement.js';
 import { userStatusList } from 'src/pages/Role/AppRoleCon/UserCon/config.js';
 import { sysRoleType } from 'src/pages/Role/config.js';
@@ -259,10 +258,10 @@ class MemberList extends Component {
               }
             });
           } else {
-            Modal.confirm({
+            Dialog.confirm({
               title: _l('确认设置为角色负责人？'),
               content: _l('角色负责人可添加、移出当前角色下的成员'),
-              onOk: () => {
+              onConfirm: () => {
                 AppManagement.setRoleCharger(param).then(res => {
                   if (res) {
                     this.props.dispatch(actions.getMembersList(params.appId, params.roleId));
@@ -298,10 +297,10 @@ class MemberList extends Component {
         ) {
           if (isSysRole && isAdmin && isMe && !((detail.debugRole || {}).canDebug && !_.isEmpty(debugRoles))) {
             // 退出
-            Modal.confirm({
+            Dialog.confirm({
               title: _l('退出角色'),
               content: _l('确认退出此角色吗 ?'),
-              onOk: () => {
+              onConfirm: () => {
                 this.props.dispatch(
                   actions.exitRole({
                     roleId: params.roleId,
@@ -321,11 +320,10 @@ class MemberList extends Component {
           }
 
           // 移除
-          Modal.confirm({
+          Dialog.confirm({
             title: <span className="textError">{_l('是否移除该成员？')}</span>,
-            okText: _l('移除'),
-            okButtonProps: { danger: true },
-            onOk: () => {
+            confirmText: <span className="textError">{_l('移除')}</span>,
+            onConfirm: () => {
               this.props.dispatch(
                 actions.removeUserFromRole({
                   projectId: detail.projectId,

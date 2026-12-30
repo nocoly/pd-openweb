@@ -3,11 +3,12 @@ import cx from 'classnames';
 import _, { find, isEqual } from 'lodash';
 import { arrayOf, bool, func, shape, string } from 'prop-types';
 import { Select } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { getTabTypeBySelectUser } from 'src/utils/domain/control/controlSelection';
 
-export default function Users(props) {
+function Users(props) {
   const { projectId, isMultiple, advancedSetting = {}, onChange = () => {}, appId, from } = props;
   const [values, setValues] = useState(props.values || []);
   const cache = useRef({ values });
@@ -59,7 +60,7 @@ export default function Users(props) {
   const handleClick = () => {
     if (!canOpen()) return;
 
-    dialogSelectUser({
+    props.openDialogSelectUser({
       title: _l('添加成员'),
       sourceId: 0,
       fromType: 0,
@@ -146,6 +147,8 @@ export default function Users(props) {
     </UserSelectPopover>
   );
 }
+
+export default withOpeners(Users, { openDialogSelectUser: useDialogSelectUser });
 
 Users.propTypes = {
   advancedSetting: shape({}),

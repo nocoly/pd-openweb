@@ -1,130 +1,95 @@
-import React from 'react';
-import doT from 'dot';
-import _ from 'lodash';
-import { Modal } from 'ming-ui/antd-components';
+import React, { Component } from 'react';
+import { Button } from 'ming-ui/antd-components';
 import { SelectGroup } from 'ming-ui/functions/quickSelectGroup';
 import postAjax from 'src/api/post';
-import createRoot from 'src/common/theme/createRootWithAntdConfig';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
-import mainHtml from './tpl/main.html';
-import resultHtml from './tpl/result.html';
 import './style.less';
 
-var EditShareScope = function (options, callback) {
-  var DEFAULTS = {};
-  // value
-  this.options = _.assign({}, DEFAULTS, options);
-  this.callback = callback;
-  this.type = this.options.isMy ? 'my' : 'manager';
-  // template
-  this.tpl = {};
-  this.tpl.main = doT.template(mainHtml);
-  this.tpl.result = doT.template(resultHtml);
-  this.init();
-};
+function getInitialValue(scope) {
+  const shareGroupIds = (scope?.shareGroups || []).map(group => group.groupId);
+  const shareProjectIds = (scope?.shareProjects || []).map(project => project.projectId);
+  return {
+    shareGroupIds,
+    shareProjectIds,
+    radioProjectIds: [],
+    isMe: !!scope && !shareGroupIds.length && !shareProjectIds.length,
+  };
+}
 
-EditShareScope.prototype = {
-  init: function () {
-    var ES = this;
+export class EditShareScopeContent extends Component {
+  state = {
+    value: getInitialValue(this.props.options.scope),
+    saving: false,
+  };
+  saving = false;
 
-    ES.modal = Modal.confirm({
-      width: 460,
-      title: _l('选择分享范围'),
-      footer: null,
-      wrapClassName: 'editShareScopeConfirm',
-      content: (
-        <div
-          dangerouslySetInnerHTML={{
-            __html: ES.tpl.main(),
-          }}
-        ></div>
-      ),
-    });
+  changeScope = value => {
+    if (this.saving) return;
+    this.setState({ value });
+  };
 
-    setTimeout(() => {
-      ES.$content = $('.editShareScope');
-      ES.$searchInput = ES.$content.find('.search input');
-      ES.$searchResult = ES.$content.find('.searchResult');
-      ES.$selectedNum = ES.$content.find('.btns .save .selectedNum');
-      ES.$saveBtn = ES.$content.find('.btns .save');
-      ES.$cancelBtn = ES.$content.find('.btns .cancel');
-      ES.render();
-    }, 200);
-  },
-  render: function () {
-    var ES = this;
-    var options;
-    ES.$shareScpe = ES.$content.find('.shareScope');
-    options = {
-      projectId: ES.type === 'manager' ? ES.options.projectIds[0] : undefined,
-      filterDisabledGroup: true,
-      defaultValue: {
-        shareGroupIds: ES.options.scope.shareGroups.map(function (group) {
-          return group.groupId;
-        }),
-        shareProjectIds: ES.options.scope.shareProjects.map(function (project) {
-          return project.projectId;
-        }),
-      },
+  save = async () => {
+    if (this.saving) return;
+    const { value } = this.state;
+    const { options, callback, onClose } = this.props;
+    const scope = {
+      shareGroupIds: value.shareGroupIds || [],
+      shareProjectIds: value.shareProjectIds || [],
+      radioProjectIds: value.radioProjectIds || [],
     };
 
-    ES.renderSelectGroup(options);
-    ES.bindEvent();
-  },
-  renderSelectGroup: function (options) {
-    var ES = this;
-    const root = createRoot(document.getElementById('editShareScopeSelectGroup'));
+    if (!value.isMe && !scope.shareGroupIds.length && !scope.shareProjectIds.length && !scope.radioProjectIds.length) {
+      alert(_l('请选择分享范围'), 3);
+      return;
+    }
 
-    root.render(
-      <SelectGroup
-        {...options}
-        showType={2}
-        onChange={value => {
-          ES.options.scopeValue =
-            !value.isMe &&
-            !(value.shareGroupIds || []).length &&
-            !(value.shareProjectIds || []).length &&
-            !(value.radioProjectIds || []).length
-              ? undefined
-              : _.pick(value, ['radioProjectIds', 'shareGroupIds', 'shareProjectIds']);
-          var num = value.shareGroupIds.length + value.shareProjectIds.length;
-          ES.$selectedNum.html(num > 0 ? '(' + num + ')' : '');
-        }}
-      />,
+    this.saving = true;
+    this.setState({ saving: true });
+    try {
+      const data = await postAjax.editPostShareScope({ postId: options.postID, scope });
+      alert(_l('操作成功'));
+      callback?.(data.scope);
+    } catch (error) {
+      alertIfNotUnauthorized(error, _l('操作失败'), 2);
+    } finally {
+      onClose();
+    }
+  };
+
+  render() {
+    const { options, onClose } = this.props;
+    const { value, saving } = this.state;
+    const count = (value.shareGroupIds || []).length + (value.shareProjectIds || []).length;
+    return (
+      <div className="editShareScope">
+        <SelectGroup
+          projectId={options.isMy ? undefined : options.projectIds?.[0]}
+          filterDisabledGroup
+          value={value}
+          showType={2}
+          onChange={this.changeScope}
+        />
+        <div className="editShareScopeActions">
+          <Button disabled={saving} onClick={onClose}>
+            {_l('取消')}
+          </Button>
+          <Button type="primary" loading={saving} onClick={this.save}>
+            {_l('保存')}
+            {count > 0 ? ` (${count})` : ''}
+          </Button>
+        </div>
+      </div>
     );
-  },
-  bindEvent: function () {
-    var ES = this;
-    this.$saveBtn.on('click', function () {
-      var scope = ES.options.scopeValue;
+  }
+}
 
-      if (!scope) {
-        alert(_l('请选择分享范围'), 3);
-      } else {
-        postAjax
-          .editPostShareScope({
-            postId: ES.options.postID,
-            scope: scope,
-          })
-          .then(function (data) {
-            alert(_l('操作成功'));
-            if (ES.callback) {
-              ES.callback(data.scope);
-            }
-          })
-          .catch(function (_requestError) {
-            alertIfNotUnauthorized(_requestError, _l('操作失败'), 2);
-          })
-          .finally(function () {
-            ES.modal.destroy();
-          });
-      }
-    });
-    this.$cancelBtn.on('click', function () {
-      ES.modal.destroy();
-    });
-  },
-};
-export default function (options, callback) {
-  return new EditShareScope(options, callback);
+export default function editShareScope(options, callback, openConfirm) {
+  const modal = openConfirm({
+    width: 460,
+    title: _l('选择分享范围'),
+    footer: null,
+    wrapClassName: 'editShareScopeConfirm',
+    content: <EditShareScopeContent options={options} callback={callback} onClose={() => modal.destroy()} />,
+  });
+  return { modal };
 }

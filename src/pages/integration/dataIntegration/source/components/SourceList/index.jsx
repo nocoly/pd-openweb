@@ -477,7 +477,9 @@ export default function SourceList(props) {
         return (
           <div className="pRight8">
             <span>{item.creatorName}</span>
-            <span className="textTertiary">{_l(' 创建于 %0', formatDate(item.createTime))}</span>
+            <span className="textTertiary">
+              {_l(' 创建于 %0', formatDate(item.createTime, props.currentProjectId))}
+            </span>
           </div>
         );
       },

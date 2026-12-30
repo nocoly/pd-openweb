@@ -352,7 +352,7 @@ const GaugeColor = props => {
   const [ruleColorModalVisible, setRuleColorModalVisible] = useState(false);
   const [sectionColorModalVisible, setSectionColorModalVisible] = useState(false);
   return (
-    <div className="mBottom16">
+    <div>
       <Radio.Group
         className="mBottom10"
         value={gaugeColorType}
@@ -509,7 +509,7 @@ export function scalePanelGenerator(props) {
             {_l('显示数值')}
           </Checkbox>
         </div>
-        <div className="flexRow valignWrapper mBottom13">
+        <div className="flexRow valignWrapper">
           <Checkbox
             checked={isProgressScale}
             onChange={event => {
@@ -520,7 +520,7 @@ export function scalePanelGenerator(props) {
           </Checkbox>
         </div>
         {style.gaugeColorType === 2 && (
-          <div className="flexRow valignWrapper mBottom13">
+          <div className="flexRow valignWrapper mTop13">
             <Checkbox
               checked={applySectionScale}
               onChange={event => {

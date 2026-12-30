@@ -3,11 +3,12 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv } from 'ming-ui';
 import { isUnTextWidget } from 'src/utils/domain/control/capabilities';
+import { withSystemDateFormat } from 'src/utils/domain/control/date';
 import { ADD_EVENT_ENUM } from 'src/utils/domain/control/formEnum';
 import { isCustomWidget } from 'src/utils/domain/control/metadata';
 import { controlState } from 'src/utils/domain/control/state';
 import { isRelateRecordTableControl } from 'src/utils/domain/control/type';
-import { addBehaviorLog } from 'src/utils/services/project';
+import { addBehaviorLog, getCurrentProject } from 'src/utils/services/project';
 import FreeField from '../../components/FreeField';
 import WidgetsDesc from '../../components/WidgetsDesc';
 import { FROM, MASK_ADVANCEDSETTING } from '../../core/config';
@@ -59,6 +60,7 @@ function MobileFormWidget(props) {
     controlRefs,
     dataFormat,
     submitFormData,
+    renderAsRecordInfo,
   } = props;
 
   // controlItem 处理
@@ -75,7 +77,10 @@ function MobileFormWidget(props) {
       newItem.enumDefault = newItem.sourceControlType === 3 ? 2 : newItem.enumDefault;
       newItem.disabled = true;
       newItem.advancedSetting = {
-        ...((newItem.sourceControl || {}).advancedSetting || {}),
+        ...(withSystemDateFormat(
+          { ...newItem.sourceControl, controlId: newItem.sourceControlId || newItem.sourceControl?.controlId },
+          getCurrentProject(projectId).dateFormat,
+        )?.advancedSetting || {}),
         ..._.pick(originItem.advancedSetting, MASK_ADVANCEDSETTING),
       };
       if (newItem.type === 46) {
@@ -86,7 +91,7 @@ function MobileFormWidget(props) {
     }
 
     return originItem;
-  }, [originItem]);
+  }, [originItem, projectId]);
   const eventItemRef = useRef(item);
 
   const { advancedSetting = {}, controlId } = item;
@@ -229,6 +234,7 @@ function MobileFormWidget(props) {
       sheetSwitchPermit,
       disabled: controlDisabled,
       formDisabled: disabled,
+      renderAsRecordInfo,
       isEditable,
       projectId,
       from,

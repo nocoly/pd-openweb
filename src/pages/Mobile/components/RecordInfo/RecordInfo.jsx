@@ -1,4 +1,5 @@
 import React, { Component, createRef, Fragment } from 'react';
+import { flushSync } from 'react-dom';
 import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import { ActionSheet, Button } from 'antd-mobile';
@@ -6,11 +7,13 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
 import { WaterMark } from 'ming-ui/antd-components';
+import { MobileConfirmPopup } from 'ming-ui/antd-mobile-components';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import externalPortalApi from 'src/api/externalPortal';
 import paymentAjax from 'src/api/payment';
 import worksheetApi from 'src/api/worksheet';
 import ChatCount from 'mobile/components/ChatCount';
+import { getRecordOpenPreference } from 'mobile/recordOpenPreference';
 import * as actions from 'mobile/RelationRow/redux/actions';
 import RelationAction from 'mobile/RelationRow/RelationAction';
 import MobileRecordRecoverConfirm from 'worksheet/common/newRecord/MobileNewRecord/components/RecordRecoverConfirm';
@@ -30,28 +33,53 @@ import { getRecordTempValue } from 'src/utils/domain/worksheet/record';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { isPublicLink } from 'src/utils/platform/runtime/shareState';
+import { getColorValue } from 'src/utils/platform/theme/color';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { KVGet, removeTempRecordValueFromLocal, saveTempRecordValueToLocal } from 'src/utils/services/cache/record';
-import { addBehaviorLog, getFeatureStatus } from 'src/utils/services/project';
+import { addBehaviorLog, compatibleMDJS, getFeatureStatus } from 'src/utils/services/project';
 import { replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
 import { getRowGetType } from 'src/utils/services/worksheet/access';
+import { RECORD_OPEN_MODE, resolveInitialRecordMode, shouldResolveInitialRecordMode } from './initialRecordMode';
 import RecordFooter from './RecordFooter';
 import RecordForm from './RecordForm';
 import { Abnormal, Loading } from './RecordState';
+import { isPagedRelationTable } from './relationTable';
 import './RecordInfo.less';
 
 const imgAndVideoReg = /(swf|avi|flv|mpg|rm|mov|wav|asf|3gp|mkv|rmvb|mp4|gif|png|jpg|jpeg|webp|svg|psd|bmp|tif|tiff)/i;
+
+// 暂定门槛，待 App 最终确认支持导航栏背景色的版本后调整。
+const NAVIGATION_COLOR_MIN_VERSION = '17.5.0';
+
+function supportsNavigationColors(versionName) {
+  if (typeof versionName !== 'string' || !/^\d+\.\d+\.\d+$/.test(versionName)) return false;
+  const version = versionName.split('.').map(Number);
+  const minimum = NAVIGATION_COLOR_MIN_VERSION.split('.').map(Number);
+  if (!version.every(Number.isSafeInteger)) return false;
+  for (let i = 0; i < minimum.length; i++) {
+    if (version[i] !== minimum[i]) return version[i] > minimum[i];
+  }
+
+  return true;
+}
+
 let RecordInfo = class RecordInfo extends Component {
   constructor(props) {
     super(props);
     this.state = {
       loading: true,
       submitLoading: false,
+      recordLockPending: false,
       isSettingTempData: false,
       refreshBtnNeedLoading: false,
       formChanged: false,
+      nativeNavigationStatus: 'idle',
+      cancelConfirmation: null,
       random: '',
       isEditRecord: props.isEditRecord || false,
+      // 记录打开偏好与实时编辑状态分开保存：默认查看下手动编辑仍沿用原有交互。
+      recordOpenMode: null,
+      preferredRecordOpenMode: null,
       abnormal: false,
       recordInfo: {},
       recordBase: {},
@@ -68,13 +96,13 @@ let RecordInfo = class RecordInfo extends Component {
       isRecordLock: false,
       // 记录是否锁定
       editLockedUser: null,
+      editLockRejected: false,
       landPageWorksheetInfo: {},
     };
     this.submitType = '';
     this.refreshEvents = {};
     this.cellObjs = {};
-    this.confirmHandler = null;
-    this.relationLoadRequestId = null;
+    this.submitPending = false;
     this.debounceRefresh = _.debounce(this.refreshEvent, 1000);
     this.draftType = 'save'; // save: 保存  submit: 提交,
 
@@ -102,15 +130,173 @@ let RecordInfo = class RecordInfo extends Component {
     return undefined;
   }
 
+  get isDefaultEditMode() {
+    return this.state.recordOpenMode === RECORD_OPEN_MODE.EDIT;
+  }
+
+  get showUnsavedChangesBar() {
+    const { formChanged, isEditRecord } = this.state;
+
+    // 默认编辑保持查看态页面结构，仅开放表单字段编辑；手动编辑继续使用原编辑页和底部按钮。
+    return this.isDefaultEditMode && !isEditRecord && formChanged;
+  }
+
+  get showH5UnsavedChangesBar() {
+    // App 从首次修改渲染起就隐藏横幅，仅接管失败时回退，避免等待原生回调期间闪动。
+    return this.showUnsavedChangesBar && (!window.isMingDaoApp || this.state.nativeNavigationStatus === 'failed');
+  }
+
   customwidget = React.createRef();
 
-  clearRelationControlChange = controlId => {
-    const dataFormat = _.get(this.customwidget, 'current.dataFormat');
+  syncNativeNavigation = () => {
+    const { loading, abnormal, recordId } = this.state;
 
-    if (!dataFormat) return;
+    if (!window.isMingDaoApp || !this.showUnsavedChangesBar || loading || abnormal) {
+      this.releaseNativeNavigation();
+      return;
+    }
 
-    dataFormat.controlIds = dataFormat.getUpdateControlIds().filter(id => id !== controlId);
+    if (this.nativeNavigation?.recordId === recordId) return;
+    this.releaseNativeNavigation();
+
+    const session = { sessionId: _.uniqueId('mobile-record-edit-'), recordId };
+    this.nativeNavigation = session;
+    const isCurrentSession = () => !this.unmounted && this.nativeNavigation === session && !session.failed;
+
+    const fail = () => {
+      if (!isCurrentSession()) return;
+      // 接管失败保留 H5 操作入口，同一轮修改不反复重试。
+      session.failed = true;
+      this.setState({ nativeNavigationStatus: 'failed' });
+    };
+
+    const takeOver = (supportsColors = false) => {
+      if (!isCurrentSession() || session.takeOverStarted) return;
+      session.takeOverStarted = true;
+      window.clearTimeout(session.versionTimeout);
+      try {
+        // 原生导航沿用 H5 已修改横幅的当前主题主色，桥接需传实际色值。
+        const backgroundColor = supportsColors ? getColorValue('var(--color-primary)').trim() : '';
+        const textColors = backgroundColor ? { color: '#ffffff', colorInDark: '#ffffff' } : {};
+        compatibleMDJS(
+          'takeOverNavigationBarItems',
+          {
+            sessionId: session.sessionId,
+            nav: {
+              ...(backgroundColor ? { backgroundColor, backgroundColorInDark: backgroundColor } : {}),
+              back: { visible: false },
+              left: {
+                mode: 'button',
+                text: _l('取消'),
+                ...textColors,
+              },
+              title: { mode: 'text', text: _l('已修改'), ...textColors },
+              right: [{ mode: 'button', text: _l('更新'), ...textColors }],
+            },
+            onAction: event => {
+              if (
+                !isCurrentSession() ||
+                !this.showUnsavedChangesBar ||
+                this.submitPending ||
+                this.state.submitLoading
+              ) {
+                return;
+              }
+
+              if (event.slot === 'right' && event.index === 0 && event.action === 'tap') {
+                // 原生按钮不会触发 WebView 输入框失焦，先同步控件值及表单状态再收集提交字段。
+                flushSync(() => document.activeElement?.blur?.());
+                this.setState({ cancelConfirmation: null });
+                this.handleSaveRecord();
+              } else if (event.slot === 'left' && event.action === 'tap') {
+                this.handleConfirmCancel();
+              }
+            },
+            success: () => {
+              if (isCurrentSession()) this.setState({ nativeNavigationStatus: 'active' });
+            },
+            fail,
+          },
+          fail,
+        );
+      } catch {
+        fail();
+      }
+    };
+
+    // 老包可能不回调；查询失败/超时只放弃配色，保留原生取消和更新操作。
+    session.versionTimeout = window.setTimeout(() => takeOver(), 1500);
+    try {
+      compatibleMDJS(
+        'getAppVersion',
+        {
+          success: res => takeOver(supportsNavigationColors(res?.versionName)),
+          fail: () => takeOver(),
+        },
+        () => takeOver(),
+      );
+    } catch {
+      takeOver();
+    }
   };
+
+  releaseNativeNavigation = () => {
+    const session = this.nativeNavigation;
+    if (!session) return;
+
+    this.nativeNavigation = null;
+    window.clearTimeout(session.versionTimeout);
+    compatibleMDJS('handOverNavigationBarItems', { sessionId: session.sessionId });
+    if (!this.unmounted && this.state.nativeNavigationStatus !== 'idle') {
+      this.setState({ nativeNavigationStatus: 'idle' });
+    }
+  };
+
+  handleConfirmCancel = () => {
+    if (this.unmounted || this.submitPending || this.state.submitLoading) return;
+
+    if (!this.state.formChanged) {
+      this.handleCancelSave();
+    } else if (this.state.cancelConfirmation?.recordId !== this.state.recordId || !this.state.cancelConfirmation) {
+      this.setState({ cancelConfirmation: { recordId: this.state.recordId } });
+    }
+  };
+
+  renderCancelConfirm() {
+    const confirmation = this.state.cancelConfirmation;
+    if (!confirmation || confirmation.recordId !== this.state.recordId || !this.state.formChanged) return null;
+
+    const handleAction = save => {
+      if (
+        this.unmounted ||
+        this.state.cancelConfirmation !== confirmation ||
+        this.state.recordId !== confirmation.recordId ||
+        !this.state.formChanged ||
+        this.submitPending ||
+        this.state.submitLoading
+      ) {
+        return;
+      }
+
+      this.setState({ cancelConfirmation: null });
+      if (save) {
+        this.handleSaveRecord();
+      } else {
+        this.handleCancelSave();
+      }
+    };
+
+    return (
+      <MobileConfirmPopup
+        visible
+        title={_l('是否保存修改的记录 ?')}
+        cancelText={_l('放弃')}
+        confirmText={_l('保存')}
+        onCancel={() => handleAction(false)}
+        onConfirm={() => handleAction(true)}
+      />
+    );
+  }
 
   componentDidMount() {
     emitter.addListener('MOBILE_RELOAD_RECORD_INFO', this.debounceRefresh);
@@ -131,29 +317,61 @@ let RecordInfo = class RecordInfo extends Component {
   }
 
   componentDidUpdate(prevProps) {
-    const { relationRow } = this.props;
-    const { currentTab, isEditRecord } = this.state;
-    const relationRowChanged = !_.isEqual(relationRow, prevProps.relationRow);
+    this.syncNativeNavigation();
+    const { relationRow, relationLoading, relationBase } = this.props;
+    const { currentTab, recordId, cancelConfirmation, formChanged, loading, abnormal } = this.state;
+
+    if (cancelConfirmation && (cancelConfirmation.recordId !== recordId || !formChanged || loading || abnormal)) {
+      this.setState({ cancelConfirmation: null });
+    }
+
+    if (relationBase?.rowId !== recordId || relationBase?.controlId !== currentTab.controlId) return;
+
+    // 加载期间不回填 reset 的临时 0；结束时即使数量未再次变化也要同步。
+    const relationRowChanged =
+      !relationLoading && (!_.isEqual(relationRow, prevProps.relationRow) || prevProps.relationLoading);
 
     if (this.customwidget && this.customwidget.current && currentTab.type === 29 && relationRowChanged) {
+      const { dataFormat } = this.customwidget.current;
+
+      // 异步列表数量不能覆盖表单中尚未保存的关联增删数据。
+      if (dataFormat && _.includes(dataFormat.getUpdateControlIds(), currentTab.controlId)) return;
+
       const relationCount = !_.isNaN(relationRow.count) ? relationRow.count : currentTab.value;
 
-      if (isEditRecord) {
-        this.customwidget.current.handleChange(relationCount, currentTab.controlId, currentTab);
-      } else if (!_.isNaN(relationRow.count) && this.customwidget.current.dataFormat) {
-        const { dataFormat } = this.customwidget.current;
-
+      if (!_.isNaN(relationRow.count) && dataFormat) {
+        // 数量回填不是用户编辑，不应将关联字段加入保存名单。
         dataFormat.setControlItemValue(currentTab.controlId, relationRow.count);
         this.customwidget.current.updateRenderData();
       }
 
+      const snapshotUpdate = {};
+      const { isEditRecord, tempFormData, recordInfo } = this.state;
+
+      if (!isEditRecord && !this.isDefaultEditMode && !_.isNaN(relationRow.count)) {
+        // 查看态的关联操作已保存到服务端，同步进入编辑及取消编辑所用的数量基线。
+        const syncCount = controls =>
+          controls.map(control =>
+            control.controlId === currentTab.controlId && control.value !== relationCount
+              ? { ...control, value: relationCount }
+              : control,
+          );
+        if (Array.isArray(tempFormData)) snapshotUpdate.tempFormData = syncCount(tempFormData);
+        if (Array.isArray(recordInfo?.formData)) {
+          snapshotUpdate.recordInfo = { ...recordInfo, formData: syncCount(recordInfo.formData) };
+        }
+      }
+
       this.setState({
+        ...snapshotUpdate,
         currentTab: { ...currentTab, value: relationCount },
       });
     }
   }
 
   componentWillUnmount() {
+    this.unmounted = true;
+    this.releaseNativeNavigation();
     this.recordEditLock?.destroy();
     emitter.removeListener('MOBILE_RELOAD_RECORD_INFO', this.debounceRefresh);
   }
@@ -166,29 +384,29 @@ let RecordInfo = class RecordInfo extends Component {
     const { appId, from, instanceId, recordId: rowId, viewId, workId, worksheetId } = recordBase;
     const requestId = _.uniqueId('mobileRelationLoad_');
 
-    this.relationLoadRequestId = requestId;
-    const base =
-      instanceId && workId
+    const base = {
+      ...(instanceId && workId
         ? { controlId: tab.controlId, instanceId, requestId, rowId, workId, worksheetId }
-        : { appId, controlId: tab.controlId, requestId, rowId, viewId, worksheetId };
+        : { appId, controlId: tab.controlId, requestId, rowId, viewId, worksheetId }),
+      // 从关联表格打开的记录：页签里的关联列表取数带上那条主记录
+      relationMaster: this.props.relationMaster,
+    };
 
     this.props.reset();
+    if (this.isDefaultEditMode && isPagedRelationTable(tab)) {
+      // 默认编辑不显示查看态批量操作，由表格自行加载；使旧页签请求失效并隔离其回填。
+      this.props.updateBase({ ...base, controlId: undefined });
+      return;
+    }
+
     this.props.updateBase(base);
-    Promise.resolve(this.props.loadRow({ ...tab, formData: tempFormData }, from === 3 ? 1 : from)).then(result => {
-      if (
-        !result?.stale &&
-        requestId === this.relationLoadRequestId &&
-        !this.state.isEditRecord &&
-        this.state.recordBase.recordId === rowId &&
-        this.state.currentTab.controlId === tab.controlId
-      ) {
-        this.clearRelationControlChange(tab.controlId);
-      }
-    });
+    this.props.loadRow({ ...tab, formData: tempFormData }, from === 3 ? 1 : from);
   };
 
   getIsEditLockOpen = recordInfo => {
-    const { from } = this.props;
+    const { from, instanceId, workId } = this.props;
+    if (from === RECORD_INFO_FROM.WORKFLOW && instanceId && workId) return false;
+
     const featureType = getFeatureStatus(recordInfo.projectId, VersionProductType.editProtect);
     const rowEditLock = safeParse(_.get(recordInfo, 'advancedSetting.roweditlock')) || {};
     return (
@@ -223,7 +441,7 @@ let RecordInfo = class RecordInfo extends Component {
         });
       });
   };
-  loadRecord = async ({ needReLoadSheetSwitch = true } = {}, cb = _.noop) => {
+  loadRecord = async ({ needReLoadSheetSwitch = true, exitEdit = false } = {}, cb = _.noop) => {
     const {
       from,
       view = {},
@@ -239,6 +457,7 @@ let RecordInfo = class RecordInfo extends Component {
       currentSheetRows,
       isCharge,
       isRelateRecord,
+      relationMaster,
     } = this.props;
     const { recordId } = this.state;
     let { switchPermit } = this.state;
@@ -259,6 +478,7 @@ let RecordInfo = class RecordInfo extends Component {
         getRules: true,
         controls,
         relationWorksheetId,
+        relationMaster,
         discussId: this.discussId,
       });
 
@@ -304,7 +524,9 @@ let RecordInfo = class RecordInfo extends Component {
         recordInfo.allowDelete = false;
       }
 
-      if (this.getIsEditLockOpen(recordInfo)) {
+      const isEditLockOpen = this.getIsEditLockOpen(recordInfo);
+
+      if (isEditLockOpen) {
         if (this.recordEditLock) {
           this.recordEditLock.destroy();
           this.recordEditLock.checkAndLock.cancel();
@@ -315,19 +537,82 @@ let RecordInfo = class RecordInfo extends Component {
           recordId,
           openFunctionWrap: this.props.openFunctionWrap,
           rowEditLock: safeParse(_.get(recordInfo, 'advancedSetting.roweditlock')) || {},
-          updateLockedUser: userInfo =>
-            this.setState({
-              editLockedUser: userInfo,
-            }),
-          onLockCallBack: () => this.handleCancelSave(),
-          onRefreshRecord: () => this.handleCancelSave(this.refreshRecord),
+          updateLockedUser: this.handleEditLockUpdate,
+          onLockCallBack: this.handleEditLockRejected,
+          onRefreshRecord: this.handleEditLockRefresh,
         });
+      } else if (this.recordEditLock) {
+        // 切换记录后不能复用上一条记录的编辑锁，否则会错误地阻止新记录进入编辑态。
+        this.recordEditLock.destroy();
+        this.recordEditLock.checkAndLock.cancel();
+        this.recordEditLock = null;
+      }
+
+      let editLockedUser = this.recordEditLock?.lockedUser;
+      let initialRecordMode;
+      let preferredRecordOpenMode = null;
+
+      // 默认模式在记录权限和编辑锁确定后计算；业务规则只读由表单控制，不覆盖个人打开模式。
+      // 每条记录只消费一次初始模式；保存、刷新会再次 loadRecord，但不应因此重新进入编辑态。
+      if (
+        shouldResolveInitialRecordMode({
+          recordId,
+          appliedRecordId: this.initialModeAppliedRecordId,
+          isExplicitEdit: this.props.isEditRecord,
+        })
+      ) {
+        const initialRecordModeOptions = {
+          allowEdit: recordInfo.allowEdit,
+          editable: this.props.editable,
+          isRecordLocked: data.isLock,
+          editLockedUser,
+          isPublicShare:
+            this.isPublicShare ||
+            _.get(window, 'shareState.isPublicForm') ||
+            _.get(window, 'shareState.isPublicWorkflowRecord'),
+          isPublicApp: window.isPublicApp,
+          isDraft: this.props.isDraft || from === RECORD_INFO_FROM.DRAFT,
+          isWorkflow: Boolean(this.props.workflow),
+        };
+        initialRecordMode = resolveInitialRecordMode(initialRecordModeOptions);
+        // 独立入口不请求账号偏好；普通记录读取失败时仍可按默认查看打开。
+        if (initialRecordMode.shouldApply) {
+          const preferredMode = await getRecordOpenPreference().catch(() => RECORD_OPEN_MODE.VIEW);
+          if (this.unmounted || recordId !== this.state.recordId) return;
+
+          preferredRecordOpenMode = preferredMode;
+
+          editLockedUser = this.recordEditLock?.lockedUser;
+          initialRecordMode = resolveInitialRecordMode({
+            ...initialRecordModeOptions,
+            preferredMode,
+            editLockedUser,
+          });
+        }
+
+        this.initialModeAppliedRecordId = recordId;
+      }
+
+      // 默认编辑复用原表单编辑、校验和保存能力，但不进入会隐藏标题及切换 footer 的旧编辑页。
+      const shouldEnableDefaultEdit =
+        initialRecordMode?.shouldApply && initialRecordMode.mode === RECORD_OPEN_MODE.EDIT;
+      let recordOpenModeUpdate = {};
+
+      if (initialRecordMode) {
+        recordOpenModeUpdate = {
+          recordOpenMode: initialRecordMode.shouldApply ? initialRecordMode.mode : null,
+          preferredRecordOpenMode,
+        };
+      } else if (this.props.isEditRecord) {
+        // 外部显式编辑不是用户的“默认编辑”偏好，不能启用顶部保存条。
+        recordOpenModeUpdate = { recordOpenMode: null, preferredRecordOpenMode: null };
       }
 
       this.setState(
         {
-          editLockedUser: this.recordEditLock?.lockData.lockAccount,
+          editLockedUser,
           random: Date.now(),
+          editLockRejected: !!this.recordEditLock && !this.recordEditLock.canEdit,
           recordInfo,
           recordBase: {
             from,
@@ -347,8 +632,19 @@ let RecordInfo = class RecordInfo extends Component {
           refreshBtnNeedLoading: false,
           switchPermit,
           isRecordLock: data.isLock,
+          ...(initialRecordMode?.shouldApply || exitEdit
+            ? {
+                isEditRecord: false,
+              }
+            : {}),
+          ...recordOpenModeUpdate,
         },
         (...args) => {
+          if (shouldEnableDefaultEdit && !this.state.editLockRejected) {
+            // 默认编辑保留查看态导航，并恢复这条记录上次未保存的本地内容。
+            this.loadTempValue(recordInfo.updateTime);
+          }
+
           cb(...args);
           this.getPortalConfigSet();
 
@@ -391,39 +687,80 @@ let RecordInfo = class RecordInfo extends Component {
       });
     }
   };
+  recordLockPending = false;
+
   updateRecordLock = () => {
-    const { recordInfo } = this.state;
+    if (this.recordLockPending) return;
+
+    const { recordInfo, recordId } = this.state;
 
     if (recordInfo?.roleType === 2 && !isPublicLink()) {
+      this.recordLockPending = true;
+      this.setState({ recordLockPending: true });
       updateRecordLockStatus(
         {
-          ..._.pick(this.props, ['appId', 'viewId', 'worksheetId', 'recordId']),
+          ..._.pick(this.props, ['appId', 'viewId', 'worksheetId']),
+          recordId,
           updateType: this.state.isRecordLock ? 42 : 41,
         },
-        (err, resdata) => {
-          if (resdata) {
+        async (err, resdata) => {
+          try {
+            if (this.unmounted || recordId !== this.state.recordId || !resdata) return;
+
+            const preferredMode =
+              !resdata.sys_lock && this.state.recordOpenMode && !this.props.isEditRecord
+                ? await getRecordOpenPreference().catch(() => RECORD_OPEN_MODE.VIEW)
+                : RECORD_OPEN_MODE.VIEW;
+            if (this.unmounted || recordId !== this.state.recordId) return;
+
+            const { recordInfo: currentRecordInfo, editLockedUser, recordOpenMode } = this.state;
+            // 独立入口保持原模式；普通记录一次更新锁定状态与编辑模式，不重载详情。
             this.setState({
               isRecordLock: resdata.sys_lock,
+              ...(!resdata.sys_lock && recordOpenMode && !this.props.isEditRecord
+                ? { preferredRecordOpenMode: preferredMode }
+                : {}),
+              recordOpenMode:
+                recordOpenMode && !this.props.isEditRecord
+                  ? resolveInitialRecordMode({
+                      preferredMode,
+                      allowEdit: currentRecordInfo.allowEdit,
+                      editable: this.props.editable,
+                      isRecordLocked: resdata.sys_lock,
+                      editLockedUser,
+                    }).mode
+                  : recordOpenMode,
             });
-
             const entityName = recordInfo.entityName || _l('记录');
-
-            if (resdata.sys_lock) {
-              alert(_l('%0锁定成功', entityName));
-            } else {
-              alert(_l('%0已解锁', entityName));
-            }
+            alert(resdata.sys_lock ? _l('%0锁定成功', entityName) : _l('%0已解锁', entityName));
+          } finally {
+            this.recordLockPending = false;
+            if (!this.unmounted) this.setState({ recordLockPending: false });
           }
         },
       );
     }
   };
-  refreshRecord = () => {
-    if (this.state.isEditRecord || this.state.refreshBtnNeedLoading) {
+  refreshRecord = (options = {}) => {
+    if (
+      (!options?.ignoreEditMode &&
+        (this.state.isEditRecord ||
+          (this.isDefaultEditMode && !this.state.editLockRejected && !this.state.editLockedUser))) ||
+      this.state.refreshBtnNeedLoading
+    ) {
       return;
     }
 
     const isPublicForm = _.get(window, 'shareState.isPublicForm') && window.shareState.shareId;
+
+    if (
+      this.state.recordOpenMode &&
+      !this.props.isEditRecord &&
+      (this.state.isRecordLock || this.state.editLockedUser || this.state.editLockRejected)
+    ) {
+      // 锁定后的刷新按最新权限、锁和个人偏好恢复模式，避免解锁后停留在临时查看态。
+      this.initialModeAppliedRecordId = undefined;
+    }
 
     this.setState({ refreshBtnNeedLoading: true }, () => {
       addBehaviorLog('worksheetRecord', this.props.worksheetId, { rowId: this.state.recordBase?.recordId }); // 埋点
@@ -489,6 +826,8 @@ let RecordInfo = class RecordInfo extends Component {
   handleFormChange = (data, ids = []) => {
     const { recordBase } = this.state;
 
+    if (this.state.editLockRejected || this.state.editLockedUser) return;
+
     if (this.recordEditLock && !this.recordEditLock.checkAndLock()) {
       return;
     }
@@ -511,6 +850,27 @@ let RecordInfo = class RecordInfo extends Component {
         }),
       );
     }
+  };
+  handleFormInput = event => {
+    if (this.state.editLockRejected || this.state.editLockedUser) return;
+    if (!this.isDefaultEditMode || this.state.isEditRecord || this.state.formChanged) return;
+
+    const target = event.target;
+
+    if (
+      !target.matches?.('input, textarea') ||
+      !target.closest?.('.customMobileFormContainer') ||
+      // 关联记录、新建弹窗的 Portal 输入仍会沿 React 树经过外层记录。
+      // 按最近的字段容器确认归属，避免误标外层为已修改并接管 App 导航。
+      // 公共区和页签区共用此容器，不能只匹配其中一个表单区域。
+      target.closest('.customFieldsWrapper') !== event.currentTarget ||
+      target.type === 'search'
+    ) {
+      return;
+    }
+
+    // 输入控件可能要到失焦才提交表单值；先展示未保存状态，提交仍由控件现有逻辑完成。
+    this.setState({ formChanged: true });
   };
   loadTempValue = updateTime => {
     const { recordBase, tempFormData, formChanged } = this.state;
@@ -562,6 +922,7 @@ let RecordInfo = class RecordInfo extends Component {
 
           this.setState(
             {
+              formChanged: true,
               isSettingTempData: false,
               restoreVisible: tempRecordCreateTime,
               tempFormData: tempFormData.map(c =>
@@ -614,11 +975,14 @@ let RecordInfo = class RecordInfo extends Component {
     silent = false,
     ignoreDialog = false,
   } = {}) => {
+    if (this.submitPending) return;
+
     if (window.isPublicApp) {
       alert(_l('预览模式下，不能操作'), 3);
       return;
     }
 
+    this.submitPending = true;
     this.submitOptions = {
       callback,
       noSave,
@@ -641,18 +1005,76 @@ let RecordInfo = class RecordInfo extends Component {
       }
     });
   };
+  handleEditLockUpdate = async userInfo => {
+    const lock = this.recordEditLock;
+    const { recordId, recordOpenMode, editLockRejected, editLockedUser } = this.state;
+    const updateId = (this.editLockUpdateId || 0) + 1;
+    this.editLockUpdateId = updateId;
+    const shouldRestoreMode =
+      lock.canEdit && !userInfo && (editLockRejected || editLockedUser) && recordOpenMode && !this.props.isEditRecord;
+    const preferredMode = shouldRestoreMode
+      ? await getRecordOpenPreference().catch(() => RECORD_OPEN_MODE.VIEW)
+      : RECORD_OPEN_MODE.VIEW;
+
+    if (
+      this.unmounted ||
+      recordId !== this.state.recordId ||
+      lock !== this.recordEditLock ||
+      updateId !== this.editLockUpdateId
+    ) {
+      return;
+    }
+
+    const { recordInfo, isRecordLock } = this.state;
+    this.setState({
+      editLockedUser: userInfo,
+      editLockRejected: !lock.canEdit,
+      ...(shouldRestoreMode && lock.canEdit && this.state.recordOpenMode && !this.props.isEditRecord
+        ? {
+            preferredRecordOpenMode: preferredMode,
+            recordOpenMode: resolveInitialRecordMode({
+              preferredMode,
+              allowEdit: recordInfo.allowEdit,
+              editable: this.props.editable,
+              isRecordLocked: isRecordLock,
+              editLockedUser: userInfo,
+            }).mode,
+          }
+        : {}),
+    });
+  };
+  handleEditLockRejected = () => {
+    this.setState({
+      editLockRejected: true,
+      ...(this.state.recordOpenMode ? { recordOpenMode: RECORD_OPEN_MODE.VIEW } : {}),
+    });
+    this.handleCancelSave();
+  };
+  handleEditLockRefresh = () => {
+    this.handleCancelSave(() => {
+      // 超时后主动获取最新记录，需要重新判断锁、权限和偏好，不能沿用临时查看态。
+      this.initialModeAppliedRecordId = undefined;
+      this.refreshRecord({ ignoreEditMode: true });
+    });
+  };
   handleCancelSave = (cb = () => {}) => {
     const { updateEditStatus = () => {} } = this.props;
-    const { currentTab, recordBase } = this.state;
+    const { currentTab, recordBase, recordInfo } = this.state;
     const shouldResetTab = currentTab.type === 29;
     this.recordEditLock?.cancelEditLock();
-    this.confirmHandler && this.confirmHandler.close();
     removeTempRecordValueFromLocal('recordInfo', recordBase.viewId + '-' + recordBase.recordId);
     updateEditStatus(false);
+    this.customwidget.current.dataFormat.callStore('cancelChange');
+    this.abortChildTable();
     this.setState(
       {
+        cancelConfirmation: null,
         formChanged: false,
+        // 与表单恢复合并，避免释放原生导航时额外渲染，让关联控件用旧值重置。
+        nativeNavigationStatus: 'idle',
         isEditRecord: false,
+        tempFormData: recordInfo.formData || [],
+        restoreVisible: false,
         random: Date.now(),
         resetTabToFirstFlag: shouldResetTab ? Date.now() : this.state.resetTabToFirstFlag,
       },
@@ -661,13 +1083,14 @@ let RecordInfo = class RecordInfo extends Component {
           this.props.updateActionParams({ isEdit: false, selectedRecordIds: [] });
         }
 
-        this.customwidget.current.dataFormat.callStore('cancelChange');
-        this.abortChildTable();
         _.isFunction(cb) && cb();
       },
     );
   };
   handleTriggerSave = ({ draftType } = {}) => {
+    if (this.state.editLockRejected || this.state.editLockedUser) return;
+    if (this.submitPending) return;
+
     if (
       $('.customFormFileBox').find('.uploadingProcessCircle').length ||
       $('.customFormFileBox').find('.fileUpdateLoading').length
@@ -676,10 +1099,10 @@ let RecordInfo = class RecordInfo extends Component {
       return;
     }
 
+    this.submitPending = true;
     this.draftType = draftType;
-    this.confirmHandler && this.confirmHandler.close();
     this.setState({
-      formChanged: false,
+      cancelConfirmation: null,
       submitLoading: true,
     });
     const isDraftSave = draftType === 'save';
@@ -690,6 +1113,12 @@ let RecordInfo = class RecordInfo extends Component {
       ignoreAlert: isDraftSave,
       ignoreError: isDraftSave,
       ignoreDialog: isDraftSave,
+    });
+  };
+  finishSubmit = () => {
+    this.submitPending = false;
+    this.setState({
+      submitLoading: false,
     });
   };
   handleSave = (error, { data, updateControlIds, isQuickUpdateCheck }) => {
@@ -708,9 +1137,7 @@ let RecordInfo = class RecordInfo extends Component {
       callback({
         error: true,
       });
-      this.setState({
-        submitLoading: false,
-      });
+      this.finishSubmit();
       return;
     }
 
@@ -721,22 +1148,27 @@ let RecordInfo = class RecordInfo extends Component {
       callback({
         error: true,
       });
-      this.setState({
-        submitLoading: false,
-      });
+      this.finishSubmit();
       return;
     }
 
     if (noSave) {
-      this.setState({
-        submitLoading: false,
-      });
+      this.finishSubmit();
       callback();
       return;
     }
 
-    const { from, instanceId, workId, updateSuccess, workflow, updateDraftList, addNewRecord, updateRelateRecord } =
-      this.props;
+    const {
+      from,
+      instanceId,
+      workId,
+      relationMaster,
+      updateSuccess,
+      workflow,
+      updateDraftList,
+      addNewRecord,
+      updateRelateRecord,
+    } = this.props;
     this.abortChildTable();
     const isDraft = from === RECORD_INFO_FROM.DRAFT;
 
@@ -756,9 +1188,7 @@ let RecordInfo = class RecordInfo extends Component {
             }
           },
           onSubmitEnd: () => {
-            this.setState({
-              submitLoading: false,
-            });
+            this.finishSubmit();
             onClose();
           },
           onSubmitSuccess: rowData => {
@@ -778,11 +1208,7 @@ let RecordInfo = class RecordInfo extends Component {
           },
         },
         err => {
-          setTimeout(() => {
-            this.setState({
-              submitLoading: false,
-            });
-          }, 600);
+          setTimeout(this.finishSubmit, 600);
 
           if (err) {
             callback({
@@ -793,6 +1219,14 @@ let RecordInfo = class RecordInfo extends Component {
       );
       return;
     }
+
+    const isDefaultEditMode = this.isDefaultEditMode;
+
+    const alertSaveError = () => {
+      if (isDefaultEditMode) {
+        alert(_l('保存失败'), 2);
+      }
+    };
 
     updateRecord(
       {
@@ -809,12 +1243,16 @@ let RecordInfo = class RecordInfo extends Component {
         projectId: recordInfo.projectId,
         instanceId,
         workId,
+        relationMaster,
         data,
         updateControlIds,
         updateSuccess,
         isDraft,
         allowEmptySubmit,
         draftType: this.draftType,
+        setSubListUniqueError: alertSaveError,
+        setServiceError: alertSaveError,
+        setRuleError: alertSaveError,
         triggerUniqueError: badData => {
           if (this.customwidget.current && _.isFunction(this.customwidget.current.uniqueErrorUpdate)) {
             this.customwidget.current.uniqueErrorUpdate(badData);
@@ -825,11 +1263,11 @@ let RecordInfo = class RecordInfo extends Component {
         },
       },
       (err, resdata, logId) => {
-        this.setState({
-          submitLoading: false,
-        });
-
         if (!err) {
+          if (isDefaultEditMode) {
+            alert(_l('保存成功'));
+          }
+
           const formData = tempFormData.map(c =>
             _.assign({}, c, {
               value: resdata[c.controlId],
@@ -860,17 +1298,32 @@ let RecordInfo = class RecordInfo extends Component {
 
           this.setState(
             {
-              isEditRecord: false,
-              random: Date.now(),
+              formChanged: false,
+              // 普通记录由 loadRecord 回填时统一刷新，避免同一次保存重复加载关联列表。
+              ...(workflow ? { isEditRecord: false, random: Date.now() } : {}),
               recordInfo: Object.assign(recordInfo, {
                 formData,
               }),
               tempFormData: formData,
             },
             () => {
-              // 编辑态进入关联标签时会清空批量操作数据，保存后需重新加载以恢复操作状态
-              if (currentTab.type === 29) {
-                this.loadRelationActionData(currentTab);
+              if (this.unmounted) return;
+
+              const refreshRelationActions = () => {
+                // 编辑态进入关联标签时会清空批量操作数据，回填后再恢复操作状态。
+                if (currentTab.type === 29) {
+                  this.loadRelationActionData(currentTab);
+                }
+              };
+
+              if (workflow) {
+                refreshRelationActions();
+                this.finishSubmit();
+              } else {
+                // 回填期间保留保存遮罩，避免尚未重置的关联增删状态参与下一轮编辑。
+                this.loadRecord({ exitEdit: true }, refreshRelationActions).finally(() => {
+                  if (!this.unmounted) this.finishSubmit();
+                });
               }
             },
           );
@@ -883,7 +1336,6 @@ let RecordInfo = class RecordInfo extends Component {
           }
 
           if (!workflow) {
-            this.loadRecord();
             this.getPayConfig();
           }
 
@@ -897,11 +1349,26 @@ let RecordInfo = class RecordInfo extends Component {
             onClose();
           }
         } else {
+          this.finishSubmit();
           callback({
             error: err,
           });
         }
       },
+    );
+  };
+  handleSaveRecord = () => {
+    if (window.isPublicApp) {
+      alert(_l('预览模式下，不能操作'), 3);
+      return;
+    }
+
+    this.handleTriggerSave(
+      this.props.getDataType === 21
+        ? {
+            draftType: 'save',
+          }
+        : undefined,
     );
   };
   refreshSubList = (tempFormData, updateControlIds) => {
@@ -918,7 +1385,6 @@ let RecordInfo = class RecordInfo extends Component {
 
   renderRecordBtns() {
     const {
-      getDataType,
       worksheetInfo = {},
       updateEditStatus = () => {},
       isDraft,
@@ -940,9 +1406,13 @@ let RecordInfo = class RecordInfo extends Component {
     } = this.state;
     return (
       <RecordFooter
+        {...this.props}
+        editLockRejected={this.state.editLockRejected}
+        hideEditButtonOnLock={this.state.preferredRecordOpenMode === RECORD_OPEN_MODE.EDIT}
         isDraft={isDraft || from === RECORD_INFO_FROM.DRAFT}
         formChanged={formChanged}
         isEditRecord={isEditRecord}
+        isDefaultEditMode={this.isDefaultEditMode}
         isPublicShare={this.isPublicShare}
         recordBase={recordBase}
         editLockedUser={editLockedUser}
@@ -963,10 +1433,33 @@ let RecordInfo = class RecordInfo extends Component {
           this.refreshEvents[key] = fn;
         }}
         onEditRecord={() => {
+          const eventData = this.customwidget?.current?.dataFormat?.getDataSource?.() || [];
+
+          // 切换编辑态会重建表单，只保留事件权限，不能带入查看态的 disabled/defaultState。
+          const mergeEventPermissions = (fields, runtimeFields) => {
+            if (!Array.isArray(fields) || !runtimeFields?.length) return fields;
+            const runtimeMap = _.keyBy(runtimeFields, 'controlId');
+            return fields.map(field => {
+              const runtimeField = runtimeMap[field.controlId];
+              if (!runtimeField) return field;
+
+              return {
+                ...field,
+                ..._.pick(runtimeField, ['eventPermissions']),
+                ...(field.relationControls && {
+                  relationControls: mergeEventPermissions(field.relationControls, runtimeField.relationControls),
+                }),
+              };
+            });
+          };
+
           updateEditStatus(true);
           this.setState(
             {
               isEditRecord: true,
+              tempFormData: mergeEventPermissions(tempFormData, eventData),
+              // 取消编辑时恢复字段值，同时保留进入编辑前已生效的事件权限。
+              recordInfo: { ...recordInfo, formData: mergeEventPermissions(recordInfo.formData, eventData) },
               random: Date.now(),
             },
             () => {
@@ -1023,58 +1516,8 @@ let RecordInfo = class RecordInfo extends Component {
             });
           }
         }}
-        onCancelSave={() => {
-          if (this.state.formChanged) {
-            this.confirmHandler = ActionSheet.show({
-              popupClassName: 'md-adm-actionSheet',
-              actions: [],
-              extra: (
-                <div className="flexColumn w100">
-                  <div className="bold textPrimary Font17 pTop10">{_l('是否保存修改的记录 ?')}</div>
-                  <div className="valignWrapper flexRow confirm mTop24">
-                    <Button
-                      className="flex mRight6 bold textSecondary flex ellipsis Font13"
-                      onClick={this.handleCancelSave}
-                    >
-                      {_l('放弃')}
-                    </Button>
-                    <Button
-                      className="flex mLeft6 bold flex ellipsis Font13"
-                      color="primary"
-                      onClick={() =>
-                        this.handleTriggerSave(
-                          getDataType === 21
-                            ? {
-                                draftType: 'save',
-                              }
-                            : undefined,
-                        )
-                      }
-                    >
-                      {_l('保存')}
-                    </Button>
-                  </div>
-                </div>
-              ),
-            });
-          } else {
-            this.handleCancelSave();
-          }
-        }}
-        onSaveRecord={() => {
-          if (window.isPublicApp) {
-            alert(_l('预览模式下，不能操作'), 3);
-            return;
-          }
-
-          this.handleTriggerSave(
-            getDataType === 21
-              ? {
-                  draftType: 'save',
-                }
-              : undefined,
-          );
-        }}
+        onCancelSave={this.handleConfirmCancel}
+        onSaveRecord={this.handleSaveRecord}
         onUpdate={(changedValue, record) => {
           let newValue = { ...changedValue };
 
@@ -1096,7 +1539,6 @@ let RecordInfo = class RecordInfo extends Component {
             tempFormData: newFormData,
           });
         }}
-        {...this.props}
       />
     );
   }
@@ -1112,6 +1554,10 @@ let RecordInfo = class RecordInfo extends Component {
       editLockedUser,
       isRecordLock,
     } = this.state;
+
+    if (this.showUnsavedChangesBar) {
+      return null;
+    }
 
     if (_.isFunction(this.props.renderFooter)) {
       return (
@@ -1138,7 +1584,7 @@ let RecordInfo = class RecordInfo extends Component {
     }
 
     if (currentTab.type === 29 && !isEditRecord) {
-      return !editLockedUser ? (
+      return !isRecordLock && !editLockedUser && !this.isDefaultEditMode ? (
         <RelationAction
           isDraft={recordBase.from === RECORD_INFO_FROM.DRAFT || isDraft}
           controlId={currentTab.id}
@@ -1153,7 +1599,45 @@ let RecordInfo = class RecordInfo extends Component {
     return this.renderRecordBtns();
   }
 
+  renderUnsavedChangesBar() {
+    if (!this.showH5UnsavedChangesBar) return null;
+
+    return (
+      <div className="unsavedChangesBar flexRow alignItemsCenter">
+        <span className="Font18 bold">{_l('已修改')}</span>
+        <div className="unsavedChangesActions flexRow alignItemsCenter">
+          <button
+            type="button"
+            className="unsavedChangesCancelButton Font13 bold"
+            disabled={this.state.submitLoading}
+            onClick={this.handleConfirmCancel}
+          >
+            {_l('取消')}
+          </button>
+          <div
+            className="unsavedChangesSaveButton Font13 bold flexRow alignItemsCenter justifyContentCenter"
+            role="button"
+            tabIndex={this.state.submitLoading ? -1 : 0}
+            aria-disabled={this.state.submitLoading}
+            onClick={() => !this.state.submitLoading && this.handleSaveRecord()}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                if (!this.state.submitLoading) this.handleSaveRecord();
+              }
+            }}
+          >
+            {_l('保存')}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   renderChatCount() {
+    // 有未保存修改时隐藏记录切换和讨论入口，避免离开当前记录或打开其他操作。
+    if (this.showUnsavedChangesBar) return null;
+
     const { isEditRecord, currentTab, externalPortalConfig, recordBase, recordInfo, tempFormData } = this.state;
     const {
       getDataType,
@@ -1330,7 +1814,6 @@ let RecordInfo = class RecordInfo extends Component {
 
   render() {
     const {
-      recordId,
       className,
       isModal,
       getDataType,
@@ -1357,6 +1840,7 @@ let RecordInfo = class RecordInfo extends Component {
       loading,
       isSettingTempData,
       submitLoading,
+      recordLockPending,
       refreshBtnNeedLoading,
       abnormal,
       restoreVisible,
@@ -1405,16 +1889,19 @@ let RecordInfo = class RecordInfo extends Component {
         <div
           className={cx(
             'recordInfoForm mobileSheetRowRecord flexColumn h100',
-            `mobileSheetRowRecord-${recordId}`,
+            `mobileSheetRowRecord-${recordBase.recordId}`,
             className,
           )}
         >
-          {submitLoading && (
+          {(submitLoading || recordLockPending) && (
             <div className="loadingMask">
               <LoadDiv />
             </div>
           )}
+          {this.renderUnsavedChangesBar()}
+          {this.renderCancelConfirm()}
           <RecordForm
+            editLockRejected={this.state.editLockRejected}
             view={view}
             isSingleView={isSingleView}
             customwidget={this.customwidget}
@@ -1422,6 +1909,7 @@ let RecordInfo = class RecordInfo extends Component {
             random={random}
             resetTabToFirstFlag={resetTabToFirstFlag}
             relationActionData={{
+              editBlocked: isRecordLock || !!editLockedUser || this.state.editLockRejected,
               actionParams,
               count: relationRow.count,
               controlId: relationBase.controlId,
@@ -1429,7 +1917,10 @@ let RecordInfo = class RecordInfo extends Component {
               updateActionParams,
             }}
             isEditRecord={isEditRecord}
+            isDefaultEditMode={this.isDefaultEditMode}
+            hideHeader={this.showH5UnsavedChangesBar}
             isModal={isModal}
+            notModal={this.props.notModal}
             refreshBtnNeedLoading={refreshBtnNeedLoading}
             recordBase={recordBase}
             editLockedUser={editLockedUser}
@@ -1442,6 +1933,8 @@ let RecordInfo = class RecordInfo extends Component {
             controlProps={{
               discussId: this.discussId,
               isCharge,
+              // 从关联表格打开的记录：记录内关联表格取数带上那条主记录
+              relationMaster: this.props.relationMaster,
               apiQueryMasterData: this.props.apiQueryMasterData,
               addRefreshEvents: (id, fn) => {
                 this.refreshEvents[id] = fn;
@@ -1490,6 +1983,7 @@ let RecordInfo = class RecordInfo extends Component {
             worksheetInfo={worksheetInfo}
             isDraft={recordBase.from === RECORD_INFO_FROM.DRAFT || isDraft}
             onChange={this.handleFormChange}
+            onInput={this.handleFormInput}
             onSave={this.handleSave}
             updateRecordDialogOwner={this.updateRecordOwner}
             updatePayConfig={this.getPayConfig}
@@ -1501,7 +1995,7 @@ let RecordInfo = class RecordInfo extends Component {
           />
           {this.renderFooter()}
           {this.renderChatCount()}
-          {isEditRecord && (
+          {(isEditRecord || this.isDefaultEditMode) && (
             <MobileRecordRecoverConfirm
               visible={restoreVisible}
               title={
@@ -1522,6 +2016,7 @@ let RecordInfo = class RecordInfo extends Component {
               onCancel={() => {
                 removeTempRecordValueFromLocal('recordInfo', recordBase.viewId + '-' + recordBase.recordId);
                 this.setState({
+                  formChanged: false,
                   restoreVisible: false,
                   tempFormData: recordInfo.formData || [],
                   random: Date.now(),
@@ -1537,6 +2032,7 @@ let RecordInfo = class RecordInfo extends Component {
 RecordInfo = connect(
   state => ({
     ..._.pick(state.mobile, ['actionParams', 'relationRow', 'relationRows']),
+    relationLoading: _.get(state.mobile, 'loadParams.loading', false),
     relationBase: state.mobile.base,
   }),
   dispatch =>

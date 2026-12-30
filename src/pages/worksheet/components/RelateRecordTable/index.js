@@ -6,7 +6,8 @@ import { arrayOf, bool, func, number, shape, string } from 'prop-types';
 import styled from 'styled-components';
 import { RecordFormContext } from 'worksheet/common/recordInfo/RecordForm';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
-import { updateFilter, updateTableConfigByControl } from './redux/action';
+import { emitter } from 'src/utils/platform/browser/dom';
+import { refreshWorkflowRecord, updateFilter, updateTableConfigByControl } from './redux/action';
 import { initialChanges } from './redux/reducer';
 import generateStore from './redux/store';
 import RelateRecordTable from './RelateRecordTable';
@@ -39,7 +40,7 @@ export default function RelateRecordTableIndex(props) {
   // 行内单元格弹出的关联表格，展示的是关联表某一行自己的关联字段，与外层表单所在的审批实例无关。
   // 这里的 RecordFormContext 仍是外层记录详情的，直接继承会把审批 instanceId/workId 带进弹层取数，
   // 让本该按用户权限加载的记录走了流程授权口径
-  const { instanceId, workId } = openFrom === 'cell' ? {} : recordbase;
+  const { instanceId, workId, relationMaster } = openFrom === 'cell' ? {} : recordbase;
   const [filters, setFilters] = useState(false);
   const cache = useRef({
     changes: { addedRecordIds: [], deletedRecordIds: [] },
@@ -68,6 +69,23 @@ export default function RelateRecordTableIndex(props) {
     );
   }, [control.controlId, get(control, 'store.version')]);
   useEffect(() => {
+    if (control.type !== 29) return;
+
+    const pending = new Map();
+
+    const handleWorkflowUpdate = ({ worksheetId, recordId, isSuccess }) => {
+      if (isSuccess && worksheetId === control.dataSource && recordId) {
+        store.dispatch(refreshWorkflowRecord(recordId, pending));
+      }
+    };
+
+    emitter.on('RECORD_WORKFLOW_UPDATE', handleWorkflowUpdate);
+    return () => {
+      emitter.off('RECORD_WORKFLOW_UPDATE', handleWorkflowUpdate);
+      pending.clear();
+    };
+  }, [control.dataSource, control.type, store]);
+  useEffect(() => {
     cache.current.storeVersion = store.version;
     const unsubscribe = store.subscribe(() => {
       if (cache.current.storeVersion !== store.version) return;
@@ -79,7 +97,7 @@ export default function RelateRecordTableIndex(props) {
       }
 
       const keywords = state?.tableState?.keywords;
-      const recordUpdated = lastAction?.type === 'UPDATE_RECORD';
+      const recordUpdated = lastAction?.type === 'UPDATE_RECORD' || lastAction?.recordUpdated === true;
       const recordsDeleted = lastAction?.type === 'DELETE_RECORDS' && lastAction.recordsDeleted;
 
       if (keywords && !recordUpdated && !recordsDeleted) {
@@ -151,7 +169,12 @@ export default function RelateRecordTableIndex(props) {
       });
       store.dispatch(updateTableConfigByControl());
     }
-  }, [allowEdit, control.disabled]);
+  }, [allowEdit, control, store]);
+  // 所在记录是从另一条记录的关联表格打开的：取数带上那条主记录。store 可能由 DataFormat 预先创建，
+  // 所以不放进 generateStore，统一在 init 之前写入 base
+  useEffect(() => {
+    store.dispatch({ type: 'UPDATE_BASE', value: { relationMaster } });
+  }, [store, relationMaster]);
   useEffect(() => {
     store.init();
   }, [store.version]);

@@ -77,6 +77,7 @@ async function generate() {
       apiMap.workflowPlugin = '/workflow_plugin_api';
       apiMap.knowledge = '/knowledge_api';
       apiMap.cloudapi = '/cloudapi_api';
+      apiMap.compute = '/compute_api';
     }
 
     $('head').prepend(`

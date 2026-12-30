@@ -217,6 +217,7 @@ export default function LoginSet(props) {
           {[0, 1].map(o => {
             return (
               <li
+                key={o}
                 className={cx('InlineBlock center', {
                   rightIconBox: o === 1,
                   current: portalSetModel.pageMode / 3 - 1 === o,
@@ -277,6 +278,7 @@ export default function LoginSet(props) {
                   {COLORS.map((item, i) => {
                     return (
                       <li
+                        key={item}
                         className={cx('colorLi InlineBlock Hand', { current: portalSetModel.backColor === item })}
                         style={{ backgroundColor: item }}
                         onClick={() => {

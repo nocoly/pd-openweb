@@ -1,171 +1,168 @@
-﻿import React from 'react';
-import doT from 'dot';
-import { Modal } from 'ming-ui/antd-components';
+import React, { useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { Flex, Input, Progress } from 'ming-ui/antd-components';
 import kcAjax from 'src/api/kc';
 import { formatFileSize } from 'src/utils/core/file';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import RegExpValidator from 'src/utils/domain/validation/expression';
+import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { getUrlByBucketName } from '../../utils';
-import mainTpl from './tpl/main.html';
 import './style.less';
 
-var UploadNewVersion = function (item, file, callback) {
-  var NV = this;
-  NV.item = item;
-  NV.file = file;
-  NV.callback = callback;
-  this.init();
-};
+function FilePreview({ file, ext }) {
+  const [preview, setPreview] = useState('');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!RegExpValidator.fileIsPicture('.' + ext)) return;
+    const nativeFile = file.getNative?.();
+    if (!(nativeFile instanceof Blob)) return;
+    const reader = new FileReader();
+    reader.onload = () => setPreview(reader.result);
+    reader.onerror = () => setFailed(true);
+    reader.readAsDataURL(nativeFile);
+    return () => {
+      reader.onload = null;
+      reader.onerror = null;
+      if (reader.readyState === FileReader.LOADING) reader.abort();
+    };
+  }, [file, ext]);
 
-UploadNewVersion.prototype = {
-  init: function () {
-    var NV = this;
-    NV.dialog();
-  },
-  dialog: function () {
-    var NV = this;
-    var fullname = NV.file.name;
-    if (fullname.lastIndexOf('.') > -1) {
-      NV.ext = fullname.slice(fullname.lastIndexOf('.') + 1).toLowerCase();
-      NV.name = fullname.slice(0, fullname.lastIndexOf('.'));
-    } else {
-      NV.name = fullname;
-    }
+  return (
+    <Flex vertical align="center" gap={8}>
+      {preview && !failed ? (
+        <img className="versionThumbnail" src={preview} alt={file.name} onError={() => setFailed(true)} />
+      ) : (
+        <span className={`versionFileIcon ${getClassNameByExt('.' + ext)}`} />
+      )}
+      <span className="versionFileSize">{formatFileSize(file.size || 0)}</span>
+    </Flex>
+  );
+}
 
-    var html = doT.template(mainTpl)();
-    NV.dialogBoxID = 'uploadNewVersion_' + Math.random().toString(16).slice(2);
+function UploadVersionContent({ file, ext, store }) {
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const nameId = useId();
+  const descriptionId = useId();
+  return (
+    <Flex vertical gap={24} className="uploadVersionContent">
+      <Flex align="center" justify="center" className="versionPreview">
+        {state.filePath ? (
+          <FilePreview file={file} ext={ext} />
+        ) : (
+          <Progress className="versionProgress" percent={state.percent} />
+        )}
+      </Flex>
+      <Flex align="center" gap={16} className="versionField">
+        <label htmlFor={nameId}>{_l('名称')}</label>
+        <Input
+          id={nameId}
+          value={state.name}
+          disabled={state.saving}
+          placeholder={_l('名称')}
+          onChange={event => store.update({ name: event.target.value })}
+        />
+      </Flex>
+      <Flex align="flex-start" gap={16} className="versionField">
+        <label htmlFor={descriptionId}>{_l('添加说明')}</label>
+        <Input.TextArea
+          id={descriptionId}
+          value={state.description}
+          disabled={state.saving}
+          rows={4}
+          placeholder={_l('对此版本添加说明， 可在属性-日志中查看')}
+          onChange={event => store.update({ description: event.target.value })}
+        />
+      </Flex>
+    </Flex>
+  );
+}
 
-    Modal.confirm({
-      wrapClassName: `${NV.dialogBoxID} uploadNewVersion darkHeader`,
-      width: 540,
-      title: _l('上传新版本'),
-      styles: { header: { background: 'var(--color-background-secondary)' } },
-      content: (
-        <div
-          dangerouslySetInnerHTML={{
-            __html: html,
-          }}
-        ></div>
-      ),
-      manualClose: true,
-      onOk: close => {
-        const sign = NV.addAsNewVersion();
+export default function openUploadNewVersion(item, file, callback, openConfirm) {
+  const dot = file.name.lastIndexOf('.');
+  const ext = dot > -1 ? file.name.slice(dot + 1).toLowerCase() : '';
+  let snapshot = {
+    name: dot > -1 ? file.name.slice(0, dot) : file.name,
+    description: '',
+    percent: 0,
+    filePath: '',
+    saving: false,
+  };
+  const listeners = new Set();
+  let closed = false;
+  let saving;
+  const store = {
+    getSnapshot: () => snapshot,
+    subscribe: listener => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    update: patch => {
+      if (closed) return;
+      snapshot = { ...snapshot, ...patch };
+      listeners.forEach(listener => listener());
+    },
+  };
 
-        if (sign !== false) close();
-      },
-    });
+  const submit = () => {
+    if (saving) return saving;
+    const name = snapshot.name.trim();
+    const versionDes = snapshot.description.trim();
 
-    setTimeout(() => {
-      NV.$dialog = $('.' + NV.dialogBoxID);
-      NV.$fileIcon = NV.$dialog.find('.fileIcon');
-      NV.$fileSize = NV.$dialog.find('.fileSize');
-      NV.$thumbnail = NV.$dialog.find('.thumbnail');
-      NV.$process = NV.$dialog.find('.process');
-      NV.$processContent = NV.$dialog.find('.processContent');
-      NV.$processPercent = NV.$dialog.find('.processPercent');
-      NV.$newVersionFileName = NV.$dialog.find('#newVersionFileName');
-      NV.$newVersionFileDetail = NV.$dialog.find('#newVersionFileDetail');
-      NV.$newVersionFileName.val(NV.name);
-    }, 20);
-  },
-  uploaded: function (qiniuInfo) {
-    let server = getUrlByBucketName(qiniuInfo.bucket);
-    this.filePath = server + qiniuInfo.key;
-    this.hideProcess();
-  },
-  addAsNewVersion: function () {
-    var NV = this;
-    var versionDes = NV.$newVersionFileDetail ? (NV.$newVersionFileDetail.val() || '').trim() : '';
-    var versionName = NV.$newVersionFileName ? (NV.$newVersionFileName.val() || '').trim() : '';
-    if (!NV.filePath) {
+    if (!snapshot.filePath) {
       alert(_l('正在上传中，无法执行此操作'), 3);
       return false;
     }
 
-    if (!versionName) {
+    if (!name) {
       alert(_l('请输入新版本文件名'), 3);
       return false;
     }
 
-    if (!NV.validate(versionName) || !NV.validate(versionDes)) {
-      return false;
-    }
-
-    kcAjax
-      .addMultiVersionFile({
-        id: NV.item.id,
-        name: versionName,
-        ext: NV.ext ? '.' + NV.ext : undefined,
-        versionDes: versionDes,
-        filePath: NV.filePath,
-        size: NV.file.size || 0,
-      })
-      .then(function (data) {
-        alert(_l('已上传为新版本'));
-        if (NV.callback) {
-          NV.callback(data);
-        }
-      });
-  },
-  setProcess: function (percent) {
-    var NV = this;
-    NV.$processContent.css({ width: percent + '%' });
-    NV.$processPercent.text(Math.ceil(percent) + '%');
-  },
-  hideProcess: function () {
-    var NV = this;
-    NV.$process.hide();
-    if (RegExpValidator.fileIsPicture('.' + NV.ext) && FileReader) {
-      NV.loadPicture();
-    } else {
-      NV.loadDocIcon();
-    }
-  },
-  loadDocIcon: function () {
-    var NV = this;
-    var fileIconClass = getClassNameByExt('.' + NV.ext);
-    NV.$fileIcon.addClass(fileIconClass).show();
-    NV.$fileSize.text(formatFileSize(NV.file.size).replace(/ /g, ''));
-  },
-  loadPicture: function () {
-    var NV = this;
-    var reader = new FileReader();
-    var img = document.createElement('img');
-    img.addEventListener(
-      'error',
-      function () {
-        NV.$thumbnail.hide();
-        NV.loadDocIcon();
-      },
-      false,
-    );
-    reader.addEventListener(
-      'load',
-      function () {
-        img.src = reader.result;
-      },
-      false,
-    );
-    if (NV.file) {
-      reader.readAsDataURL(NV.file.getNative());
-    }
-
-    NV.$thumbnail.append(img).show();
-  },
-  validate: function (str) {
-    var illegalChars = /[/\\:*?"<>|]/g;
-    var valid = illegalChars.test(str);
-    if (valid) {
+    if (/[/\\:*?"<>|]/.test(name) || /[/\\:*?"<>|]/.test(versionDes)) {
       alert(_l('名称和详情描述里不能包含以下字符：') + '\\ / : * ? " < > |', 3);
       return false;
     }
 
-    return true;
-  },
-};
+    store.update({ saving: true });
+    saving = Promise.resolve()
+      .then(() =>
+        kcAjax.addMultiVersionFile({
+          id: item.id,
+          name,
+          ext: ext ? '.' + ext : undefined,
+          versionDes,
+          filePath: snapshot.filePath,
+          size: file.size || 0,
+        }),
+      )
+      .then(data => {
+        if (!data) throw new Error();
+        alert(_l('已上传为新版本'));
+        callback?.(data);
+      })
+      .catch(error => {
+        alertIfNotUnauthorized(error, _l('上传新版本失败，请稍后重试'), 3);
+        throw error;
+      })
+      .finally(() => {
+        saving = null;
+        store.update({ saving: false });
+      });
+    return saving;
+  };
 
-export default function (item, file, callback) {
-  var uploadNewVersion = new UploadNewVersion(item, file, callback);
-  return uploadNewVersion;
+  openConfirm({
+    wrapClassName: 'kcUploadVersionDialog',
+    width: 540,
+    title: _l('上传新版本'),
+    content: <UploadVersionContent file={file} ext={ext} store={store} />,
+    onOk: submit,
+    afterClose: () => {
+      closed = true;
+      listeners.clear();
+    },
+  });
+  return {
+    setProcess: percent => store.update({ percent: Math.min(100, Math.max(0, Math.ceil(percent || 0))) }),
+    uploaded: info => store.update({ filePath: getUrlByBucketName(info.bucket) + info.key, percent: 100 }),
+  };
 }
-// });

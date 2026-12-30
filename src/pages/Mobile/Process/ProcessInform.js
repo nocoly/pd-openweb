@@ -3,7 +3,9 @@ import { Tabs } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import instanceVersion from 'src/pages/workflow/api/instanceVersion';
+import { useModalMessage } from 'mobile/components/socket/modalMessage';
 import workflowPushSoket from 'mobile/components/socket/workflowPushSoket';
 import ProcessRecordInfo from 'mobile/ProcessRecord';
 import { getTodoCount } from 'src/pages/workflow/MyProcess/Entry';
@@ -15,7 +17,7 @@ import Sort from './Sort';
 import { formatQueryParam } from './utils';
 import './index.less';
 
-export default class ProcessInform extends Component {
+class ProcessInform extends Component {
   constructor(props) {
     super(props);
     const { tab } = props.match.params;
@@ -38,7 +40,7 @@ export default class ProcessInform extends Component {
   componentDidMount() {
     this.getTodoList();
     this.getTodoCount();
-    workflowPushSoket();
+    workflowPushSoket(this.props.openModalMessage);
   }
 
   getTodoList() {
@@ -336,6 +338,7 @@ export default class ProcessInform extends Component {
           {this.renderContent()}
           <ProcessRecordInfo
             isModal
+            withWaterMark
             className="full"
             visible={!_.isEmpty(previewRecord)}
             instanceId={previewRecord.instanceId}
@@ -354,3 +357,5 @@ export default class ProcessInform extends Component {
     );
   }
 }
+
+export default withOpeners(ProcessInform, { openModalMessage: useModalMessage });

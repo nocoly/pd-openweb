@@ -7,6 +7,7 @@ import postEnum from '../../../constants/postEnum';
 import { loadTop } from '../../../redux/postActions';
 import PostBody from '../post/postBody';
 import PostCard from '../post/postCard';
+import PostCreationProvider from '../PostCreationProvider';
 import TopPostPager from './topPostPager';
 
 class TopPostList extends React.Component {
@@ -96,16 +97,18 @@ class TopPostList extends React.Component {
       />
     );
     return (
-      <PostCard
-        component={this.renderRoot}
-        className="topPostList ani300 zoomInUp"
-        onMouseEnter={() => this.focus()}
-        onMouseLeave={() => this.blur()}
-        style={{ fontSize: this.props.fontSize }}
-      >
-        {header}
-        <PostBody postItem={postItem} isSummary />
-      </PostCard>
+      <PostCreationProvider>
+        <PostCard
+          component={this.renderRoot}
+          className="topPostList ani300 zoomInUp"
+          onMouseEnter={() => this.focus()}
+          onMouseLeave={() => this.blur()}
+          style={{ fontSize: this.props.fontSize }}
+        >
+          {header}
+          <PostBody postItem={postItem} isSummary />
+        </PostCard>
+      </PostCreationProvider>
     );
   }
 }

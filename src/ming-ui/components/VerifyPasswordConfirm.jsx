@@ -3,8 +3,8 @@ import { bool, func, node, number, string } from 'prop-types';
 import styled from 'styled-components';
 import { VerifyPasswordInput } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import { getVerifyValueError } from 'src/utils/domain/security/verification';
 
 const noop = () => {};
@@ -18,6 +18,7 @@ const Description = styled.div`
 `;
 
 export default function VerifyPasswordConfirm(props) {
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
   const {
     confirmType = 'primary',
     width = 480,
@@ -47,7 +48,7 @@ export default function VerifyPasswordConfirm(props) {
       return;
     }
 
-    verifyPassword({
+    openVerifyPassword({
       projectId,
       ...verifyInfo,
       showVerifyType,
@@ -63,6 +64,7 @@ export default function VerifyPasswordConfirm(props) {
   }, [
     showVerifyType,
     isRequired,
+    openVerifyPassword,
     projectId,
     verifyInfo,
     closeImageValidation,
@@ -97,6 +99,7 @@ export default function VerifyPasswordConfirm(props) {
         </div>
       }
     >
+      {verifyPasswordHolder}
       {description && <Description>{description}</Description>}
       <div
         onKeyDown={event => {
@@ -148,5 +151,8 @@ VerifyPasswordConfirm.propTypes = {
   onCancel: func,
 };
 
-VerifyPasswordConfirm.confirm = (props = {}) =>
-  functionWrap(VerifyPasswordConfirm, { ...props, closeFnName: 'onCancel' });
+const getVerifyPasswordConfirmProps = (props = {}) => ({ ...props, closeFnName: 'onCancel' });
+
+export function useVerifyPasswordConfirm() {
+  return useFunctionWrapComponent(VerifyPasswordConfirm, getVerifyPasswordConfirmProps);
+}

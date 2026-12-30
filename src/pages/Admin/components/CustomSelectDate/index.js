@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import moment from 'moment';
 import { Icon } from 'ming-ui';
 import { DatePicker, Select } from 'ming-ui/antd-components';
+import { getDateToEn } from 'src/utils/domain/control/date';
 
 const CUSTOM_DATE_VALUE = 'custom';
 const DATE_FORMAT = 'YYYY-MM-DD';
@@ -27,7 +29,7 @@ const TIME_MODE_CONFIGS = {
   second: { format: TIME_MODE_FORMATS.second },
 };
 
-const DATE_OPTIONS = [
+const getDateOptions = () => [
   { value: 0, label: _l('今天') },
   { value: 1, label: _l('昨天') },
   { value: 2, label: _l('本周') },
@@ -37,8 +39,8 @@ const DATE_OPTIONS = [
   { value: 6, label: _l('最近7天') },
   { value: 7, label: _l('最近30天') },
   { value: 9, label: _l('最近90天') },
-  { value: 8, label: _l('最近半年') },
-  { value: 10, label: _l('最近1年') },
+  { value: 8, label: _l('最近6个月') },
+  { value: 10, label: _l('最近12个月') },
 ];
 
 function getPresetDateRange(value, now = moment()) {
@@ -62,11 +64,11 @@ function getPresetDateRange(value, now = moment()) {
     case 7:
       return [now.clone().subtract(29, 'days'), end];
     case 8:
-      return [now.clone().subtract(6, 'months'), end];
+      return [now.clone().subtract(5, 'months').startOf('month'), end];
     case 9:
       return [now.clone().subtract(89, 'days'), end];
     case 10:
-      return [now.clone().subtract(1, 'year'), end];
+      return [now.clone().subtract(11, 'months').startOf('month'), end];
     default:
       return [now.clone(), end];
   }
@@ -90,9 +92,11 @@ export default function CustomSelectDate(props) {
     timePicker,
     timeMode,
     dateInfo = {},
+    dateFormat,
   } = props;
   const [openDateRangePicker, setOpenDateRangePicker] = useState(false);
-  const visibleDateOptions = DATE_OPTIONS.filter(item => {
+  const dateOptions = getDateOptions();
+  const visibleDateOptions = dateOptions.filter(item => {
     if (hiddenDateValues.includes(item.value)) return false;
 
     const [start, end] = getPresetDateRange(item.value);
@@ -102,14 +106,21 @@ export default function CustomSelectDate(props) {
 
     return true;
   });
-  const selectOptions = [
-    ...visibleDateOptions,
-    { value: CUSTOM_DATE_VALUE, label: _l('自定义日期'), title: dateInfo.searchDateStr?.trim() },
-  ];
-  const selectedOption = visibleDateOptions.find(item => item.label === dateInfo.searchDateStr);
-  const selectedValue = dateInfo.searchDateStr ? (selectedOption?.value ?? CUSTOM_DATE_VALUE) : undefined;
+  const selectedOption =
+    visibleDateOptions.find(item => item.value === dateInfo.value) ||
+    visibleDateOptions.find(item => item.label === dateInfo.searchDateStr);
+  const selectedValue = selectedOption?.value ?? (dateInfo.searchDateStr ? CUSTOM_DATE_VALUE : undefined);
   const timeFormat = TIME_MODE_FORMATS[timeMode] || TIME_MODE_FORMATS.minute;
   const pickerFormat = timePicker ? `YYYY-MM-DD ${timeFormat}` : 'YYYY-MM-DD';
+  const showFormat = `${(dateFormat || DATE_FORMAT).replace(/#EN#$/, '')}${timePicker ? ` ${timeFormat}` : ''}`;
+  const showDateStr =
+    dateFormat && selectedValue === CUSTOM_DATE_VALUE && dateInfo.startDate && dateInfo.endDate
+      ? `${getDateToEn(showFormat, dateInfo.startDate, dateFormat)}~${getDateToEn(showFormat, dateInfo.endDate, dateFormat)} `
+      : dateInfo.searchDateStr;
+  const selectOptions = [
+    ...visibleDateOptions,
+    { value: CUSTOM_DATE_VALUE, label: _l('自定义日期'), title: showDateStr?.trim() },
+  ];
   const rangeDefaultValue =
     selectedValue === CUSTOM_DATE_VALUE && dateInfo.startDate && dateInfo.endDate
       ? [moment(dateInfo.startDate), moment(dateInfo.endDate)]
@@ -161,9 +172,7 @@ export default function CustomSelectDate(props) {
       <Select
         allowClear={allowClear}
         className={className}
-        labelRender={({ value, label }) =>
-          value === CUSTOM_DATE_VALUE && dateInfo.searchDateStr ? dateInfo.searchDateStr : label
-        }
+        labelRender={({ value, label }) => (value === CUSTOM_DATE_VALUE && showDateStr ? showDateStr : label)}
         options={selectOptions}
         placeholder={placeholder || _l('最近30天')}
         suffixIcon={<Icon icon="sidebar_calendar" className="Font16" />}
@@ -176,7 +185,7 @@ export default function CustomSelectDate(props) {
             return;
           }
 
-          changeFields(DATE_OPTIONS.find(item => item.value === value));
+          changeFields(dateOptions.find(item => item.value === value));
         }}
         onSelect={value => {
           if (value === CUSTOM_DATE_VALUE) {
@@ -189,7 +198,8 @@ export default function CustomSelectDate(props) {
           allowClear={false}
           defaultValue={rangeDefaultValue}
           disabledDate={disabledDate}
-          format={pickerFormat}
+          format={showFormat}
+          locale={dateFormat?.includes('#EN#') ? en_US : undefined}
           inputReadOnly
           needConfirm={timePicker}
           open

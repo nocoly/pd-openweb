@@ -1,10 +1,10 @@
 import React, { Fragment, useState } from 'react';
-import { Button, Popup } from 'antd-mobile';
 import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Tooltip } from 'ming-ui/antd-components';
+import MobileConfirmPopup from 'ming-ui/antd-mobile-components/MobileConfirmPopup';
 import personalStyleApi from 'src/api/personalStyle';
 import PersonalStatusIcon from './PersonalStatusIcon';
 import { formatDateShow } from './util';
@@ -160,21 +160,15 @@ export default function PersonalStatus(props) {
       ) : null}
 
       {showCancelConfirm && (
-        <Popup
-          className="mobileModal topRadius"
+        <MobileConfirmPopup
           visible={showCancelConfirm}
-          onClose={() => setShowCancelConfirm(false)}
-        >
-          <div className="textPrimary Font17 bold mTop24 mBottom24 mLeft16">{_l('确认取消当前个人状态？')}</div>
-          <div className="flexRow pLeft16 pRight16 pBottom12">
-            <Button className="flex mRight6 bold textSecondary Font14" onClick={() => setShowCancelConfirm(false)}>
-              {_l('取消')}
-            </Button>
-            <Button className="flex mLeft6 bold Font14" color="primary" onClick={onCancel}>
-              {_l('确认')}
-            </Button>
-          </div>
-        </Popup>
+          title={_l('确认取消当前个人状态？')}
+          onCancel={e => {
+            e && e.stopPropagation();
+            setShowCancelConfirm(false);
+          }}
+          onConfirm={onCancel}
+        />
       )}
     </StatusWrap>
   );

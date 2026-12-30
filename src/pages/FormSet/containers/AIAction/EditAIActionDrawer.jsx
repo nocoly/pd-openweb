@@ -17,6 +17,7 @@ import { handleGlobalVariableName } from 'src/pages/workflow/WorkflowSettings/ut
 import ShowBtnFilterDialog from 'src/pages/worksheet/common/CreateCustomBtn/components/ShowBtnFilterDialog.jsx';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { formatValuesOfCondition } from 'src/utils/domain/worksheet/filterValue';
+import { getCurrentProject } from 'src/utils/services/project';
 
 const DrawerWrapper = styled(({ className, rootClassName, width, height, size, ...props }) => (
   <Drawer
@@ -145,7 +146,9 @@ export default function EditAIActionDrawer(props) {
     isShowBtnFilterDialog: false,
     showSettingDrawer: false,
     saveLoading: false,
-    filterItemTexts: filterData(columns, currentActionItem.filters || []),
+    filterItemTexts: filterData(columns, currentActionItem.filters || [], false, [], '', {
+      dateFormat: getCurrentProject(projectId).dateFormat,
+    }),
     info: {},
     nodeDetail: {},
     worksheetInfo: {},
@@ -387,7 +390,7 @@ export default function EditAIActionDrawer(props) {
                         <div className="flex">
                           {tools.map(v => {
                             return (
-                              <div className="flexRow alignItemsCenter LineHeight30">
+                              <div key={v.toolId} className="flexRow alignItemsCenter LineHeight30">
                                 <i className={`toolTxtColor Font16 mRight5 ${AGENT_TOOLS[v.type]?.icon}`} />
                                 <span className="bold">{AGENT_TOOLS[v.type]?.displayName}</span>
                                 <span className="toolTxtColor">
@@ -470,7 +473,9 @@ export default function EditAIActionDrawer(props) {
                     filters: value.filters,
                     isShowBtnFilterDialog: value.isShowBtnFilterDialog,
                     showType: value.showType,
-                    filterItemTexts: filterData(columns, value.filters),
+                    filterItemTexts: filterData(columns, value.filters, false, [], '', {
+                      dateFormat: getCurrentProject(projectId).dateFormat,
+                    }),
                     params: { ...params, filters: value.filters, showType: value.showType },
                   });
                 }}

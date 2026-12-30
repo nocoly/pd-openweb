@@ -16,6 +16,7 @@ import worksheetAjax from 'src/api/worksheet';
 import { getTreeExpandSize, handleUpdateTreeNodeExpansion, treeDataUpdater } from 'worksheet/common/TreeTableHelper';
 import DataFormat from 'src/components/Form/core/DataFormat';
 import { deleteRecord, updateRecordControl, updateRelateRecords } from 'src/pages/worksheet/common/recordInfo/crtl';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import { formatSearchConfigs } from 'src/utils/domain/control/filters';
 import { controlState, replaceByIndex } from 'src/utils/domain/control/state';
 import { SYSTEM_CONTROL } from 'src/utils/domain/control/widget';
@@ -24,12 +25,51 @@ import { RECORD_INFO_FROM, RELATE_RECORD_SHOW_TYPE } from 'src/utils/domain/work
 import { FILTER_CONDITION_TYPE } from 'src/utils/domain/worksheet/filterConstants';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
 import { formatValuesOfCondition } from 'src/utils/domain/worksheet/filterValue';
+import { getRelationMaster } from 'src/utils/domain/worksheet/relationMaster';
 import { getFilledRequestParams } from 'src/utils/platform/navigation/query';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import { replaceAdvancedSettingTranslateInfo, replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
 import { handleRowData } from 'src/utils/services/worksheet/record';
-import { getVisibleControls } from '../utils';
+import { getVisibleControls, hasWorkflowRelationPermissions } from '../utils';
+
+function applyOwnerPermission(control, owner) {
+  return {
+    ...control,
+    ...owner,
+    fieldPermission: owner?.fieldPermission || '100',
+    controlPermissions: owner?.controlPermissions || '111',
+  };
+}
+
+function syncWorkflowRelationControls(dispatch, getState, requestBase, controls) {
+  const { base = {}, controls: currentControls = [] } = getState();
+  const { control } = base;
+
+  if (
+    !hasWorkflowRelationPermissions(base) ||
+    !isArray(controls) ||
+    !controls.length ||
+    !isFunction(control.updateRelationControls) ||
+    ['worksheetId', 'recordId', 'instanceId', 'workId'].some(key => base[key] !== requestBase[key]) ||
+    control.controlId !== requestBase.control.controlId ||
+    control.dataSource !== requestBase.control.dataSource
+  ) {
+    return;
+  }
+
+  // 列表展示会用 base.control.relationControls 覆盖列属性，须与外层表单一同更新。
+  dispatch({ type: 'UPDATE_BASE', value: { control: { ...control, relationControls: controls } } });
+  if (currentControls.some(c => c.controlId === 'ownerid')) {
+    const owner = find(controls, { controlId: 'ownerid' });
+    dispatch({
+      type: 'UPDATE_CONTROLS',
+      controls: currentControls.map(c => (c.controlId === 'ownerid' ? applyOwnerPermission(c, owner) : c)),
+    });
+  }
+
+  control.updateRelationControls(control.controlId, controls);
+}
 
 /**
  * 解析字符串为数字
@@ -61,7 +101,7 @@ function getTreeRootRows(records = [], { requireDefinedPid = false } = {}) {
 export function updateTreeNodeExpansion(row = {}, { expandAll, forceUpdate, getNewRows, updateRows } = {}) {
   return (dispatch, getState) => {
     const { base = {}, records = [], changes = {}, treeTableViewData } = getState();
-    const { control, recordId, worksheetId, instanceId, workId, from, isDraft } = base;
+    const { control, recordId, worksheetId, instanceId, workId, from, isDraft, relationMaster } = base;
     const { addedRecords = [] } = changes;
     const allRecords = recordId ? records.concat(addedRecords) : records;
     const { treeMap, maxLevel } = treeTableViewData;
@@ -90,6 +130,7 @@ export function updateTreeNodeExpansion(row = {}, { expandAll, forceUpdate, getN
             getType: from === RECORD_INFO_FROM.DRAFT || isDraft ? 21 : undefined,
             instanceId,
             workId,
+            ...relationMaster,
           })
           .then(res => {
             const newRows = (res.data || []).map(r => ({ ...r, pid: row.rowid }));
@@ -143,13 +184,14 @@ export const updateTreeTableViewData =
     });
   };
 
-export function loadRecords({ pageIndex, pageSize, keywords, getRules, getWorksheet } = {}) {
+export function loadRecords({ pageIndex, pageSize, keywords, getRules, getWorksheet, workflowPending } = {}) {
   return async (dispatch, getState) => {
     const state = getState();
     const { base = {}, tableState = {}, changes = {} } = state;
     const { addedRecords = [], deletedRecordIds = [] } = changes;
     const { filterControls } = tableState;
-    const { from, worksheetId, control, recordId, instanceId, workId, isDraft, isTab, direction } = base;
+    const { from, worksheetId, control, recordId, instanceId, workId, isDraft, isTab, direction, relationMaster } =
+      base;
     pageIndex = pageIndex || tableState.pageIndex;
     pageSize = pageSize || tableState.pageSize;
     if (!isTab) {
@@ -161,13 +203,10 @@ export function loadRecords({ pageIndex, pageSize, keywords, getRules, getWorksh
     }
 
     keywords = !isUndefined(keywords) ? keywords : tableState.keywords;
-    dispatch({
-      type: 'UPDATE_TABLE_STATE',
-      value: { tableLoading: true },
-    });
+    if (!workflowPending) dispatch(updateTableState({ tableLoading: true }));
     let args = {};
     args.discussId = control.discussId;
-    const res = await worksheetAjax.getRowRelationRows({
+    const request = worksheetAjax.getRowRelationRows({
       worksheetId,
       rowId: recordId,
       controlId: control.controlId,
@@ -182,36 +221,64 @@ export function loadRecords({ pageIndex, pageSize, keywords, getRules, getWorksh
       getType: from === RECORD_INFO_FROM.DRAFT || isDraft ? 21 : undefined,
       instanceId,
       workId,
+      ...relationMaster,
       ...args,
     });
+    workflowPending?.set('list', request);
+    const res = workflowPending ? await request.catch(() => undefined) : await request;
+
+    if (workflowPending) {
+      if (workflowPending.get('list') !== request) return;
+      workflowPending.delete('list');
+      // 后台刷新期间发生了关联增删、行编辑或切页，不用旧结果覆盖当前列表。
+      const current = getState();
+      if (res?.resultCode !== 1 || current.base.recordId !== recordId || current.tableState.tableLoading) return;
+      if (current.changes !== changes || current.records !== state.records) return;
+    }
 
     if (res.resultCode !== 1) {
       dispatch({
         type: 'UPDATE_TABLE_STATE',
-        value: { error: _l('工作表已删除或无权限') },
+        value: {
+          error: isAppSandboxNotEnabled(res.resultCode) ? _l('未开启应用沙盒') : _l('工作表已删除或无权限'),
+        },
       });
       return;
     }
+
+    syncWorkflowRelationControls(
+      dispatch,
+      getState,
+      base,
+      get(res, 'worksheet.template.controls') || get(res, 'template.controls'),
+    );
 
     const records =
       !base.isTab && recordId
         ? res.data.filter(r => !includes(deletedRecordIds.concat(addedRecords), r.rowid))
         : res.data;
+    const count = res.count ?? records?.length ?? 0;
+    // 取消后续关联编辑时，应恢复到工作流执行后的默认首页。
+    const isDefaultPage = pageIndex === 1 && !keywords && isEmpty(filterControls) && !tableState.sortControl?.controlId;
+
+    if (workflowPending && !base.isTab && isDefaultPage) {
+      dispatch({ type: 'INIT_FIRST_PAGE_RESULT', value: { count, records } });
+    }
+
     dispatch({
       type: 'UPDATE_RECORDS',
+      recordUpdated: !!workflowPending,
       records: records || [],
+      tableState: {
+        count,
+        keywords,
+        ...(base.saveSync ? {} : { countForShow: count - deletedRecordIds.length + addedRecords.length }),
+      },
     });
     dispatch(updateTreeTableViewData({ pageIndexStart: pageSize * (pageIndex - 1) }));
     dispatch({
       type: 'UPDATE_TABLE_STATE',
-      value: { tableLoading: false, pageIndex, pageSize, keywords },
-    });
-    dispatch({
-      type: 'UPDATE_TABLE_STATE',
-      value: {
-        count: res.count,
-        ...(base.saveSync ? {} : { countForShow: res.count - deletedRecordIds.length + addedRecords.length }),
-      },
+      value: { tableLoading: false, pageIndex, pageSize },
     });
     dispatch(getRelateRecordSummary());
   };
@@ -245,7 +312,7 @@ export function updatePageSize(pageSize) {
   };
 }
 
-function getTableConfigFromControl(control, { allowEdit, relateWorksheetInfo, recordId } = {}) {
+function getTableConfigFromControl(control, { allowEdit, relateWorksheetInfo, recordId, instanceId, workId } = {}) {
   const controlPermission = controlState(control, recordId ? 3 : 2);
   const allowRemoveRelation =
     typeof control.advancedSetting.allowcancel === 'undefined' ? true : control.advancedSetting.allowcancel === '1';
@@ -261,8 +328,11 @@ function getTableConfigFromControl(control, { allowEdit, relateWorksheetInfo, re
 
   const showNumber = control.advancedSetting.hidenumber !== '1';
   const editable = !control.disabled && allowEdit && controlPermission.editable;
+  const isWorkflow = (instanceId && workId) || get(window, 'shareState.isPublicWorkflowRecord');
+  const allowAddFromSetting = !isWorkflow || control.type !== 29 || control.advancedSetting.allowadd !== '0';
   const addVisible =
     editable &&
+    allowAddFromSetting &&
     !isEmpty(relateWorksheetInfo) &&
     relateWorksheetInfo.allowAdd &&
     control.enumDefault2 !== 1 &&
@@ -272,6 +342,7 @@ function getTableConfigFromControl(control, { allowEdit, relateWorksheetInfo, re
     !get(window, 'shareState.isPublicForm');
   const selectVisible =
     editable &&
+    allowAddFromSetting &&
     !isEmpty(relateWorksheetInfo) &&
     control.enumDefault2 !== 10 &&
     control.enumDefault2 !== 11 &&
@@ -301,14 +372,21 @@ export function updateTableConfigByControl(control) {
   return (dispatch, getState) => {
     const state = getState();
     const { base = {} } = state;
-    const { from, allowEdit, relateWorksheetInfo, recordId } = base;
+    const { from, allowEdit, relateWorksheetInfo, recordId, instanceId, workId } = base;
 
     if (typeof control === 'undefined') {
       control = base.control;
     }
 
     if (!control) return;
-    const tableConfig = getTableConfigFromControl(control, { from, allowEdit, relateWorksheetInfo, recordId });
+    const tableConfig = getTableConfigFromControl(control, {
+      from,
+      allowEdit,
+      relateWorksheetInfo,
+      recordId,
+      instanceId,
+      workId,
+    });
     dispatch({
       type: 'UPDATE_BASE',
       value: {
@@ -333,7 +411,18 @@ export function init() {
     const state = getState();
     if (state.initialized) return;
     const { base = {}, tableState } = state;
-    const { from, worksheetId, control, recordId, allowEdit, isTreeTableView, instanceId, workId, direction } = base;
+    const {
+      from,
+      worksheetId,
+      control,
+      recordId,
+      allowEdit,
+      isTreeTableView,
+      instanceId,
+      workId,
+      direction,
+      relationMaster,
+    } = base;
     let { pageSize } = tableState;
     const isTab = [String(RELATE_RECORD_SHOW_TYPE.LIST), String(RELATE_RECORD_SHOW_TYPE.TAB_TABLE)].includes(
       get(control, 'advancedSetting.showtype'),
@@ -369,7 +458,11 @@ export function init() {
         if (relateWorksheetInfo) {
           dispatch({
             type: 'UPDATE_TABLE_STATE',
-            value: { error: _l('没有可查询内容') },
+            value: {
+              error: isAppSandboxNotEnabled(relateWorksheetInfo.resultCode)
+                ? _l('未开启应用沙盒')
+                : _l('没有可查询内容'),
+            },
           });
         }
 
@@ -390,6 +483,7 @@ export function init() {
           getType: from === RECORD_INFO_FROM.DRAFT ? from : undefined,
           instanceId,
           workId,
+          ...relationMaster,
           langType: window.shareState.shareId ? getCurrentLangCode() : undefined,
           ...args,
         })
@@ -403,7 +497,9 @@ export function init() {
       if (res.resultCode !== 1) {
         dispatch({
           type: 'UPDATE_TABLE_STATE',
-          value: { error: _l('工作表已删除或无权限') },
+          value: {
+            error: isAppSandboxNotEnabled(res.resultCode) ? _l('未开启应用沙盒') : _l('工作表已删除或无权限'),
+          },
         });
         return;
       }
@@ -464,6 +560,8 @@ export function init() {
       );
     }
 
+    syncWorkflowRelationControls(dispatch, getState, base, get(relateWorksheetInfo, 'template.controls'));
+
     // 勾选「列样式与工作表保持一致」时才拉数据管理视图（viewId === worksheetId），
     // 它不在 getWorksheetInfo 返回的 views 里，列样式只能单独取。与下面两个请求并发，不占串行耗时
     const manageViewPromise =
@@ -488,18 +586,30 @@ export function init() {
       allowEdit,
       relateWorksheetInfo,
       recordId,
+      instanceId,
+      workId,
     });
-    const controls = (get(relateWorksheetInfo, 'template.controls') || []).concat(SYSTEM_CONTROL).filter(
-      c =>
-        c &&
-        controlState({
-          ...c,
-          fieldPermission: '111',
-          controlPermissions: tableConfig.isHiddenOtherViewRecord
-            ? c.controlPermissions
-            : replaceByIndex(control.controlPermissions || '111', 0, '1'),
-        }).visible,
-    );
+    const templateControls = get(relateWorksheetInfo, 'template.controls') || [];
+    const hasOwner = templateControls.some(c => c?.controlId === 'ownerid');
+    const hasNodePermissions = hasWorkflowRelationPermissions(base);
+    const systemControls =
+      hasNodePermissions && hasOwner ? SYSTEM_CONTROL.filter(c => c.controlId !== 'ownerid') : SYSTEM_CONTROL;
+    const controls = templateControls
+      .concat(systemControls)
+      .filter(
+        c =>
+          c &&
+          controlState({
+            ...c,
+            fieldPermission: '111',
+            controlPermissions: tableConfig.isHiddenOtherViewRecord
+              ? c.controlPermissions
+              : replaceByIndex(control.controlPermissions || '111', 0, '1'),
+          }).visible,
+      )
+      .map(c =>
+        hasNodePermissions && c.controlId === 'ownerid' ? applyOwnerPermission(c, hasOwner ? c : undefined) : c,
+      );
     dispatch({
       type: 'UPDATE_CONTROLS',
       controls: controls,
@@ -543,8 +653,9 @@ export function refresh({ doNotResetPageIndex, doNotClearKeywords } = {}) {
     const state = getState();
     const { base = {}, tableState = {} } = state;
     const { control = {} } = base;
-    const { pageIndex, filterControls } = tableState;
-    dispatch({ type: 'RESET', doNotClearKeywords });
+    const { pageIndex, filterControls, keywords } = tableState;
+    const keepCount = control.type === 29 && !!base.recordId;
+    dispatch({ type: 'RESET', doNotClearKeywords, keepCount });
     if (control.type === 51) {
       dispatch({
         type: 'UPDATE_TABLE_STATE',
@@ -559,7 +670,12 @@ export function refresh({ doNotResetPageIndex, doNotClearKeywords } = {}) {
       }
     }
 
-    dispatch(loadRecords(doNotResetPageIndex ? { pageIndex } : {}));
+    dispatch(
+      loadRecords({
+        pageIndex: doNotResetPageIndex ? pageIndex : undefined,
+        keywords: doNotClearKeywords ? keywords : '',
+      }),
+    );
   };
 }
 
@@ -580,6 +696,51 @@ export function updateRecord(newRecord) {
       newRecord,
     });
     dispatch(getRelateRecordSummary());
+  };
+}
+
+export function refreshWorkflowRecord(rowId, pending) {
+  return async (dispatch, getState) => {
+    const { base, controls, changes } = getState();
+    const { control, relateWorksheetInfo } = base;
+    const getRow = ({ records, changes }) =>
+      find(changes.addedRecords, { rowid: rowId }) || find(records, { rowid: rowId });
+    const row = getRow(getState());
+    if (!row || !relateWorksheetInfo?.worksheetId) return;
+
+    // 工作流只推送触发行，但可能改动多行。未保存的关联增删仍按单行更新。
+    const { addedRecordIds, deletedRecordIds, isDeleteAll } = changes;
+    const hasPendingRelations = !isEmpty(addedRecordIds) || !isEmpty(deletedRecordIds) || isDeleteAll;
+
+    if (base.recordId && !base.isDraft && base.from !== RECORD_INFO_FROM.DRAFT && !hasPendingRelations) {
+      return dispatch(loadRecords({ workflowPending: pending }));
+    }
+
+    const request = worksheetAjax.getRowDetail(
+      {
+        worksheetId: relateWorksheetInfo.worksheetId,
+        appId: relateWorksheetInfo.appId,
+        viewId: control.viewId,
+        rowId,
+        getType: 1,
+        ...getRelationMaster({ ...base, controlId: control.controlId }),
+      },
+      { silent: true },
+    );
+    pending.set(rowId, request);
+    const detail = await request.catch(() => undefined);
+    if (pending.get(rowId) !== request) return;
+    pending.delete(rowId);
+    if (detail?.resultCode !== 1 || !detail.rowData || getRow(getState()) !== row) return;
+
+    const data = safeParse(detail.rowData, 'object');
+    if (data?.rowid !== rowId) return;
+    // 详情可能省略已清空的字段。只回填表格字段，保留行权限和树形层级。
+    const values = { rowid: rowId, utime: data.utime };
+    controls.forEach(({ controlId }) => {
+      values[controlId] = data[controlId];
+    });
+    dispatch(updateRecord(values));
   };
 }
 
@@ -651,6 +812,12 @@ export function updateCell({ cell, row }, options = {}) {
     const { base = {}, controls } = state;
     const { relateWorksheetInfo, searchConfig } = base;
 
+    if (cell.controlId === 'ownerid' && hasWorkflowRelationPermissions(base)) {
+      const owner = find(controls, { controlId: 'ownerid' });
+      const { visible, editable } = controlState(owner);
+      if (!visible || !editable) return;
+    }
+
     function handleUpdateCell(cells) {
       updateRecordControl({
         appId: relateWorksheetInfo.appId,
@@ -659,6 +826,8 @@ export function updateCell({ cell, row }, options = {}) {
         cells,
         cell,
         rules: relateWorksheetInfo.rules,
+        // 行内编辑关联记录：带上关联表格所在的主记录，供后端按主记录校验权限
+        relationMaster: getRelationMaster({ ...base, controlId: get(base, 'control.controlId') }),
       }).then(updatedRow => {
         if (isFunction(options.updateSuccessCb)) {
           options.updateSuccessCb(updatedRow);
@@ -1224,10 +1393,18 @@ export function batchUpdateRecords({ selectedRowIds = [], records = [], activeCo
     }
 
     const columns = getVisibleControls(control, controls);
+    const hasNodePermissions = hasWorkflowRelationPermissions(base);
+
+    if (hasNodePermissions && activeControl?.controlId === 'ownerid') {
+      const { visible, editable } = controlState(find(columns, { controlId: 'ownerid' }));
+      if (!visible || !editable) return;
+    }
+
     openBatchEditRecord({
       appId: relateWorksheetInfo.appId,
       worksheetId: control.dataSource,
       projectId: relateWorksheetInfo.projectId,
+      relationMaster: getRelationMaster({ ...base, controlId: control.controlId }),
       isCharge,
       selectedRows,
       activeControl,
@@ -1236,6 +1413,11 @@ export function batchUpdateRecords({ selectedRowIds = [], records = [], activeCo
         template: { controls: columns },
       },
       onUpdate: ({ needUpdateControls } = {}) => {
+        if (hasNodePermissions && needUpdateControls.some(control => control.controlId === 'ownerid')) {
+          dispatch(loadRecords());
+          return;
+        }
+
         const changes = needUpdateControls.reduce((acc, control) => {
           acc[control.controlId] = control.sourceValue || control.value;
           return acc;

@@ -29,7 +29,7 @@ export default function Collections(props) {
 
   const renderOption = option => {
     return (
-      <div className="flexRow alignItemsCenter nodeItem">
+      <div key={option.key} className="flexRow alignItemsCenter nodeItem">
         <Input
           className="flex mRight20"
           value={comparisonLangId ? comparisonLangInfo[option.key] : option.value}

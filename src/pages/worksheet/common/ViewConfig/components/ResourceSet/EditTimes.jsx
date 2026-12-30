@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useSetState } from 'react-use';
 import cx from 'classnames';
 import moment from 'moment';
@@ -45,15 +45,18 @@ const Wrap = styled.div`
 
 export default function (props) {
   const { onClose, onChange } = props;
+  const showtimeValue = props.showtime || '';
   const [{ showtime }, setState] = useSetState({
     showtime: [],
   });
 
+  const nextRenderKey = useRef(0);
+
   useEffect(() => {
     setState({
-      showtime: (props.showtime || '').split('|'),
+      showtime: showtimeValue.split('|').map(value => ({ value, renderKey: nextRenderKey.current++ })),
     });
-  }, [props]);
+  }, [setState, showtimeValue]);
 
   return (
     <Modal
@@ -65,18 +68,23 @@ export default function (props) {
       onCancel={onClose}
       rootClassName="subListSortDialog"
       onOk={() => {
-        onChange(showtime.filter(o => o).join('|'));
+        onChange(
+          showtime
+            .map(o => o.value)
+            .filter(o => o)
+            .join('|'),
+        );
         onClose();
       }}
     >
       <Wrap className="flexColumn h100">
         {showtime.map((o, n) => {
           return (
-            <div className="flexRow timeCon alignItemsCenter">
+            <div key={o.renderKey} className="flexRow timeCon alignItemsCenter">
               <TimePicker.RangePicker
                 className={cx('rangePicker w100 borderAll3 flex', { mTop12: n !== 0 })}
                 format="HH:mm"
-                value={o ? o.split('-') : []}
+                value={o.value ? o.value.split('-') : []}
                 hourStep={1}
                 minuteStep={60}
                 classNames={{ popup: { root: `filterDateRangeInputPopup_${n}` } }}
@@ -101,7 +109,7 @@ export default function (props) {
 
                   setState({
                     showtime: showtime.map((a, i) => {
-                      return i === n ? `${timeString[0]}-${timeString[1]}` : a;
+                      return i === n ? { ...a, value: `${timeString[0]}-${timeString[1]}` } : a;
                     }),
                   });
                 }}
@@ -126,7 +134,7 @@ export default function (props) {
             className={cx('add Hand InlineBlock mTop12 Bold TxtCenter')}
             onClick={() => {
               setState({
-                showtime: showtime.concat(''),
+                showtime: showtime.concat({ value: '', renderKey: nextRenderKey.current++ }),
               });
             }}
           >

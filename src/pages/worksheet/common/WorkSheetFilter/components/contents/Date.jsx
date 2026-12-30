@@ -1,11 +1,12 @@
 import React from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import _, { find, flatten, get, includes } from 'lodash';
 import moment from 'moment';
 import PropTypes from 'prop-types';
 import { Checkbox, DateRangePicker, Input, Select, Space } from 'ming-ui/antd-components';
 import TimeZoneTag, { shouldShowTimeZoneTag } from 'ming-ui/components/TimeZoneTag';
 import DatePicker from 'src/components/Form/DesktopForm/widgets/Date';
-import { getDatePickerConfigs, getShowFormat } from 'src/utils/domain/control/date';
+import { getDatePickerConfigs, getShowFormat, withSystemDateFormat } from 'src/utils/domain/control/date';
 import {
   DATE_COMPARE_FILTER_TYPES,
   DATE_COMPARE_RANGE_LABELS,
@@ -15,17 +16,15 @@ import {
   FILTER_CONDITION_TYPE,
   getDateCompareRangeValues,
 } from 'src/utils/domain/worksheet/filterConstants';
+import { getCurrentProject } from 'src/utils/services/project';
 
-const HIDDEN_OPTION_STYLE = { display: 'none' };
 const DATE_SELECT_STYLES = { popup: { root: { width: 220 } } };
 const DATE_RANGE_TYPE_SELECT_STYLES = { popup: { root: { width: 80 } } };
 
 const getSelectOptions = (options, hiddenValues = []) =>
-  flatten(options).map(({ text, ...option }) => ({
-    ...option,
-    label: text,
-    style: includes(hiddenValues, option.value) ? HIDDEN_OPTION_STYLE : option.style,
-  }));
+  flatten(options)
+    .filter(option => !includes(hiddenValues, option.value))
+    .map(({ text, ...option }) => ({ ...option, label: text }));
 
 function getPicker(type) {
   return {
@@ -52,7 +51,7 @@ function getDateOptionsByCompareType(type, dateOptions) {
 
 export default function Date(props) {
   const {
-    control = {},
+    control: originalControl = {},
     disabled,
     type,
     value,
@@ -64,7 +63,9 @@ export default function Date(props) {
     onChange,
     from = '',
     appId,
+    projectId,
   } = props;
+  const control = withSystemDateFormat(originalControl, getCurrentProject(projectId).dateFormat);
   const dayNum = value;
   const isDateCompareFilter = includes(DATE_COMPARE_FILTER_TYPES, type);
   let dateOptions = DATE_OPTIONS;
@@ -101,8 +102,8 @@ export default function Date(props) {
   }
 
   const showValueFormat = getShowFormat(controlFormat);
-  let timeFormat = showValueFormat.split(' ')[1];
   const valueFormat = getDatePickerConfigs(controlFormat).formatMode;
+  const timeFormat = (control === originalControl ? showValueFormat : valueFormat).split(' ')[1];
 
   // 5: 年 4: 年月
   if (showType === '2') {
@@ -131,6 +132,8 @@ export default function Date(props) {
 
   // 时区一致时 TimeZoneTag 不渲染内容，此处必须回退成 undefined，否则会顶掉控件默认的下拉箭头/日期图标
   const timeZoneSuffixIcon = shouldShowTimeZoneTag(appId) ? <TimeZoneTag appId={appId} /> : undefined;
+  // API 可返回固定的过去 24 小时枚举，兼容已有条件回显，不在渲染时改写其筛选参数。
+  const fixedDateRangeLabel = dateRange === 57 ? (isDateCompareFilter ? _l('24小时前') : _l('过去24小时')) : undefined;
   const isUnavailableDateRange = isDateCompareFilter && dateRange && !find(flatten(dateOptions), { value: dateRange });
   const unavailableDateRangeLabel =
     isUnavailableDateRange &&
@@ -148,6 +151,7 @@ export default function Date(props) {
             showTime={timeFormat ? { format: timeFormat } : false}
             picker={getPicker(showType)}
             format={showValueFormat}
+            locale={control.advancedSetting?.showformat?.includes('#EN#') ? en_US : undefined}
             onChange={moments => {
               if (!moments || !_.isArray(moments)) {
                 moments = [];
@@ -179,7 +183,11 @@ export default function Date(props) {
                 showSearch={false}
                 popupMatchSelectWidth={false}
                 styles={DATE_SELECT_STYLES}
-                labelRender={unavailableDateRangeLabel ? () => unavailableDateRangeLabel : undefined}
+                labelRender={({ label }) =>
+                  fixedDateRangeLabel ||
+                  unavailableDateRangeLabel ||
+                  (label ?? get(find(flatten(dateOptions), { value: dateRange }), 'text') ?? _l('请选择'))
+                }
                 suffixIcon={dateRange === 18 ? undefined : timeZoneSuffixIcon}
                 onChange={newDateRange => {
                   const item = find(flatten(dateOptions), o => o.value === newDateRange);

@@ -71,10 +71,15 @@ const DropWrap = styled.div`
 export default function Join(props) {
   const { renderCard, onUpdate, flowData } = props;
   const { flowNodes } = flowData;
-  const [{ node, conditions, visible, joinType, spliceType, leftFieldNames, rightFieldNames }, setState] = useSetState({
+  const [
+    { node, conditions, conditionKeys, visible, joinType, spliceType, leftFieldNames, rightFieldNames },
+    setState,
+  ] = useSetState({
     node: props.node,
     joinType: 'INNER_JOIN',
     conditions: [],
+    conditionKeys: [],
+    pendingConditionChanges: [],
     visible: false,
     spliceType: 'AND',
     leftFieldNames: [],
@@ -89,13 +94,42 @@ export default function Join(props) {
       conditions,
     } = _.get(node, ['nodeConfig', 'config']) || {};
     const { logicalOperator = 'AND' } = (conditions || [])[0] || {};
-    setState({
-      node,
-      leftFieldNames: getNodeFields(leftTableId),
-      rightFieldNames: getNodeFields(rightTableId),
-      joinType,
-      spliceType: logicalOperator,
-      conditions: _.get(node, 'nodeConfig.config.conditions'),
+    setState(previous => {
+      const sameNode = previous.node.nodeId === node.nodeId;
+      const pendingIndex = sameNode
+        ? _.findLastIndex(previous.pendingConditionChanges, change => _.isEqual(change.conditions, conditions || []))
+        : -1;
+      const sameConditions = sameNode && _.isEqual(previous.conditions || [], conditions || []);
+      const matchingChange = previous.pendingConditionChanges[pendingIndex];
+      // 并发删除相同内容时，不复用无法确定归属的旧行身份。
+      const ambiguousIdentity =
+        matchingChange &&
+        previous.pendingConditionChanges.some(
+          change => _.isEqual(change.conditions, conditions || []) && !_.isEqual(change.keys, matchingChange.keys),
+        );
+
+      return {
+        node,
+        conditionKeys:
+          matchingChange && !ambiguousIdentity
+            ? matchingChange.keys
+            : sameConditions
+              ? previous.conditionKeys
+              : (conditions || []).map(() => _.uniqueId('join-condition-')),
+        pendingConditionChanges:
+          pendingIndex >= 0
+            ? previous.pendingConditionChanges.filter((change, index) =>
+                ambiguousIdentity ? !_.isEqual(change.conditions, conditions || []) : index !== pendingIndex,
+              )
+            : sameConditions
+              ? previous.pendingConditionChanges
+              : [],
+        leftFieldNames: getNodeFields(leftTableId),
+        rightFieldNames: getNodeFields(rightTableId),
+        joinType,
+        spliceType: logicalOperator,
+        conditions: _.get(node, 'nodeConfig.config.conditions'),
+      };
     });
   }, [props]);
   //预览节点数据
@@ -114,6 +148,7 @@ export default function Join(props) {
         {JOIN_TYPE.map(o => {
           return (
             <li
+              key={o.type}
               className={cx('Hand Relative', { isCur: o.type === joinType })}
               onClick={() => {
                 setState({
@@ -133,7 +168,7 @@ export default function Join(props) {
             >
               <div className="Bold">{o.txt}</div>
               <div className={cx(`iconImg InlineBlock ${o.img}`)} style={{ width: 24, height: 24 }}></div>
-              <div class="toolTipCon">
+              <div className="toolTipCon">
                 <div className="Bold TxtLeft textPrimary titleTips">{o.tips}</div>
                 <div
                   className={cx(`iconImg bgImg${o.img}`)}
@@ -148,27 +183,27 @@ export default function Join(props) {
     );
   };
 
-  const updateData = (key, i, data) => {
-    let dat = {
+  const updateConditions = (nextConditions, keys) => {
+    setState(previous => ({
+      pendingConditionChanges: previous.pendingConditionChanges.concat({ conditions: nextConditions, keys }),
+    }));
+    onUpdate({
       ...node,
       nodeConfig: {
         ...(node.nodeConfig || {}),
         config: {
           ...(_.get(node, 'nodeConfig.config') || {}),
-          conditions: conditions.map((a, n) => {
-            if (n === i) {
-              return {
-                ...a,
-                [key]: data,
-              };
-            } else {
-              return a;
-            }
-          }),
+          conditions: nextConditions,
         },
       },
-    };
-    onUpdate(dat);
+    });
+  };
+
+  const updateData = (key, i, data) => {
+    updateConditions(
+      conditions.map((condition, index) => (index === i ? { ...condition, [key]: data } : condition)),
+      conditionKeys,
+    );
   };
 
   const renderTitle = data => {
@@ -212,7 +247,7 @@ export default function Join(props) {
         ].map((o, i) => {
           let typeData = JOIN_TYPE.find(it => it.type === joinType) || {};
           return (
-            <React.Fragment>
+            <React.Fragment key={i}>
               <div
                 className="flex"
                 onClick={() => {
@@ -248,7 +283,7 @@ export default function Join(props) {
       {(conditions || []).map((o, i) => {
         const { leftField, rightField } = o;
         return (
-          <div className="joinCondition flexRow alignItemsCenter mTop16">
+          <div key={conditionKeys[i]} className="joinCondition flexRow alignItemsCenter mTop16">
             <Select
               placeholder={_l('请选择')}
               value={leftField.id}
@@ -301,18 +336,10 @@ export default function Join(props) {
                   // disabled={i > 0}
                   options={TYPE_DATA}
                   onChange={spliceType => {
-                    onUpdate({
-                      ...node,
-                      nodeConfig: {
-                        ...(node.nodeConfig || {}),
-                        config: {
-                          ...(_.get(node, 'nodeConfig.config') || {}),
-                          conditions: (conditions || []).map(a => {
-                            return { ...a, logicalOperator: spliceType };
-                          }),
-                        },
-                      },
-                    });
+                    updateConditions(
+                      (conditions || []).map(condition => ({ ...condition, logicalOperator: spliceType })),
+                      conditionKeys,
+                    );
                     setState({
                       spliceType,
                     });
@@ -324,16 +351,10 @@ export default function Join(props) {
               <i
                 className="icon icon-close closeBtn Hand Font16 mLeft5"
                 onClick={() => {
-                  onUpdate({
-                    ...node,
-                    nodeConfig: {
-                      ...(node.nodeConfig || {}),
-                      config: {
-                        ...(_.get(node, 'nodeConfig.config') || {}),
-                        conditions: (conditions || []).filter((a, index) => i !== index),
-                      },
-                    },
-                  });
+                  updateConditions(
+                    (conditions || []).filter((condition, index) => i !== index),
+                    conditionKeys.filter((key, index) => i !== index),
+                  );
                 }}
               ></i>
             )}
@@ -344,6 +365,7 @@ export default function Join(props) {
         className="addCondition Hand textPrimary flewRow alignItemsCenter mTop16"
         onClick={() => {
           setState({
+            conditionKeys: conditionKeys.concat(_.uniqueId('join-condition-')),
             conditions: (conditions || []).concat({
               leftField: {},
               rightField: {},

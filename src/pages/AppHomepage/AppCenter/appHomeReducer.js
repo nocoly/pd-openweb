@@ -1,6 +1,5 @@
 import React from 'react';
 import _ from 'lodash';
-import { Modal } from 'ming-ui/antd-components';
 import appManagementAjax from 'src/api/appManagement';
 import homeAppAjax from 'src/api/homeApp';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
@@ -645,16 +644,38 @@ export class CreateActions {
     });
   }
   saveApp(app, isUpdateExternalLink) {
-    homeAppAjax
+    const computeId = typeof app.computeId === 'string' ? app.computeId.trim() : '';
+    return homeAppAjax
       .editAppInfo(app)
-      .then(res => {
-        if (isUpdateExternalLink) {
+      .then(async res => {
+        if (computeId) {
+          if (res.data) {
+            let urlTemplate = '';
+
+            try {
+              const detail = await homeAppAjax.getApp({ appId: app.appId }, { silent: true });
+              urlTemplate = detail?.urlTemplate || '';
+            } catch (error) {
+              alertIfNotUnauthorized(error, _l('保存成功，无法获取网站应用地址'), 2);
+            }
+
+            this.updateApp({ ..._.omit(app, ['projectId', 'computeId']), externalLinkId: computeId, urlTemplate });
+          } else {
+            alert(_l('保存失败'), 2);
+          }
+        } else if (isUpdateExternalLink) {
           res.data && this.updateApp(_.omit(app, 'projectId'));
           res.data ? alert(_l('设置链接成功')) : alert(_l('设置链接失败!'), 2);
         }
+
+        return res;
       })
       .catch(_requestError6 => {
-        alertIfNotUnauthorized(_requestError6, isUpdateExternalLink ? _l('设置链接失败！') : _l('更新应用失败！'), 2);
+        alertIfNotUnauthorized(
+          _requestError6,
+          computeId ? _l('保存失败') : isUpdateExternalLink ? _l('设置链接失败！') : _l('更新应用失败！'),
+          2,
+        );
       });
   }
   deleteApp(para) {
@@ -681,7 +702,7 @@ export class CreateActions {
         alertIfNotUnauthorized(_requestError8, _l('删除应用失败！'), 2);
       });
   }
-  quitApp(para) {
+  quitApp(para, openConfirm) {
     appManagementAjax.quitRole(para).then(res => {
       if (res.isRoleForUser) {
         if (res.isRoleDepartment) {
@@ -690,7 +711,7 @@ export class CreateActions {
             appId: para.appId,
           });
         } else {
-          Modal.confirm({
+          openConfirm({
             title: (
               <span
                 style={{
@@ -756,7 +777,7 @@ export class CreateActions {
     });
   }
   createAppFromEmpty(para, cb = _.noop) {
-    homeAppAjax
+    return homeAppAjax
       .createApp(para)
       .then(res => {
         switch (res.state) {
@@ -773,7 +794,7 @@ export class CreateActions {
               groupId: para.groupId,
             });
             cb(data.id);
-            break;
+            return true;
           case 3:
             alert(_l('目标分组不存在！'), 2);
             break;
@@ -784,9 +805,13 @@ export class CreateActions {
             alert(_l('新建应用失败！'), 2);
             break;
         }
+
+        return false;
       })
       .catch(_requestError5 => {
-        window.platformENV.isHap && alertIfNotUnauthorized(_requestError5, _l('新建应用失败！'), 2);
+        (para.createType === 2 || window.platformENV.isHap) &&
+          alertIfNotUnauthorized(_requestError5, _l('新建应用失败！'), 2);
+        return false;
       });
   }
   updateAppSort({ sortType, appIds, projectId, groupId }) {
@@ -822,7 +847,7 @@ export class CreateActions {
   editHomeSetting({ projectId, setting = {}, editingKey }) {
     const oldValue = _.get(this.state, 'origin.homeSetting');
     this.dispatch({ type: 'UPDATE_SETTING', value: setting });
-    homeAppAjax
+    return homeAppAjax
       .editHomeSetting({ projectId, ...setting })
       .then(data => {
         if (data) {

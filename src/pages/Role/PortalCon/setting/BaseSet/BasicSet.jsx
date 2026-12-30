@@ -4,18 +4,20 @@ import WaterMarkDialog from 'src/pages/Role/PortalCon/components/WaterMarkDialog
 import { DIS_SET } from './config';
 
 // 门户水印仅支持：姓名、手机号、邮箱 + 自定义文本
-const PORTAL_WATERMARK_CONTROLS = [
+const getPortalWatermarkControls = () => [
   { controlId: 'fullname', controlName: _l('姓名') },
   { controlId: 'mobilePhone', controlName: _l('手机号') },
   { controlId: 'email', controlName: _l('邮箱') },
 ];
 
 export default function (props) {
+  const [modal, contextHolder] = Modal.useModal();
   const { portalSetModel, onChangePortalSet } = props;
   const { noticeScope = {} } = portalSetModel;
   const [showWaterMarkSetting, setShowWaterMarkSetting] = useState(false);
   return (
     <>
+      {contextHolder}
       <h6 className="Font16 textPrimary Bold mBottom0 mTop24">{_l('功能设置')}</h6>
       <div className="mTop12">
         <div className="flexRow alignItemsCenter">
@@ -55,7 +57,7 @@ export default function (props) {
               <div className="mTop8 mLeft8">
                 {DIS_SET.map((o, i) => {
                   return (
-                    <div className="">
+                    <div key={i}>
                       <Radio
                         className="Font13"
                         checked={portalSetModel.exAccountDiscussEnum === i}
@@ -67,7 +69,7 @@ export default function (props) {
                             return;
                           }
 
-                          Modal.confirm({
+                          modal.confirm({
                             title:
                               portalSetModel.exAccountDiscussEnum === 0
                                 ? _l('确定切换为不可见内部讨论？')
@@ -215,7 +217,7 @@ export default function (props) {
         <WaterMarkDialog
           visible={showWaterMarkSetting}
           defaultValue={typeof portalSetModel.watermarkTxt === 'string' ? portalSetModel.watermarkTxt : ''}
-          controls={PORTAL_WATERMARK_CONTROLS}
+          controls={getPortalWatermarkControls()}
           onClose={() => setShowWaterMarkSetting(false)}
           onSave={value => {
             onChangePortalSet({

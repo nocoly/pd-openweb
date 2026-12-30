@@ -25,8 +25,9 @@ export default function MoreMenu(props) {
     isRecordLock,
     updateRecordLock,
   } = props;
-  const { from, isCharge, appId, worksheetId, viewId, recordId, workId, instanceId } = recordbase;
+  const { from, isCharge, appId, worksheetId, viewId, recordId, workId, instanceId, relationMaster } = recordbase;
   const { allowDelete, formData, projectId, allowAdd, roleType } = recordinfo;
+  const isWorkflowRelatedRecord = !!(relationMaster?.instanceId && relationMaster?.workId);
 
   return (
     <React.Fragment>
@@ -36,19 +37,11 @@ export default function MoreMenu(props) {
         from={from}
         hideFav={hideFav}
         showDeleteHr={false}
-        shows={[
-          'share',
-          'share',
-          'print',
-          'copy',
-          'copyId',
-          'editform',
-          'recreate',
-          'openinnew',
-          'fav',
-          'lock',
-          'version',
-        ]}
+        shows={
+          isWorkflowRelatedRecord
+            ? []
+            : ['share', 'print', 'openinnew', 'copy', 'copyId', 'editform', 'recreate', 'fav', 'lock', 'version']
+        }
         isCharge={isCharge}
         isAdmin={roleType === 2}
         allowDelete={allowDelete}
@@ -62,6 +55,7 @@ export default function MoreMenu(props) {
         recordId={recordId}
         workId={workId}
         instanceId={instanceId}
+        relationMaster={relationMaster}
         formdata={formData}
         btnDisable={btnDisable}
         defaultCustomButtons={[]}

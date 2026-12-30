@@ -9,9 +9,11 @@ import { Button, Drawer, Popover, Tooltip } from 'ming-ui/antd-components';
 import { isRelateMoreList } from 'src/components/Form/core/formUtils/ruleUtils';
 import { redefineComplexControl } from 'src/utils/domain/control/normalization';
 import { getValueStyle } from 'src/utils/domain/control/style';
+import { getCurrentProject } from 'src/utils/services/project';
 import DrawerFooter from '../DrawerFooter';
 import { checkRuleEnableLimit, filterData, hasRuleChanged, TAB_TYPES } from './config';
 import EditBox from './EditBox';
+import { getFilterGroupKey } from './listKeys';
 import * as actions from './redux/actions/columnRules';
 import '../../index.less';
 
@@ -113,14 +115,16 @@ export const StyleDiv = props => {
   );
 };
 
-function renderFilterItemTexts(filters = [], disabled = false, worksheetControls = []) {
+function renderFilterItemTexts(filters = [], disabled = false, worksheetControls = [], projectId) {
   if (_.isEmpty(filters)) return '';
   const formatControls = worksheetControls.map(redefineComplexControl);
+  const dateFormat = getCurrentProject(projectId).dateFormat;
   let filterItemTexts = filters.map(item => {
     return {
       ...item,
+      renderKey: getFilterGroupKey(item),
       groupFilters: (item.groupFilters || []).map(it => {
-        let transData = filterData(formatControls, [it], true, formatControls);
+        let transData = filterData(formatControls, [it], true, formatControls, '', { dateFormat });
 
         if (it.dataType === 29) {
           const control = _.find(formatControls || [], con => con.controlId === it.controlId);
@@ -164,7 +168,7 @@ function renderFilterItemTexts(filters = [], disabled = false, worksheetControls
     <React.Fragment>
       {filterItemTexts.map((item, index) => {
         return (
-          <span className={cx({ textDisabled: disabled })}>
+          <span key={item.renderKey} className={cx({ textDisabled: disabled })}>
             {filterItemTexts.length > 1 ? <span className="textTertiary mRight2">(</span> : null}
             {(item.groupFilters || []).map((child, childIdx) => {
               return renderItemText(child, childIdx);
@@ -232,6 +236,7 @@ class WidgetConfigRuleItem extends React.Component {
     const message = _.get(ruleItems, '0.message');
     return (
       <div
+        key={ruleId}
         className={cx('ruleItemBox', { active: selectRules.ruleId === ruleId, disabled: disabled })}
         onClick={() => {
           if (hasRuleChanged(columnRulesListData, selectRules)) return;
@@ -242,7 +247,7 @@ class WidgetConfigRuleItem extends React.Component {
         <div className="flex flexColumn overflow_ellipsis mLeft8">
           <span className="name overflow_ellipsis">{name}</span>
           <span className="filterLabel overflow_ellipsis">
-            {renderFilterItemTexts(filters, disabled, worksheetControls)}
+            {renderFilterItemTexts(filters, disabled, worksheetControls, this.props.globalSheetInfo?.projectId)}
           </span>
         </div>
 

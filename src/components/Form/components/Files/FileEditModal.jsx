@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
@@ -28,7 +27,7 @@ export default props => {
   // const [attachments, onChangeAttachments] = useState(filesProps.attachments);
   // const [knowledgeAtts, onChangeKnowledgeAtts] = useState(filesProps.knowledgeAtts);
   const [attachmentData, onChangeAttachmentData] = useState(filesProps.attachmentData);
-  const isShare = md.global.Account.isPortal || _.get(window, 'shareState.shareId');
+  const canConfirm = isDeleteFile && !window.shareState?.shareId && filesProps.attachmentData.length > 0;
 
   useEffect(() => {
     onChangeAttachmentData(filesProps.attachmentData);
@@ -65,7 +64,7 @@ export default props => {
       open={visible}
       centered={true}
       closeIcon={<Icon icon="close" className="Font20 pointer textTertiary" />}
-      footer={isShare || !filesProps.attachmentData.length ? null : renderFooter()}
+      footer={canConfirm ? renderFooter() : null}
       onCancel={onCancel}
     >
       <Files

@@ -59,6 +59,10 @@ const ROUTE_CONFIG = addSubPathOfRoutes({
     component: () => import('mobile/MyHome'),
     title: _l('我'),
   },
+  preferences: {
+    path: '/mobile/preferences',
+    component: () => import('mobile/MyHome/Preferences'),
+  },
   enterprise: {
     path: '/mobile/enterprise',
     component: () => import('mobile/Enterprise'),

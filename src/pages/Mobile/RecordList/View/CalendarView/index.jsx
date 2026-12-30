@@ -5,12 +5,14 @@ import { useSetState } from 'react-use';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin from '@fullcalendar/interaction';
+import cx from 'classnames';
 import _ from 'lodash';
 import LunarCalendar from 'lunar-calendar';
 import moment from 'moment';
 import { Icon } from 'ming-ui';
 import { RecordInfoModal } from 'mobile/Record';
 import * as actions from 'mobile/RecordList/redux/actions';
+import { WithoutRows } from 'mobile/RecordList/SheetRows';
 import { getAdvanceSetting } from 'src/utils/domain/control/advancedSetting';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { RECORD_COLOR_SHOW_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -22,6 +24,8 @@ import SchedulePopup from './components/SchedulePopup';
 import WeeklyCalendar from './components/WeeklyCalendar';
 import { filterDailyScheduleData, getCachedCalendarDimension, WEEK_DAYS } from './util';
 import './index.less';
+
+const EMPTY_CALENDAR_EVENTS = [];
 
 const initData = {
   calendarTitle: '',
@@ -55,6 +59,7 @@ const Calendar = memo(
       updateCalendarNotScheduled,
       deleteCalendarNotScheduled,
       quickFilterElement,
+      quickFilter,
     } = props;
     const { calendarData = [], calendarFormatData = [] } = calendarView;
     const { unweekday = '' } = calendarData;
@@ -62,6 +67,7 @@ const Calendar = memo(
     const weekBegin = weekbegin ? Number(weekbegin) % 7 : 1;
     const colortype = getAdvanceSetting(props.view).colortype || RECORD_COLOR_SHOW_TYPE.BG;
     const dimensionCacheKey = `mobileCalendarDimension:${base.worksheetId}:${viewId}`;
+    const waitingForSearch = _.get(view, 'advancedSetting.clicksearch') === '1' && _.isEmpty(quickFilter);
 
     const calendarRef = useRef(null);
     const lastRangeRef = useRef('');
@@ -210,6 +216,7 @@ const Calendar = memo(
     };
 
     const handleMoreClick = info => {
+      if (waitingForSearch) return;
       const now = Date.now();
 
       // 模拟双击
@@ -301,21 +308,23 @@ const Calendar = memo(
 
     return (
       <div className="mobileBoxCalendar" key={`calendar-${viewId}`}>
-        <IconDimension dimension={dimension} changeDimension={changeCalendarDimension} />
+        {!waitingForSearch && <IconDimension dimension={dimension} changeDimension={changeCalendarDimension} />}
         <div className="customCalendarHeader">
           <div className="calendarTitle">{calendarTitle}</div>
           <div className="calendarToolbar">
-            <SchedulePopup
-              controls={controls}
-              base={base}
-              worksheetInfo={worksheetInfo}
-              view={view}
-              calenderNotScheduled={calenderNotScheduled}
-              getNotScheduledEventList={getNotScheduledEventList}
-              resetCalendarNotScheduled={resetCalendarNotScheduled}
-              openRecord={openRecordWithNotScheduled}
-              refreshCalendarViewData={refreshCalendarViewData}
-            />
+            {!waitingForSearch && (
+              <SchedulePopup
+                controls={controls}
+                base={base}
+                worksheetInfo={worksheetInfo}
+                view={view}
+                calenderNotScheduled={calenderNotScheduled}
+                getNotScheduledEventList={getNotScheduledEventList}
+                resetCalendarNotScheduled={resetCalendarNotScheduled}
+                openRecord={openRecordWithNotScheduled}
+                refreshCalendarViewData={refreshCalendarViewData}
+              />
+            )}
             <div className="toolbarBox">
               {showTodayBtn && (
                 <div className="toolbarItem todayBtn" onClick={() => navigateByType('today')}>
@@ -333,7 +342,7 @@ const Calendar = memo(
           </div>
         </div>
         {dimension === 'month' ? (
-          <div className="fullCalendarWrapper">
+          <div className={cx('fullCalendarWrapper', { waitingForSearch })}>
             <FullCalendar
               key={`calendar-${viewId}`}
               ref={calendarRef}
@@ -343,7 +352,7 @@ const Calendar = memo(
               initialView="dayGridMonth"
               initialDate={monthDay}
               defaultTimedEventDuration={'00:00:01'}
-              events={calendarFormatData}
+              events={waitingForSearch ? EMPTY_CALENDAR_EVENTS : calendarFormatData}
               headerToolbar={{
                 start: '',
                 center: '',
@@ -413,6 +422,11 @@ const Calendar = memo(
                 return;
               }}
             />
+            {waitingForSearch && (
+              <div className="calendarQueryEmpty">
+                <WithoutRows text={_l('执行查询后显示结果')} />
+              </div>
+            )}
           </div>
         ) : (
           <WeeklyCalendar
@@ -426,12 +440,13 @@ const Calendar = memo(
             controls={controls}
             worksheetInfo={worksheetInfo}
             calendarView={calendarView}
+            waitingForSearch={waitingForSearch}
             openRecord={openRecordWithDailySchedule}
             weekOneOfDate={moment(monthDay)}
             changeMonthDay={changeMonthDay}
           />
         )}
-        {schedulesPopupVisible && (
+        {!waitingForSearch && schedulesPopupVisible && (
           <DailySchedule
             ref={dailyScheduleRef}
             visible={schedulesPopupVisible}
@@ -477,6 +492,7 @@ export default connect(
       'isCharge',
       'appDetail',
       'calenderNotScheduled',
+      'quickFilter',
     ]),
   }),
   dispatch =>

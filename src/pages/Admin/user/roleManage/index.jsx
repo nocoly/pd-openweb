@@ -6,13 +6,15 @@ import _ from 'lodash';
 import moment from 'moment';
 import styled from 'styled-components';
 import { Icon, LoadDiv, ScrollView } from 'ming-ui';
-import { Button, Checkbox, Dropdown, Input, Modal, Tooltip } from 'ming-ui/antd-components';
+import { Button, Checkbox, Dropdown, Input, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import organizeAjax from 'src/api/organize.js';
 import projectSettingAjax from 'src/api/projectSetting';
 import DisabledDepartmentAndRoleName from 'src/components/DisabledDepartmentAndRoleName';
 import { Tree } from 'src/ming-ui/antd-components/AsyncAntd';
 import AdminTitle from 'src/pages/Admin/common/AdminTitle';
 import { CLEAR_CACHE_PROCESS_TYPE } from 'src/pages/Admin/enum';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { downloadFile } from 'src/pages/Admin/util';
 import { PERMISSION_ENUM } from 'src/utils/domain/security/permission';
 import { getCurrentProject } from 'src/utils/services/project';
@@ -457,7 +459,7 @@ class RoleManage extends Component {
   showDeleteDialog = item => {
     this.setState({ actionPopupVisible: false });
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('删除“%0”', item.organizeName || item.orgRoleGroupName)}</span>,
       content: <DeleteText className="Font13">{_l('删除后无法恢复，请谨慎操作')}</DeleteText>,
       okButtonProps: {
@@ -813,7 +815,7 @@ class RoleManage extends Component {
     e.stopPropagation();
     this.setState({ actionPopupVisible: false });
     const name = orgRole.organizeName || orgRole.orgRoleGroupName;
-    Modal.confirm({
+    this.props.openConfirm({
       className: 'disabledOrgRoleDialog',
       okText: _l('停用'),
       title: _l('停用“%0”', name),
@@ -921,7 +923,8 @@ class RoleManage extends Component {
             <div className="actBox flexRow">
               <Button
                 size="small"
-                className="mRight12"
+                className="mRight8"
+                style={{ gap: 4 }}
                 icon={<Icon icon="add" className="Font18 Bold" />}
                 onClick={() => this.createAndEdit('create')}
               >
@@ -929,7 +932,8 @@ class RoleManage extends Component {
               </Button>
               <Button
                 size="small"
-                className="mRight12"
+                className="mRight8"
+                style={{ gap: 4 }}
                 icon={<Icon icon="add" className="Font18 Bold" />}
                 onClick={() => this.setState({ roleFolderDialog: { visible: true, id: undefined } })}
               >
@@ -1059,27 +1063,30 @@ class RoleManage extends Component {
   }
 }
 
-export default connect(
-  state => {
-    const { roleList, isLoading, currentRole, projectId, isImportRole, rolePageInfo, searchValue } =
-      state.orgManagePage.roleManage;
-    return { roleList, isLoading, currentRole, projectId, isImportRole, rolePageInfo, searchValue };
-  },
-  dispatch =>
-    bindActionCreators(
-      {
-        ..._.pick(actions, [
-          'updateProjectId',
-          'updateCurrentRole',
-          'getUserList',
-          'updateUserPageIndex',
-          'updateSelectUserIds',
-          'updateSearchValue',
-          'updateIsImportRole',
-          'updateIsRequestList',
-          'updateUserLoading',
-        ]),
-      },
-      dispatch,
-    ),
-)(RoleManage);
+export default withOpeners(
+  connect(
+    state => {
+      const { roleList, isLoading, currentRole, projectId, isImportRole, rolePageInfo, searchValue } =
+        state.orgManagePage.roleManage;
+      return { roleList, isLoading, currentRole, projectId, isImportRole, rolePageInfo, searchValue };
+    },
+    dispatch =>
+      bindActionCreators(
+        {
+          ..._.pick(actions, [
+            'updateProjectId',
+            'updateCurrentRole',
+            'getUserList',
+            'updateUserPageIndex',
+            'updateSelectUserIds',
+            'updateSearchValue',
+            'updateIsImportRole',
+            'updateIsRequestList',
+            'updateUserLoading',
+          ]),
+        },
+        dispatch,
+      ),
+  )(RoleManage),
+  { openConfirm: useAdminConfirm },
+);

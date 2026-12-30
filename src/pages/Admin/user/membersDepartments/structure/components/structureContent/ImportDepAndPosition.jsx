@@ -5,7 +5,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Button } from 'ming-ui/antd-components';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import departmentController from 'src/api/department';
 import { Table } from 'src/ming-ui/antd-components/AsyncAntd';
 import { IMPORT_EXPORT_SHOWLIST } from 'src/pages/Admin/user/membersDepartments/structure/constant';
@@ -387,7 +388,7 @@ class ImportDepAndPosition extends Component {
         });
     };
 
-    new captcha(callback);
+    this.props.openCaptcha({ callback });
   };
   // 返回导入
   backAct = () => {
@@ -482,7 +483,7 @@ class ImportDepAndPosition extends Component {
     );
   }
 }
-export default connect(
+const ConnectedImportDepAndPosition = connect(
   state => {
     const { current, entities } = state;
     const { projectId } = current;
@@ -495,3 +496,5 @@ export default connect(
   },
   { updateShowExport, updateImportExportResult, updateImportType, loadDepartments },
 )(ImportDepAndPosition);
+
+export default withOpeners(ConnectedImportDepAndPosition, { openCaptcha: useCaptcha });

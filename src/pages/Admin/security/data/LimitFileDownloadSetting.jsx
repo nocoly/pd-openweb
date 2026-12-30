@@ -4,7 +4,10 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, UserHead } from 'ming-ui';
 import { Button, Dropdown, Input, Radio, Select, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectDept, dialogSelectOrgRole, dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectDept } from 'ming-ui/functions/dialogSelectDept';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import dataLimitAjax from 'src/api/dataLimit';
 import { LIMIT_FILE_DOWNLOAD_USE_TYPE_ENUM } from './enum';
 
@@ -23,7 +26,9 @@ const Wrap = styled.div`
     height: 40px;
     line-height: 40px;
     border-radius: 11px;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
     margin-right: 8px;
     padding: 0 15px;
 
@@ -120,7 +125,7 @@ const Footer = styled.div`
   }
 `;
 
-export default class LimitFileDownloadSetting extends Component {
+class LimitFileDownloadSetting extends Component {
   requestPending = false;
 
   constructor(props) {
@@ -145,7 +150,7 @@ export default class LimitFileDownloadSetting extends Component {
       dataRange: 2,
       callback: accounts => this.addDataFn(accounts, 1),
     };
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromAdmin: true,
       showMoreInvite: false,
       SelectUserSettings: SelectUserSettingsForAdd,
@@ -155,7 +160,7 @@ export default class LimitFileDownloadSetting extends Component {
   addDept = () => {
     const { projectId } = this.props;
 
-    dialogSelectDept({
+    this.props.openDialogSelectDept({
       projectId,
       unique: false,
       fromAdmin: true,
@@ -167,7 +172,7 @@ export default class LimitFileDownloadSetting extends Component {
 
   addOrgRoles = () => {
     const { projectId } = this.props;
-    dialogSelectOrgRole({
+    this.props.openDialogSelectOrgRole({
       projectId,
       onSave: roles => this.addDataFn(roles, 3),
     });
@@ -445,3 +450,9 @@ export default class LimitFileDownloadSetting extends Component {
     );
   }
 }
+
+export default withOpeners(LimitFileDownloadSetting, {
+  openDialogSelectDept: useDialogSelectDept,
+  openDialogSelectOrgRole: useDialogSelectOrgRole,
+  openDialogSelectUser: useDialogSelectUser,
+});

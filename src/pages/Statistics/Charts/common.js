@@ -1,6 +1,7 @@
 import _ from 'lodash';
 import { formatNumberThousand, toFixed } from 'src/utils/domain/control/number';
 import { getProjectChartColors } from 'src/utils/services/project';
+import { getThemeCoordinatedColors } from '../common/themeColors';
 
 /**
  * 图表颜色集合 (旧的颜色配置)
@@ -198,6 +199,9 @@ export const getChartColors = (style, themeColor, projectId) => {
   if ([0, 1].includes(colorType)) {
     // 新颜色配置
     if (colorGroupId === 'adaptThemeColor' && themeColor) {
+      const coordinatedColors = style.useThemeCoordinatedColors === true && getThemeCoordinatedColors(themeColor);
+      if (colorType === 1 && coordinatedColors) return coordinatedColors;
+
       const adaptThemeColors = chartColors.filter(item =>
         (item.themeColors || []).map(n => n.toLocaleUpperCase()).includes(themeColor.toLocaleUpperCase()),
       );
@@ -545,6 +549,20 @@ export const formatNumberValue = (value, config) => {
   } else {
     // 四舍入五
     value = String((Math.round(absValue * Math.pow(10, dot)) / Math.pow(10, dot)) * (isNegative ? -1 : 1));
+  }
+
+  // 展开舍入后的科学计数法，避免补零时拼出 1e-9.000000000。
+  const [coefficient, exponent] = value.split('e');
+
+  if (exponent) {
+    const [integer, decimal = ''] = coefficient.replace('-', '').split('.');
+    const digits = integer + decimal;
+    const decimalPosition = integer.length + Number(exponent);
+    const expandedValue =
+      decimalPosition <= 0
+        ? `0.${'0'.repeat(-decimalPosition)}${digits}`
+        : `${digits.padEnd(decimalPosition, '0').slice(0, decimalPosition)}.${digits.slice(decimalPosition)}`;
+    value = `${coefficient.startsWith('-') ? '-' : ''}${expandedValue}`;
   }
 
   // 确保结果具有固定的小数位数

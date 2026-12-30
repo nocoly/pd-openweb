@@ -1,4 +1,4 @@
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import cx from 'classnames';
 import { get, isArray } from 'lodash';
 import moment from 'moment';
@@ -13,7 +13,7 @@ import { AI_FEATURE_TYPE } from 'src/utils/domain/shared/aiFeatures';
 import { SpeechSynthesizer } from 'src/utils/platform/browser/audio';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { genBotSessionId } from 'src/utils/platform/session/agentSession';
-import { buildFormFieldsControls } from 'src/utils/services/ai/formFields';
+import { getRecordFillConfig } from 'src/utils/services/ai/formFields';
 import MessageList from '../../ChatBot/components/MessageList';
 import ResponseError from '../../ChatBot/components/ResponseError';
 import Send from '../../ChatBot/components/Send';
@@ -147,6 +147,17 @@ function MingoContent(props, ref) {
   });
   const [isChatting, setIsChatting] = useState(defaultIsChatting);
   const [error, setError] = useState();
+  const [fillIds, setFillIds] = useState(() => new Set());
+  useEffect(() => {
+    const onFillControls = (id, ids) => {
+      if (id === worksheetId) setFillIds(ids);
+    };
+
+    emitter.on('MINGO_RECORD_FILL_CONTROLS', onFillControls);
+
+    return () => emitter.off('MINGO_RECORD_FILL_CONTROLS', onFillControls);
+  }, [worksheetId]);
+  const { controls, formFields } = useMemo(() => getRecordFillConfig(worksheetInfo, fillIds), [worksheetInfo, fillIds]);
   const [enableAiFillButton, setEnableAiFillButton] = useState(true);
   const speechSynthesizer = useRef(new SpeechSynthesizer({ bufferDelay: 2000 }));
   const sendRef = useRef(null);
@@ -156,7 +167,6 @@ function MingoContent(props, ref) {
       defaultMessages: getDefaultValueOfMessagesOfMingoCreateRecord(worksheetId),
       aiCompletionApi: async (messages, { abortController, agentParams }) => {
         const agentName = cache.current.isSmartFill ? 'record-smart-filler' : 'record-precise-filler';
-        const formFieldsControls = buildFormFieldsControls(worksheetInfo, { from: 'generate-record' });
         const currentAccount = get(md, 'global.Account', {});
         const systemInfo = JSON.stringify({
           id: currentAccount.accountId,
@@ -173,7 +183,7 @@ function MingoContent(props, ref) {
             appId: appId || window.appInfo?.id,
             forceReroute: false,
             context: {
-              formFields: JSON.stringify(formFieldsControls),
+              formFields: JSON.stringify(formFields),
               ...(cache.current.isSmartFill
                 ? { systemInfo, currentTime: moment().format('YYYY-MM-DD HH:mm:ss dddd') }
                 : {}),
@@ -326,7 +336,7 @@ function MingoContent(props, ref) {
                 appId={appId}
                 worksheetId={worksheetId}
                 projectId={projectId}
-                controls={get(worksheetInfo, 'template.controls', [])}
+                controls={controls}
                 content={content}
                 isStreaming={isStreaming}
                 isLastAssistantMessage={isLastAssistantMessage}
@@ -365,6 +375,7 @@ function MingoContent(props, ref) {
             </Tooltip>
           </div>
           <Send
+            disabled={!controls.length}
             allowUpload
             needOcr
             mingoOcr
@@ -404,13 +415,15 @@ function MingoContent(props, ref) {
   );
 }
 
-MingoContent.propTypes = {
+const ForwardedMingoContent = forwardRef(MingoContent);
+
+ForwardedMingoContent.propTypes = {
   className: PropTypes.string,
   maxWidth: PropTypes.number,
   updateIsChatting: PropTypes.func.isRequired,
 };
 
-export default forwardRef(MingoContent);
+export default ForwardedMingoContent;
 
 /**
  * 打开 mingo 创建工作表

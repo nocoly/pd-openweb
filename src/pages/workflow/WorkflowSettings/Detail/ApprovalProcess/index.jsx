@@ -1,8 +1,9 @@
 import React, { Component, Fragment } from 'react';
 import _ from 'lodash';
 import { LoadDiv, ScrollView } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import flowNode from '../../../api/flowNode';
+import { useWorkflowConfirm } from 'src/pages/workflow/components/useWorkflowConfirm';
 import { OPERATION_TYPE, RELATION_TYPE } from '../../enum';
 import { clearFlowNodeMapParameter } from '../../utils';
 import {
@@ -14,7 +15,7 @@ import {
   SelectUserDropDown,
 } from '../components';
 
-export default class ApprovalProcess extends Component {
+class ApprovalProcess extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -238,7 +239,7 @@ export default class ApprovalProcess extends Component {
     const { data } = this.state;
 
     if (data.selectNodeId) {
-      Modal.confirm({
+      this.props.openConfirm({
         title: (
           <span
             style={{
@@ -299,3 +300,5 @@ export default class ApprovalProcess extends Component {
     );
   }
 }
+
+export default withOpeners(ApprovalProcess, { openConfirm: useWorkflowConfirm });

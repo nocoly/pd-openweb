@@ -4,8 +4,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Dropdown } from 'ming-ui/antd-components';
 import LoadDiv from 'ming-ui/components/LoadDiv';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
-import previewAttachments from 'src/components/previewAttachments/previewAttachments';
+import { useCreateShare } from 'src/components/createShare/createShare';
+import { usePreviewAttachments } from 'src/components/previewAttachments/previewAttachments';
+import { useShareAttachment } from 'src/components/shareAttachment/shareAttachment';
 import { getClassNameByExt } from 'src/utils/domain/file/classification';
 import RegExpValidator from 'src/utils/domain/validation/expression';
 import { downloadFile } from 'src/utils/platform/browser/download';
@@ -15,11 +18,10 @@ import { errorMessage, setStateToStorage } from '../../utils/utils';
 import TaskDetail from '../taskDetail/taskDetail';
 import './attachment.less';
 
-const attachmentSettings = {
-  ajaxPost: false,
-};
-
 class Attachment extends Component {
+  filesRequestPending = false;
+  unmounted = false;
+
   constructor(props) {
     super(props);
     this.state = {
@@ -34,13 +36,18 @@ class Attachment extends Component {
   }
 
   componentDidMount() {
+    this.unmounted = false;
     this.getFolderFiles();
   }
 
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
-      // 切换项目
-      if (this.props.taskConfig.folderId && this.props.taskConfig.folderId !== prevProps.taskConfig.folderId) {
+      // 切换项目或复制任务后更新附件。
+      if (
+        this.props.taskConfig.folderId &&
+        (this.props.taskConfig.folderId !== prevProps.taskConfig.folderId ||
+          this.props.taskRefreshVersion !== prevProps.taskRefreshVersion)
+      ) {
         this.setState(
           {
             pageIndex: 1,
@@ -71,7 +78,7 @@ class Attachment extends Component {
       .off('scroll.attachment')
       .on('scroll.attachment', function () {
         // 项目文件滚动
-        if (!attachmentSettings.ajaxPost && that.state.isMore) {
+        if (!that.filesRequestPending && that.state.isMore) {
           const $this = $(this);
           const nDivHight = $this.height();
           const nScrollTop = $this.scrollTop();
@@ -94,6 +101,7 @@ class Attachment extends Component {
   }
 
   componentWillUnmount() {
+    this.unmounted = true;
     $('#taskList').find('.taskAttachmentScroll').off('scroll.attachment');
   }
 
@@ -101,23 +109,26 @@ class Attachment extends Component {
    * 获取文件数据
    */
   getFolderFiles() {
-    if (attachmentSettings.ajaxPost) {
+    if (this.filesRequestPending) {
       return;
     }
 
-    attachmentSettings.ajaxPost = true;
+    this.filesRequestPending = true;
+    const { taskRefreshVersion } = this.props;
     const { folderId, viewType } = this.props.taskConfig;
+    const isStale = () =>
+      taskRefreshVersion !== this.props.taskRefreshVersion || folderId !== this.props.taskConfig.folderId;
 
-    ajaxRequest
+    return ajaxRequest
       .getFolderFiles({
         folderID: folderId,
         pageIndex: this.state.pageIndex,
         pageSize: config.pageSize,
       })
       .then(source => {
-        if (source.status) {
-          attachmentSettings.ajaxPost = false;
+        if (this.unmounted || isStale()) return;
 
+        if (source.status) {
           if (viewType !== config.folderViewType.attachment) {
             return;
           }
@@ -131,6 +142,12 @@ class Attachment extends Component {
           $('#attachmentLoading').addClass('Hidden');
         } else {
           errorMessage(source.error);
+        }
+      })
+      .finally(() => {
+        this.filesRequestPending = false;
+        if (!this.unmounted && isStale()) {
+          return this.getFolderFiles();
         }
       });
   }
@@ -185,15 +202,14 @@ class Attachment extends Component {
       return;
     }
 
-    import('src/components/shareAttachment/shareAttachment').then(share => {
-      share.default({
-        attachmentType: item.refId ? 2 : 1,
-        id: item.refId || item.fileID,
-        name: item.originalFilename,
-        ext: item.ext.replace('.', ''),
-        size: item.filesize,
-        imgSrc: item.attachmentType === 1 ? item.middlePath + item.middleName.split('?')[0] : '',
-      });
+    this.props.openShareAttachment({
+      openCreateShare: this.props.openCreateShare,
+      attachmentType: item.refId ? 2 : 1,
+      id: item.refId || item.fileID,
+      name: item.originalFilename,
+      ext: item.ext.replace('.', ''),
+      size: item.filesize,
+      imgSrc: item.attachmentType === 1 ? item.middlePath + item.middleName.split('?')[0] : '',
     });
   }
 
@@ -362,7 +378,7 @@ class Attachment extends Component {
       if (item.refId && !item.shareUrl) {
         alert(_l('已经删除或无权查看'), 2);
       } else {
-        previewAttachments(
+        this.props.openPreviewAttachments(
           {
             attachments: [item],
             callFrom: 'player',
@@ -415,4 +431,8 @@ class Attachment extends Component {
   }
 }
 
-export default connect(state => state.task)(Attachment);
+export default withOpeners(connect(state => state.task)(Attachment), {
+  openPreviewAttachments: usePreviewAttachments,
+  openCreateShare: useCreateShare,
+  openShareAttachment: useShareAttachment,
+});

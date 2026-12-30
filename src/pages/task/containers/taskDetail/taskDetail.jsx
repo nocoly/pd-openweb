@@ -1,5 +1,4 @@
 import React, { Component, Fragment } from 'react';
-import { createRoot } from 'react-dom/client';
 import { connect } from 'react-redux';
 import cx from 'classnames';
 import _ from 'lodash';
@@ -7,10 +6,10 @@ import { LoadDiv, ScrollView } from 'ming-ui';
 import { Modal, Tooltip } from 'ming-ui/antd-components';
 import ClickAway from 'ming-ui/components/ClickAway';
 import ajaxRequest from 'src/api/taskCenter';
-import AntdConfigProvider from 'src/common/providers/theme/AntdConfigProvider';
 import FileList from 'src/components/comment/FileList';
 import ErrorState from 'src/components/errorPage/errorState';
-import RelationControl from 'src/components/relationControl/relationControl';
+import { useRelationControlModal } from 'src/components/relationControl/useRelationControlModal';
+import TaskConfirmScope from 'src/pages/task/components/TaskConfirmScope';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import config, { OPEN_TYPE, RELATION_TYPES } from '../../config/config';
 import {
@@ -40,6 +39,21 @@ const TAB_TYPE = {
   attachment: 2,
   log: 3,
 };
+
+function TaskDetailDialogScope({ children }) {
+  const { open: openRelationControl, holder } = useRelationControlModal();
+
+  return (
+    <TaskConfirmScope>
+      {openConfirm => (
+        <>
+          {holder}
+          {children(openConfirm, openRelationControl)}
+        </>
+      )}
+    </TaskConfirmScope>
+  );
+}
 
 class TaskDetail extends Component {
   static defaultProps = {
@@ -237,7 +251,7 @@ class TaskDetail extends Component {
   /**
    * 弹出关联控件层
    */
-  showRelationControl = type => {
+  showRelationControl = (type, openConfirm, openRelationControl) => {
     const { taskId } = this.state;
     const { data } = this.props.taskDetails[taskId];
 
@@ -283,25 +297,19 @@ class TaskDetail extends Component {
       return sourceArray;
     };
 
-    const root = createRoot(document.createElement('div'));
-
-    root.render(
-      <AntdConfigProvider>
-        <RelationControl
-          ajaxPost={ajaxPost}
-          ajaxDataFormat={ajaxDataFormat}
-          createDisable
-          types={[type]}
-          onSubmit={item => this.relationOnSubmit(item.sid, item.type)}
-        />
-      </AntdConfigProvider>,
-    );
+    openRelationControl({
+      ajaxPost,
+      ajaxDataFormat,
+      createDisable: true,
+      types: [type],
+      onSubmit: item => this.relationOnSubmit(item.sid, item.type, openConfirm),
+    });
   };
 
   /**
    * 更改项目 或 母任务
    */
-  relationOnSubmit = (id, type) => {
+  relationOnSubmit = (id, type, openConfirm) => {
     const { taskId } = this.state;
     const { openType } = this.props;
     const { data } = this.props.taskDetails[taskId];
@@ -331,10 +339,10 @@ class TaskDetail extends Component {
     };
 
     if (taskControls.length && id) {
-      Modal.confirm({
+      openConfirm({
         title: type === RELATION_TYPES.task ? _l('您确定重新关联母任务吗？') : _l('您确定重新关联项目吗？'),
         content: (
-          <div class="Font14 mBottom20">
+          <div className="Font14 mBottom20">
             {type === RELATION_TYPES.task
               ? _l(
                   '重新关联母任务后，当前任务原有的自定义字段数据将被删除，新关联母任务的自定义字段会显示在当前任务详情内',
@@ -354,17 +362,17 @@ class TaskDetail extends Component {
   /**
    * 移除任务成员
    */
-  removeTaskMember = accountId => {
+  removeTaskMember = (accountId, openConfirm) => {
     const { taskId } = this.state;
     const { openType } = this.props;
     const isMe = accountId === md.global.Account.accountId;
 
-    Modal.confirm({
+    openConfirm({
       className: 'deleteTaskMemberDialog',
       okButtonProps: { danger: true },
       title: <span className="textError">{isMe ? _l('是否确认退出该任务？') : _l('是否移除该任务参与者？')}</span>,
       onOk: () => {
-        ajaxRequest
+        return ajaxRequest
           .deleteTaskMember({
             taskID: taskId,
             accountID: accountId,
@@ -421,7 +429,7 @@ class TaskDetail extends Component {
   /**
    * 渲染内容盒子
    */
-  renderContentBox() {
+  renderContentBox(openConfirm, openRelationControl) {
     const { openType } = this.props;
 
     if (openType === OPEN_TYPE.slide) {
@@ -445,7 +453,7 @@ class TaskDetail extends Component {
           ]}
           onClickAway={this.closeDetail}
         >
-          {this.renderTaskContent()}
+          {this.renderTaskContent(openConfirm, openRelationControl)}
         </ClickAwayable>
       );
     }
@@ -458,7 +466,7 @@ class TaskDetail extends Component {
           { fullscreen: openType === OPEN_TYPE.dialog },
         )}
       >
-        {this.renderTaskContent()}
+        {this.renderTaskContent(openConfirm, openRelationControl)}
       </div>
     );
   }
@@ -466,7 +474,7 @@ class TaskDetail extends Component {
   /**
    * 渲染任务详情
    */
-  renderTaskContent() {
+  renderTaskContent(openConfirm, openRelationControl) {
     const { animationEnd, taskId, beforeTaskId, tabIndex, addSubTask, addChecklist, addTags } = this.state;
     const { openType, taskDetails } = this.props;
     const result = taskDetails[taskId];
@@ -515,9 +523,9 @@ class TaskDetail extends Component {
           addSubTask={() => this.setState({ addSubTask: true })}
           addChecklist={() => this.setState({ addChecklist: true })}
           addTags={() => this.setState({ addTags: true })}
-          removeTaskMember={this.removeTaskMember}
+          removeTaskMember={accountId => this.removeTaskMember(accountId, openConfirm)}
           openType={openType}
-          showRelationControl={this.showRelationControl}
+          showRelationControl={type => this.showRelationControl(type, openConfirm, openRelationControl)}
           closeDetail={this.closeDetail}
           updateCallback={this.props.updateCallback}
         />
@@ -527,11 +535,11 @@ class TaskDetail extends Component {
             <TaskBasic
               taskId={taskId}
               openType={openType}
-              removeTaskMember={this.removeTaskMember}
+              removeTaskMember={accountId => this.removeTaskMember(accountId, openConfirm)}
               addTags={addTags}
               closeCallback={this.props.closeCallback}
-              showRelationControl={this.showRelationControl}
-              relationOnSubmit={this.relationOnSubmit}
+              showRelationControl={type => this.showRelationControl(type, openConfirm, openRelationControl)}
+              relationOnSubmit={(id, type) => this.relationOnSubmit(id, type, openConfirm)}
               switchTaskDetail={this.switchTaskDetail}
               closeAddTags={() => this.setState({ addTags: false })}
               updateCallback={this.props.updateCallback}
@@ -622,7 +630,13 @@ class TaskDetail extends Component {
 
     // 侧滑 or 落地页打开
     if (openType === OPEN_TYPE.slide || openType === OPEN_TYPE.detail) {
-      return <Fragment>{this.renderContentBox()}</Fragment>;
+      return (
+        <Fragment>
+          <TaskDetailDialogScope>
+            {(openConfirm, openRelationControl) => this.renderContentBox(openConfirm, openRelationControl)}
+          </TaskDetailDialogScope>
+        </Fragment>
+      );
     }
 
     // 弹层打开
@@ -637,7 +651,9 @@ class TaskDetail extends Component {
         closable={false}
         styles={{ container: { padding: 0 } }}
       >
-        {this.renderContentBox()}
+        <TaskDetailDialogScope>
+          {(openConfirm, openRelationControl) => this.renderContentBox(openConfirm, openRelationControl)}
+        </TaskDetailDialogScope>
       </Modal>
     );
   }

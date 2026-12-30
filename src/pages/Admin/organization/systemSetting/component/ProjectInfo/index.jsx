@@ -25,6 +25,11 @@ export default class ProjectInfo extends Component {
     this.state = { level };
   }
 
+  componentDidMount() {
+    // 通过链接直接进入子页面时，同步父页面的头部显隐。
+    this.props.changeShowHeader(this.state.level === 1);
+  }
+
   setLevel = level => {
     const { changeShowHeader } = this.props;
     this.setState({ level }, () => {

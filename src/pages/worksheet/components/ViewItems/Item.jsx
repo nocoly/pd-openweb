@@ -3,6 +3,8 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, MdLink } from 'ming-ui';
 import { Dropdown, Input, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { permitList } from 'src/utils/domain/control/formEnum';
 import { isOpenPermit } from 'src/utils/domain/permission/worksheet';
@@ -11,7 +13,7 @@ import { getTranslateInfo } from 'src/utils/services/app';
 import getViewSettingMenuItems from './SettingMenu';
 import './ViewItems.less';
 
-export default class Item extends Component {
+class Item extends Component {
   static defaultProps = {
     item: {},
   };
@@ -45,9 +47,12 @@ export default class Item extends Component {
     return isOpenPermit(permitList.viewExportSwitch, sheetSwitchPermit, item.viewId);
   };
   getSettingMenuItems = () => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { item, updateAdvancedSetting, list, getNavigateUrl } = this.props;
 
     return getViewSettingMenuItems({
+      openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
       ...this.props,
       changeViewType: true,
       onChangeHidden: showhiden => {
@@ -180,3 +185,4 @@ export default class Item extends Component {
     );
   }
 }
+export default withOpeners(Item, { openBuriedUpgradeVersionDialog: useBuriedUpgradeVersionDialog });

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import moment from 'moment';
 import { DatePicker, Dropdown, Tooltip } from 'ming-ui/antd-components';
 import Config from '../config';
@@ -43,7 +44,7 @@ const getDateFilter = (id, pastDays) => {
 };
 
 export default function DatePickerFilter(props) {
-  const { updateData, dataConfig, placement = 'bottomRight', tooltipProps, children } = props;
+  const { updateData, dataConfig, placement = 'bottomRight', tooltipProps, children, dateFormat } = props;
   const [open, setOpen] = useState(false);
   const [panelVisible, setPanelVisible] = useState(false);
   const dateFilterConfig = dataConfig || Config.DATE_FILTER;
@@ -94,7 +95,8 @@ export default function DatePickerFilter(props) {
           <div onClick={event => event.stopPropagation()}>
             <DatePicker.RangePicker
               open={panelVisible}
-              format="YYYY-MM-DD"
+              format={(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')}
+              locale={dateFormat?.includes('#EN#') ? en_US : undefined}
               placement="bottomRight"
               styles={RANGE_PICKER_STYLES}
               onOpenChange={nextOpen => {

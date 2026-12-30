@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import moment from 'moment';
 import { DatePicker, Menu } from 'ming-ui/antd-components';
 
@@ -43,7 +44,7 @@ const getDateFilter = id => {
 };
 
 export default function DatePickerFilter(props) {
-  const { updateData } = props;
+  const { updateData, dateFormat } = props;
   const [dateBounds, setDateBounds] = useState(null);
 
   const handleClick = id => {
@@ -83,7 +84,8 @@ export default function DatePickerFilter(props) {
               disabledDate={current =>
                 current && (current.isBefore(dateBounds.minDate, 'day') || current.isAfter(dateBounds.maxDate, 'day'))
               }
-              format="YYYY-MM-DD"
+              format={(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')}
+              locale={dateFormat?.includes('#EN#') ? en_US : undefined}
               open
               placement="bottomRight"
               style={RANGE_PICKER_TRIGGER_STYLE}

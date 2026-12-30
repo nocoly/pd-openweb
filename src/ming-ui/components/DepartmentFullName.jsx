@@ -40,7 +40,16 @@ const getDepartmentSplitting = departmentFullName => {
   const firstName = deptArr.length > 1 ? deptArr[0] + '/' : deptArr[0];
   const copyDeptArr = _.clone(deptArr);
   copyDeptArr.shift();
-  const lastName = copyDeptArr.length ? copyDeptArr.join(' / ').split('').reverse().join('') : '';
+  // 预先互换圆括号，抵消 RTL 排版时的镜像。
+  const parentheses = { '(': ')', ')': '(', '（': '）', '）': '（' };
+  const lastName = copyDeptArr.length
+    ? copyDeptArr
+        .join(' / ')
+        .split('')
+        .reverse()
+        .join('')
+        .replace(/[()（）]/g, char => parentheses[char])
+    : '';
 
   return { firstName, lastName };
 };

@@ -131,7 +131,7 @@ class Message extends Component {
           // 复用同一个组件呈现；它按 card.extra 取来源，链接卡片没有 extra 时只显示标题
           return <WorksheetFileMessage message={message} session={session} />;
         } else {
-          return <CardMessage session={session} message={message} />;
+          return <CardMessage session={session} message={message} openCardMessage={this.props.openCardMessage} />;
         }
 
       case Constant.MSGTYPE_AUDIO:
@@ -170,6 +170,7 @@ class Message extends Component {
           onMouseLeave={this.handleMouseLeave.bind(this)}
         >
           <MessageToolbar
+            modal={this.props.modal}
             session={session}
             moreVisible={moreVisible}
             message={message}
@@ -205,7 +206,11 @@ class Message extends Component {
               </div>
             ) : undefined}
             {message.refer ? (
-              <MessageRefer message={message.refer} onGotoMessage={this.props.onGotoMessage} />
+              <MessageRefer
+                message={message.refer}
+                onGotoMessage={this.props.onGotoMessage}
+                openCardMessage={this.props.openCardMessage}
+              />
             ) : undefined}
             <div className="Message-content">
               {this.renderMessageContent()}

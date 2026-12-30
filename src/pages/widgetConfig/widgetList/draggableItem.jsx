@@ -5,7 +5,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { v4 as uuidv4 } from 'uuid';
 import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { checkWidgetMaxNumErr } from 'src/utils/domain/control/metadata';
 import { DEFAULT_DATA } from 'src/utils/domain/control/widget';
 import { enumWidgetType, WIDGETS_TO_API_TYPE_ENUM } from 'src/utils/domain/control/widgetTypes';
@@ -13,6 +13,8 @@ import { DRAG_ITEMS } from '../config/Drag';
 import { useAddTabWidget } from './addTabWidget';
 
 function DraggableItem(props) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
   const {
     item,
     addWidget,
@@ -91,7 +93,16 @@ function DraggableItem(props) {
   }, [preview]);
 
   return (
-    <li className={cx('widgetLi', { widgetCustom: isCustomWidget })} ref={drag} onClick={handleAdd}>
+    <li
+      className={cx('widgetLi', { widgetCustom: isCustomWidget })}
+      ref={drag}
+      onClick={event => {
+        if (!event.currentTarget.contains(event.target)) return;
+
+        handleAdd(event);
+      }}
+    >
+      {buriedUpgradeVersionHolder}
       <div className="widgetItem">
         <i className={`icon-${icon}`}></i>
         <span>{widgetName}</span>

@@ -16,6 +16,7 @@ function OrgRole(props) {
     masterData = {},
     value,
     onChange = () => {},
+    renderAsRecordInfo,
   } = props;
   const rawOrgRoles = useMemo(() => safeParse(value || '[]', 'array'), [value]);
   const selectOrgRoles = useMemo(
@@ -77,7 +78,7 @@ function OrgRole(props) {
         ) : (
           item.organizeName
         )}
-        {!isUnique && !disabled && (
+        {!isUnique && !disabled && !renderAsRecordInfo && (
           <i className="icon-minus-square capsuleDel" onClick={() => removeOrgRole(item.organizeId)} />
         )}
       </span>
@@ -90,8 +91,9 @@ function OrgRole(props) {
         controlEditReadonly: !formDisabled && hasSelectedOrgRoles && disabled,
         controlDisabled: formDisabled,
         customFormControlNoBorder: !isUnique,
+        recordInlineMultiSelect: renderAsRecordInfo && !isUnique,
       })}
-      onClick={isUnique ? pickOrgRole : () => {}}
+      onClick={isUnique || renderAsRecordInfo ? pickOrgRole : () => {}}
     >
       {isUnique ? (
         <div className="flexRow alignItemsCenter" style={{ width: '100%' }}>
@@ -105,7 +107,11 @@ function OrgRole(props) {
       ) : (
         <Fragment>
           {selectOrgRoles.map(item => renderItem(item))}
-          {!disabled && (
+          {renderAsRecordInfo && !hasSelectedOrgRoles && <div className="flex textDisabled">{_l('请选择')}</div>}
+          {renderAsRecordInfo && !disabled && (
+            <i className="icon icon-arrow-right-border Font16 textDisabled recordInlineSelectArrow" />
+          )}
+          {!disabled && !renderAsRecordInfo && (
             <div className="TxtCenter customFormAddBtn" onClick={pickOrgRole}>
               <i className="icon-add icon" />
             </div>
@@ -141,11 +147,12 @@ OrgRole.propTypes = {
   value: PropTypes.string,
   onChange: PropTypes.func,
   triggerCustomEvent: PropTypes.func,
+  renderAsRecordInfo: PropTypes.bool,
 };
 
 export default memo(OrgRole, (prevProps, nextProps) => {
   return _.isEqual(
-    _.pick(prevProps, ['value', 'disabled', 'formDisabled']),
-    _.pick(nextProps, ['value', 'disabled', 'formDisabled']),
+    _.pick(prevProps, ['value', 'disabled', 'formDisabled', 'renderAsRecordInfo']),
+    _.pick(nextProps, ['value', 'disabled', 'formDisabled', 'renderAsRecordInfo']),
   );
 });

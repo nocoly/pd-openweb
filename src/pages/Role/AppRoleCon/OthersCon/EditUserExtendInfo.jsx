@@ -119,7 +119,7 @@ export default function EditUserExtendInfo(props) {
 
   return (
     <EditUserExtendInfoCon>
-      <h2 className="mTop35 Font17 mBottom0">{_l('%0用户扩展信息表', step === 1 ? '建立' : '编辑')}</h2>
+      <h2 className="mTop35 Font17 mBottom0">{step === 1 ? _l('建立用户扩展信息表') : _l('编辑用户扩展信息表')}</h2>
       <div className="userExtendInfo-desc textTertiary mTop13">
         {_l(
           '通过工作表管理应用成员额外的扩展信息字段，在角色权限、筛选器中可以使用用户的扩展信息字段来作为动态筛选条件',

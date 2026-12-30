@@ -8,6 +8,7 @@ import { Modal, Tooltip } from 'ming-ui/antd-components';
 import appManagementAjax from 'src/api/appManagement';
 import AppSettingHeader from 'src/pages/AppSettings/components/AppSettingHeader';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
 const Content = styled.div`
@@ -96,6 +97,7 @@ const columns = [
 ];
 
 export default function AppItemTrash(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const { appId, projectId } = props;
   const cache = useRef({});
   const [loading, setLoading] = useState(true);
@@ -107,6 +109,7 @@ export default function AppItemTrash(props) {
   const data = appItems.map(appItem => [
     [
       <SvgIcon
+        key={'icon'}
         url={
           appItem.iconUrl.startsWith('http')
             ? appItem.iconUrl
@@ -116,15 +119,16 @@ export default function AppItemTrash(props) {
         size={34}
         className="InlineBlock"
       />,
-      <span className="mLeft20 ellipsis" style={{ maxWidth: 250 }}>
+      <span key={'name'} className="mLeft20 ellipsis" style={{ maxWidth: 250 }}>
         {appItem.name}
       </span>,
     ],
-    <span className="ellipsis">
+    <span key={'type'} className="ellipsis">
       {appItem.type === 0 ? _l('工作表') : appItem.type === 1 ? _l('自定义页面') : _l('对话机器人')}
     </span>,
     [
       <UserHead
+        key={'delete-person-avatar'}
         projectId={projectId}
         className="cellUserHead"
         user={{
@@ -134,11 +138,13 @@ export default function AppItemTrash(props) {
         appId={appId}
         size={24}
       />,
-      <span className="mLeft8 ellipsis">
+      <span key={'delete-person-name'} className="mLeft8 ellipsis">
         {_.get(appItem, 'deletePerson.fullname') || _.get(appItem, 'deletePerson.fullName')}
       </span>,
     ],
-    <span className="textTertiary">{createTimeSpan(dateConvertToUserZone(appItem.deleteTime))}</span>,
+    <span key={'delete-time'} className="textTertiary">
+      {formatProjectTimeSpan(dateConvertToUserZone(appItem.deleteTime), projectId)}
+    </span>,
   ]);
 
   function setPendingCache(key, value) {
@@ -212,7 +218,7 @@ export default function AppItemTrash(props) {
 
   function onDelete(itemIndex) {
     const needDeleteItem = appItems[itemIndex];
-    Modal.confirm({
+    confirmModal.confirm({
       title: (
         <span
           style={{
@@ -271,6 +277,7 @@ export default function AppItemTrash(props) {
 
   return (
     <Fragment>
+      {modalContextHolder}
       <AppSettingHeader
         title={_l('回收站（应用项）')}
         description={_l('可恢复%0天内删除的应用项', md.global.SysSettings.appItemRecycleDays || 60)}

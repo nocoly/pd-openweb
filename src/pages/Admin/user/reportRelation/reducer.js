@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import * as ACTIONS from './actions';
+import { toggleBranch } from './selection';
 
 const updateSingleEntity = (user, action) => {
   const { type, payload } = action;
@@ -61,6 +62,11 @@ const initialState = {
   highLightId: null,
   isLoading: false,
   highLightRootId: null,
+  batchMode: false, //批量编辑模式
+  selectedIds: [], //保存选中分支的根节点
+  treeVersion: 0,
+  restoreExpandedPages: null,
+  movingIds: [],
 };
 
 export default (state = initialState, action) => {
@@ -71,6 +77,28 @@ export default (state = initialState, action) => {
   let id, user;
 
   switch (type) {
+    case ACTIONS.RESET_STRUCTURE:
+      return {
+        ...initialState,
+        movingIds: state.movingIds,
+        treeVersion: state.treeVersion + 1,
+        restoreExpandedPages: payload.expandedPages,
+      };
+    case ACTIONS.FINISH_STRUCTURE_REFRESH:
+      return payload.treeVersion === state.treeVersion ? { ...state, restoreExpandedPages: null } : state;
+    case ACTIONS.UPDATE_MOVING_IDS:
+      return {
+        ...state,
+        movingIds: payload.moving
+          ? state.movingIds.concat(payload.accountIds)
+          : state.movingIds.filter(id => !payload.accountIds.includes(id)),
+      };
+    case ACTIONS.SET_BATCH_MODE:
+      return { ...state, batchMode: payload.batchMode, selectedIds: [] };
+    case ACTIONS.TOGGLE_BRANCH:
+      return state.batchMode && users[payload.accountId] && payload.accountId
+        ? { ...state, selectedIds: toggleBranch(users, state.selectedIds, payload.accountId) }
+        : state;
     case ACTIONS.ADD_STRUCTURES:
       return {
         ...state,

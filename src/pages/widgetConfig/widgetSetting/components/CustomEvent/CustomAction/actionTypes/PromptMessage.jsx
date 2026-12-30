@@ -41,6 +41,7 @@ export default function PromptMessage(props) {
             {ALERT_TYPE_OPTIONS.map(item => {
               return (
                 <div
+                  key={item.value}
                   className={cx('alertContent', { active: item.value === advancedSetting.alerttype })}
                   onClick={() => {
                     setState({ advancedSetting: { ...advancedSetting, alerttype: item.value } });

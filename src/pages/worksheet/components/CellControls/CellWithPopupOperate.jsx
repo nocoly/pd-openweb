@@ -184,6 +184,8 @@ export default function CellWithPopupOperate({
       align={POPOVER_ALIGN}
       classNames={POPOVER_CLASS_NAMES}
       noPadding
+      // 关联记录菜单收起后，仍需要保留自定义动作的填写、确认等弹窗。
+      destroyOnHidden={!customPopupContent}
       getPopupContainer={() => document.querySelector(`.sheetViewTable.id-${tableId}-id`) || document.body}
       open={popupVisible}
     >

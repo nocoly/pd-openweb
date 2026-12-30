@@ -4,7 +4,8 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, SvgIcon } from 'ming-ui';
 import { Popover } from 'ming-ui/antd-components';
-import { dialogSelectApp } from 'ming-ui/functions';
+import { useDialogSelectApp } from 'ming-ui/functions/dialogSelectApp';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 
 const Wrap = styled.div`
   display: flex;
@@ -99,7 +100,7 @@ const SelectOptions = [
   },
 ];
 
-export default function UpgradeSelectApp(props) {
+function UpgradeSelectApp(props) {
   const { projectId, files = [], updateFields } = props;
   const [popupVisibleId, setPopupVisibleId] = useState(undefined);
   const [selectIds, setSelectIds] = useState([]);
@@ -114,7 +115,7 @@ export default function UpgradeSelectApp(props) {
       files[index].selectApp = undefined;
       updateFields([...files]);
     } else {
-      dialogSelectApp({
+      props.openDialogSelectApp({
         projectId,
         title: _l('添加应用'),
         unionId: _.get(files[index], 'apps[0].unionId'),
@@ -220,3 +221,5 @@ export default function UpgradeSelectApp(props) {
     </Wrap>
   );
 }
+
+export default withOpeners(UpgradeSelectApp, { openDialogSelectApp: useDialogSelectApp });

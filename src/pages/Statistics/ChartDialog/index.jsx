@@ -12,10 +12,10 @@ import reportConfig from '../api/reportConfig';
 import projectController from 'src/api/project';
 import worksheetApi from 'src/api/worksheet';
 import store from 'src/redux/configureStore';
-import { reportTypes } from 'src/utils/domain/statistics/reportTypes';
 import { formatValuesOfOriginConditions } from 'src/utils/domain/worksheet/filterValue';
 import MoreOverlay from '../Card/MoreOverlay';
 import { getNewReport } from '../common/reportConfigUtils';
+import { getReportValidationMessage, validateReportForSave } from '../common/reportConfigValidation';
 import { Loading } from '../components/ChartStatus';
 import * as actions from '../redux/actions.js';
 import Chart from './Chart';
@@ -64,6 +64,8 @@ let ChartDialog = class ChartDialog extends Component {
 
   constructor(props) {
     super(props);
+    this.isUnmounted = false;
+    this.saveRequestPending = false;
     const { settingVisible, scopeVisible, sheetVisible, report, worksheetId, viewId, activeData } = props;
     this.state = {
       reportId: report.id,
@@ -80,19 +82,24 @@ let ChartDialog = class ChartDialog extends Component {
   }
 
   componentDidMount() {
-    this.getReportConfigDetail();
+    this.loadReportConfigDetail();
 
-    if (!window.shareState.shareId) {
+    if (this.state.settingVisible && !window.shareState.shareId) {
       this.getProjectInfo();
     }
   }
 
   componentWillUnmount() {
+    this.isUnmounted = true;
     this.props.destroy();
     delete window[`filterReportId-${this.state.reportId}`];
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps, prevState) {
+    if (!prevState.settingVisible && this.state.settingVisible && !window.shareState.shareId) {
+      this.getProjectInfo();
+    }
+
     if (prevProps !== this.props) {
       const { activeData } = this.state;
 
@@ -105,7 +112,7 @@ let ChartDialog = class ChartDialog extends Component {
     }
   }
 
-  getReportConfigDetail(reportType) {
+  loadReportConfigDetail(reportType) {
     const {
       base,
       report = {},
@@ -119,7 +126,7 @@ let ChartDialog = class ChartDialog extends Component {
       customPageConfig = {},
       appType,
     } = this.props;
-    const { reportId, worksheetId, viewId, settingVisible, sheetVisible } = this.state;
+    const { reportId, worksheetId, viewId, settingVisible, scopeVisible, sheetVisible } = this.state;
     this.props.changeBase({
       permissions,
       report,
@@ -130,6 +137,7 @@ let ChartDialog = class ChartDialog extends Component {
       viewId,
       pageId,
       settingVisible,
+      scopeVisible,
       sheetVisible,
       filters,
       filtersGroup,
@@ -142,6 +150,18 @@ let ChartDialog = class ChartDialog extends Component {
       customPageConfig,
     });
   }
+
+  ensureWorksheetInfo = () => {
+    const { worksheetInfo = {} } = this.props;
+    const { worksheetId } = this.state;
+
+    if (worksheetId && worksheetInfo.worksheetId === worksheetId) {
+      return false;
+    }
+
+    this.props.getWorksheetInfo(worksheetId);
+    return true;
+  };
 
   getProjectInfo() {
     projectController
@@ -170,12 +190,17 @@ let ChartDialog = class ChartDialog extends Component {
     });
     this.props.closeCurrentReport();
   };
-  handleSave = () => {
+  handleSave = filterId => {
     const { appType } = this.props.base;
     const data = getNewReport(this.props);
-    delete data.filter.filterControls;
-    reportConfig.saveReportConfig({ ...data, appType }).then(result => {
+    const filter = {
+      ..._.omit(data.filter, ['filterControls']),
+      ...(_.isUndefined(filterId) ? {} : { filterId }),
+    };
+
+    return reportConfig.saveReportConfig({ ...data, filter, appType }).then(result => {
       const { updateDialogVisible } = this.props;
+
       updateDialogVisible({
         dialogVisible: false,
         isRequest: true,
@@ -187,65 +212,41 @@ let ChartDialog = class ChartDialog extends Component {
     });
   };
   handleVerifySave = () => {
+    if (this.saveRequestPending) {
+      return;
+    }
+
     const { loading, currentReport, reportData } = this.props;
-    const { yaxisList, reportType } = currentReport;
-    const { status } = reportData;
+    const validationCode = validateReportForSave({ loading, currentReport, reportData });
 
-    if (!reportType) {
-      alert(_l('请选择图表类型'), 2);
+    if (validationCode) {
+      alert(getReportValidationMessage(validationCode), 2);
       return;
     }
 
-    if (status !== 1 && !loading) {
-      if (status === -1) {
-        alert(_l('无权限'), 2);
-        return;
-      } else if (status === -2) {
-        // alert(_l('数据量过大，请添加时间范围或添加筛选条件减少数据量'), 2);
-        // return;
-      } else {
-        alert(_l('选择或将字段拖拽到右侧维度、数值栏添加数据'), 2);
-        return;
-      }
-    }
+    this.saveRequestPending = true;
+    this.setState({ saveLoading: true });
 
-    if (reportType == reportTypes.NumberChart) {
-      if (_.isEmpty(yaxisList)) {
-        alert(_l('请配置维度后再保存图表'), 2);
-      } else {
-        this.handleSaveFilter();
-      }
-
-      return;
-    }
-
-    if (reportType == reportTypes.PivotTable) {
-      this.handleSaveFilter();
-      return;
-    } else {
-      if (_.isEmpty(yaxisList)) {
-        alert(_l('请配置维度和数值后再保存图表'), 2);
-      } else {
-        this.handleSaveFilter();
-      }
-
-      return;
-    }
+    return Promise.resolve()
+      .then(this.handleSaveFilter)
+      .catch(_.noop)
+      .finally(() => {
+        this.saveRequestPending = false;
+        if (!this.isUnmounted) {
+          this.setState({ saveLoading: false });
+        }
+      });
   };
   handleSaveFilter = () => {
     const { filterItem, currentReport, worksheetInfo } = this.props;
-    const { filter } = currentReport;
+    const { filter = {} } = currentReport;
     const { appId } = this.props;
-    this.setState({
-      saveLoading: true,
-    });
 
     if (_.isEmpty(filter.filterId) && _.isEmpty(filterItem)) {
-      this.handleSave();
-      return;
+      return this.handleSave();
     }
 
-    worksheetApi
+    return worksheetApi
       .saveWorksheetFilter({
         name: '',
         type: '',
@@ -256,8 +257,7 @@ let ChartDialog = class ChartDialog extends Component {
         module: 2,
       })
       .then(result => {
-        currentReport.filter.filterId = result.filterId;
-        this.handleSave();
+        return this.handleSave(result.filterId);
       });
   };
   handleChangeSheetVisible = value => {
@@ -268,7 +268,7 @@ let ChartDialog = class ChartDialog extends Component {
   handleUpdateReportType = type => {
     const { currentReport, loading } = this.props;
     if (loading || type === currentReport.reportType) return;
-    this.getReportConfigDetail(type);
+    this.loadReportConfigDetail(type);
   };
 
   renderHeader() {
@@ -320,6 +320,7 @@ let ChartDialog = class ChartDialog extends Component {
                 onClick={() => {
                   this.props.changeBase({
                     settingVisible: true,
+                    scopeVisible: false,
                     sheetVisible: false,
                     reportSingleCacheId: null,
                     apkId: null,
@@ -367,7 +368,7 @@ let ChartDialog = class ChartDialog extends Component {
               customPageConfig={customPageConfig}
               sheetVisible={base.sheetVisible}
               projectId={projectId}
-              appId={worksheetInfo.appId}
+              appId={this.props.appId || worksheetInfo.appId}
               worksheetId={reportData.appId}
               onRemove={sourceType ? false : permissions && report.id && onRemove}
               ownerId={ownerId}
@@ -425,6 +426,10 @@ let ChartDialog = class ChartDialog extends Component {
             this.setState({
               scopeVisible,
             });
+            this.props.changeBase({ scopeVisible });
+            if (scopeVisible) {
+              this.ensureWorksheetInfo();
+            }
           }}
           onChangeSheetVisible={() => {
             if (settingVisible) {

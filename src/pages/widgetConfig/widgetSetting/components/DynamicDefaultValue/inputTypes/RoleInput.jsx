@@ -1,11 +1,12 @@
 import React, { Component } from 'react';
 import update from 'immutability-helper';
 import _ from 'lodash';
-import { dialogSelectOrgRole } from 'ming-ui/functions';
+import { useDialogSelectOrgRole } from 'ming-ui/functions/dialogSelectOrgRole';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { DynamicInput, OtherFieldList, SelectOtherField } from '../components';
 import { DynamicValueInputWrap } from '../styled';
 
-export default class RoleInput extends Component {
+class RoleInput extends Component {
   constructor(props) {
     super(props);
     this.state = {};
@@ -44,7 +45,7 @@ export default class RoleInput extends Component {
             {...this.props}
             removeItem={this.removeItem}
             onClick={() => {
-              dialogSelectOrgRole({
+              this.props.openDialogSelectOrgRole({
                 projectId,
                 unique: data.enumDefault === 0,
                 onSave: arr => {
@@ -64,3 +65,5 @@ export default class RoleInput extends Component {
     );
   }
 }
+
+export default withOpeners(RoleInput, { openDialogSelectOrgRole: useDialogSelectOrgRole });

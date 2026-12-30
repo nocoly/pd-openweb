@@ -98,14 +98,26 @@ export const isHistoryLayerPopstate = event =>
 const pushHistoryLayer = (id, onClose, options = {}) => {
   if (!browserIsMobile() || !id) return false;
   _bindPopstateOnce();
-  // 同 id 已在栈顶 → 视为"刷新 onClose 引用"，不重复 push
-  if (_layerStack.length && _layerStack[_layerStack.length - 1].id === id) {
-    _layerStack[_layerStack.length - 1].onClose = onClose;
+  const top = _layerStack[_layerStack.length - 1];
+
+  if (top?.id === id) {
+    top.onClose = onClose;
+    if (top.replacementTimer !== undefined) {
+      window.clearTimeout(top.replacementTimer);
+      top.replacementTimer = undefined;
+
+      const url = _getUrlWithParams(options.urlParams);
+      if (url) history.replaceState(history.state, '', url);
+
+      return true;
+    }
+
+    // 普通同 id 注册只刷新回调。
     return false;
   }
 
   const seq = ++_seqCounter;
-  _layerStack.push({ id, onClose, seq });
+  _layerStack.push({ id, onClose, seq, previousUrl: window.location.href });
   const state = { ...(history.state || {}), __layerId: id, __layerSeq: seq };
   const url = _getUrlWithParams(options.urlParams);
 
@@ -140,6 +152,26 @@ const popHistoryLayer = id => {
 
 /** 获取当前栈深度（外部判定是否处于嵌套弹层场景时使用） */
 export const getHistoryLayerDepth = () => _layerStack.length;
+
+/** 新详情接手新建表单的历史项，旧表单卸载时按原 layerId 清理会直接跳过。 */
+export const replaceHistoryLayer = (sourceId, targetId) => {
+  const top = _layerStack[_layerStack.length - 1];
+  if (!top || top.id !== sourceId || !targetId || sourceId === targetId || _readStateSeq() !== top.seq) return;
+
+  try {
+    history.replaceState({ ...history.state, __layerId: targetId }, '', top.previousUrl);
+  } catch (err) {
+    console.error('[mobileNavigation] replaceHistoryLayer error', err);
+    return;
+  }
+
+  top.id = targetId;
+  top.onClose = undefined;
+  top.replacementTimer = window.setTimeout(() => {
+    // 目标未挂载时回收预留项，避免留下空弹层历史。
+    if (_layerStack[_layerStack.length - 1] === top && _readStateSeq() === top.seq) popHistoryLayer(targetId);
+  }, 1000);
+};
 
 /**
  * Hook：在移动端弹层组件中接管浏览器返回 → 关闭弹层。

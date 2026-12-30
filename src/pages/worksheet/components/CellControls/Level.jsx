@@ -2,7 +2,9 @@ import React from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
-import { CustomScore } from 'ming-ui';
+import { Icon } from 'ming-ui';
+import { Rate } from 'ming-ui/antd-components';
+import { getScoreDisplayConfig } from 'src/utils/domain/control/score';
 import { FROM } from 'src/utils/domain/worksheet/relation';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 
@@ -120,6 +122,9 @@ export default class Level extends React.Component {
       return <span>{currentName}</span>;
     }
 
+    const { count, icon, foregroundColor, hover, customTooltips, showText } = getScoreDisplayConfig(cell, value);
+    const disabled = !editable || from === FROM.CARD;
+
     return (
       <div
         className={cx(className, 'levelWrapper cellControl flexRow', {
@@ -136,13 +141,22 @@ export default class Level extends React.Component {
                 {value}
               </span>
             )}
-            <CustomScore
+            <Rate
+              className="scoreRate"
+              count={count}
+              foregroundColor={foregroundColor}
+              hover={hover}
+              {...(customTooltips && { customTooltips })}
+              showText={showText}
               hideTip
               backgroundColor="var(--color-border-primary)"
               score={value}
-              data={cell}
-              disabled={!editable || from === FROM.CARD}
+              character={<Icon className="Font18" icon={icon} />}
+              disabled={disabled}
               callback={this.handleChange}
+              onClick={disabled ? undefined : event => event.stopPropagation()}
+              keyboard={false}
+              tabIndex={-1}
             />
           </div>
         )}

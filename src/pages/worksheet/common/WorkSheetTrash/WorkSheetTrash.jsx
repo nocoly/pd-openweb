@@ -4,8 +4,8 @@ import update from 'immutability-helper';
 import _ from 'lodash';
 import { arrayOf, bool, func, shape, string } from 'prop-types';
 import styled from 'styled-components';
-import { VerifyPasswordConfirm } from 'ming-ui';
 import { Checkbox, Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
 import worksheetAjax from 'src/api/worksheet';
 import WorksheetTable from 'worksheet/components/WorksheetTable';
 import { RowHead } from 'worksheet/components/WorksheetTable/components/';
@@ -142,6 +142,7 @@ const createActions = dispatch => ({
 });
 
 export default function WorkSheetTrash(props) {
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const {
     isCharge,
     projectId,
@@ -161,6 +162,7 @@ export default function WorkSheetTrash(props) {
   const [sortControl, setSortControl] = useState();
   const [disableMaskDataControls, setDisableMaskDataControls] = useState({});
   const [state, dispatch] = useReducer(trashReducer, { records: [] });
+  const { open: openVerifyPasswordConfirm, holder: verifyPasswordConfirmHolder } = useVerifyPasswordConfirm();
   const {
     loading = true,
     count = 0,
@@ -224,6 +226,8 @@ export default function WorkSheetTrash(props) {
         type="fixed"
         styles={{ container: { padding: '0 24px', overflow: 'hidden' } }}
       >
+        {modalContextHolder}
+        {verifyPasswordConfirmHolder}
         <Con>
           <TrashBatchOperate
             isCharge={isCharge}
@@ -281,7 +285,7 @@ export default function WorkSheetTrash(props) {
                 };
 
                 if (controls.find(c => c.type === 29)) {
-                  Modal.confirm({
+                  confirmModal.confirm({
                     title: _l('恢复记录'),
                     content: (
                       <Checkbox
@@ -306,7 +310,7 @@ export default function WorkSheetTrash(props) {
               setSelectRows([]);
             }}
             onHardDelete={() => {
-              VerifyPasswordConfirm.confirm({
+              openVerifyPasswordConfirm({
                 title: (
                   <div className="Bold" style={{ color: 'var(--color-error)', display: 'flex', alignItems: 'center' }}>
                     <i className="icon-error error" style={{ fontSize: '28px', marginRight: '8px' }}></i>

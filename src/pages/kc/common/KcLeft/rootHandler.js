@@ -1,13 +1,15 @@
-import { DeleteReconfirm as DeleteConfirm } from 'ming-ui/antd-components';
 import service from '../../api/service';
-import createRoot from 'src/components/kc/createRoot/createRoot';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
+import openRootSettings from '../../components/RootSettings';
 
 /**
  *创建左侧文件夹
  **/
-export function addNewRoot(args, cb) {
+export function addNewRoot(args, cb, openDialogSelectUser, openQuickSelectUser, openConfirm) {
   if (typeof args === 'function') {
+    openConfirm = openQuickSelectUser;
+    openQuickSelectUser = openDialogSelectUser;
+    openDialogSelectUser = cb;
     cb = args;
   }
 
@@ -26,7 +28,11 @@ export function addNewRoot(args, cb) {
     params = Object.assign({}, params, args);
   }
 
-  createRoot(params)
+  params.openDialogSelectUser = openDialogSelectUser;
+  params.openQuickSelectUser = openQuickSelectUser;
+  params.openConfirm = openConfirm;
+
+  openRootSettings(params)
     .then(root => {
       if (typeof cb === 'function') {
         cb(root);
@@ -40,16 +46,21 @@ export function addNewRoot(args, cb) {
  * 编辑文件夹
  * @param  {[object]} data
  */
-export function editRoot(rootId, successCb, progressCb) {
-  createRoot({
+export function editRoot(rootId, successCb, progressCb, openDialogSelectUser, openQuickSelectUser, openConfirm) {
+  let hasNotified = false;
+  openRootSettings({
     isEdit: true,
     id: rootId,
+    onChange: root => {
+      const callback = !hasNotified || !root ? successCb : progressCb || successCb;
+      hasNotified = true;
+      callback?.(root);
+    },
+    openDialogSelectUser,
+    openQuickSelectUser,
+    openConfirm,
   })
-    .then(
-      successCb,
-      _requestError3 => alertIfNotUnauthorized(_requestError3, _l('操作失败, 请稍后重试'), 3),
-      progressCb,
-    )
+    .then(undefined, _requestError3 => alertIfNotUnauthorized(_requestError3, _l('操作失败, 请稍后重试'), 3))
     .catch(_requestError2 => alertIfNotUnauthorized(_requestError2, _l('操作失败, 请稍后重试'), 3));
 }
 
@@ -59,7 +70,7 @@ export function editRoot(rootId, successCb, progressCb) {
  * @param  {[Boolean]} isCreator
  * @param  {[Boolean]} isPermanent
  */
-export function removeRoot(item, isCreator, isPermanent, cb) {
+export function removeRoot(item, isCreator, isPermanent, cb, openDeleteConfirm) {
   isPermanent = true;
   const rootId = item.id;
   let messageTitle;
@@ -70,7 +81,7 @@ export function removeRoot(item, isCreator, isPermanent, cb) {
     messageTitle = _l('退出');
   }
 
-  DeleteConfirm({
+  openDeleteConfirm({
     title: isCreator ? _l('彻底删除共享文件夹"%0"', item.name) : _l('退出共享文件夹"%0"', item.name),
     description: isCreator
       ? _l(

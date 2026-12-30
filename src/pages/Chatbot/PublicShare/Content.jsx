@@ -7,6 +7,8 @@ import { LoadDiv } from 'ming-ui';
 import { formatMessages, sortMessagesByCtimeAsc } from 'src/components/Mingo/modules/WorkflowChatBot';
 import WorkflowChatBot from 'src/components/Mingo/modules/WorkflowChatBot';
 import chatbotAjax from 'src/pages/workflow/apiV2/chatbot';
+import { getCurrentProject } from 'src/utils/services/project';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 
 const MessageListHeader = styled.div`
   padding: 20px 0 6px;
@@ -27,7 +29,15 @@ const MessageListHeader = styled.div`
   }
 `;
 
-export default function Content({ isSmallMode, title, updateTime, chatbotId, conversationId, onError = () => {} }) {
+export default function Content({
+  isSmallMode,
+  title,
+  updateTime,
+  projectId,
+  chatbotId,
+  conversationId,
+  onError = () => {},
+}) {
   // 挂载即拉会话，初值直接给 true，省掉「effect 里先 setState 再请求」的级联渲染
   const [isLoading, setIsLoading] = useState(true);
   const [messages, setMessages] = useState([]);
@@ -80,6 +90,7 @@ export default function Content({ isSmallMode, title, updateTime, chatbotId, con
   return (
     <div className="t-flex t-flex-col t-flex-1 t-overflow-hidden">
       <WorkflowChatBot
+        projectId={projectId}
         chatbotId={chatbotId}
         conversationId={conversationId}
         showMessagesOnly
@@ -89,7 +100,11 @@ export default function Content({ isSmallMode, title, updateTime, chatbotId, con
           !isLoading ? (
             <MessageListHeader className={cx({ isSmallMode })}>
               <div className="title">{title}</div>
-              <div className="updateTime">{moment(updateTime).format('lll')}</div>
+              <div className="updateTime">
+                {getCurrentProject(projectId).dateFormat
+                  ? formatProjectDate(moment(updateTime), projectId, 'HH:mm')
+                  : moment(updateTime).format('lll')}
+              </div>
             </MessageListHeader>
           ) : null
         }

@@ -7,9 +7,20 @@ import { formatFilterValuesToServer } from 'src/utils/services/worksheet/quickFi
 
 export const formatQuickFilter = filter => {
   return filter.map(c => {
+    const values = formatFilterValuesToServer(c.dataType, c.values);
+    const isNullItem =
+      [
+        WIDGETS_TO_API_TYPE_ENUM.FLAT_MENU,
+        WIDGETS_TO_API_TYPE_ENUM.MULTI_SELECT,
+        WIDGETS_TO_API_TYPE_ENUM.DROP_DOWN,
+        WIDGETS_TO_API_TYPE_ENUM.USER_PICKER,
+        WIDGETS_TO_API_TYPE_ENUM.DEPARTMENT,
+        WIDGETS_TO_API_TYPE_ENUM.RELATE_SHEET,
+      ].includes(c.dataType) && values[0] === 'isEmpty';
     return {
       ...c,
-      values: formatFilterValuesToServer(c.dataType, c.values),
+      ...(isNullItem ? { filterType: FILTER_CONDITION_TYPE.ISNULL } : {}),
+      values: isNullItem ? [] : values,
     };
   });
 };
@@ -76,6 +87,13 @@ function parseUrlValue({ value, control, filterType } = {}) {
     )
   ) {
     return { values: [value] };
+  } else if (control.type === WIDGETS_TO_API_TYPE_ENUM.SCORE) {
+    const score = Number(value);
+    return Number.isFinite(score) && score > 0
+      ? [FILTER_CONDITION_TYPE.GTE, FILTER_CONDITION_TYPE.LTE].includes(filterType)
+        ? { value: String(score), values: [] }
+        : { values: [String(score)], value: '' }
+      : {};
   } else if (includes([WIDGETS_TO_API_TYPE_ENUM.NUMBER, WIDGETS_TO_API_TYPE_ENUM.MONEY], control.type)) {
     if (filterType === FILTER_CONDITION_TYPE.BETWEEN) {
       const [min, max] = value.split('-');
@@ -154,12 +172,6 @@ export function handleConditionsDefault(conditions, controls) {
       if (dynamicResult && dynamicResult[0]) {
         condition = assign(condition, dynamicResult[0]);
       }
-    }
-
-    const values = condition.values;
-
-    if (values[0] === 'isEmpty') {
-      condition.filterType = 7;
     }
 
     return condition;

@@ -4,6 +4,25 @@ const APPROVE_ACTION_BUTTON_DESC_KEYS = {
   return: 17,
 };
 
+export function getCurrentFlowNodeIds({ status, currentWorkIds, currentWork, currentWorkItem, works }) {
+  if (status !== 1) return [];
+
+  if (Array.isArray(currentWorkIds)) {
+    const pendingWorks = new Set(currentWorkIds);
+    const nodeIds = [...(works || []), currentWork]
+      .filter(work => work?.workId && pendingWorks.has(work.workId))
+      .map(work => work.flowNode?.id)
+      .filter(Boolean);
+
+    return [...new Set(nodeIds)];
+  }
+
+  const nodeId = currentWork?.flowNode?.id;
+  return nodeId && [3, 4].includes(currentWorkItem?.type) && !currentWorkItem.operationTime && !currentWorkItem.logIds
+    ? [nodeId]
+    : [];
+}
+
 export function getApproveActionTypeList(action, auth = {}) {
   return action === 'pass' ? auth.passTypeList || [] : auth.overruleTypeList || [];
 }

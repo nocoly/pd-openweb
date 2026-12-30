@@ -5,8 +5,10 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { Button, Drawer, Modal } from 'ming-ui/antd-components';
+import { Button, Drawer } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import externalPortalAjax from 'src/api/externalPortal';
+import { useRoleConfirm } from 'src/pages/Role/component/useRoleConfirm';
 import * as actions from 'src/pages/Role/PortalCon/redux/actions';
 import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import BaseSet from './BaseSet';
@@ -117,7 +119,7 @@ class PortalSetting extends React.Component {
 
   closeSetFn = callback => {
     if (this.state.hasChange) {
-      return Modal.confirm({
+      return this.props.openConfirm({
         title: _l('您是否保存当前页的更改'),
         okText: _l('保存'),
         width: 440,
@@ -142,7 +144,7 @@ class PortalSetting extends React.Component {
   };
 
   closePortal = () => {
-    return Modal.confirm({
+    return this.props.openConfirm({
       title: _l('关闭后所有人将不能再访问门户'),
       okText: _l('关闭门户'),
       width: 480,
@@ -311,14 +313,7 @@ class PortalSetting extends React.Component {
     const settingTypes = isSandboxEnvironment() ? SETTYPE.slice(0, -1) : SETTYPE;
 
     return (
-      <Drawer
-        size={640}
-        onClose={() => closeSet()}
-        mask={{ enabled: true, closable: true }}
-        placement="right"
-        open={show}
-        closable={false}
-      >
+      <>
         {show ? (
           <Wrap className={''}>
             <div className="header">
@@ -337,6 +332,7 @@ class PortalSetting extends React.Component {
               {settingTypes.map((o, i) => {
                 return (
                   <li
+                    key={i}
                     className={cx('Hand', { current: i === type })}
                     onClick={() => {
                       this.setState({ type: i });
@@ -404,7 +400,7 @@ class PortalSetting extends React.Component {
             </WrapCon>
           </Wrap>
         ) : null}
-      </Drawer>
+      </>
     );
   }
 }
@@ -415,4 +411,22 @@ const mapStateToProps = state => ({
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
 
-export default connect(mapStateToProps, mapDispatchToProps)(PortalSetting);
+const PortalSettingContent = withOpeners(PortalSetting, { openConfirm: useRoleConfirm });
+
+function PortalSettingDrawer(props) {
+  const { show, closeSet } = props;
+  return (
+    <Drawer
+      size={640}
+      onClose={() => closeSet()}
+      mask={{ enabled: true, closable: true }}
+      placement="right"
+      open={show}
+      closable={false}
+    >
+      <PortalSettingContent {...props} />
+    </Drawer>
+  );
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(PortalSettingDrawer);

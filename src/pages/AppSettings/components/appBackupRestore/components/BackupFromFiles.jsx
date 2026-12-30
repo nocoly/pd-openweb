@@ -2,8 +2,10 @@ import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
-import { QiniuUpload, Support, VerifyPasswordConfirm } from 'ming-ui';
+import { QiniuUpload, Support } from 'ming-ui';
 import { Button, Modal } from 'ming-ui/antd-components';
+import { useVerifyPasswordConfirm } from 'ming-ui/components/VerifyPasswordConfirm';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import importActiveImg from 'src/pages/Admin/app/appManagement/img/import_active.png';
@@ -160,12 +162,13 @@ class BackupFromFilesCom extends Component {
 
   // 还原
   handleRestore = data => {
-    this.props.onCancel();
     const { backupCurrentVersion, containData } = data;
     const { projectId, appId } = this.props;
     const { file = {}, taskId, fileType, url } = this.state;
-    VerifyPasswordConfirm.confirm({
+    this.props.openVerifyPasswordConfirm({
       onOk: () => {
+        // 验证弹窗由当前组件承载，验证通过后再关闭，避免随父组件卸载。
+        this.props.onCancel();
         if (fileType === 1) {
           appManagementAjax
             .restoreData({ id: taskId, projectId, appId, fileUrl: url, fileName: file.name, backupCurrentVersion })
@@ -279,6 +282,10 @@ class BackupFromFilesCom extends Component {
   }
 }
 
+const BackupFromFilesWithOpeners = withOpeners(BackupFromFilesCom, {
+  openVerifyPasswordConfirm: useVerifyPasswordConfirm,
+});
+
 export function useBackupFromFiles() {
-  return useFunctionWrapComponent(BackupFromFilesCom);
+  return useFunctionWrapComponent(BackupFromFilesWithOpeners);
 }

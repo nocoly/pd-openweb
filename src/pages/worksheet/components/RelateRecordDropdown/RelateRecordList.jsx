@@ -7,9 +7,11 @@ import publicWorksheetAjax from 'src/api/publicWorksheet';
 import sheetAjax from 'src/api/worksheet';
 import { TextAbsoluteCenter } from 'worksheet/components/StyledComps';
 import RestrictAccessStatus from 'src/components/restrictAccessStatus';
+import { isAppSandboxNotEnabled } from 'src/utils/domain/app/sandbox';
 import { getFilter } from 'src/utils/domain/worksheet/filterDynamic';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { replaceControlsTranslateInfo } from 'src/utils/services/translation/app';
+import { getRelationCandidateParams } from 'src/utils/services/worksheet/access';
 import ChildTableContext from '../ChildTable/ChildTableContext';
 import ReacordItem from './RecordItem';
 
@@ -67,6 +69,11 @@ export default class RelateRecordList extends React.PureComponent {
           relationWorksheetId: parentWorksheetId,
         })
         .then(data => {
+          if (isAppSandboxNotEnabled(data.resultCode)) {
+            this.setState({ loading: false, error: data.resultCode });
+            return;
+          }
+
           if (_.get(data, 'template.controls')) {
             data.template.controls = replaceControlsTranslateInfo(
               data.appId,
@@ -92,10 +99,21 @@ export default class RelateRecordList extends React.PureComponent {
   }
 
   componentDidUpdate(prevProps) {
-    if (prevProps !== this.props) {
-      if (this.props.keyWords !== prevProps.keyWords) {
-        this.handleSearch(this.props.keyWords);
-      }
+    const { keyWords, isSubList, control, formData, appId } = this.props;
+
+    if (keyWords !== prevProps.keyWords) {
+      this.handleSearch(keyWords);
+    } else if (
+      isSubList &&
+      formData !== prevProps.formData &&
+      this.state.error === 'notCorrectCondition' &&
+      !this.state.loading &&
+      this.state.keyWords === (keyWords || '').trim() &&
+      getFilter({ control, formData, appId }) !== false
+    ) {
+      // 动态值回填后恢复查询，合并可能仍在防抖队列里的相同关键词。
+      this.handleSearch.cancel();
+      this.setState({ pageIndex: 1, records: [], error: undefined, loading: true }, this.loadRecord);
     }
   }
 
@@ -203,6 +221,7 @@ export default class RelateRecordList extends React.PureComponent {
       viewId,
       dataSource,
       parentWorksheetId,
+      relationViewId,
       recordId,
       controlId,
       appId,
@@ -244,6 +263,7 @@ export default class RelateRecordList extends React.PureComponent {
     this.setState({
       loading: true,
     });
+    const getType = getFilterRowsGetType || (isDraft ? 27 : 7);
     let getFilterRowsPromise;
     const args = {
       worksheetId: dataSource,
@@ -254,9 +274,9 @@ export default class RelateRecordList extends React.PureComponent {
       status: 1,
       keyWords,
       isGetWorksheet: true,
-      getType: getFilterRowsGetType || (isDraft ? 27 : 7), // 32 是快速筛选专用，只处理记录可见逻辑，不生效字段其它配置。
+      getType, // 32 是快速筛选专用，只处理记录可见逻辑，不生效字段其它配置。
       filterControls: ignoreAllFilters ? [] : filterControls || [],
-      rowId: !isSubList ? get(control, 'recordId') : undefined,
+      ...getRelationCandidateParams(control, getType, isSubList ? undefined : get(control, 'recordId')),
     };
 
     if (!isEmpty(ignoreRowIds)) {
@@ -291,6 +311,10 @@ export default class RelateRecordList extends React.PureComponent {
     if (parentWorksheetId && controlId && _.get(parentWorksheetId, 'length') === 24) {
       args.relationWorksheetId = parentWorksheetId;
       args.controlId = controlId;
+    }
+
+    if (relationViewId) {
+      args.relationViewId = relationViewId;
     }
 
     if (this.searchAjax && _.isFunction(this.searchAjax.abort)) {
@@ -433,6 +457,11 @@ export default class RelateRecordList extends React.PureComponent {
     const showDialogSelect = get(control, 'advancedSetting.openfastfilters') === '1';
     const allowShowIgnoreAllFilters = isCharge && recordId === 'FAKE_RECORD_ID_FROM_BATCH_EDIT';
     const { error, loading, worksheet = {}, keyWords, controls, loadouted, allowAdd, activeId } = this.state;
+
+    if (isAppSandboxNotEnabled(error)) {
+      return <span style={{ color: 'var(--color-warning-border)', marginLeft: 10 }}>{_l('未开启应用沙盒')}</span>;
+    }
+
     const showCreateRecord =
       allowNewRecord &&
       allowAdd &&
@@ -447,7 +476,12 @@ export default class RelateRecordList extends React.PureComponent {
     const recordItemHeight = showCoverAndControls && showControls.length ? 56 : 36;
     // 向上展开时浮层只能用单元格上方的空间，这里只作为高度上限。
     // 直接拿它当 height 会让 loading 阶段先撑到固定高，数据回来后再缩回实际高度
-    const listMaxHeight = Math.min(maxHeight ? maxHeight - 48 - 10 : MAX_LIST_HEIGHT, MAX_LIST_HEIGHT);
+    // 字段随表单滚动后 top 可能小于 0；负 height 会被浏览器忽略，列表随即按全部内容撑开。
+    // 上限至少保留一条候选记录，并兼容未传高度的表格、详情和快速筛选调用。
+    const listMaxHeight = Math.max(
+      recordItemHeight + 12,
+      Math.min(Number.isFinite(maxHeight) ? maxHeight - 48 - 10 : MAX_LIST_HEIGHT, MAX_LIST_HEIGHT),
+    );
     let recordListHeight = records.length * recordItemHeight + 12;
 
     if (records.length === 1) {
@@ -459,13 +493,17 @@ export default class RelateRecordList extends React.PureComponent {
         <div
           className="flexColumn"
           style={{
-            minHeight: records.length
-              ? recordItemHeight
-              : !records.length && !keyWords && !loading
-                ? window.innerHeight / 2 > 300
-                  ? 300
-                  : 100
-                : 50,
+            maxHeight: listMaxHeight,
+            minHeight: Math.min(
+              listMaxHeight,
+              records.length
+                ? recordItemHeight
+                : !keyWords && !loading
+                  ? window.innerHeight / 2 > 300
+                    ? 300
+                    : 100
+                  : 50,
+            ),
             height: recordListHeight > listMaxHeight ? listMaxHeight : recordListHeight,
           }}
         >

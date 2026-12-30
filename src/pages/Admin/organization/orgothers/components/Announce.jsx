@@ -2,7 +2,8 @@ import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import styled from 'styled-components';
 import { Button, Checkbox, Input } from 'ming-ui/antd-components';
-import { dialogSelectUser } from 'ming-ui/functions';
+import { useDialogSelectUser } from 'ming-ui/functions/dialogSelectUser';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import messageController from 'src/api/message';
 import Attachment from 'src/components/Form/DesktopForm/widgets/Attachment';
 import Config from '../../../config';
@@ -57,7 +58,7 @@ const AttachmentList = styled.div`
   }
 `;
 
-export default class Announce extends Component {
+class Announce extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -111,7 +112,7 @@ export default class Announce extends Component {
   //选择用户
   selectUser = () => {
     const _this = this;
-    dialogSelectUser({
+    this.props.openDialogSelectUser({
       fromAdmin: true,
       SelectUserSettings: {
         projectId: Config.projectId,
@@ -375,8 +376,8 @@ export default class Announce extends Component {
                 })}
               </div>
 
-              <div className="mLeft20 mTop10">
-                <Button color="primary" variant="link" onClick={this.selectUser}>
+              <div className="mLeft26 mTop10">
+                <Button color="primary" variant="link" className="adminLinkBtn" onClick={this.selectUser}>
                   {_l('选择具体成员')}
                 </Button>
               </div>
@@ -407,3 +408,5 @@ export default class Announce extends Component {
     );
   }
 }
+
+export default withOpeners(Announce, { openDialogSelectUser: useDialogSelectUser });

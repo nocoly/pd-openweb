@@ -307,28 +307,9 @@ export const handleChangeSort = (sorter, PotralStatus = 0) => {
   return dispatch => {
     const { field, column, order } = sorter;
 
-    if (!order) {
-      dispatch(
-        setSortControls([], () => {
-          dispatch(getList(PotralStatus));
-        }),
-      );
-    } else {
-      dispatch(
-        setSortControls(
-          [
-            {
-              controlId: field,
-              datatype: column.type,
-              isAsc: order === 'ascend',
-            },
-          ],
-          () => {
-            dispatch(getList(PotralStatus));
-          },
-        ),
-      );
-    }
+    dispatch(setSortControls(order ? [{ controlId: field, datatype: column.type, isAsc: order === 'ascend' }] : []));
+    dispatch(changePageIndex(1));
+    return dispatch(getList(PotralStatus));
   };
 };
 

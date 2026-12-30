@@ -20,6 +20,28 @@
   background-color: var(--color-primary-transparent);
 }
 
+.cellOptions,
+.cellRelateRecord,
+.cellRelateRecordTags {
+  --hap-cell-tag-neutral-background: color-mix(in srgb, var(--color-background-overlay-light) 67%, transparent);
+}
+
+@supports not (background-color: color-mix(in srgb, black 67%, transparent)) {
+  .cellOptions,
+  .cellRelateRecord,
+  .cellRelateRecordTags {
+    --hap-cell-tag-neutral-background: rgba(0, 0, 0, 0.0804);
+  }
+
+  [data-theme='dark'] {
+    .cellOptions,
+    .cellRelateRecord,
+    .cellRelateRecordTags {
+      --hap-cell-tag-neutral-background: rgba(0, 0, 0, 0.1608);
+    }
+  }
+}
+
 .cellOptions {
   display: inline-block;
   .cellOption {
@@ -30,7 +52,7 @@
     vertical-align: middle;
     border-radius: 40px;
     color: var(--color-text-primary);
-    background-color: var(--color-background-overlay-light);
+    background-color: var(--hap-cell-tag-neutral-background);
     .deleteIcon {
       color: rgba(0, 0, 0, 0.7);
       &:hover {
@@ -102,7 +124,7 @@
       带勾选框的多选比只有选项标签的单选更高，因此前者收到 4.5px、后者 6px，
       在紧凑行高里都正好居中，行高变大时顶部留白也不会偏多；
    2. 盒子自带白底会盖住单元格的斑马纹 / hover / 只读底色，还原为透明由 .cell 决定。
-      这条的选择器带 .editableCellCon 是为了压过 DesktopForm/style.less 里同样 !important 的
+      这条的选择器带 .editableCellCon 是为了压过 DesktopForm/styles/controls.less 里同样 !important 的
       .customFieldsContainer .customFormItemControl .customFormControlBox.formBoxNoBorder */
 .cell.editableCellCon.control-10:has(.cellControlOptionsCheckbox) {
   padding-top: 4.5px !important;
@@ -136,29 +158,29 @@
 
 // 等级
 .levelWrapper {
-  .Score-wrapper {
+  .mdRateWrap {
     width: auto;
     display: inline-flex !important;
     flex-wrap: nowrap !important;
   }
   &:not(.canedit) {
-    .StarScore-item,
-    .LineScore-item {
+    .scoreRate > li {
       cursor: default;
     }
   }
   &.isInCard {
-    .Score-wrapper {
+    .mdRateWrap {
       width: auto;
       display: block !important;
-      .StarScore-item {
+      .scoreRate > li {
         display: inline-block;
         i {
           font-size: 16px !important;
         }
       }
-      .text {
+      .mdRateText {
         display: inline-block;
+        margin-inline-start: 10px;
         line-height: 13px !important;
       }
     }
@@ -381,7 +403,7 @@
     color: var(--color-text-primary) !important;
     display: inline-block;
     max-width: 100%;
-    background-color: var(--hap-relate-record-tag-background, var(--color-background-overlay-light));
+    background-color: var(--hap-relate-record-tag-background, var(--hap-cell-tag-neutral-background));
     border-radius: 3px;
     height: 21px;
     line-height: 21px;
@@ -780,6 +802,18 @@
 // 而 Select 自身的背景又会盖住 .cell 上用 inset 阴影画的边框，这里改用 outline（绘制在子元素之上）
 // 补回与 focus 态一致的激活边框
 .cell.cellRelateRecordDropdown.isediting {
+  .hap-select-multiple .hap-select-content {
+    max-height: 160px;
+    overflow-y: auto;
+  }
+  // 多选展开会覆盖后续行，编辑区必须有不透明底层，不能透出下方单元格内容。
+  background-image: linear-gradient(var(--color-background-primary), var(--color-background-primary));
+  &:not(.showAsTextWithBg).highlight,
+  &:not(.showAsTextWithBg).highlightFromProps {
+    background-image:
+      linear-gradient(var(--color-primary-transparent-light), var(--color-primary-transparent-light)),
+      linear-gradient(var(--color-background-primary), var(--color-background-primary));
+  }
   outline: 2px solid var(--color-primary-focus);
   outline-offset: -2px;
 }

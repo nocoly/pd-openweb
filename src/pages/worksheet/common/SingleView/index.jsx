@@ -76,9 +76,11 @@ function SingleView(props, ref) {
   );
 }
 
-export default forwardRef(SingleView);
+const ForwardedSingleView = forwardRef(SingleView);
 
-SingleView.propTypes = {
+export default ForwardedSingleView;
+
+ForwardedSingleView.propTypes = {
   showPageTitle: bool,
   showHeader: bool,
   showAsSheetView: bool,

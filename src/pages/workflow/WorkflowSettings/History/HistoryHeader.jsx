@@ -1,4 +1,5 @@
 import React, { Component, Fragment } from 'react';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import cx from 'classnames';
 import _ from 'lodash';
 import moment from 'moment';
@@ -73,7 +74,8 @@ export default class HistoryHeader extends Component {
   };
 
   render() {
-    const { onRefresh, isSerial, isPartitionSerial, processId, batchIds, archivedItem, expireType } = this.props;
+    const { onRefresh, isSerial, isPartitionSerial, processId, batchIds, archivedItem, expireType, dateFormat } =
+      this.props;
     const { status, isRefresh, showDialog } = this.state;
     const stopIdsCount = batchIds.filter(o => o.status === 1 && o.instanceType !== -1).length;
     const refreshIdsCount = batchIds.filter(
@@ -145,6 +147,8 @@ export default class HistoryHeader extends Component {
             <div>
               <DatePicker.RangePicker
                 showTime
+                format={`${(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')} HH:mm:ss`}
+                locale={dateFormat?.includes('#EN#') ? en_US : undefined}
                 ranges={{
                   [_l('此刻')]: () => {
                     const now = moment();

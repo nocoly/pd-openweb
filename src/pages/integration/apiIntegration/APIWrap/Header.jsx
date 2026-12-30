@@ -4,9 +4,11 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, SvgIcon, UserHead } from 'ming-ui';
 import { Dropdown, Tooltip } from 'ming-ui/antd-components';
-import { dialogSelectIcon } from 'ming-ui/functions';
+import { useDialogSelectIcon } from 'ming-ui/functions/dialogSelectIcon';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import HistoryVersion from 'src/pages/workflow/WorkflowSettings/Header/HistoryVersion.jsx';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { ActWrap, LogoWrap } from '../style';
 
 // 接口名称最多 100 字符，接口说明最多 400 字符
@@ -45,6 +47,7 @@ const HeadTop = styled.div`
 
 function HeaderOptions({ data, apkInfo, isConnectOwner, listId, onCancel, onDel }) {
   const [showMenu, setShowMenu] = useState(false);
+  const displayDate = apkInfo.type === 2 ? data.createdDate : data.lastModifiedDate || data.createdDate;
   const optionMenuItems = [
     location.href.indexOf('integrationApi') < 0 && {
       key: 'openInNewPage',
@@ -108,7 +111,7 @@ function HeaderOptions({ data, apkInfo, isConnectOwner, listId, onCancel, onDel 
           </span>
           <span style={{ color: 'var(--color-text-tertiary)' }}>
             {apkInfo.type === 2 ? _l('安装于') : data.lastModifiedDate ? _l('更新于') : _l('创建于')}
-            {apkInfo.type === 2 ? data.createdDate : data.lastModifiedDate || data.createdDate}
+            {formatProjectDate(displayDate, apkInfo.companyId, { timeFormat: 'HH:mm:ss' })}
           </span>
           {(location.href.indexOf('integrationApi') < 0 || (apkInfo.type === 1 && isConnectOwner)) && (
             <Dropdown
@@ -143,7 +146,18 @@ function HeaderOptions({ data, apkInfo, isConnectOwner, listId, onCancel, onDel 
   );
 }
 
-function Header({ data, apkInfo, isConnectOwner, forPage, listId, onCancel, onDel, updateInfo, onDataChange }) {
+function Header({
+  data,
+  apkInfo,
+  isConnectOwner,
+  forPage,
+  listId,
+  onCancel,
+  onDel,
+  updateInfo,
+  onDataChange,
+  openDialogSelectIcon,
+}) {
   // API 名称、说明与图标使用同一编辑权限；安装 API 仍展示图标，仅有权限时可修改。
   const canEditApiInfo = [1, 2].includes(apkInfo.type) && isConnectOwner;
 
@@ -178,7 +192,7 @@ function Header({ data, apkInfo, isConnectOwner, forPage, listId, onCancel, onDe
     const onClickIcon = () => {
       if (!canEditApiInfo) return;
 
-      dialogSelectIcon({
+      openDialogSelectIcon({
         hideInput: true,
         hideCustom: true,
         iconColor: data.iconColor,
@@ -341,4 +355,4 @@ function Header({ data, apkInfo, isConnectOwner, forPage, listId, onCancel, onDe
   );
 }
 
-export default Header;
+export default withOpeners(Header, { openDialogSelectIcon: useDialogSelectIcon });

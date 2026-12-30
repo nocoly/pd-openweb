@@ -1,12 +1,16 @@
 import React from 'react';
 import { useSetState } from 'react-use';
+import en_US from 'antd/es/date-picker/locale/en_US';
 import _ from 'lodash';
 import moment from 'moment';
 import { DatePicker, Switch } from 'ming-ui/antd-components';
 import EditAgreementOrPrivacy from 'src/pages/Role/PortalCon/components/EditAgreementOrPrivacy';
+import { getCurrentProject } from 'src/utils/services/project';
 
 export default function (props) {
-  const { portalSetModel, onChangePortalSet } = props;
+  const { portalSetModel, onChangePortalSet, projectId } = props;
+  const { dateFormat } = getCurrentProject(projectId);
+  const displayFormat = `${(dateFormat || 'YYYY-MM-DD').replace(/#EN#$/, '')} HH:mm:ss`;
   const [{ type, show }, setCommonState] = useSetState({
     type: null,
     show: false,
@@ -115,6 +119,8 @@ export default function (props) {
           <div className="rangePicker flexRow alignItemsCenter">
             <DatePicker
               showTime={true}
+              format={displayFormat}
+              locale={dateFormat?.includes('#EN#') ? en_US : undefined}
               className={'flex Hand'}
               variant="borderless"
               placeholder={_l('开始时间')}
@@ -147,6 +153,8 @@ export default function (props) {
             <span className="pLeft5 pRight5 textPlaceholder">—</span>
             <DatePicker
               showTime={true}
+              format={displayFormat}
+              locale={dateFormat?.includes('#EN#') ? en_US : undefined}
               className={'flex Hand'}
               variant="borderless"
               placeholder={_l('结束时间')}

@@ -4,7 +4,7 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { captcha } from 'ming-ui/functions';
+import { useCaptcha } from 'ming-ui/functions/captcha';
 import externalPortalAjax from 'src/api/externalPortal';
 import { getDialCode, getEmailOrTel } from 'src/pages/AuthService/util.js';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
@@ -43,6 +43,7 @@ function useInterval(callback, delay) {
 }
 
 export default function (props) {
+  const { open: openCaptcha, holder: captchaHolder } = useCaptcha();
   const paramLogin = {
     account: '',
     verifyCodeType: '',
@@ -242,7 +243,7 @@ export default function (props) {
       }
     };
 
-    new captcha(callback);
+    openCaptcha({ callback });
   };
 
   const onLogin = (resRet = {}) => {
@@ -385,11 +386,11 @@ export default function (props) {
     externalPortalAjax.getTwofactorInfo({ state }).then(twofactorInfo => {
       setState({ twofactorInfo, loading: false });
       const { email, mobilephone } = twofactorInfo; // accountId,accountResult, email,mobilephone
-      let emailOrTel = getEmailOrTel(
-        !!email && !!props.emailOrTel && props.emailOrTel === email ? email : props.emailOrTel || mobilephone || email,
-      );
-      let onlyRead = !!emailOrTel;
-      const dialCode = getDialCode();
+      const account =
+        !!email && !!props.emailOrTel && props.emailOrTel === email ? email : props.emailOrTel || mobilephone || email;
+      const emailOrTel = getEmailOrTel(account, props.dialCode);
+      const onlyRead = !!emailOrTel;
+      const dialCode = getDialCode(!String(account || '').includes('@'), account, props.dialCode);
       setState({
         dialCode,
         emailOrTel, // 邮箱或手机
@@ -493,6 +494,7 @@ export default function (props) {
 
                     return (
                       <li
+                        key={o.key}
                         className={cx('Hand')}
                         onClick={() => {
                           setState({ type: o.key, sending: false, isRegister: false });
@@ -522,6 +524,7 @@ export default function (props) {
       <WrapCon className="mTop28">
         {status === -6 ? <Twofactor {...props} {...param} /> : <Content {...props} {...param} />}
       </WrapCon>
+      {captchaHolder}
     </WrapUl>
   );
 }

@@ -14,13 +14,13 @@
     font-weight: bold;
     .calendarToolbar {
       display: flex;
-      justify-content: space-between;
       align-items: center;
       height: 30px;
       color: var(--color-text-tertiary);
       .toolbarBox {
         display: flex;
         align-items: center;
+        margin-left: auto;
         gap: 6px;
         .calendarQuickFilter {
           // 覆盖 QuickFilterSearch 自带的 pTop10 / pBottom10 等 important 原子类。
@@ -59,11 +59,23 @@
     }
   }
   .fullCalendarWrapper {
+    position: relative;
     flex: 1;
     min-height: 0;
     overflow-y: scroll;
     .fc {
       min-height: 360px;
+    }
+    &.waitingForSearch {
+      overflow: hidden;
+      .fc {
+        visibility: hidden;
+      }
+    }
+    .calendarQueryEmpty {
+      position: absolute;
+      inset: 0;
+      background: var(--color-background-primary);
     }
   }
   a {

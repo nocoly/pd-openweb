@@ -67,7 +67,6 @@ class Sidenav extends React.Component {
       !_.get(window, 'md.global.SysSettings.hideDataPipeline') &&
       hasPermission(myPermissions, [
         PERMISSION_ENUM.CREATE_SYNC_TASK_FEATURE,
-        PERMISSION_ENUM.CREATE_SYNC_TASK,
         PERMISSION_ENUM.MANAGE_SYNC_TASKS,
         PERMISSION_ENUM.MANAGE_DATA_SOURCES,
         PERMISSION_ENUM.MANAGE_DATA_MIRROR,

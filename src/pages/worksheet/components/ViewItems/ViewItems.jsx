@@ -4,9 +4,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon, SortableList } from 'ming-ui';
-import { Drawer, Input, Modal, Popover, Tooltip } from 'ming-ui/antd-components';
+import { Drawer, Input, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import sheetAjax from 'src/api/worksheet';
 import { getDefaultViewSet } from 'worksheet/constants/common';
+import { useWorksheetConfirm } from 'worksheet/hooks/useWorksheetConfirm';
 import { navigateTo } from 'src/router/navigation/navigateTo';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { VIEW_DISPLAY_TYPE, VIEW_TYPE_ICON } from 'src/utils/domain/worksheet/constants';
@@ -44,6 +46,7 @@ let ViewItems = class ViewItems extends Component {
       recycleData: [],
     };
     this.searchRef = React.createRef();
+    this.drawerPanelRef = React.createRef();
   }
 
   componentDidUpdate(prevProps) {
@@ -114,8 +117,8 @@ let ViewItems = class ViewItems extends Component {
     this.setState({
       hasClickDrawe: false,
     });
-    if (!setWorksheetHidden) return;
-    let rect = document.querySelector('.drawerWorksheetHidden', 1).getBoundingClientRect();
+    if (!setWorksheetHidden || !this.drawerPanelRef.current) return;
+    const rect = this.drawerPanelRef.current.getBoundingClientRect();
 
     if (rect.right > e.clientX && e.clientX > rect.left && rect.bottom > e.clientY && e.clientY > rect.top) {
       return;
@@ -241,7 +244,7 @@ let ViewItems = class ViewItems extends Component {
       return;
     }
 
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="Red textError">{_l('确定删除此视图吗？')}</span>,
       okText: _l('删除'),
       okButtonProps: {
@@ -578,6 +581,7 @@ let ViewItems = class ViewItems extends Component {
             {data.map(l => {
               return (
                 <HideItem
+                  key={l.viewId}
                   item={l}
                   appId={appId}
                   style={{
@@ -744,6 +748,7 @@ let ViewItems = class ViewItems extends Component {
           <Drawer
             title=""
             size={280}
+            panelRef={this.drawerPanelRef}
             rootClassName="drawerWorksheetHidden"
             placement="left"
             mask={false}
@@ -804,28 +809,9 @@ let ViewItems = class ViewItems extends Component {
           </Drawer>
         </div>
         {isCharge && !isLock && (
-          <Tooltip placement="bottom" title={_l('添加视图')}>
-            <Popover
-              trigger="click"
-              placement="bottomLeft"
-              noPadding
-              open={addMenuVisible}
-              onOpenChange={visible =>
-                this.setState({
-                  addMenuVisible: visible,
-                })
-              }
-              content={
-                <AddViewDisplayMenu
-                  canAddCustomView
-                  projectId={_.get(this.props, 'worksheetInfo.projectId')}
-                  onClick={this.handleAdd}
-                  popupVisible={addMenuVisible}
-                  appId={this.props.appId}
-                />
-              }
-            >
-              <span className="InlineBlock">
+          <Fragment>
+            <Tooltip placement="bottom" title={_l('添加视图')}>
+              <span className="InlineBlock" onClick={() => this.setState({ addMenuVisible: true })}>
                 <Icon
                   icon="add"
                   className={cx('Font20 textSecondary pointer addViewIcon mLeft8 hoverGray', {
@@ -833,8 +819,21 @@ let ViewItems = class ViewItems extends Component {
                   })}
                 />
               </span>
-            </Popover>
-          </Tooltip>
+            </Tooltip>
+            {addMenuVisible && (
+              <AddViewDisplayMenu
+                key={this.props.worksheetId}
+                canAddCustomView
+                projectId={_.get(this.props, 'worksheetInfo.projectId')}
+                onClick={this.handleAdd}
+                appId={this.props.appId}
+                worksheetId={this.props.worksheetId}
+                worksheetName={this.props.worksheetInfo.name}
+                onClose={() => this.setState({ addMenuVisible: false })}
+                onAiSent={() => this.setState({ addMenuVisible: false })}
+              />
+            )}
+          </Fragment>
         )}
         <div
           className="valignWrapper flex workSheetViewsWrapper"
@@ -867,4 +866,4 @@ let ViewItems = class ViewItems extends Component {
   }
 };
 ViewItems = withRouter(ViewItems);
-export default ViewItems;
+export default withOpeners(ViewItems, { openConfirm: useWorksheetConfirm });

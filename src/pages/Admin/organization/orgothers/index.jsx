@@ -1,9 +1,10 @@
 import React, { Component, Fragment } from 'react';
 import { Button } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
+import { useUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import AdminCommon from 'src/pages/Admin/common/common';
 import Config from '../../config';
 import Announce from './components/Announce';
-import ExportDialog from './components/ExportDialog';
 import Stat from './components/stat';
 import './index.less';
 
@@ -22,47 +23,30 @@ const indexConfig = [
     click: 'toggleComp',
     desc: _l('用户排行、动态更新、文档、图片等统计信息'),
   },
-  // {
-  //   label: _l('数据导出'),
-  //   clickValue: _l('导出'),
-  //   key: 'exportVisible',
-  //   click: 'handleChangeVisible',
-  //   desc: _l('可以导出用户、群组、任务列表'),
-  // },
 ];
 
-export default class Orgothers extends Component {
+class Orgothers extends Component {
   constructor(props) {
     super(props);
     Config.setPageTitle(_l('组织 - 其他'));
     this.state = {
       level: 'index',
-      exportVisible: false,
     };
   }
 
   toggleComp = level => {
+    const { openUpgradeVersionDialog: upgradeVersionDialog } = this.props;
+
     if (Config.project.licenseType === 0) {
-      AdminCommon.freeUpdateDialog();
+      AdminCommon.freeUpdateDialog(upgradeVersionDialog);
       return;
     }
 
     this.setState({ level });
   };
 
-  handleChangeVisible = (key, value) => {
-    if (Config.project.licenseType === 0) {
-      AdminCommon.freeUpdateDialog();
-      return;
-    }
-
-    this.setState({
-      [key]: value,
-    });
-  };
-
   render() {
-    const { level, exportVisible } = this.state;
+    const { level } = this.state;
 
     return (
       <div className="orgManagementWrap adminToolsBox">
@@ -76,12 +60,12 @@ export default class Orgothers extends Component {
             <div className="orgManagementContent pTop0">
               {indexConfig.map(item => {
                 return (
-                  <div className="toolItem">
+                  <div key={item.key} className="toolItem">
                     <div className="toolItemLabel">{item.label}</div>
-                    <div className="toolItemRight">
+                    <div className="toolItemRight mLeft5">
                       <div>
                         <Button
-                          className="pLeft5"
+                          className="adminLinkBtn"
                           color="primary"
                           variant="link"
                           onClick={() => this[item.click](item.key, true)}
@@ -89,7 +73,7 @@ export default class Orgothers extends Component {
                           {item.clickValue}
                         </Button>
                       </div>
-                      <div className="toolItemDescribe mLeft5">{item.desc}</div>
+                      <div className="toolItemDescribe">{item.desc}</div>
                     </div>
                   </div>
                 );
@@ -97,15 +81,8 @@ export default class Orgothers extends Component {
             </div>
           </Fragment>
         )}
-
-        {exportVisible && (
-          <ExportDialog
-            projectId={Config.projectId}
-            visible={exportVisible}
-            handleChangeVisible={this.handleChangeVisible}
-          />
-        )}
       </div>
     );
   }
 }
+export default withOpeners(Orgothers, { openUpgradeVersionDialog: useUpgradeVersionDialog });

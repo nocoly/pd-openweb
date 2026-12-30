@@ -25,6 +25,11 @@ const FilterTitleItemCon = styled(VerticalMiddle)`
   .content {
     overflow: hidden;
   }
+  /* 名称过长时操作区不能被压缩，否则编辑与更多图标会折成两行 */
+  .operate {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
   .icon.dragger {
     cursor: pointer;
     font-size: 12px;
@@ -158,7 +163,7 @@ function FilterTitleItem(props) {
           </Tooltip>
         )}
       </VerticalMiddle>
-      <div onClick={e => e.stopPropagation()}>
+      <div className="operate" onClick={e => e.stopPropagation()}>
         {canEdit ? (
           <Tooltip placement="bottom" title={_l('编辑')}>
             <i

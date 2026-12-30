@@ -58,7 +58,7 @@ export default function SearchConfig(props) {
   return (
     <ConfigWrap>
       <div className="lineBox"></div>
-      <div className="title pTop0">{_l('下拉框搜索设置')}</div>
+      <div className="title pTop0">{_l('搜索设置')}</div>
       <div className="settingTitle">{_l('搜索字段')}</div>
       <Select
         value={searchcontrol}

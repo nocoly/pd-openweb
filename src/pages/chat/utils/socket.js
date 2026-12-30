@@ -203,6 +203,11 @@ export const Contact = {
    * @param {*} contact
    */
   recordAction(contact) {
+    // 独立聊天页只切换本页会话，路径后缀匹配兼容子路径部署。
+    if (/\/windowChat\/?$/.test(location.pathname)) {
+      return Promise.resolve();
+    }
+
     return new Promise(resolve => {
       IM.socket.emit(
         'operate',

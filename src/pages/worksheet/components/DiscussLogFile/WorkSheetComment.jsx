@@ -220,6 +220,7 @@ export default class WorkSheetComment extends React.Component {
               {discussTypes.map(o => {
                 return (
                   <div
+                    key={o.id}
                     className={cx('discuss TxtCenter flex Bold Hand', { isCur: disType === o.id })}
                     onClick={() => {
                       this.setState({ disType: o.id }, () => {

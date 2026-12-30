@@ -31,6 +31,7 @@ import EmptyHierarchy from '../HierarchyView/EmptyHierarchy';
 import ToolBar from '../HierarchyView/ToolBar';
 import { hierarchyViewCanSelectFields } from '../HierarchyView/util';
 import VertricalTreeNode from './components/VertricalTreeNode';
+import '../HierarchyView/index.less';
 
 const RecordStructureWrap = styled.div`
   padding-left: 48px;
@@ -653,9 +654,10 @@ function HierarchyVertical(props) {
           searchData={props.searchData}
           updateSearchRecord={props.updateSearchRecord}
           view={view}
+          customButtons={browserIsMobile() ? props.mobileQuickFilterElement : undefined}
         />
       )}
-      {renderContent()}
+      {browserIsMobile() && props.mobileEmptyState ? props.mobileEmptyState : renderContent()}
       {createRecordVisible && (
         <NewRecord
           visible

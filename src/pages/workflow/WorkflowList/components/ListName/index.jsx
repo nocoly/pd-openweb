@@ -8,7 +8,7 @@ export default ({ item, returnQuery }) => {
   return (
     <MdLink
       to={`/workflowedit/${item.id}${returnArgs}`}
-      target={window.isWxWork || window.isMDClient ? '_self' : '_blank'}
+      target={window.isWxWork ? '_self' : '_blank'}
       className={cx('flexColumn nameBox colorPrimary', { unable: !item.enabled })}
     >
       <div className="ellipsis Font14">{item.name}</div>

@@ -78,6 +78,7 @@ export default function NavSet(props) {
       {[29, 26, 9, 10, 11, 28, 27, 48].includes(type) && !['2'].includes(navshow) && (
         <NavSort
           hideSort={hideSort}
+          parentWorksheetId={_.get(currentSheetInfo, 'worksheetId')}
           view={view}
           viewControlData={{ ...viewControlData, type }}
           appId={_.get(currentSheetInfo, 'appId')}

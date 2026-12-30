@@ -4,10 +4,13 @@ import { AccountNextActions, ActionResult } from 'src/pages/AuthService/config';
 import { registerSuc } from 'src/pages/AuthService/util';
 import { setPssId } from 'src/utils/platform/auth/pssId';
 import { getRequest } from 'src/utils/platform/browser/device';
-import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { getPathWithoutSubPath, pathCompletion } from 'src/utils/platform/navigation/path';
 import { mdAppResponse } from 'src/utils/services/project';
 import { encrypt } from 'src/utils/services/security/encryption';
 import { InviteFromType } from '../config';
+
+export const getRegistrationRoute = () =>
+  /^\/(register|linkinvite|join|enterpriseregister)/.exec(getPathWithoutSubPath(location.pathname).toLowerCase())?.[1];
 
 export const getTitle = () => {
   const { type } = getRequest();
@@ -122,8 +125,9 @@ export const registerFailCb = ({ actionResult, accountInfo, onChange }) => {
 };
 
 //注册后 创建账号相关处理
-export const doCreateAccount = ({ accountInfo, callback, onChange }) => {
+export const doCreateAccount = ({ accountInfo, callback, onChange, registrationTracking }) => {
   const { password, emailOrTel, verifyCode, confirmation, TPParams = {}, dialCode, nextAction } = accountInfo;
+  registrationTracking?.submit();
   registerApi
     .createAccount({
       account: encrypt(dialCode + emailOrTel),
@@ -131,7 +135,7 @@ export const doCreateAccount = ({ accountInfo, callback, onChange }) => {
       fullname: '',
       verifyCode,
       confirmation,
-      isLink: location.href.indexOf('linkInvite') >= 0,
+      isLink: getRegistrationRoute() === 'linkinvite',
       unionId: TPParams.unionId,
       state: TPParams.state,
       tpType: TPParams.tpType,
@@ -145,7 +149,9 @@ export const doCreateAccount = ({ accountInfo, callback, onChange }) => {
       delCookie('RegFrom');
       window.localStorage.removeItem('Referrer');
       onChange({ createAccountLoading: false });
+      if (data.actionResult != ActionResult.success) registrationTracking?.error('create_account', data.actionResult);
       if (data.actionResult == ActionResult.success) {
+        registrationTracking?.completeStep('account_created');
         setPssId(data.sessionId);
         const { tpType } = TPParams;
 
@@ -181,13 +187,14 @@ export const doCreateAccount = ({ accountInfo, callback, onChange }) => {
       }
     })
     .catch(error => {
+      registrationTracking?.error('create_account', 'request_failed');
       console.log(error);
       onChange({ createAccountLoading: false });
     });
 };
 
 // 注册
-export const registerAction = ({ res = {}, info = {}, onChange = () => {}, callback }) => {
+export const registerAction = ({ res = {}, info = {}, onChange = () => {}, callback, registrationTracking }) => {
   const { password, emailOrTel, confirmation, isLink, loginForAdd, dialCode, nextAction } = info;
   let { ticket, randstr, captchaType } = res;
   let params = {};
@@ -201,8 +208,10 @@ export const registerAction = ({ res = {}, info = {}, onChange = () => {}, callb
   onChange({ createAccountLoading: true });
 
   if (!isLink) {
-    doCreateAccount({ accountInfo: info, callback, onChange });
+    doCreateAccount({ accountInfo: info, callback, onChange, registrationTracking });
   } else {
+    const registrationRoute = getRegistrationRoute();
+
     if (loginForAdd) {
       // 登录当前已有账户
       if (nextAction == AccountNextActions.login) {
@@ -212,7 +221,7 @@ export const registerAction = ({ res = {}, info = {}, onChange = () => {}, callb
             account: encrypt(dialCode + emailOrTel),
             password: encrypt(password),
             confirmation: confirmation,
-            isLink: location.href.indexOf('linkInvite') >= 0,
+            isLink: registrationRoute === 'linkinvite',
             ...params,
           })
           .then(data => {
@@ -229,7 +238,7 @@ export const registerAction = ({ res = {}, info = {}, onChange = () => {}, callb
             onChange({ createAccountLoading: false });
           });
       } else if (nextAction == AccountNextActions.userCardInfo) {
-        if (location.href.indexOf('join') >= 0) {
+        if (registrationRoute === 'join') {
           registerApi
             .checkExistAccountByConfirmation({
               // 检验已存在用户
@@ -289,7 +298,7 @@ export const registerAction = ({ res = {}, info = {}, onChange = () => {}, callb
       }
     } else {
       // 创建新账号
-      if (location.href.indexOf('join') >= 0) {
+      if (registrationRoute === 'join') {
         if (nextAction == AccountNextActions.userCardInfo) {
           callback && callback();
         } else if (nextAction == AccountNextActions.login) {

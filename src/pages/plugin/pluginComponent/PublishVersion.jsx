@@ -4,6 +4,7 @@ import _ from 'lodash';
 import styled from 'styled-components';
 import { TagTextarea } from 'ming-ui';
 import { Input, Modal, Select } from 'ming-ui/antd-components';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { API_EXTENDS, PLUGIN_TYPE, pluginApiConfig, pluginConstants } from '../config';
 
 const PUBLISH_MODAL_STYLES = { body: { paddingTop: 12 } };
@@ -46,6 +47,7 @@ export default function PublishVersion(props) {
     latestVersion = '',
     debugConfiguration,
     pluginId,
+    projectId,
     commitId,
     onRefreshDetail,
     source = 0,
@@ -122,7 +124,7 @@ export default function PublishVersion(props) {
       const newVersion = [formData.v1, formData.v2, formData.v3].join('.');
 
       if (!compareVersion(newVersion, latestVersion)) {
-        alert(_l(`版本号必须大于${latestVersion}`), 3);
+        alert(_l('版本号必须大于：%0', latestVersion), 3);
         return;
       }
     }
@@ -201,7 +203,9 @@ export default function PublishVersion(props) {
             className="selectItem"
             options={commitList.map(item => {
               return {
-                label: <span>{`${item.author.fullname}，${item.commitTime} ${item.message || ''}`}</span>,
+                label: (
+                  <span>{`${item.author.fullname}，${formatProjectDate(item.commitTime, projectId, { timeFormat: 'HH:mm:ss' })} ${item.message || ''}`}</span>
+                ),
                 value: item.id,
               };
             })}
@@ -243,7 +247,7 @@ export default function PublishVersion(props) {
           value={formData.v3}
           onChange={event => onChangeVersionValue(event.target.value, 'v3')}
         />
-        {!!latestVersion && <span className="textSecondary mLeft12">{_l('版本号必须大于：') + latestVersion}</span>}
+        {!!latestVersion && <span className="textSecondary mLeft12">{_l('版本号必须大于：%0', latestVersion)}</span>}
       </FormItem>
       <FormItem>
         <div className="labelText">

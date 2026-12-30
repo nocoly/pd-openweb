@@ -123,7 +123,7 @@ const GroupBoard = props => {
         {viewData.map(item => {
           if (item.key === '-1' && !hasNoFirstGroup) return;
           return (
-            <div className="groupHeaderItemWrap">
+            <div key={item.key} className="groupHeaderItemWrap">
               <BoardTitle
                 count={boardViewRecordCount[item.key] || 0}
                 showRecordInfo={showRecordInfo}

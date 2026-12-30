@@ -263,7 +263,7 @@ let ValueAddService = class ValueAddService extends Component {
                   <span className="mRight8">{_l('总计')}</span>
                   <span>￥{currentPrice}</span>
                 </div>
-                <Button color="primary" variant="link" onClick={() => this.setStep(1)}>
+                <Button color="primary" variant="link" className="adminLinkBtn" onClick={() => this.setStep(1)}>
                   {_l('修改')}
                 </Button>
               </div>

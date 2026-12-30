@@ -1,4 +1,4 @@
-﻿import { notification } from 'ming-ui/antd-components';
+import { notification } from 'ming-ui/antd-components';
 import exportPivotTableSocket from 'statistics/components/socket';
 import worksheetSocket from 'worksheet/components/socket';
 import appSocketInit from 'src/pages/Admin/app/appManagement/socket';
@@ -14,7 +14,7 @@ export const socketInit = () => {
   createSocketConnection();
 };
 
-export default () => {
+export default options => {
   notification.config({
     maxCount: 3,
   });
@@ -25,22 +25,29 @@ export default () => {
   if (window.IM === undefined) return;
 
   // 自定义按钮监听
-  worksheetSocket();
+  const cleanupWorksheet = worksheetSocket(options);
   // 工作表导入行记录
-  wsexcelSocketInit();
+  const cleanupImport = wsexcelSocketInit(options);
   // 工作流推送
-  workflowSocketInit();
+  workflowSocketInit(options);
   // 导出应用
   !md.global.Account.isPortal && appSocketInit();
   // 透视表导出
   exportPivotTableSocket();
   // 自定义通知
-  customNotice();
+  const cleanupNotice = customNotice(options);
 
   // 应用备份/应用升级
   appManageSocket();
   // 知识库推送
   knowledgeSocketInit();
 
-  wsexcelbatchSocketInit();
+  const cleanupBatchImport = wsexcelbatchSocketInit(options);
+
+  return () => {
+    cleanupWorksheet?.();
+    cleanupImport?.();
+    cleanupNotice?.();
+    cleanupBatchImport?.();
+  };
 };

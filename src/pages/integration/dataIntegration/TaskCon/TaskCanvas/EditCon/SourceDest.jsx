@@ -3,11 +3,12 @@ import cx from 'classnames';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
-import { Select, Tooltip } from 'ming-ui/antd-components';
+import { Select, Space, Tooltip } from 'ming-ui/antd-components';
 import appManagementAjax from 'src/api/appManagement.js';
 import homeAppAjax from 'src/api/homeApp.js';
 import DataSourceApi from 'src/pages/integration/api/datasource';
 import SelectTables from 'src/pages/integration/dataIntegration/components/SelectTables/index.jsx';
+import WorksheetRecordSyncTip from 'src/pages/integration/dataIntegration/components/WorksheetRecordSyncTip';
 import SheetGroupSelect from 'src/pages/integration/dataIntegration/connector/components/OnlySyncStep/SheetGroupSelect.jsx';
 import { DATABASE_TYPE, isValidName } from 'src/pages/integration/dataIntegration/constant.js';
 import AddSourceOrDest from 'src/pages/integration/dataIntegration/TaskCon/TaskCanvas/components/AddSourceOrDest';
@@ -689,7 +690,14 @@ export default class SourceDest extends Component {
                 </React.Fragment>
               )}
               <div className="title mTop20">
-                {dsType === DATABASE_TYPE.APPLICATION_WORKSHEET ? _l('工作表') : _l('数据表')}
+                {dsType === DATABASE_TYPE.APPLICATION_WORKSHEET ? (
+                  <Space size={4}>
+                    {_l('工作表')}
+                    <WorksheetRecordSyncTip type={node.nodeType === 'SOURCE_TABLE' ? 'source' : 'dest'} />
+                  </Space>
+                ) : (
+                  _l('数据表')
+                )}
               </div>
               {dsType !== DATABASE_TYPE.APPLICATION_WORKSHEET ? (
                 <Wrap>

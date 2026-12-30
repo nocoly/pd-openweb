@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import cx from 'classnames';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
@@ -20,14 +21,15 @@ const Box = styled(ScanQRCode)`
 
 export default class Widgets extends Component {
   static propTypes = {
+    className: PropTypes.string,
     projectId: PropTypes.string,
     disablePhoto: PropTypes.bool,
     onChange: PropTypes.func,
   };
   render() {
-    const { onChange, ...otherProps } = this.props;
+    const { className, onChange, ...otherProps } = this.props;
     return (
-      <Box onScanQRCodeResult={onChange} {...otherProps}>
+      <Box className={cx('textScanQRCode', className)} onScanQRCodeResult={onChange} {...otherProps}>
         <Icon icon="qr_code_19" className="Font20 textSecondary" />
       </Box>
     );

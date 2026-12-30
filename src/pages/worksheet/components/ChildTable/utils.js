@@ -3,9 +3,9 @@ import { FORM_ERROR_TYPE, FORM_ERROR_TYPE_TEXT, FROM } from 'src/components/Form
 import DataFormat from 'src/components/Form/core/DataFormat';
 import { checkRequired, checkRuleLocked, checkValueByFilterRegex } from 'src/components/Form/core/formUtils';
 import { checkRulesErrorOfRow } from 'src/components/Form/core/formUtils/checkRulesError';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
 import { controlState } from 'src/utils/domain/control/state';
 import { checkCellIsEmpty, getControlCompareValue } from 'src/utils/domain/control/value';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
 
 /**

@@ -126,7 +126,7 @@ const RenderBlankBlock = ({ columnSize, number }) => {
   if (!number) return null;
 
   for (let i = 0; i < columnSize - number; i++) {
-    list.push(<div className="listItem Visibility" />);
+    list.push(<div key={i} className="listItem Visibility" />);
   }
 
   return list;

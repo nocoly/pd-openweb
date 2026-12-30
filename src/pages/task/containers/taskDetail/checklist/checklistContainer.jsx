@@ -3,9 +3,10 @@ import { connect } from 'react-redux';
 import { DragDropContext } from 'react-dnd';
 import MouseBackEnd from '@mdfe/react-dnd-mouse-backend';
 import _ from 'lodash';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import ajaxRequest from 'src/api/taskCenter';
-import createTask from 'src/components/createTask/load';
+import { useTaskCreation } from 'src/pages/task/components/TaskCreationScope';
+import { useTaskConfirm } from 'src/pages/task/components/useTaskConfirm';
 import { htmlEncodeReg } from 'src/utils/core/string';
 import {
   addItems,
@@ -222,7 +223,7 @@ let ChecklistContainer = class ChecklistContainer extends Component {
    */
 
   removeCheckList(checkListId) {
-    Modal.confirm({
+    this.props.openConfirm({
       title: <span className="textError">{_l('删除清单？')}</span>,
       content: <div>{_l('清单被删除后，将无法恢复。')}</div>,
       closable: false,
@@ -285,7 +286,7 @@ let ChecklistContainer = class ChecklistContainer extends Component {
           alert(_l('无法在当前项目下创建任务'), 3);
         }
 
-        createTask({
+        this.props.openCreateTask({
           itemId,
           TaskName: htmlEncodeReg(name),
           ProjectID: result.data.projectId,
@@ -343,4 +344,7 @@ let ChecklistContainer = class ChecklistContainer extends Component {
   }
 };
 ChecklistContainer = DragDropContext(MouseBackEnd)(ChecklistContainer);
-export default connect(state => state.task)(ChecklistContainer);
+export default withOpeners(connect(state => state.task)(ChecklistContainer), {
+  openCreateTask: useTaskCreation,
+  openConfirm: useTaskConfirm,
+});

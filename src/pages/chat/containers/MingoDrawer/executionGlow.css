@@ -1,0 +1,442 @@
+.mingo-revision-glow {
+  /* ===== 核心可调参数 ===== */
+  --intensity: 0.2; /* 阴影浓度（由 0.35 调淡为 0.20，通透不脏） */
+  --mingo-ring-opacity: 0.4; /* 结束扩散圆环透明度（定稿值 0.40） */
+  --mingo-ring-width: 1.5; /* 结束扩散圆环粗细倍率（定稿值 1.50） */
+  --mingo-ring-blur: 200px; /* 圆环模糊/阴影羽化范围（定稿值 200px） */
+  --mingo-ring-scale-end: 1.36; /* 圆环扩散终态缩放大小（定稿值 1.36） */
+
+  --mingo-revision-glow-color-1: 236, 72, 153; /* #EC4899 灵动玫瑰洋红 */
+  --mingo-revision-glow-color-2: 217, 70, 239; /* #D946EF AI 兰花洋红 */
+  --mingo-revision-glow-color-3: 139, 92, 246; /* #8B5CF6 Mingo 星云紫罗兰 */
+  --mingo-revision-glow-color-4: 99, 102, 241; /* #6366F1 AI 电光靛蓝 */
+  --mingo-revision-glow-color-5: 129, 140, 248; /* #818CF8 高明度星际蓝紫 */
+
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  pointer-events: none;
+  z-index: 98;
+  overflow: hidden;
+  contain: strict;
+  container-type: size;
+}
+
+/* 双伪元素承载基底内阴影与收尾接触提亮内阴影（仅做 opacity 交叉淡化，彻底杜绝收尾期间逐帧重绘 box-shadow） */
+.mingo-revision-glow::before,
+.mingo-revision-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 常驻静态 6 层指数级双色基底内阴影（浓度已按 0.20 预计算固化，零动画重绘） */
+.mingo-revision-glow::after {
+  box-shadow:
+    inset 0 0 2px 0 rgba(var(--mingo-revision-glow-color-3), 0.075),
+    inset 6px 4px 10px 0 rgba(var(--mingo-revision-glow-color-2), 0.045),
+    inset -6px -4px 10px 0 rgba(var(--mingo-revision-glow-color-4), 0.045),
+    inset 14px 8px 26px 2px rgba(var(--mingo-revision-glow-color-1), 0.032),
+    inset -14px -8px 26px 2px rgba(var(--mingo-revision-glow-color-4), 0.032),
+    inset 0 0 46px 4px rgba(var(--mingo-revision-glow-color-3), 0.018);
+}
+
+/* 收尾圆环触边提亮内阴影（平时透明，仅在 .is-completing 时通过 opacity 唤醒并消散） */
+.mingo-revision-glow::before {
+  opacity: 0;
+  box-shadow:
+    inset 0 0 4px 0 rgba(var(--mingo-revision-glow-color-3), 0.115),
+    inset 8px 6px 14px 0 rgba(var(--mingo-revision-glow-color-2), 0.075),
+    inset -8px -6px 14px 0 rgba(var(--mingo-revision-glow-color-4), 0.075),
+    inset 18px 10px 32px 2px rgba(var(--mingo-revision-glow-color-3), 0.055),
+    inset -18px -10px 32px 2px rgba(var(--mingo-revision-glow-color-4), 0.055),
+    inset 0 0 54px 4px rgba(var(--mingo-revision-glow-color-3), 0.03);
+}
+
+/* 四边遮罩固定，只旋转已绘制的渐变盘。 */
+.mingo-revision-glow__wave-wide,
+.mingo-revision-glow__wave-mid {
+  --mingo-glow-mask:
+    linear-gradient(to bottom, var(--mingo-glow-mask-stops)), linear-gradient(to top, var(--mingo-glow-mask-stops)),
+    linear-gradient(to right, var(--mingo-glow-mask-stops)), linear-gradient(to left, var(--mingo-glow-mask-stops));
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask-image: var(--mingo-glow-mask);
+  mask-image: var(--mingo-glow-mask);
+}
+
+.mingo-revision-glow__wave-wide {
+  --mingo-glow-mask-stops:
+    rgba(0, 0, 0, 0.92) 0, rgba(0, 0, 0, 0.72) 22px, rgba(0, 0, 0, 0.4) 52px, rgba(0, 0, 0, 0.14) 90px,
+    rgba(0, 0, 0, 0.03) 124px, transparent 150px;
+  --mingo-glow-spin-duration: 5.2s;
+
+  opacity: calc(0.72 * var(--intensity));
+}
+
+.mingo-revision-glow__wave-mid {
+  --mingo-glow-mask-stops:
+    rgba(0, 0, 0, 0.94) 0, rgba(0, 0, 0, 0.76) 10px, rgba(0, 0, 0, 0.42) 24px, rgba(0, 0, 0, 0.12) 44px,
+    transparent 68px;
+  --mingo-glow-spin-duration: 4.4s;
+
+  opacity: calc(0.78 * var(--intensity));
+}
+
+.mingo-revision-glow__spin-disc {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 145vmax;
+  width: calc(1.15 * hypot(100cqw, 100cqh));
+  aspect-ratio: 1;
+  will-change: transform;
+  animation: mingo-revision-glow-spin var(--mingo-glow-spin-duration) linear infinite paused;
+}
+
+.mingo-revision-glow.is-visible .mingo-revision-glow__spin-disc {
+  animation-play-state: running;
+}
+
+.mingo-revision-glow__wave-wide .mingo-revision-glow__spin-disc {
+  background: conic-gradient(
+    from 35deg,
+    rgba(var(--mingo-revision-glow-color-1), 0.88) 0deg,
+    rgba(var(--mingo-revision-glow-color-2), 0.76) 34deg,
+    rgba(var(--mingo-revision-glow-color-3), 0.3) 70deg,
+    rgba(var(--mingo-revision-glow-color-3), 0.04) 105deg,
+    rgba(var(--mingo-revision-glow-color-4), 0.35) 142deg,
+    rgba(var(--mingo-revision-glow-color-4), 0.9) 180deg,
+    rgba(var(--mingo-revision-glow-color-5), 0.76) 214deg,
+    rgba(var(--mingo-revision-glow-color-3), 0.3) 250deg,
+    rgba(var(--mingo-revision-glow-color-2), 0.04) 285deg,
+    rgba(var(--mingo-revision-glow-color-2), 0.35) 324deg,
+    rgba(var(--mingo-revision-glow-color-1), 0.88) 360deg
+  );
+}
+
+.mingo-revision-glow__wave-mid .mingo-revision-glow__spin-disc {
+  background: conic-gradient(
+    from 145deg,
+    rgb(var(--mingo-revision-glow-color-1)) 0deg,
+    rgb(var(--mingo-revision-glow-color-2)) 36deg,
+    rgba(var(--mingo-revision-glow-color-3), 0.12) 90deg,
+    rgb(var(--mingo-revision-glow-color-3)) 142deg,
+    rgb(var(--mingo-revision-glow-color-4)) 180deg,
+    rgb(var(--mingo-revision-glow-color-5)) 218deg,
+    rgba(var(--mingo-revision-glow-color-2), 0.12) 275deg,
+    rgb(var(--mingo-revision-glow-color-2)) 324deg,
+    rgb(var(--mingo-revision-glow-color-1)) 360deg
+  );
+}
+
+@keyframes mingo-revision-glow-spin {
+  from {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+/* ==========================================================================
+   修改结束收尾动画 · 生产定稿优化版（中心清透水波圆环 + 边缘接触同步融合消散）
+   核心参数：冰蓝 × 星云紫 | 透明度 0.40 | 环带粗细 1.50 | 模糊 200px | 时长 2.00s | 终态缩放 1.36
+   ========================================================================== */
+.mingo-revision-glow__completion-wave {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* 清透柔焦水波圆环：纯正主题彩色径向渐变，360° 均匀一致，内圈纯色不发白 */
+.mingo-revision-glow__completion-ring {
+  /* 定稿配色：冰蓝 × 星云紫 */
+  --mingo-ring-inner-a: rgba(125, 211, 252, 0.54); /* #7DD3FC 冰透蓝 */
+  --mingo-ring-outer-a: rgba(139, 92, 246, 0.56); /* #8B5CF6 Mingo 星云紫 */
+  --mingo-ring-outer-b: rgba(168, 85, 247, 0.5); /* #A855F7 幻彩兰花紫 */
+  --mingo-ring-outer-c: rgba(99, 102, 241, 0.52); /* #6366F1 电光靛紫 */
+
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 155%; /* 不支持 hypot() 的旧浏览器回退值 */
+  width: calc(2.628 * hypot(50cqw, 50cqh)); /* 1.314 × 面板对角线，适配任意宽高比 */
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%) scale(0.08);
+  border-radius: 50%;
+  opacity: var(--mingo-ring-opacity);
+  /* 纯径向同心圆渐变（整圈 360° 均匀一致，内圈冰透蓝 -> 外圈主题星云紫收边） */
+  background: radial-gradient(
+    closest-side,
+    var(--mingo-ring-inner-a) 0%,
+    var(--mingo-ring-inner-a) max(0%, calc(58% - 7% * var(--mingo-ring-width))),
+    var(--mingo-ring-outer-a) 58%,
+    var(--mingo-ring-outer-b) min(96%, calc(58% + 8% * var(--mingo-ring-width))),
+    var(--mingo-ring-outer-c) 100%
+  );
+  /* 可调粗细的环形高斯柔焦遮罩：以 58% 为中心，外缘用 min() 保护绝不硬截断 */
+  -webkit-mask-image: radial-gradient(
+    closest-side,
+    transparent 0%,
+    transparent max(0%, calc(58% - 14% * var(--mingo-ring-width))),
+    rgba(0, 0, 0, 0.16) max(0%, calc(58% - 9% * var(--mingo-ring-width))),
+    rgba(0, 0, 0, 0.58) max(0%, calc(58% - 4.5% * var(--mingo-ring-width))),
+    rgba(0, 0, 0, 0.88) 58%,
+    rgba(0, 0, 0, 0.55) min(91%, calc(58% + 4.5% * var(--mingo-ring-width))),
+    rgba(0, 0, 0, 0.16) min(96%, calc(58% + 9% * var(--mingo-ring-width))),
+    transparent min(99.5%, calc(58% + 14% * var(--mingo-ring-width)))
+  );
+  mask-image: radial-gradient(
+    closest-side,
+    transparent 0%,
+    transparent max(0%, calc(58% - 14% * var(--mingo-ring-width))),
+    rgba(0, 0, 0, 0.16) max(0%, calc(58% - 9% * var(--mingo-ring-width))),
+    rgba(0, 0, 0, 0.58) max(0%, calc(58% - 4.5% * var(--mingo-ring-width))),
+    rgba(0, 0, 0, 0.88) 58%,
+    rgba(0, 0, 0, 0.55) min(91%, calc(58% + 4.5% * var(--mingo-ring-width))),
+    rgba(0, 0, 0, 0.16) min(96%, calc(58% + 9% * var(--mingo-ring-width))),
+    transparent min(99.5%, calc(58% + 14% * var(--mingo-ring-width)))
+  );
+  filter: blur(var(--mingo-ring-blur));
+  will-change: transform, opacity;
+}
+
+/* 触发完成收尾态（.is-completing） */
+.mingo-revision-glow.is-completing::after {
+  animation: mingo-base-shadow-out var(--mingo-ring-duration) linear forwards;
+}
+
+.mingo-revision-glow.is-completing::before {
+  animation: mingo-flare-shadow var(--mingo-ring-duration) linear forwards;
+}
+
+.mingo-revision-glow.is-completing .mingo-revision-glow__completion-wave {
+  animation: mingo-ring-envelope var(--mingo-ring-duration) linear forwards;
+}
+
+.mingo-revision-glow.is-completing .mingo-revision-glow__completion-ring {
+  animation: mingo-ring-travel var(--mingo-ring-duration) cubic-bezier(0.3, 0.62, 0.38, 1) forwards;
+}
+
+.mingo-revision-glow.is-completing .mingo-revision-glow__wave-wide {
+  animation: mingo-edge-dissolve-wide var(--mingo-ring-duration) linear forwards;
+}
+
+.mingo-revision-glow.is-completing .mingo-revision-glow__wave-mid {
+  animation: mingo-edge-dissolve-mid var(--mingo-ring-duration) linear forwards;
+}
+
+@keyframes mingo-ring-travel {
+  from {
+    transform: translate(-50%, -50%) scale(0.08);
+  }
+  to {
+    transform: translate(-50%, -50%) scale(var(--mingo-ring-scale-end));
+  }
+}
+
+/* 圆环可见度包络：0.24s 快速柔缓淡入 → 触达左右边前饱满保持 → 随减速平滑消散归零 */
+@keyframes mingo-ring-envelope {
+  0% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 0.45;
+  }
+  8% {
+    opacity: 0.82;
+  }
+  12% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.72;
+  }
+  80% {
+    opacity: 0.5;
+  }
+  88% {
+    opacity: 0.28;
+  }
+  95% {
+    opacity: 0.1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 边缘流光同步接触提亮与消散：16% 圆环外缘触边启动 → 40% 环带中心扫边达峰 → 100% 同步归零 */
+@keyframes mingo-edge-dissolve-wide {
+  0%,
+  16% {
+    opacity: calc(0.72 * var(--intensity));
+  }
+  24% {
+    opacity: calc(0.83 * var(--intensity));
+  }
+  32% {
+    opacity: calc(0.93 * var(--intensity));
+  }
+  40% {
+    opacity: calc(0.96 * var(--intensity));
+  }
+  50% {
+    opacity: calc(0.864 * var(--intensity));
+  }
+  62% {
+    opacity: calc(0.653 * var(--intensity));
+  }
+  74% {
+    opacity: calc(0.403 * var(--intensity));
+  }
+  86% {
+    opacity: calc(0.173 * var(--intensity));
+  }
+  94% {
+    opacity: calc(0.048 * var(--intensity));
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mingo-edge-dissolve-mid {
+  0%,
+  16% {
+    opacity: calc(0.78 * var(--intensity));
+    transform: scale3d(1, 1, 1);
+  }
+  24% {
+    opacity: calc(0.89 * var(--intensity));
+  }
+  32% {
+    opacity: calc(0.99 * var(--intensity));
+  }
+  40% {
+    opacity: calc(1.02 * var(--intensity));
+    transform: scale3d(1.008, 1.008, 1);
+  }
+  50% {
+    opacity: calc(0.918 * var(--intensity));
+  }
+  62% {
+    opacity: calc(0.693 * var(--intensity));
+  }
+  74% {
+    opacity: calc(0.429 * var(--intensity));
+  }
+  86% {
+    opacity: calc(0.183 * var(--intensity));
+  }
+  94% {
+    opacity: calc(0.051 * var(--intensity));
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(1.03, 1.03, 1);
+  }
+}
+
+@keyframes mingo-base-shadow-out {
+  0%,
+  16% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.85;
+  }
+  60% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.22;
+  }
+  94% {
+    opacity: 0.05;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mingo-flare-shadow {
+  0%,
+  16% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.45;
+  }
+  40% {
+    opacity: 0.75;
+  }
+  55% {
+    opacity: 0.56;
+  }
+  70% {
+    opacity: 0.32;
+  }
+  85% {
+    opacity: 0.11;
+  }
+  96% {
+    opacity: 0.015;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes mingo-reduced-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.mingo-revision-glow.is-visible {
+  opacity: 1;
+}
+
+@supports not (
+  (mask-image: linear-gradient(black, transparent)) or (-webkit-mask-image: linear-gradient(black, transparent))
+) {
+  .mingo-revision-glow__wave-wide,
+  .mingo-revision-glow__wave-mid {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mingo-revision-glow__spin-disc,
+  .mingo-revision-glow.is-completing::before,
+  .mingo-revision-glow.is-completing::after,
+  .mingo-revision-glow.is-completing > div,
+  .mingo-revision-glow.is-completing .mingo-revision-glow__completion-ring {
+    animation: none;
+  }
+
+  .mingo-revision-glow__completion-wave {
+    display: none;
+  }
+
+  .mingo-revision-glow.is-completing {
+    transition: none;
+    animation: mingo-reduced-out 0.4s ease-out forwards;
+  }
+}

@@ -1,9 +1,9 @@
 import dayjs from 'dayjs';
 import _, { isArray, isFunction } from 'lodash';
-import { filterEmptyChildTableRows } from '../core/childTable';
 import { wgs84togcj02 } from '../core/geo';
 import { countChar } from '../core/string';
-import { getSelectedOptions } from '../domain/control/optionSelection';
+import { getOptionOriginalValue, getSelectedOptions } from '../domain/control/optionSelection';
+import { filterEmptyChildTableRows } from '../domain/worksheet/childTable';
 
 /**
  * 将控件值转换为公式函数运行时可计算的数字、文本、布尔值或数组。
@@ -76,14 +76,16 @@ export function formatControlValue(cell, nullzero = '0') {
       case 9: // OPTIONS 单选 平铺
       case 10: // MULTI_SELECT 多选
       case 11: // OPTIONS 单选 下拉
+        // 选项统一取原始文案：应用语言包会把 option.value 换成当前语种译文，
+        // 若按译文参与计算，同一条记录在不同语种下会算出不同结果，表达式里写死的选项名也会失效
         selectedOptions = getSelectedOptions(cell.options, cell.value, cell);
         return selectedOptions.map(option => {
           if (_.get(option, 'key') === 'other') {
             const matchText = JSON.parse(cell.value || '[]').find(i => i.indexOf('other:') > -1);
-            return matchText ? matchText.replace('other:', '') : option.value;
+            return matchText ? matchText.replace('other:', '') : getOptionOriginalValue(option);
           }
 
-          return option.value;
+          return getOptionOriginalValue(option);
         });
       case 26: // USER_PICKER 成员
         parsedData = JSON.parse(value);

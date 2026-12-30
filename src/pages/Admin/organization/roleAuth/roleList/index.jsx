@@ -3,8 +3,10 @@ import _ from 'lodash';
 import PropTypes from 'prop-types';
 import { Icon } from 'ming-ui';
 import LoadDiv from 'ming-ui/components/LoadDiv';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import projectSettingAjax from 'src/api/projectSetting';
 import roleApi from 'src/api/role';
+import { useAdminConfirm } from 'src/pages/Admin/hooks/useAdminConfirm';
 import { getCurrentProject } from 'src/utils/services/project';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 import PaginationWrap from '../../../components/PaginationWrap';
@@ -109,6 +111,7 @@ class RoleList extends React.Component {
       <React.Fragment>
         {(isApply ? applyList : list).map(role => (
           <RoleItem
+            openConfirm={this.props.openConfirm}
             key={role.roleId}
             isApply={isApply}
             role={role}
@@ -213,4 +216,4 @@ class RoleList extends React.Component {
   }
 }
 
-export default RoleList;
+export default withOpeners(RoleList, { openConfirm: useAdminConfirm });

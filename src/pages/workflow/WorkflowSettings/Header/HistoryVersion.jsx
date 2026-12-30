@@ -7,6 +7,7 @@ import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
 import { Dropdown, Input, Modal, Tooltip } from 'ming-ui/antd-components';
 import process from '../../api/process';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
+import { formatProjectTimeSpan } from 'src/utils/services/projectDate';
 
 const HistoryBox = styled.span`
   border-bottom: 1px dashed var(--color-text-secondary);
@@ -98,10 +99,13 @@ const openPublishVersion = (id, isIntegration, isPlugin) => {
   );
 };
 
-export const restoreVision = ({ id, date, index, versionName, currentFlowId, isIntegration, isPlugin }) => {
+export const restoreVision = (
+  { id, date, index, versionName, currentFlowId, isIntegration, isPlugin },
+  openConfirm,
+) => {
   const isCurrent = id === currentFlowId;
 
-  Modal.confirm({
+  openConfirm({
     title: (
       <span className="textError">
         {isCurrent
@@ -122,7 +126,7 @@ export const restoreVision = ({ id, date, index, versionName, currentFlowId, isI
       danger: (isCurrent ? 'danger' : 'primary') === 'danger',
     },
     onOk: () => {
-      process
+      return process
         .goBack(
           {
             processId: id,
@@ -139,6 +143,7 @@ export const restoreVision = ({ id, date, index, versionName, currentFlowId, isI
 };
 
 export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = false, popupClassName }) => {
+  const [modal, contextHolder] = Modal.useModal();
   const { enabled, companyId } = flowInfo;
   const [visible, setVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -166,8 +171,9 @@ export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = 
 
   const updateVersionName = ({ id, date, index, versionName }) => {
     setSelectId('');
+    let name = versionName || '';
 
-    Modal.confirm({
+    modal.confirm({
       className: 'processNodeBox',
       width: 480,
       title: _l('设置版本名称：%0', `${moment(date).format('YYYYMMDD')}.${index}`),
@@ -176,7 +182,9 @@ export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = 
           <div>{_l('版本名称')}</div>
           <Input
             autoFocus
-            id="processVersionName"
+            onChange={event => {
+              name = event.target.value;
+            }}
             className="mTop10"
             maxLength={30}
             placeholder={_l('请输入')}
@@ -185,27 +193,20 @@ export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = 
         </div>
       ),
       onOk: () => {
-        const name = document.getElementById('processVersionName').value.trim();
-        process
+        const savedName = name.trim();
+        return process
           .updateProcess(
             {
               companyId,
               processId: id,
-              versionName: name,
+              versionName: savedName,
             },
             {
               isIntegration,
             },
           )
           .then(() => {
-            setList(
-              list.map(o => {
-                if (o.id === id) {
-                  o.versionName = name;
-                }
-                return o;
-              }),
-            );
+            setList(currentList => currentList.map(o => (o.id === id ? { ...o, versionName: savedName } : o)));
           });
       },
     });
@@ -242,7 +243,7 @@ export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = 
               <span className="ellipsis mRight3 InlineBlock" style={{ maxWidth: 150 }}>
                 {item.publisher.fullName}
               </span>
-              {_l('发布于 %0', createTimeSpan(item.date))}
+              {_l('发布于 %0', formatProjectTimeSpan(item.date, companyId))}
             </span>
           </div>
         </div>
@@ -278,7 +279,7 @@ export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = 
                   key: 'restore',
                   label: _l('恢复到此版本'),
                   onClick: () => {
-                    restoreVision({ ...item, currentFlowId: flowInfo.id, isIntegration });
+                    restoreVision({ ...item, currentFlowId: flowInfo.id, isIntegration }, modal.confirm);
                     setSelectId('');
                   },
                 },
@@ -301,6 +302,7 @@ export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = 
 
   return (
     <Fragment>
+      {contextHolder}
       {customBtn ? (
         <div onClick={() => setVisible(true)}>{customBtn()}</div>
       ) : (
@@ -334,7 +336,9 @@ export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = 
                         <div className="bold Font14">{_l('编辑中…')}</div>
                       </div>
                       <div className="Font12 mTop5">
-                        <span className="textSecondary">{_l('更新于 %0', createTimeSpan(list[0].date))}</span>
+                        <span className="textSecondary">
+                          {_l('更新于 %0', formatProjectTimeSpan(list[0].date, companyId))}
+                        </span>
                       </div>
                     </div>
                     <div className="flexRow alignItemsCenter justifyContentCenter">
@@ -343,7 +347,7 @@ export default ({ flowInfo, isPlugin, customBtn, wrapClassName, isIntegration = 
                           className="Font16 textSecondary red pointer"
                           icon="trash"
                           onClick={() => {
-                            restoreVision({ ...list[0], currentFlowId: flowInfo.id, isIntegration });
+                            restoreVision({ ...list[0], currentFlowId: flowInfo.id, isIntegration }, modal.confirm);
                             setSelectId('');
                           }}
                         />

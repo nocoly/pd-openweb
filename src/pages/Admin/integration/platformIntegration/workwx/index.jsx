@@ -3,9 +3,11 @@ import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, LoadDiv, MdLink } from 'ming-ui';
 import { Button, Checkbox, Input, Popover, Radio, Select, Switch, Tooltip } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import Ajax from 'src/api/workWeiXin';
-import { purchaseMethodFunc } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
+import { usePurchaseMethod } from 'src/components/pay/versionUpgrade/PurchaseMethodModal';
 import CancelIntegration from '../components/CancelIntegration';
+import { useClearIntegrationDialog } from '../components/ClearISaventergrationModal';
 import EnabledWebProxy from '../components/EnabledWebProxy';
 import EnableScanLogin from '../components/EnableScanLogin';
 import IntegrationSetPassword from '../components/IntegrationSetPassword';
@@ -37,7 +39,7 @@ const SYNC_WX_LABEL_OPTIONS = [
   { value: 'job', label: _l('职位') },
 ];
 
-export default class Workwx extends React.Component {
+class Workwx extends React.Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -398,7 +400,11 @@ export default class Workwx extends React.Component {
                     <Button
                       type="primary"
                       onClick={() => {
-                        checkClearIntergrationData({ projectId, onSave: this.editInfo });
+                        checkClearIntergrationData({
+                          projectId,
+                          onSave: this.editInfo,
+                          openClearIntegrationDialog: this.props.openClearIntegrationDialog,
+                        });
                       }}
                     >
                       {_l('保存')}
@@ -742,7 +748,7 @@ export default class Workwx extends React.Component {
                         className="mBottom10 mTop25"
                         onClick={() => {
                           // 前往付费
-                          purchaseMethodFunc({ projectId });
+                          this.props.openPurchaseMethod({ projectId });
                         }}
                       >
                         {_l('前往付费')}
@@ -844,3 +850,8 @@ export default class Workwx extends React.Component {
     );
   }
 }
+
+export default withOpeners(Workwx, {
+  openPurchaseMethod: usePurchaseMethod,
+  openClearIntegrationDialog: useClearIntegrationDialog,
+});

@@ -287,7 +287,7 @@ export default function MapSetting(props) {
               {CENTER_POSITION_TYPE.map(({ value, text }) => {
                 const isDisabled = !isHttps && !isLocalhost && value === 2;
                 return (
-                  <div className="radioItem">
+                  <div key={value} className="radioItem">
                     <Radio
                       disabled={isDisabled}
                       checked={Number(mapLocation.location || 1) === value}

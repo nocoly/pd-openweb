@@ -8,6 +8,7 @@ import ErrorBoundary from 'ming-ui/components/ErrorBoundary';
 import UnNormal from 'worksheet/views/components/UnNormal';
 import SheetView from 'worksheet/views/SheetView';
 import TreeTableView from 'worksheet/views/TreeTableView';
+import { PreviewAttachmentsProvider } from 'src/components/previewAttachments/previewAttachments';
 import { REFRESH_TIME_VALUES } from 'src/pages/worksheet/common/ViewConfig/config';
 import { hierarchyViewCanSelectFields } from 'src/pages/worksheet/views/HierarchyView/util';
 import { VIEW_DISPLAY_TYPE } from 'src/utils/domain/worksheet/constants';
@@ -263,4 +264,12 @@ function ViewWithLoading(props) {
   return <View {...props} />;
 }
 
-export default ErrorBoundary.wrap(ViewWithLoading);
+const PreviewScopeContent = ErrorBoundary.wrap(ViewWithLoading);
+
+export default React.forwardRef(function PreviewScope(props, ref) {
+  return (
+    <PreviewAttachmentsProvider>
+      <PreviewScopeContent {...props} ref={ref} />
+    </PreviewAttachmentsProvider>
+  );
+});

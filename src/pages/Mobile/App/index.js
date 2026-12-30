@@ -1,14 +1,15 @@
 import React, { Component, createRef, Fragment } from 'react';
 import { connect } from 'react-redux';
-import { Collapse, Dialog, List, SpinLoading, TabBar } from 'antd-mobile';
+import { Collapse, Dialog, List, SpinLoading } from 'antd-mobile';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Icon, SvgIcon } from 'ming-ui';
 import { WaterMark } from 'ming-ui/antd-components';
-import { PullToRefreshWrapper } from 'ming-ui/antd-mobile-components';
+import { PullToRefreshWrapper, TabBar } from 'ming-ui/antd-mobile-components';
 import { Chatbot } from 'mobile/Chatbot';
 import DocumentTitle from 'mobile/components/DocumentTitle';
 import CustomPage from 'mobile/CustomPage';
+import ComputePage from 'mobile/CustomPage/ComputePage';
 import RecordList from 'mobile/RecordList';
 import WorksheetUnNormal from 'mobile/RecordList/State';
 import UpgradeContent from 'src/components/UpgradeContent';
@@ -20,6 +21,7 @@ import { isHistoryLayerPopstate } from 'src/utils/platform/navigation/mobileNavi
 import { getAppFeaturesVisible } from 'src/utils/platform/navigation/query';
 import { getTranslateInfo } from 'src/utils/services/app';
 import { getEmbedValue } from 'src/utils/services/app/embed';
+import { openComputePage } from 'src/utils/services/appCenter';
 import { addBehaviorLog } from 'src/utils/services/project';
 import { AppPermissionsInfo } from '../components/AppPermissions';
 import Back from '../components/Back';
@@ -252,7 +254,7 @@ class App extends Component {
     const { fixed, permissionType, webMobileDisplay } = detail;
     const isAuthorityApp = permissionType >= APP_ROLE_TYPE.ADMIN_ROLE;
 
-    if (status && status !== 1) {
+    if ((status && status !== 1) || (fixed && !isAuthorityApp) || webMobileDisplay) {
       return;
     }
 
@@ -263,12 +265,23 @@ class App extends Component {
       isAuthorityApp,
     });
 
+    const selectedSheet = _.find(sheetList, { workSheetId: routeWorksheetId });
+
+    if (detail.appNaviStyle !== 2 || !selectedSheet) {
+      const computeSheet = getWorksheetList(appSection, this.state.viewHideNavi, isAuthorityApp).find(
+        item => item.workSheetId === routeWorksheetId && item.type === 1 && item.createType === 2,
+      );
+
+      if (computeSheet) {
+        window.mobileNavigateTo(`/mobile/customPage/${params.appId}/${params.groupId}/${routeWorksheetId}`, true);
+        return;
+      }
+    }
+
     if (
       [0, 1].includes(detail.appNaviStyle) ||
-      (fixed && !isAuthorityApp) ||
-      webMobileDisplay ||
       (_.get(detail, 'appNavItemIds.length') && !bottomNavSheetId) ||
-      _.find(sheetList, { workSheetId: routeWorksheetId })
+      selectedSheet
     ) {
       return;
     }
@@ -286,6 +299,10 @@ class App extends Component {
 
   handleOpenSheet = (data, item) => {
     addBehaviorLog(item.type === 0 ? 'worksheet' : 'customPage', item.workSheetId); // 埋点
+    if (item.type === 1 && item.createType === 2 && item.configuration?.openType === '2') {
+      return openComputePage({ urlTemplate: item.urlTemplate });
+    }
+
     const { params } = this.props.match;
     localStorage.removeItem('currentNavWorksheetId');
     const { appNaviStyle } = _.get(this.props, 'appDetail.detail') || {};
@@ -305,7 +322,7 @@ class App extends Component {
     if (item.type === 1) {
       const { urlTemplate, configuration = {} } = item;
 
-      if (urlTemplate && configuration.openType == '2') {
+      if (item.createType !== 2 && urlTemplate && configuration.openType == '2') {
         const { detail } = this.props.appDetail;
         const dataSource = transferValue(urlTemplate);
         const urlList = [];
@@ -860,11 +877,22 @@ class App extends Component {
     }
 
     if (type === 1) {
+      if (data.createType === 2) {
+        return (
+          <ComputePage
+            key={data.workSheetId}
+            urlTemplate={data.urlTemplate}
+            pageTitle={getTranslateInfo(id, null, data.workSheetId).name || data.workSheetName}
+          />
+        );
+      }
+
       return (
         <div className="h100">
           <CustomPage
             pageTitle={getTranslateInfo(id, null, data.workSheetId).name || data.workSheetName}
             now={Date.now()}
+            appDetail={this.props.appDetail}
             appNaviStyle={appNaviStyle}
             appSection={appSection}
             match={this.props.match}
@@ -877,11 +905,13 @@ class App extends Component {
       const { appId, worksheetId, viewId } = this.props.match.params;
       return (
         <Chatbot
+          isBottomNavigation
           match={{
             params: {
               appId,
-              chatbotId: worksheetId,
-              conversationId: viewId,
+              groupId: data.appSectionId,
+              chatbotId: data.workSheetId,
+              conversationId: worksheetId === data.workSheetId ? viewId : undefined,
             },
           }}
         />
@@ -907,16 +937,18 @@ class App extends Component {
       return <AppPermissionsInfo appStatus={status} appId={_.get(this.props, 'match.params.appId')} />;
     }
 
+    const data = _.find(sheetList, { workSheetId: selectedTab });
+
     if (
       [0, 1].includes(detail.appNaviStyle) ||
       (fixed && !isAuthorityApp) ||
       webMobileDisplay ||
-      (appNavItemIds.length && !bottomNavSheetId)
+      (appNavItemIds.length && !bottomNavSheetId) ||
+      (data?.createType === 2 && ([4, 11, 12].includes(detail.appStatus) || (window.isMingDaoApp && detail.appDisplay)))
     ) {
       return this.renderContent();
     }
 
-    const data = _.find(sheetList, { workSheetId: selectedTab });
     const isHideNav = detail.permissionType < APP_ROLE_TYPE.ADMIN_ROLE && sheetList.length === 1 && !!data;
     return (
       <div
@@ -925,7 +957,11 @@ class App extends Component {
         <div className={cx('flex overflowHidden flexColumn Relative', { recordListWrapper: !isHideNav })}>
           {/* 外部门户显示头部导航 */}
           {selectedTab !== 'more' && md.global.Account.isPortal && this.renderAppHeader()}
-          {selectedTab === 'more' || !selectedTab ? this.renderContent() : this.renderRecordList(data)}
+          {selectedTab === 'more' || !selectedTab ? (
+            this.renderContent()
+          ) : (
+            <div className="flex minHeight0 overflowHidden">{this.renderRecordList(data)}</div>
+          )}
         </div>
         {sheetList.length > 0 && !batchOptVisible && (
           <TabBar

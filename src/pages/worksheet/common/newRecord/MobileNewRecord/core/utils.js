@@ -3,7 +3,7 @@ import agentApi from 'src/api/agent';
 import { formatAiGenControlValue } from 'src/utils/domain/control/ai';
 import { emitter } from 'src/utils/platform/browser/dom';
 import { genBotSessionId } from 'src/utils/platform/session/agentSession';
-import { buildFormFieldsControls } from 'src/utils/services/ai/formFields';
+import { getRecordFillConfig } from 'src/utils/services/ai/formFields';
 import { alertIfNotUnauthorized } from 'src/utils/services/request/error';
 
 const IMAGE_FILE_EXTS = ['.jpg', '.jpeg', '.png', '.heic'];
@@ -37,6 +37,7 @@ export const generateRecord = ({
   setType,
   setVisible,
   propsRef,
+  getAiControlIds,
   aiParseRef,
   projectId,
   setFilledByAiMap,
@@ -47,6 +48,15 @@ export const generateRecord = ({
   // appId 为该 agent 的必传参数（缺失服务端直接拒绝），同时决定扣费流水归属哪个应用
   const currentAppId = appId || worksheetInfo?.appId;
 
+  const { controls, formFields } = getRecordFillConfig(worksheetInfo, getAiControlIds());
+
+  if (!controls.length) {
+    setVisible(false);
+    setType('');
+    alert(_l('没有可填写的字段'), 3);
+    return;
+  }
+
   const request = agentApi.agentExecute({
     agentName: 'record-precise-filler',
     sessionId: genBotSessionId(),
@@ -56,7 +66,7 @@ export const generateRecord = ({
     message: text ? _l('【当前用户正在使用语音输入，文本内容与选项内容无需完全匹配，可以进行模糊匹配】') + text : '',
     attachments: normalizeGenerateRecordAttachments(filesList),
     context: {
-      formFields: JSON.stringify(buildFormFieldsControls(worksheetInfo, { from: 'generate-record' })),
+      formFields: JSON.stringify(formFields),
       userLanguage: window.getCurrentLang() || 'zh-Hans',
     },
   });
@@ -83,13 +93,19 @@ export const generateRecord = ({
             return;
           }
 
-          const controls = _.get(worksheetInfo, 'template.controls');
+          const currentIds = getAiControlIds();
           const aiValue = parsedArray.reduce((acc, cur) => {
             const control = _.find(controls, { controlId: cur.controlId });
-            if (!control) return acc;
+            if (!control || !currentIds?.has(cur.controlId)) return acc;
             acc[cur.controlId] = formatAiGenControlValue(control, cur.value);
             return acc;
           }, {});
+
+          if (_.isEmpty(aiValue)) {
+            alert(_l('未识别到有效信息'), 3);
+            return;
+          }
+
           setFilledByAiMap(prev => ({
             ...prev,
             ..._.mapValues(aiValue, value => value !== undefined),

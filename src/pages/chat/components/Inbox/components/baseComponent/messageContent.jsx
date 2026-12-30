@@ -8,6 +8,7 @@ import { SOURCE_TYPE } from 'src/components/comment/config';
 import UploadFile from 'src/components/UploadFiles';
 import { formatMsgDate } from 'src/pages/chat/utils';
 import { cutStringWithHtml } from 'src/utils/core/string';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { pathCompletion } from 'src/utils/platform/navigation/path';
 import { dateConvertToUserZone } from 'src/utils/platform/runtime/timeZone';
 import { addBehaviorLog } from 'src/utils/services/project';
@@ -158,7 +159,7 @@ export default class BaseMessageComponent extends React.Component {
     const { attachments } = this.props;
     return attachments && attachments.length ? (
       <div className="mTop5">
-        <UploadFile isUpload={false} attachmentData={attachments} />
+        <UploadFile isUpload={false} attachmentData={attachments} hideMore={isSandboxEnvironment()} />
       </div>
     ) : null;
   }

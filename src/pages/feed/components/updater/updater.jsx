@@ -12,6 +12,7 @@ import {
   toSyntaxMessage,
 } from 'src/components/comment/utils/markdownMessageSyntax';
 import Emotion from 'src/components/emotion';
+import { useMentionsInput } from 'src/components/MentionsInput';
 import UploadFiles from 'src/components/UploadFiles';
 import { addSuccess } from '../../redux/postActions';
 import MyUpdater from '../common/myupdater/myupdater';
@@ -189,6 +190,7 @@ class Updater extends React.Component {
       group: { groupId: comp.props.groupId, isJoin: true },
       resetActiveTab: this.resetActiveTab,
       onPostingChange: this.handlePostingChange,
+      openMentionsInput: this.props.openMentionsInput,
       onRestoreDraft: this.handleRestoreDraft,
       onCollapse: this.handleCollapse,
     });
@@ -217,6 +219,7 @@ class Updater extends React.Component {
         group: { groupId: nextProps.groupId },
         resetActiveTab: this.resetActiveTab,
         onPostingChange: this.handlePostingChange,
+        openMentionsInput: this.props.openMentionsInput,
         onRestoreDraft: this.handleRestoreDraft,
         onCollapse: this.handleCollapse,
       });
@@ -501,7 +504,18 @@ class Updater extends React.Component {
   }
 }
 
-export default connect(state => {
+const ConnectedUpdater = connect(state => {
   const { projectId, groupId } = state.post.options;
   return { projectId, groupId };
 })(Updater);
+
+export default function UpdaterWithMentionsInput(props) {
+  const { open: openMentionsInput, holder: mentionsInputHolder } = useMentionsInput();
+
+  return (
+    <>
+      {mentionsInputHolder}
+      <ConnectedUpdater {...props} openMentionsInput={openMentionsInput} />
+    </>
+  );
+}

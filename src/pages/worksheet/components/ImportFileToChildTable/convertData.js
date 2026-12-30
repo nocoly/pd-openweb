@@ -96,7 +96,11 @@ async function convert({ projectId, worksheetId, controlId, mapConfig = [], cont
               case WIDGETS_TO_API_TYPE_ENUM.NUMBER:
                 temp = parseFloat((item[key] || '').replace(/,/g, ''));
                 if (!_.isNaN(temp)) {
-                  value = temp;
+                  const isPercent =
+                    control.type === WIDGETS_TO_API_TYPE_ENUM.NUMBER &&
+                    control.advancedSetting?.numshow === '1' &&
+                    trim(item[key]).endsWith('%');
+                  value = isPercent ? temp / 100 : temp;
                 }
 
                 break;

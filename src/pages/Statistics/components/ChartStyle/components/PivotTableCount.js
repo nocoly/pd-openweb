@@ -206,7 +206,7 @@ export default function pivotTableCountPanelGenerator(props) {
                 isCalculateMode={true}
                 extra={
                   <Checkbox
-                    className="mLeft0 mBottom15"
+                    className="mLeft0 mTop16 mBottom15"
                     checked={!!_.find(controlList, { controlId: item.controlId })}
                     onChange={event => {
                       const id = item.controlId;
@@ -357,7 +357,7 @@ export default function pivotTableCountPanelGenerator(props) {
       const control = _.find(controlList, { controlId: item.controlId });
       return (
         <Fragment>
-          <div className="mBottom5 bold">{item.controlName}</div>
+          <div className="mTop16 mBottom5 bold">{item.controlName}</div>
           <div className="flexRow valignWrapper mBottom15">
             <Checkbox
               className="flex"

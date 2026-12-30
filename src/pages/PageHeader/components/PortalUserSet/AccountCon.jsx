@@ -1,8 +1,9 @@
 import React from 'react';
 import cx from 'classnames';
 import styled from 'styled-components';
-import { createIntlTelInput } from 'ming-ui/components/PhoneNumberInput/util';
-import { captcha } from 'ming-ui/functions';
+import IntlTelInput from 'ming-ui/antd-components/PhoneNumberInput/IntlTelInput';
+import { useCaptcha } from 'ming-ui/functions/captcha';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import externalPortalAjax from 'src/api/externalPortal';
 import { ActionResult, CodeTypeEnum } from 'src/pages/AuthService/config';
 import { browserIsMobile } from 'src/utils/platform/browser/device';
@@ -17,17 +18,20 @@ const AccountWrap = styled.div`
     }
     .telBox,
     .telInputWrap,
-    .telInput {
+    > .telInput {
       flex: initial;
       width: 100%;
       display: block;
+    }
+    .telInputWrap {
+      display: flex;
     }
     .txtLoginCode {
     }
   }
   .hidInput {
     .telInputWrap,
-    .telInput {
+    > .telInput {
       display: none;
     }
   }
@@ -43,7 +47,7 @@ const AccountWrap = styled.div`
     .txtLoginCode,
     .telBox,
     .telInputWrap,
-    .telInput {
+    > .telInput {
       flex: 1;
       height: 36px;
       background: var(--color-background-primary);
@@ -56,19 +60,10 @@ const AccountWrap = styled.div`
         background: var(--color-background-secondary);
       }
       &.telInputWrap {
-        position: relative;
         padding: 0;
         border: 0;
         background: transparent;
         line-height: normal;
-        .telInput {
-          width: 100%;
-          height: 36px;
-        }
-        .mdIntlTelDialCodeTrigger {
-          left: 0;
-          height: 36px;
-        }
       }
       &.hid {
         width: 0;
@@ -108,7 +103,6 @@ const AccountWrap = styled.div`
     }
   }
 `;
-let sendVerifyCodeTimer = null;
 class TelCon extends React.Component {
   constructor(props) {
     super(props);
@@ -120,29 +114,20 @@ class TelCon extends React.Component {
       focusDiv: '',
     };
   }
-  componentDidMount() {
-    if (this.props.inputType === 'phone' && !this.props.account) {
-      this.itiFn();
-    }
-  }
-
   componentDidUpdate(prevProps) {
     if (prevProps !== this.props) {
       if (this.props.type !== prevProps.type) {
-        sendVerifyCodeTimer && clearInterval(sendVerifyCodeTimer);
-        sendVerifyCodeTimer = null;
+        clearTimeout(this.focusTimer);
+        this.sendVerifyCodeTimer && clearInterval(this.sendVerifyCodeTimer);
+        this.sendVerifyCodeTimer = null;
         this.setState({
           verifyCodeLoading: false,
           verifyCodeText: '',
         });
 
         if (this.props.type === 3) {
-          if (this.props.inputType === 'phone' && !this.iti) {
-            this.itiFn();
-          }
-
-          setTimeout(() => {
-            this.mobile.focus();
+          this.focusTimer = setTimeout(() => {
+            (this.props.inputType === 'phone' ? this.iti : this.mobile)?.focus();
           }, 500);
         }
       }
@@ -150,20 +135,9 @@ class TelCon extends React.Component {
   }
 
   componentWillUnmount() {
-    this.iti && this.iti.destroy();
+    clearTimeout(this.focusTimer);
+    clearInterval(this.sendVerifyCodeTimer);
   }
-
-  itiFn = () => {
-    if (this.mobile) {
-      this.iti && this.iti.destroy();
-      this.iti = createIntlTelInput(this.mobile, {
-        separateDialCode: false,
-        // 外部门户个人中心修改手机号时需要显示区号入口，号码提交仍由 getNumber 拼完整区号。
-        showDialCodeInput: true,
-      });
-      $(this.mobile).on('onBlur', e => this.onChangeAccount(e));
-    }
-  };
 
   isValidEmail = newAccount => {
     //邮箱验证规则
@@ -280,21 +254,22 @@ class TelCon extends React.Component {
           .catch(() => this.setState({ verifyCodeLoading: false }));
       };
 
-      new captcha(callback);
+      this.props.openCaptcha({ callback });
     }
   };
 
   countDown = () => {
+    clearInterval(this.sendVerifyCodeTimer);
     let seconds = 60;
-    $(this.code).focus();
-    sendVerifyCodeTimer = setInterval(() => {
+    this.code?.focus();
+    this.sendVerifyCodeTimer = setInterval(() => {
       if (seconds <= 0) {
         this.setState({
           verifyCodeText: '',
           verifyCodeLoading: false,
         });
-        clearInterval(sendVerifyCodeTimer);
-        sendVerifyCodeTimer = null;
+        clearInterval(this.sendVerifyCodeTimer);
+        this.sendVerifyCodeTimer = null;
       } else {
         this.setState({
           verifyCodeText: _l('%0秒后重发', seconds),
@@ -305,18 +280,17 @@ class TelCon extends React.Component {
   };
 
   onChangeAccount = e => {
-    const { setNewAccount, setIsValidNumber, inputType, setCountry } = this.props;
-    const isPhone = inputType === 'phone';
+    const { setNewAccount, setIsValidNumber, setCountry } = this.props;
+    const value = e.target.value.trim();
+    setNewAccount(value);
+    setCountry('');
+    setIsValidNumber(this.isValidEmail(value));
+  };
 
-    if ((isPhone ? e.target.value.replace(/[^\d]/g, '') : e.target.value.trim()).length < e.target.value.length) {
-      setNewAccount(isPhone ? e.target.value.replace(/[^\d]/g, '') : e.target.value.trim());
-      isPhone && this.iti && this.iti.setNumber(`${e.target.value.replace(/[^\d]/g, '')}`);
-    } else {
-      setNewAccount(isPhone && this.iti ? this.iti.getNumber() : e.target.value.trim());
-    }
-
-    setCountry(isPhone && this.iti ? `+${this.iti.getSelectedCountryData().dialCode}` : '');
-    setIsValidNumber(isPhone && this.iti ? this.iti.isValidNumber() : this.isValidEmail(e.target.value.trim()));
+  onChangePhone = (value, { countryData, isValidNumber }) => {
+    this.props.setNewAccount(value);
+    this.props.setCountry(countryData.dialCode ? `+${countryData.dialCode}` : '');
+    this.props.setIsValidNumber(isValidNumber);
   };
 
   render() {
@@ -344,7 +318,17 @@ class TelCon extends React.Component {
                 : _l('新邮箱')}
           </span>
           <span className={cx('telBox', { hid: !account || hidTel })}>{account}</span>
-          {inputType === 'phone' ? <span className="telInputWrap">{accountInput}</span> : accountInput}
+          {inputType === 'phone' ? (
+            <IntlTelInput
+              className="telInputWrap"
+              ref={input => (this.iti = input)}
+              value={this.props.newAccount}
+              onChange={this.onChangePhone}
+              inputProps={{ className: 'telInput' }}
+            />
+          ) : (
+            accountInput
+          )}
         </div>
         <div
           className={cx('mesDiv', {
@@ -385,4 +369,4 @@ class TelCon extends React.Component {
   }
 }
 
-export default TelCon;
+export default withOpeners(TelCon, { openCaptcha: useCaptcha });

@@ -4,9 +4,9 @@ import _ from 'lodash';
 import { func, object, oneOf, string } from 'prop-types';
 import styled from 'styled-components';
 import { VerifyPasswordInput } from 'ming-ui';
-import { Input, Modal, Select, Tooltip } from 'ming-ui/antd-components';
+import { Checkbox, Input, Modal, Popover, Select, Tooltip } from 'ming-ui/antd-components';
 import { UserSelectPopover } from 'ming-ui/functions/quickSelectUser';
-import verifyPassword from 'ming-ui/functions/verifyPassword';
+import { useVerifyPassword } from 'ming-ui/functions/verifyPassword';
 import delegationAJAX from '../../../../api/delegation';
 import codeAuth from 'src/api/codeAuth';
 import Attachment from 'src/components/Form/DesktopForm/widgets/Attachment';
@@ -30,6 +30,10 @@ const Member = styled.span`
   border-radius: 26px;
   padding-right: 10px;
   position: relative;
+  .memberAvatar {
+    display: inline-flex;
+    position: relative;
+  }
   img {
     width: 26px;
     height: 26px;
@@ -98,7 +102,7 @@ const AttachmentBtn = styled.span`
   justify-content: center;
   border: 1px solid var(--color-border-tertiary);
   border-radius: 3px;
-  margin-left: 10px;
+  margin-left: ${props => (props.$hideContent ? 0 : 10)}px;
   cursor: pointer;
   width: 36px;
   height: 36px;
@@ -113,7 +117,7 @@ const RequiredIcon = styled.div`
   color: var(--color-error);
 `;
 
-export default class OtherAction extends Component {
+export class OtherAction extends Component {
   static propTypes = {
     projectId: string,
     data: object,
@@ -169,6 +173,7 @@ export default class OtherAction extends Component {
     this.state = {
       content,
       backNodeId,
+      revokeAndEnd: false,
       selectedUsers: [],
       showCode: false,
       link: '',
@@ -192,7 +197,7 @@ export default class OtherAction extends Component {
     const { encrypt } = (this.props.data || {}).flowNode || {};
 
     if (_.includes(['pass', 'overrule', 'return'], action) && encrypt) {
-      verifyPassword({
+      this.props.openVerifyPassword({
         projectId,
         checkNeedAuth: true,
         fail: result => {
@@ -254,12 +259,13 @@ export default class OtherAction extends Component {
     const { projectId, action, onOk, onCancel } = this.props;
     const { content, backNodeId, selectedUsers, entrustList, showPassword, files, countersignType, nextUserRange } =
       this.state;
-    const { auth, encrypt } = (this.props.data || {}).flowNode || {};
+    const { auth, encrypt, allowUploadAttachment, requiredUploadAttachment } = (this.props.data || {}).flowNode || {};
     const passContent = action === 'pass' && _.includes(auth.passTypeList, 100);
     const passSignature = _.includes(['pass', 'after'], action) && _.includes(auth.passTypeList, 1);
     const overruleContent = _.includes(['overrule', 'return'], action) && _.includes(auth.overruleTypeList, 100);
     const overruleSignature = _.includes(['overrule', 'return'], action) && _.includes(auth.overruleTypeList, 1);
-    const attachments = files ? JSON.stringify(JSON.parse(files).attachments) : '';
+    const attachmentList = files ? JSON.parse(files).attachments || [] : [];
+    const attachments = files ? JSON.stringify(attachmentList) : '';
 
     const submitFun = () => {
       const userId = selectedUsers
@@ -290,6 +296,9 @@ export default class OtherAction extends Component {
         files: attachments,
         countersignType,
         nextUserRange: nextApprovalUser,
+        ...(action === 'revoke' && this.props.data.allowRestart === true
+          ? { revokeAndEnd: this.state.revokeAndEnd }
+          : {}),
       };
 
       if (this.signature) {
@@ -329,6 +338,16 @@ export default class OtherAction extends Component {
       return;
     }
 
+    if (
+      allowUploadAttachment &&
+      requiredUploadAttachment &&
+      _.includes(['pass', 'overrule', 'return', 'after', 'before', 'taskRevoke', 'revoke'], action) &&
+      !attachmentList.length
+    ) {
+      alert(_l('必须添加附件'), 2);
+      return;
+    }
+
     // 验证密码
     if (_.includes(['pass', 'overrule', 'return'], action) && encrypt) {
       const verifyInfo = this.verifyInfo || {};
@@ -342,7 +361,7 @@ export default class OtherAction extends Component {
         }
       }
 
-      verifyPassword({
+      this.props.openVerifyPassword({
         projectId,
         ...verifyInfo,
         showVerifyType: true,
@@ -394,25 +413,13 @@ export default class OtherAction extends Component {
           {selectedUsers.map((user, index) => {
             return (
               <Member key={index}>
-                <img src={user.avatar} />
-                <span className="ellipsis mLeft8" style={{ maxWidth: 300 }}>
-                  {user.fullname}
-                </span>
-                {_.includes(['after', 'before', 'addApprove', 'addCC', 'pass'], action) && (
-                  <i
-                    className="icon-close Font14 mLeft5 textSecondary pointer"
-                    onClick={() =>
-                      this.setState({ selectedUsers: selectedUsers.filter(o => o.accountId !== user.accountId) })
-                    }
-                  />
-                )}
-
-                {!!entrustList[user.accountId] && (
-                  <Tooltip
+                {entrustList[user.accountId] ? (
+                  <Popover
+                    arrow={{ pointAtCenter: true }}
                     placement="bottomLeft"
-                    styles={{ body: { padding: '12px 16px', minWidth: 240, width: 'max-content' } }}
-                    align={{ offset: [5, 15] }}
-                    title={() => (
+                    trigger="hover"
+                    styles={{ container: { padding: '12px 16px', minWidth: 240, width: 'max-content' } }}
+                    content={
                       <Fragment>
                         <div className="Font15 bold textPrimary">
                           {_l('%0发起了委托', entrustList[user.accountId].principal.fullName)}
@@ -433,10 +440,26 @@ export default class OtherAction extends Component {
                           <div className="mLeft15 textPrimary">{entrustList[user.accountId].endDate}</div>
                         </div>
                       </Fragment>
-                    )}
+                    }
                   >
-                    <i className="icon-info Font16" />
-                  </Tooltip>
+                    <span className="memberAvatar">
+                      <img src={user.avatar} />
+                      <i className="icon-info Font16" />
+                    </span>
+                  </Popover>
+                ) : (
+                  <img src={user.avatar} />
+                )}
+                <span className="ellipsis mLeft8" style={{ maxWidth: 300 }}>
+                  {user.fullname}
+                </span>
+                {_.includes(['after', 'before', 'addApprove', 'addCC', 'pass'], action) && (
+                  <i
+                    className="icon-close Font14 mLeft5 textSecondary pointer"
+                    onClick={() =>
+                      this.setState({ selectedUsers: selectedUsers.filter(o => o.accountId !== user.accountId) })
+                    }
+                  />
                 )}
               </Member>
             );
@@ -696,7 +719,7 @@ export default class OtherAction extends Component {
   render() {
     const { action, onCancel, projectId } = this.props;
     const { callBackNodeType, opinionTemplate, app = {} } = this.props.data;
-    const { auth, encrypt, allowUploadAttachment } = (this.props.data || {}).flowNode || {};
+    const { auth, encrypt, allowUploadAttachment, requiredUploadAttachment } = (this.props.data || {}).flowNode || {};
     const {
       content,
       backNodeId,
@@ -724,6 +747,22 @@ export default class OtherAction extends Component {
       (_.includes(['overrule', 'return'], action) && _.includes(auth.overruleTypeList, 101));
     const onlySelectTemplate =
       _.includes(['pass', 'overrule', 'return', 'after'], action) && _.get(opinionTemplate, 'inputType') === 2;
+
+    const isAttachment =
+      _.includes(['pass', 'overrule', 'return', 'after', 'before', 'taskRevoke', 'revoke'], action) &&
+      allowUploadAttachment;
+    const attachmentButton = (
+      <Tooltip title={_l('添加附件')}>
+        <AttachmentBtn
+          $hideContent={requiredUploadAttachment}
+          onClick={() => {
+            $('.approveDialog .customFieldsContainer .triggerTraget').click();
+          }}
+        >
+          <i className="Font16 textSecondary icon-attachment" />
+        </AttachmentBtn>
+      </Tooltip>
+    );
 
     if (showCode) {
       return (
@@ -796,6 +835,7 @@ export default class OtherAction extends Component {
               </div>
             )}
           </div>
+          {this.props.verifyPasswordHolder}
         </Modal>
       );
     }
@@ -805,7 +845,7 @@ export default class OtherAction extends Component {
         className="approveDialog"
         open
         mask={{ closable: false }}
-        width={640}
+        width={680}
         title={this.renderHeader()}
         okButtonProps={{ danger: action === 'overrule' }}
         onOk={this.onOk}
@@ -830,44 +870,50 @@ export default class OtherAction extends Component {
 
         {_.includes(['after', 'before'], action) && selectedUsers.length > 1 && this.renderSignType()}
 
-        {!hideContent && (
+        {(!hideContent || (isAttachment && requiredUploadAttachment)) && (
           <Fragment>
-            <div className="relative bold">
-              {(passContent || overruleContent) && <RequiredIcon>*</RequiredIcon>}
-              {action === 'return'
-                ? _l('退回理由')
-                : _.includes(['taskRevoke', 'revoke'], action)
-                  ? _l('撤回理由')
-                  : _l('意见')}
-            </div>
-            <div className="mTop10 relative">
-              <div className="flexRow">
-                <Input.TextArea
-                  autoSize={OPINION_TEXTAREA_AUTO_SIZE}
-                  className="TxtTop flex"
-                  disabled={onlySelectTemplate}
-                  value={content}
-                  onChange={event => this.setState({ content: event.target.value })}
-                  placeholder={
-                    onlySelectTemplate ? _l('选择预设的审批意见') : (ACTION_TO_TEXT[action] || {}).placeholder
-                  }
-                />
-                {_.includes(['pass', 'overrule', 'return', 'after', 'before', 'taskRevoke', 'revoke'], action) &&
-                  allowUploadAttachment && (
-                    <Tooltip title={_l('添加附件')}>
-                      <AttachmentBtn
-                        onClick={() => {
-                          $('.approveDialog .customFieldsContainer .triggerTraget').click();
-                        }}
-                      >
-                        <i className="Font16 textSecondary icon-attachment" />
-                      </AttachmentBtn>
-                    </Tooltip>
-                  )}
-              </div>
+            {!hideContent && (
+              <Fragment>
+                <div className="relative bold">
+                  {(passContent || overruleContent) && <RequiredIcon>*</RequiredIcon>}
+                  {action === 'return'
+                    ? _l('退回理由')
+                    : _.includes(['taskRevoke', 'revoke'], action)
+                      ? _l('撤回理由')
+                      : _l('意见')}
+                </div>
+                <div className="mTop10 relative">
+                  <div className="flexRow">
+                    {!hideContent && (
+                      <Input.TextArea
+                        autoSize={OPINION_TEXTAREA_AUTO_SIZE}
+                        className="TxtTop flex"
+                        disabled={onlySelectTemplate}
+                        value={content}
+                        onChange={event => this.setState({ content: event.target.value })}
+                        placeholder={
+                          onlySelectTemplate ? _l('选择预设的审批意见') : (ACTION_TO_TEXT[action] || {}).placeholder
+                        }
+                      />
+                    )}
+                    {isAttachment && !requiredUploadAttachment && attachmentButton}
+                  </div>
 
-              {_.includes(['pass', 'overrule', 'return', 'after'], action) && this.renderTemplateList()}
-            </div>
+                  {!hideContent &&
+                    _.includes(['pass', 'overrule', 'return', 'after'], action) &&
+                    this.renderTemplateList()}
+                </div>
+              </Fragment>
+            )}
+            {isAttachment && requiredUploadAttachment && (
+              <Fragment>
+                <div className={cx('relative bold', { mTop20: !hideContent })}>
+                  <RequiredIcon>*</RequiredIcon>
+                  {_l('附件')}
+                </div>
+                <div className="flexRow mTop10">{attachmentButton}</div>
+              </Fragment>
+            )}
 
             {_.includes(['pass', 'overrule', 'return', 'after', 'before', 'taskRevoke', 'revoke'], action) &&
               allowUploadAttachment && (
@@ -887,6 +933,20 @@ export default class OtherAction extends Component {
                 </div>
               )}
           </Fragment>
+        )}
+
+        {action === 'revoke' && this.props.data.allowRestart === true && (
+          <div style={{ paddingBlockStart: 20 }}>
+            <Checkbox
+              checked={this.state.revokeAndEnd}
+              onChange={event => this.setState({ revokeAndEnd: event.target.checked })}
+            >
+              {_l('撤回并结束流程')}
+            </Checkbox>
+            <div className="mTop6 Font13 textSecondary">
+              {_l('勾选后，将撤回并结束当前审批流程，不再进入重新发起环节；如需再次提交审批，需重新发起新的流程。')}
+            </div>
+          </div>
         )}
 
         {action === 'return' && !!backFlowNodes.length && (
@@ -927,7 +987,14 @@ export default class OtherAction extends Component {
         )}
 
         {action === 'pass' && this.renderNextApprovalUser()}
+        {this.props.verifyPasswordHolder}
       </Modal>
     );
   }
+}
+
+export default function OtherActionWithVerifyPassword(props) {
+  const { open: openVerifyPassword, holder: verifyPasswordHolder } = useVerifyPassword();
+
+  return <OtherAction {...props} openVerifyPassword={openVerifyPassword} verifyPasswordHolder={verifyPasswordHolder} />;
 }

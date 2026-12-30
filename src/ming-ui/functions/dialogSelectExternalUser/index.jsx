@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import _ from 'lodash';
 import { Icon, LoadDiv, ScrollView, UserHead } from 'ming-ui';
 import { Checkbox, Input, Modal, Select } from 'ming-ui/antd-components';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import externalPortalAjax from 'src/api/externalPortal';
 import NoData from '../dialogSelectUser/GeneralSelect/NoData';
@@ -339,55 +340,51 @@ export function ExternalUserDialog(props) {
   );
 }
 
-export function dialogSelectExternalUser(options = {}) {
-  let modal;
-  let selectedUsers = [];
-  const handlePopState = () => modal.destroy();
+const getDialogSelectExternalUserProps = props => ({ ...props, closeFnName: 'onDestroy' });
 
-  const handleCancel = () => {
-    if (_.isFunction(options.onClose)) {
-      options.onClose();
+export function DialogSelectExternalUserModal(props) {
+  const { onClose, onDestroy, onOk } = props;
+  const [selectedUsers, setSelectedUsers] = useState([]);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  useEffect(() => {
+    const handlePopState = () => onDestroy?.();
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onDestroy]);
+
+  const handleConfirm = async () => {
+    setConfirmLoading(true);
+
+    try {
+      await onOk?.(selectedUsers);
+      onClose();
+    } catch {
+      setConfirmLoading(false);
     }
   };
 
-  const handleConfirm = () => {
-    const result = _.isFunction(options.onOk) ? options.onOk(selectedUsers) : undefined;
-
-    if (result && _.isFunction(result.then)) {
-      return result.then(value => {
-        handleCancel();
-        return value;
-      });
-    }
-
-    handleCancel();
-    return result;
-  };
-
-  const handleSelectionChange = users => {
-    selectedUsers = users;
-    modal.update({ okButtonProps: { ...options.okButtonProps, disabled: !selectedUsers.length } });
-  };
-
-  modal = Modal.info({
-    afterClose: () => window.removeEventListener('popstate', handlePopState),
-    centered: true,
-    cancelText: _l('取消'),
-    content: <ExternalUserDialog {...options} onSelectionChange={handleSelectionChange} />,
-    mask: { closable: options.overlayClosable !== false },
-    okButtonProps: { ...options.okButtonProps, disabled: true },
-    okCancel: true,
-    okText: _l('确定'),
-    onCancel: handleCancel,
-    onOk: handleConfirm,
-    title: options.title ?? _l('外部门户用户'),
-    width: 640,
-    zIndex: options.zIndex,
-  });
-
-  window.addEventListener('popstate', handlePopState);
-
-  return modal;
+  return (
+    <Modal
+      open={props.visible}
+      centered
+      cancelText={_l('取消')}
+      confirmLoading={confirmLoading}
+      mask={{ closable: props.overlayClosable !== false }}
+      okButtonProps={{ ...props.okButtonProps, disabled: !selectedUsers.length }}
+      okText={_l('确定')}
+      onCancel={onClose}
+      onOk={handleConfirm}
+      title={props.title ?? _l('外部门户用户')}
+      width={640}
+      zIndex={props.zIndex}
+    >
+      <ExternalUserDialog {...props} onSelectionChange={setSelectedUsers} />
+    </Modal>
+  );
 }
 
-export default dialogSelectExternalUser;
+export function useDialogSelectExternalUser() {
+  return useFunctionWrapComponent(DialogSelectExternalUserModal, getDialogSelectExternalUserProps);
+}

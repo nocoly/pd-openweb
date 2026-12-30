@@ -26,6 +26,52 @@ export default {
     return mdyAPI('User', 'GetUserCard', args, options);
   },
   /**
+   * 修改组织成员工作职责。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 网络 Id。
+   * @param {string} args.accountId 用户账号 Id。
+   * @param {string} args.workDuty 工作职责；传空字符串表示清空。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  editUserWorkDuty: function (args, options = {}) {
+    return mdyAPI('User', 'EditUserWorkDuty', args, options);
+  },
+  /**
+   * 修改当前用户在指定组织内的工作职责。
+   * @param {Object} args 请求参数
+   * @param {string} args.projectId 网络 Id。
+   * @param {string} args.workDuty 工作职责；传空字符串表示清空。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  editMyWorkDuty: function (args, options = {}) {
+    return mdyAPI('User', 'EditMyWorkDuty', args, options);
+  },
+  /**
+   * 获取当前用户所在所有组织的工作职责。
+   * @param {Object} args 请求参数
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  getMyProjectWorkDuties: function (args, options = {}) {
+    return mdyAPI('User', 'GetMyProjectWorkDuties', args, options);
+  },
+  /**
+   * 批量修改当前用户所在组织的工作职责。
+   * @param {Object} args 请求参数
+   * @param {array} args.items 组织工作职责列表。
+   * @param {Object} options 配置参数
+   * @param {Boolean} options.silent 是否禁止错误弹层
+   * @returns {Promise<Boolean, ErrorModel>}
+   **/
+  editMyProjectWorkDuties: function (args, options = {}) {
+    return mdyAPI('User', 'EditMyProjectWorkDuties', args, options);
+  },
+  /**
   * 获取用户名片层账号基本信息
   * @param {Object} args 请求参数
   * @param {string} args.onProjectId 使用的模块所在组织Id（可空），如应用
@@ -59,7 +105,7 @@ export default {
     return mdyAPI('User', 'CheckAccountSecured', args, options);
   },
   /**
-   * 获取用户详细信息
+   * 获取用户详细信息/个人资料
    * @param {Object} args 请求参数
    * @param {string} args.accountId 用户Id
    * @param {Object} options 配置参数
@@ -371,6 +417,7 @@ export default {
    * @param {string} args.companyName 公司名
    * @param {string} args.jobNumber Job号
    * @param {string} args.contactPhone 联系号码
+   * @param {string} args.workDuty 工作职责；不传时不更新。
    * @param {string} args.workSiteId 工作地点
    * @param {boolean} args.useMultiJobs 使用 多职位（false 则 未使用；true 代表使用，则 只使用新 部门职位关系属性 入库）
    * @param {array} args.departmentIds 部门（第一个为主部门）

@@ -54,6 +54,7 @@ function MultiSelect({ data, fromType }) {
                 const item = find(options, option => option.key === id) || {};
                 return (
                   <OptionWrap
+                    key={id}
                     className={cx('optionItem', {
                       light: isLightColor(item.color),
                       withoutColor: data.enumDefault2 !== 1,

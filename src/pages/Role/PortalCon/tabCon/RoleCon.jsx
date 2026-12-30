@@ -3,10 +3,11 @@ import { connect } from 'react-redux';
 import { bindActionCreators } from 'redux';
 import _ from 'lodash';
 import { LoadDiv } from 'ming-ui';
-import { Modal } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import appManagementAjax from 'src/api/appManagement';
 import externalPortalAjax from 'src/api/externalPortal';
 import RoleTem from 'src/pages/Role/component/RolePermissions';
+import { useRoleConfirm } from 'src/pages/Role/component/useRoleConfirm';
 import CopyRoleDialog from 'src/pages/Role/PortalCon/components/CopyRoleDialog';
 import * as actions from 'src/pages/Role/PortalCon/redux/actions';
 
@@ -24,11 +25,13 @@ class Con extends React.Component {
     const { portal = {}, canEditUser } = this.props;
     const { roleList = [] } = portal;
     this.setState({
-      roleId: portal.roleId
-        ? ['all', 'pendingReview', 'apply', 'outsourcing'].includes(portal.roleId)
-          ? (roleList[0] || {}).roleId
-          : portal.roleId
-        : (roleList[0] || {}).roleId,
+      roleId:
+        this.props.initialRoleId ||
+        (portal.roleId
+          ? ['all', 'pendingReview', 'apply', 'outsourcing'].includes(portal.roleId)
+            ? (roleList[0] || {}).roleId
+            : portal.roleId
+          : (roleList[0] || {}).roleId),
       roleList: roleList,
       defaultRoleId: (roleList.find(o => o.isDefault) || {}).roleId,
       dataList: [
@@ -73,7 +76,7 @@ class Con extends React.Component {
 
   delDialog = data => {
     const { roleList = [] } = this.state;
-    return Modal.confirm({
+    return this.props.openConfirm({
       title: <span className="Red textError">{_l('你确认删除此角色吗？')}</span>,
       okButtonProps: {
         danger: true,
@@ -266,4 +269,4 @@ const mapStateToProps = state => ({
 });
 const mapDispatchToProps = dispatch => bindActionCreators(actions, dispatch);
 
-export default connect(mapStateToProps, mapDispatchToProps)(Con);
+export default connect(mapStateToProps, mapDispatchToProps)(withOpeners(Con, { openConfirm: useRoleConfirm }));

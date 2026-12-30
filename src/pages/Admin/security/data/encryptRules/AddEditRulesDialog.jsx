@@ -5,7 +5,7 @@ import styled from 'styled-components';
 import { Support } from 'ming-ui';
 import { Input, Modal, Select, Switch } from 'ming-ui/antd-components';
 import projectEncryptAjax from 'src/api/projectEncrypt';
-import { buriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { getUnUniqName } from 'src/utils/core/string';
 import { VersionProductType } from 'src/utils/domain/shared/productFeatures';
 import { getFeatureStatus } from 'src/utils/services/project';
@@ -57,7 +57,7 @@ const ENCODE_MODE_OPTIONS = [
   { value: 20, label: 'Base64' },
 ];
 
-export default class AddEditRulesDialog extends Component {
+class AddEditRulesDialog extends Component {
   constructor(props) {
     super(props);
     this.state = {
@@ -74,6 +74,8 @@ export default class AddEditRulesDialog extends Component {
   }
 
   changeForm = (form, value) => {
+    const { openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog } = this.props;
+
     const { projectId } = this.props;
 
     if (form === 'encryptWay') {
@@ -307,6 +309,7 @@ export default class AddEditRulesDialog extends Component {
           ) : null
         }
       >
+        {this.props.upgradeVersionHolder}
         <div className="flexRow">
           <FormItem className={cx('flex3', { mBottom16: encryptWay === 1000 })}>
             <div className="bold mBottom10">{_l('加密方式')}</div>
@@ -487,3 +490,9 @@ export default class AddEditRulesDialog extends Component {
     );
   }
 }
+export default React.forwardRef(function AddEditRulesDialogWithUpgrade(props, ref) {
+  const { open, holder } = useBuriedUpgradeVersionDialog();
+  return (
+    <AddEditRulesDialog {...props} ref={ref} openBuriedUpgradeVersionDialog={open} upgradeVersionHolder={holder} />
+  );
+});

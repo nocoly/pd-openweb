@@ -1,6 +1,8 @@
 import React, { Fragment } from 'react';
+import _ from 'lodash';
 import { Checkbox, Tooltip } from 'ming-ui/antd-components';
 import { getAdvanceSetting, handleAdvancedSettingChange } from 'src/utils/domain/control/advancedSetting';
+import { getBatchCheckboxStatus } from '../batch';
 
 const TIPS = {
   2: [
@@ -17,22 +19,32 @@ const DEFAULT_TIP = [
   ),
 ];
 
-export default function SheetDealDataType({ data, onChange }) {
+export default function SheetDealDataType({ data, onChange, batchActive = [], batchMode }) {
   const { type } = data;
   const tip = TIPS[type] || DEFAULT_TIP;
   const { getinput, getsave, createnext } = getAdvanceSetting(data);
+  const getStatus = (key, defaultValue = '0') =>
+    getBatchCheckboxStatus({
+      data,
+      batchActive,
+      batchMode,
+      isChecked: control => _.get(control, ['advancedSetting', key], defaultValue) === '1',
+    });
+  const getInputStatus = getStatus('getinput');
+  const getSaveStatus = getStatus('getsave');
+  const createNextStatus = getStatus('createnext', '1');
+  const handleCheckboxChange = (key, checked) =>
+    onChange(handleAdvancedSettingChange(data, { [key]: String(+checked) }), {
+      sourceData: handleAdvancedSettingChange(data, { [key]: String(+!checked) }),
+    });
+
   return (
     <Fragment>
       <div className="labelWrap">
         <Checkbox
-          checked={getinput === '1'}
-          onChange={event =>
-            onChange(
-              handleAdvancedSettingChange(data, {
-                getinput: String(+event.target.checked),
-              }),
-            )
-          }
+          checked={batchMode ? getInputStatus.checked : getinput === '1'}
+          indeterminate={getInputStatus.indeterminate}
+          onChange={event => handleCheckboxChange('getinput', event.target.checked)}
           size="small"
         >
           <span style={{ marginRight: '4px' }}>{_l('在显示表单前先获取输入')}</span>
@@ -43,14 +55,9 @@ export default function SheetDealDataType({ data, onChange }) {
       </div>
       <div className="labelWrap">
         <Checkbox
-          checked={getsave === '1'}
-          onChange={event =>
-            onChange(
-              handleAdvancedSettingChange(data, {
-                getsave: String(+event.target.checked),
-              }),
-            )
-          }
+          checked={batchMode ? getSaveStatus.checked : getsave === '1'}
+          indeterminate={getSaveStatus.indeterminate}
+          onChange={event => handleCheckboxChange('getsave', event.target.checked)}
           size="small"
         >
           <span style={{ marginRight: '4px' }}>{_l('获取后直接提交表单')}</span>
@@ -59,17 +66,12 @@ export default function SheetDealDataType({ data, onChange }) {
           </Tooltip>
         </Checkbox>
       </div>
-      {getsave === '1' && (
+      {(batchMode ? getSaveStatus.checked : getsave === '1') && (
         <div className="labelWrap pLeft24">
           <Checkbox
-            checked={createnext !== '0'}
-            onChange={event =>
-              onChange(
-                handleAdvancedSettingChange(data, {
-                  createnext: String(+event.target.checked),
-                }),
-              )
-            }
+            checked={batchMode ? createNextStatus.checked : createnext !== '0'}
+            indeterminate={createNextStatus.indeterminate}
+            onChange={event => handleCheckboxChange('createnext', event.target.checked)}
             size="small"
           >
             <span style={{ marginRight: '4px' }}>{_l('提交后继续创建下一条')}</span>

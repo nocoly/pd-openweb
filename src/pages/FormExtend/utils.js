@@ -1,8 +1,9 @@
 import React from 'react';
 import _ from 'lodash';
-import moment from 'moment';
 import { RELATION_SEARCH_SHOW_TYPE } from 'src/utils/domain/worksheet/constants';
+import { formatProjectDate } from 'src/utils/services/projectDate';
 import { TIME_PERIOD_TYPE, TIME_TYPE, WEEKS } from './enum';
+import { getLinkParams } from './linkParams';
 import CountDown from './PublicWorksheetConfig/CountDown';
 
 export function getNewControlColRow(controls, halfOfNewControl = true) {
@@ -43,6 +44,7 @@ export function getNotSupportControlIds(controls) {
 
 export function getDisabledControls(controls, systemRelatedIds = {}) {
   const defaultHided = getNotSupportControlIds(controls);
+  const linkParamIds = getLinkParams(systemRelatedIds.extendDatas).map(item => item.controlId);
   const hidedWhenNew = controls
     .filter(control => (control.controlPermissions || '000')[2] === '0')
     .map(control => control.controlId);
@@ -54,6 +56,7 @@ export function getDisabledControls(controls, systemRelatedIds = {}) {
         systemRelatedIds.deviceControlId,
         systemRelatedIds.systemControlId,
         systemRelatedIds.extendSourceId,
+        ...linkParamIds,
         _.get(systemRelatedIds, 'weChatSetting.fieldMaps.openId'),
         _.get(systemRelatedIds, 'weChatSetting.fieldMaps.nickName'),
         _.get(systemRelatedIds, 'weChatSetting.fieldMaps.headImgUrl'),
@@ -134,7 +137,7 @@ export function isDisplayPromptText(worksheetSettings) {
   return displayPromptText;
 }
 
-export function renderLimitInfo(worksheetSettings) {
+export function renderLimitInfo(worksheetSettings, projectId) {
   const { linkSwitchTime = {}, limitWriteCount = {}, completeNumber, limitWriteTime } = worksheetSettings;
   const remainCount = limitWriteCount.limitWriteCount - (completeNumber || 0);
 
@@ -154,7 +157,7 @@ export function renderLimitInfo(worksheetSettings) {
             <React.Fragment>
               <span> {_l('链接将于')}</span>
               <span className="bold textPrimary mLeft5 mRight5">
-                {moment(linkSwitchTime.endTime).format('YYYY-MM-DD HH:mm')}
+                {formatProjectDate(linkSwitchTime.endTime, projectId, 'HH:mm')}
               </span>
               <span>{_l('结束收集')};</span>
             </React.Fragment>

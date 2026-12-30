@@ -111,7 +111,11 @@ function MapItem(props) {
 
   const renderControlItem = ({ id, name, controls }) => {
     if (!isHaveSelectableControls) {
-      return id === 'current' ? <div className="emptyText textTertiary">{_l('无可选控件')}</div> : null;
+      return id === 'current' ? (
+        <div key={id} className="emptyText textTertiary">
+          {_l('无可选控件')}
+        </div>
+      ) : null;
     }
 
     return controls.length > 0 ? (
@@ -208,10 +212,12 @@ export default function OcrMap({ data, onChange, onClose, ...rest }) {
     // 批量：增值税不支持发票明细映射
     if (enumDefault === 3 && getAdvanceSetting(data, 'ocrmaptype') === 2 && withSubList) return null;
     return (
-      <Fragment>
+      <Fragment key={items[0].value}>
         {title && <div className="title textSecondary">{title}</div>}
         {items.map(item => {
-          return <MapItem {...rest} {...item} withSubList={withSubList} ocrMap={ocrMap} setMap={setMap} />;
+          return (
+            <MapItem key={item.value} {...rest} {...item} withSubList={withSubList} ocrMap={ocrMap} setMap={setMap} />
+          );
         })}
       </Fragment>
     );

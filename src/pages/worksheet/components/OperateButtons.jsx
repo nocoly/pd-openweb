@@ -3,6 +3,7 @@ import { find, get, includes, isEmpty } from 'lodash';
 import _ from 'lodash';
 import PropTypes from 'prop-types';
 import styled from 'styled-components';
+import { Modal } from 'ming-ui/antd-components';
 import worksheetAjax from 'src/api/worksheet';
 import { filterButtonBySheetSwitchPermit } from 'worksheet/common/filterButtonBySheetSwitchPermit';
 import { useGeneratePdf } from 'worksheet/common/PrintQrBarCode/GeneratingPdf';
@@ -17,8 +18,10 @@ import {
 import SheetContext from 'worksheet/common/Sheet/SheetContext';
 import { handleCopyRecord, handleDeleteRecord, handleShareRecord } from 'worksheet/components/RecordOperate';
 import { useShareDialog } from 'worksheet/components/Share';
+import { useBuriedUpgradeVersionDialog } from 'src/components/upgradeVersion';
 import { PRINT_TYPE } from 'src/pages/Print/core/config';
 import { getSheetOperatesButtons, getSheetOperatesButtonsStyle } from 'src/utils/domain/worksheet/helpers';
+import { emitter } from 'src/utils/platform/browser/dom';
 
 const CardWrapper = styled.div`
   height: 48px;
@@ -93,6 +96,9 @@ export default function OperateButtons({
   onCopySuccess = () => {},
   onDeleteSuccess = () => {},
 }) {
+  const { open: buriedUpgradeVersionDialog, holder: buriedUpgradeVersionHolder } = useBuriedUpgradeVersionDialog();
+
+  const [confirmModal, modalContextHolder] = Modal.useModal();
   const context = useContext(SheetContext);
   const { isCharge, appId, projectId, worksheetId, view, sheetButtons, printList, sheetSwitchPermit, controls } =
     context || {};
@@ -128,151 +134,185 @@ export default function OperateButtons({
       setBtnDisable({});
     };
   }, [row.rowid, row.utime, refreshFlag, resetFlag]);
-  if (isEmpty(context)) return null;
+  // 卡片类视图没有表格视图那样按行下发的 resetFlag，在卡片内自行监听流程执行结束来解除点击态；
+  // 能否再次点击仍由视图重取的执行条件（status）决定。
+  useEffect(() => {
+    if (!isInCard || !recordId) return;
+
+    const handleRecordWorkflowUpdate = ({ recordId: triggerRecordId, status } = {}) => {
+      // status 1 为执行中，非终态不解除
+      if (status === 1 || !includes(String(triggerRecordId || '').split(','), recordId)) return;
+
+      setBtnDisable({});
+    };
+
+    emitter.on('RECORD_WORKFLOW_UPDATE', handleRecordWorkflowUpdate);
+    return () => emitter.off('RECORD_WORKFLOW_UPDATE', handleRecordWorkflowUpdate);
+  }, [isInCard, recordId]);
+  if (isEmpty(context))
+    return (
+      <>
+        {buriedUpgradeVersionHolder}
+        {null}
+      </>
+    );
   if (
     !buttons.length ||
     !!get(window, 'shareState.shareId') ||
     (worksheetIdFromProps && worksheetIdFromProps !== worksheetId)
   )
-    return null;
+    return (
+      <>
+        {buriedUpgradeVersionHolder}
+        {null}
+      </>
+    );
   return (
-    <Wrapper
-      {...(isInCard
-        ? {
-            $btnStyle: style,
-            onClick: e => e.stopPropagation(),
-          }
-        : {})}
-    >
-      {generatePdfHolder}
-      {shareDialogHolder}
-      <CustomButtonsWithAutoWidth
-        rowHeight={rowHeight}
-        type="button"
-        isOperates
-        isInCard={isInCard}
-        isCharge={isCharge}
-        projectId={projectId}
-        appId={appId}
-        viewId={viewId}
-        isRecordLock={row.sys_lock}
-        entityName={entityName}
-        worksheetId={worksheetId}
-        recordId={recordId}
-        onUpdateRow={onUpdateRow}
-        buttons={buttons.map((button, index) => ({
-          ...decorateOperatesButton(button, { style, showIcon }),
-          color: button.color === 'transparent' ? 'var(--color-primary)' : button.color,
-          showAsPrimary: style === 'standard' && index < primaryNum,
-          className: ['operates-' + style, 'operates-showIcon-' + showIcon].join(' '),
-          ...(button.type !== 'custom_button' &&
-            button.type !== 'group_ref' && {
-              onClick: () => {
-                if (window.isPublicApp) {
-                  alert(_l('预览模式下，不能操作'), 3);
-                  return;
-                }
+    <>
+      {buriedUpgradeVersionHolder}
 
-                if (button.type === 'copy') {
-                  handleCopyRecord({
-                    worksheetId,
-                    viewId,
-                    recordId,
-                    onCopySuccess,
-                  });
-                } else if (button.type === 'delete') {
-                  if (row.sys_lock) {
-                    alert(_l('%0已锁定', entityName), 3);
+      <Wrapper
+        {...(isInCard
+          ? {
+              $btnStyle: style,
+              onClick: e => e.stopPropagation(),
+            }
+          : {})}
+      >
+        {modalContextHolder}
+        {generatePdfHolder}
+        {shareDialogHolder}
+        <CustomButtonsWithAutoWidth
+          rowHeight={rowHeight}
+          type="button"
+          isOperates
+          isInCard={isInCard}
+          isCharge={isCharge}
+          projectId={projectId}
+          appId={appId}
+          viewId={viewId}
+          isRecordLock={row.sys_lock}
+          entityName={entityName}
+          worksheetId={worksheetId}
+          recordId={recordId}
+          onUpdateRow={onUpdateRow}
+          buttons={buttons.map((button, index) => ({
+            ...decorateOperatesButton(button, { style, showIcon }),
+            color: button.color === 'transparent' ? 'var(--color-primary)' : button.color,
+            showAsPrimary: style === 'standard' && index < primaryNum,
+            className: ['operates-' + style, 'operates-showIcon-' + showIcon].join(' '),
+            ...(button.type !== 'custom_button' &&
+              button.type !== 'group_ref' && {
+                onClick: () => {
+                  if (window.isPublicApp) {
+                    alert(_l('预览模式下，不能操作'), 3);
                     return;
                   }
 
-                  handleDeleteRecord({
-                    worksheetId,
-                    recordId,
-                    // onDelete,
-                    onDeleteSuccess,
-                  });
-                } else if (button.type === 'share') {
-                  handleShareRecord({
-                    isCharge,
-                    appId,
-                    worksheetId,
-                    viewId,
-                    recordId,
-                    sheetSwitchPermit,
-                    openShareDialog,
-                  });
-                } else if (button.type === 'sysprint') {
-                  handleSystemPrintRecord({
-                    worksheetId,
-                    viewId,
-                    appId,
-                    projectId,
-                    recordId,
-                    rowIds: [recordId],
-                  });
-                } else if (button.type === 'print') {
-                  worksheetAjax
-                    .getPrintList({
-                      viewId,
+                  if (button.type === 'copy') {
+                    handleCopyRecord({
+                      openConfirm: confirmModal.confirm,
                       worksheetId,
-                      rowIds: [recordId].filter(Boolean),
-                    })
-                    .then(async templates => {
-                      if (find(templates, template => template.id === button.printItem.id && !template.disabled)) {
-                        const isAllowed =
-                          button.printItem.type === PRINT_TYPE.CLOUD_PRINT ||
-                          (await precheckTemplatePrint({
-                            projectId,
-                            worksheetId,
-                            printId: button.printItem.id,
-                            rowIds: [recordId],
-                          }));
-
-                        if (!isAllowed) {
-                          return;
-                        }
-
-                        handleTemplateRecordPrint({
-                          worksheetId,
-                          viewId,
-                          recordId,
-                          appId,
-                          projectId,
-                          openGeneratePdf,
-                          template: button.printItem,
-                          attriData: controls
-                            .filter(o => o.attribute === 1)
-                            .map(o => ({
-                              ...o,
-                              value: get(row, o.controlId),
-                            })),
-                          updatePrintStatus: ({ printLoading }) =>
-                            setBtnDisable(old => ({ ...old, [button.btnId]: printLoading })),
-                        });
-                      } else {
-                        alert(_l('无法打印“%0”', button.printItem.name), 3);
-                        setBtnDisable(old => ({ ...old, [button.printItem.id]: true }));
-                      }
+                      viewId,
+                      recordId,
+                      onCopySuccess,
                     });
-                }
-              },
-            }),
-        }))}
-        btnDisable={btnDisable}
-        onButtonClick={btnId => {
-          setBtnDisable(old => ({ ...old, [btnId]: true }));
-        }}
-        onButtonTriggerFail={btnId => {
-          // 只释放本次点击态，能不能点仍由服务端返回的执行条件（button.disabled）决定，
-          // 所以这里同时重取该行按钮的执行条件，避免解除点击态后停留在过期的可执行状态。
-          setBtnDisable(old => _.omit(old, [btnId]));
-          onRefreshButtonStatus(recordId);
-        }}
-        sheetSwitchPermit={sheetSwitchPermit}
-        visibleNum={visibleNum}
-      />
-    </Wrapper>
+                  } else if (button.type === 'delete') {
+                    if (row.sys_lock) {
+                      alert(_l('%0已锁定', entityName), 3);
+                      return;
+                    }
+
+                    handleDeleteRecord({
+                      openConfirm: confirmModal.confirm,
+                      worksheetId,
+                      recordId,
+                      // onDelete,
+                      onDeleteSuccess,
+                    });
+                  } else if (button.type === 'share') {
+                    handleShareRecord({
+                      isCharge,
+                      appId,
+                      worksheetId,
+                      viewId,
+                      recordId,
+                      sheetSwitchPermit,
+                      openShareDialog,
+                    });
+                  } else if (button.type === 'sysprint') {
+                    handleSystemPrintRecord({
+                      worksheetId,
+                      viewId,
+                      appId,
+                      projectId,
+                      recordId,
+                      rowIds: [recordId],
+                    });
+                  } else if (button.type === 'print') {
+                    worksheetAjax
+                      .getPrintList({
+                        viewId,
+                        worksheetId,
+                        rowIds: [recordId].filter(Boolean),
+                      })
+                      .then(async templates => {
+                        if (find(templates, template => template.id === button.printItem.id && !template.disabled)) {
+                          const isAllowed =
+                            button.printItem.type === PRINT_TYPE.CLOUD_PRINT ||
+                            (await precheckTemplatePrint({
+                              projectId,
+                              worksheetId,
+                              printId: button.printItem.id,
+                              rowIds: [recordId],
+                            }));
+
+                          if (!isAllowed) {
+                            return;
+                          }
+
+                          handleTemplateRecordPrint({
+                            openBuriedUpgradeVersionDialog: buriedUpgradeVersionDialog,
+                            worksheetId,
+                            viewId,
+                            recordId,
+                            appId,
+                            projectId,
+                            openGeneratePdf,
+                            template: button.printItem,
+                            attriData: controls
+                              .filter(o => o.attribute === 1)
+                              .map(o => ({
+                                ...o,
+                                value: get(row, o.controlId),
+                              })),
+                            updatePrintStatus: ({ printLoading }) =>
+                              setBtnDisable(old => ({ ...old, [button.btnId]: printLoading })),
+                          });
+                        } else {
+                          alert(_l('无法打印“%0”', button.printItem.name), 3);
+                          setBtnDisable(old => ({ ...old, [button.printItem.id]: true }));
+                        }
+                      });
+                  }
+                },
+              }),
+          }))}
+          btnDisable={btnDisable}
+          onButtonClick={btnId => {
+            setBtnDisable(old => ({ ...old, [btnId]: true }));
+          }}
+          onButtonTriggerFail={btnId => {
+            // 只释放本次点击态，能不能点仍由服务端返回的执行条件（button.disabled）决定，
+            // 所以这里同时重取该行按钮的执行条件，避免解除点击态后停留在过期的可执行状态。
+            setBtnDisable(old => _.omit(old, [btnId]));
+            onRefreshButtonStatus(recordId);
+          }}
+          sheetSwitchPermit={sheetSwitchPermit}
+          visibleNum={visibleNum}
+        />
+      </Wrapper>
+    </>
   );
 }
 

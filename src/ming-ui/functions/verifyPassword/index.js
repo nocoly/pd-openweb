@@ -1,10 +1,11 @@
+import { useCallback } from 'react';
 import _ from 'lodash';
 import accountAjax from 'src/api/account';
 import { getVerifyPasswordErrorMessage, isVerifyCodeType, VERIFY_TYPE } from 'src/utils/domain/security/verification';
 import { isBioVerifyAvailable } from 'src/utils/platform/browser/device';
 import { buildAccountIdentityParams } from 'src/utils/services/security/accountIdentity';
 import { encrypt } from 'src/utils/services/security/encryption';
-import captcha from '../captcha';
+import { useCaptcha } from '../captcha';
 
 /**
  * 验证登录密码
@@ -23,21 +24,24 @@ import captcha from '../captcha';
  * @param {Function} options.success - 验证成功的回调函数
  * @param {Function} options.fail - 验证失败的回调函数
  */
-export default ({
-  projectId = '',
-  password = '',
-  verifyCode = '',
-  verifyType = VERIFY_TYPE.password,
-  closeImageValidation = false,
-  isNoneVerification = false,
-  showVerifyType = false,
-  checkNeedAuth = false,
-  customActionName = '',
-  ignoreAlert = false,
-  onBioVerifyFallback = () => {},
-  success = () => {},
-  fail = () => {},
-}) => {
+function verifyPassword(
+  {
+    projectId = '',
+    password = '',
+    verifyCode = '',
+    verifyType = VERIFY_TYPE.password,
+    closeImageValidation = false,
+    isNoneVerification = false,
+    showVerifyType = false,
+    checkNeedAuth = false,
+    customActionName = '',
+    ignoreAlert = false,
+    onBioVerifyFallback = () => {},
+    success = () => {},
+    fail = () => {},
+  },
+  openCaptcha,
+) {
   if (!checkNeedAuth && verifyType === VERIFY_TYPE.bioVerify) {
     const handleBioVerifyFallback = () => onBioVerifyFallback(isNoneVerification);
 
@@ -99,7 +103,7 @@ export default ({
       if (statusCode === 1) {
         success();
       } else if (statusCode === 10 && verifyType === VERIFY_TYPE.password) {
-        new captcha(cb);
+        openCaptcha({ callback: cb });
       } else if (checkNeedAuth && _.includes([6, 9], statusCode)) {
         fail(statusCode === 6 ? 'showPasswordAndNoneVerification' : 'showPassword');
       } else {
@@ -113,6 +117,13 @@ export default ({
   if (closeImageValidation || checkNeedAuth || isVerifyCodeType(verifyType)) {
     cb({ ret: 0 });
   } else {
-    new captcha(cb);
+    openCaptcha({ callback: cb });
   }
-};
+}
+
+export function useVerifyPassword() {
+  const { open: openCaptcha, holder } = useCaptcha();
+  const open = useCallback(options => verifyPassword(options, openCaptcha), [openCaptcha]);
+
+  return { open, holder };
+}

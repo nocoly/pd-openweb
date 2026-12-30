@@ -2,15 +2,19 @@ import React, { Component, Fragment } from 'react';
 import cx from 'classnames';
 import _ from 'lodash';
 import { Select } from 'ming-ui/antd-components';
+import { isSandboxEnvironment } from 'src/utils/domain/app/sandbox';
 import { APP_TYPE } from '../../../enum';
 import { getIcons } from '../../../utils';
+import { DeletedOrUnopenedSandboxTitle, getSandboxAppUrl } from '../AppSelectTitle';
 
 export default class SelectNodeObject extends Component {
   /**
    * dropdown title
    */
   renderTitle(item) {
-    const { isIntegration } = this.props;
+    const { isIntegration, sandboxAppId, sandboxAppType, sandboxAppUrl } = this.props;
+    const showDeletedSandboxTitle =
+      isSandboxEnvironment() && !isIntegration && (!item.appId || !item.appName) && !_.isEmpty(item);
 
     return (
       <Fragment>
@@ -22,7 +26,20 @@ export default class SelectNodeObject extends Component {
         />
         <span className={cx('Font13 mLeft5', { errorColor: !item.nodeId })}>{item.nodeName || _l('节点已删除')}</span>
 
-        {isIntegration || item.appType === APP_TYPE.LOOP_PROCESS ? null : item.appId ? (
+        {showDeletedSandboxTitle ? (
+          <span className="Font13 mLeft5 textSecondary">
+            <DeletedOrUnopenedSandboxTitle
+              url={
+                sandboxAppUrl ||
+                getSandboxAppUrl({
+                  ...item,
+                  appId: item.appId || sandboxAppId,
+                  appType: item.appType || sandboxAppType,
+                })
+              }
+            />
+          </span>
+        ) : isIntegration || item.appType === APP_TYPE.LOOP_PROCESS ? null : item.appId ? (
           <Fragment>
             <span className="Font13 mLeft5 bold">{item.appTypeName}</span>
             <span className="Font13 mLeft5 bold">{`“${item.appName}”`}</span>

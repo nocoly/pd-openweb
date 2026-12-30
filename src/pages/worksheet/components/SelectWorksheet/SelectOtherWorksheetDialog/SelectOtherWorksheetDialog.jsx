@@ -88,7 +88,7 @@ export default class extends Component {
       homeAppAjax.getWorksheetsByAppId({ appId, type: worksheetType }).then(data => {
         this.setState({
           worksheetsOfSelectedApp: data
-            .filter(o => o.createType !== 1)
+            .filter(o => o.createType !== 1 && o.createType !== 2)
             .map(sheet => ({ label: sheet.workSheetName, value: sheet.workSheetId })),
         });
       });

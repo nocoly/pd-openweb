@@ -213,7 +213,9 @@ function handleAppClick(event, app, projectId) {
 export default function AppSandbox() {
   const allProjects = useMemo(() => _.get(md, 'global.Account.projects', []) || [], []);
   const { projects, checking: projectsChecking } = useAccessibleSandboxProjects(allProjects);
-  const [selectedProjectId, setSelectedProjectId] = useState(() => localStorage.getItem('currentProjectId'));
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    () => new URLSearchParams(location.search).get('projectId') || localStorage.getItem('currentProjectId'),
+  );
   const currentProject =
     _.find(projects, { projectId: selectedProjectId }) ||
     _.find(projects, { projectId: localStorage.getItem('currentProjectId') }) ||
@@ -255,7 +257,7 @@ export default function AppSandbox() {
   };
 
   const openPublish = () => {
-    if (!currentProject || !sandboxSupported) return;
+    if (projectsChecking || !currentProject || !sandboxSupported) return;
 
     setSelectedApps([]);
     setPublishVisible(true);
@@ -307,7 +309,11 @@ export default function AppSandbox() {
                   </Tooltip>
                 )}
               </SearchActions>
-              <PublishButton type="button" disabled={!currentProject || !sandboxSupported} onClick={openPublish}>
+              <PublishButton
+                type="button"
+                disabled={projectsChecking || !currentProject || !sandboxSupported}
+                onClick={openPublish}
+              >
                 {_l('发布')}
               </PublishButton>
             </AppsHeader>

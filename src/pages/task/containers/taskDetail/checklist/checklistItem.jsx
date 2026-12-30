@@ -2,12 +2,13 @@ import React, { Component } from 'react';
 import { DragSource, DropTarget } from 'react-dnd';
 import cx from 'classnames';
 import { Dropdown } from 'ming-ui/antd-components';
-import Textarea from 'ming-ui/components/Textarea';
 import createRoot from 'src/common/theme/createRootWithAntdConfig';
+import SelectOnMountTextArea from '../SelectOnMountTextArea';
 import config from './common/config';
 import DragPreview from './common/dragPreview';
 
 let root;
+const TEXTAREA_STYLE = { minHeight: 20 };
 
 function getNode(component) {
   return component && component.getNode ? component.getNode() : null;
@@ -181,11 +182,12 @@ let ChecklistItem = class ChecklistItem extends Component {
           />
 
           {this.state.isEditName ? (
-            <Textarea
+            <SelectOnMountTextArea
+              autoSize
+              variant="borderless"
               className="flex Font13"
-              minHeight={20}
+              style={TEXTAREA_STYLE}
               maxLength={512}
-              isSelect
               defaultValue={data.name}
               spellCheck={false}
               onKeyDown={evt => this.checklistNameUpdate(evt)}

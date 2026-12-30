@@ -1,6 +1,6 @@
 import _ from 'lodash';
 import moment from 'moment';
-import { filterEmptyChildTableRows } from 'src/utils/core/childTable';
+import { filterEmptyChildTableRows } from 'src/utils/domain/worksheet/childTable';
 import { FORM_ERROR_TYPE } from '../config';
 
 export const getRangeErrorType = ({ type, value, advancedSetting = {} }) => {

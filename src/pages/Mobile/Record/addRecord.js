@@ -3,7 +3,7 @@ import { SpinLoading } from 'antd-mobile';
 import _ from 'lodash';
 import styled from 'styled-components';
 import { Button } from 'ming-ui/antd-components';
-import functionWrap from 'ming-ui/components/FunctionWrap';
+import useFunctionWrapComponent from 'ming-ui/hooks/useFunctionWrapComponent';
 import homeAppApi from 'src/api/homeApp';
 import worksheetApi from 'src/api/worksheet';
 import State from 'mobile/RecordList/State/index.js';
@@ -169,4 +169,8 @@ class AddRecord extends Component {
 
 export default AppPermissions(AddRecord);
 
-export const openAddRecord = props => functionWrap(MobileNewRecord, { ...props, closeFnName: 'hideNewRecord' });
+const getMobileAddRecordProps = props => ({ ...props, closeFnName: 'hideNewRecord' });
+
+export function useMobileAddRecord() {
+  return useFunctionWrapComponent(MobileNewRecord, getMobileAddRecordProps);
+}

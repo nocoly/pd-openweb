@@ -75,6 +75,7 @@ const createVersionState = (version, isRelease) =>
 export default function VersionDetailPage({
   open = false,
   appId,
+  projectId,
   version = null,
   mode = SANDBOX_VERSION_DETAIL_MODE.VIEW,
   from = VERSION_DETAIL_FROM.APP_MANAGEMENT,
@@ -185,6 +186,7 @@ export default function VersionDetailPage({
             <ContentLayout>
               <AppVersionContent
                 appId={appId}
+                projectId={projectId}
                 version={currentVersion}
                 mode={mode}
                 onVersionChange={value => updateReleaseVersion({ version: value })}
@@ -217,6 +219,7 @@ export default function VersionDetailPage({
 VersionDetailPage.propTypes = {
   open: PropTypes.bool,
   appId: PropTypes.string,
+  projectId: PropTypes.string,
   version: versionPropType,
   mode: PropTypes.oneOf(Object.values(SANDBOX_VERSION_DETAIL_MODE)),
   from: PropTypes.oneOf(Object.values(VERSION_DETAIL_FROM)),

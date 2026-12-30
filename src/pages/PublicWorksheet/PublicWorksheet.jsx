@@ -7,6 +7,7 @@ import PropTypes from 'prop-types';
 import styled from 'styled-components';
 import { RichText, ScrollView } from 'ming-ui';
 import { Modal, Skeleton } from 'ming-ui/antd-components';
+import { withOpeners } from 'ming-ui/hooks/useFunctionWrapComponent';
 import { Absolute, FormTopImgCon } from 'worksheet/components/Basics';
 import { VerificationPass } from 'worksheet/components/ShareState';
 import PublicAppLangDropdown from 'src/components/PublicAppLangDropdown';
@@ -18,7 +19,7 @@ import BgContainer from 'src/pages/FormExtend/PublicWorksheetConfig/components/B
 import Qr from 'src/pages/FormExtend/PublicWorksheetConfig/components/Qr';
 import { getPageConfig } from 'src/pages/FormExtend/utils';
 import { getRequest } from 'src/utils/platform/browser/device';
-import { handlePrePayOrder } from '../Admin/pay/PrePayorder';
+import { usePrePayOrder } from '../Admin/pay/PrePayorder';
 import { getFormData, getPublicWorksheet, getPublicWorksheetInfo } from './action';
 import { FILL_STATUS } from './enum';
 import FillWorksheet from './FillWorksheet';
@@ -31,7 +32,7 @@ const TopBar = styled.div(
     `height: 10px; background: ${$color}; opacity: .4; border-radius: ${$hasBorderRadius ? '3px 3px 0 0' : 'none'};`,
 );
 const PreFillWrap = styled.div``;
-export default class PublicWorksheet extends React.Component {
+class PublicWorksheet extends React.Component {
   static propTypes = {
     isPreview: PropTypes.bool,
     worksheetId: PropTypes.string,
@@ -135,7 +136,7 @@ export default class PublicWorksheet extends React.Component {
     const { notDialog } = getRequest() || {};
     isPayOrder &&
       rowId &&
-      handlePrePayOrder({
+      this.props.openPrePayOrder({
         worksheetId,
         rowId,
         paymentModule: 1,
@@ -448,3 +449,5 @@ export default class PublicWorksheet extends React.Component {
     );
   }
 }
+
+export default withOpeners(PublicWorksheet, { openPrePayOrder: usePrePayOrder });

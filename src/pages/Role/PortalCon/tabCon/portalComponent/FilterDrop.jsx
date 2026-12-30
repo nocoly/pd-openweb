@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import cx from 'classnames';
 import styled from 'styled-components';
 import { Icon } from 'ming-ui';
 import { Popover, Tooltip } from 'ming-ui/antd-components';
@@ -45,6 +46,7 @@ export default function FilterDrop(props) {
         '.filterControlOptionsList',
         '.hap-modal-wrap',
         '.worksheetFilterOperateList',
+        '.hap-select-dropdown',
         '.hap-picker-dropdown',
         '.CityPicker',
         '.CityPicker-wrapper',
@@ -64,11 +66,9 @@ export default function FilterDrop(props) {
               <SingleFilter
                 canEdit
                 columns={controls.filter(o => !['avatar', 'firstLoginTime', 'roleid', 'status'].includes(o.alias))}
-                filters={filters}
-                onConditionsChange={conditions => {
-                  setFilter(conditions);
-                  setShow(true);
-                }}
+                conditions={filters}
+                onConditionsChange={setFilter}
+                projectId={portal.baseInfo?.projectId}
                 appId={appId}
               />
             </Popup>
@@ -76,7 +76,10 @@ export default function FilterDrop(props) {
           getPopupContainer={() => document.body}
           placement="bottomRight"
         >
-          <Icon className="mRight12 Font16 Hand actIcon InlineBlock TxtMiddle" icon="worksheet_filter" />
+          <Icon
+            className={cx('mRight12 Font16 Hand actIcon InlineBlock TxtMiddle', { colorPrimary: filters.length > 0 })}
+            icon="worksheet_filter"
+          />
         </Popover>
       </Tooltip>
     </ClickAwayable>

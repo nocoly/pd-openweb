@@ -11,7 +11,7 @@ export default {
     return mdyAPI('Download', 'GetExAccountImportTemplate', args, options);
   },
   /**
-   * 下载免审文件
+   * 下载当前账号有权管理的目标应用免审源文件。
    * @param {Object} args 请求参数
    * @param {Object} options 配置参数
    * @param {Boolean} options.silent 是否禁止错误弹层
